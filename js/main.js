@@ -1,141 +1,74 @@
 /* ========================================
-   MAIN APPLICATION
-   Handles initialization, event listeners, and UI interactions
+   MAIN
+   Puts the pieces together: player, stage, interface, loader.
+
+   For testing, the address may carry
+     ?scene=love-snow   start in that weather and skip the loader
+     ?2d                use the plain canvas instead of WebGL
    ======================================== */
 
-// Wait for DOM to load
-window.addEventListener('load', () => {
-  // Hide loading screen after 2 seconds
-  setTimeout(() => {
-    document.getElementById('loader').classList.add('hidden');
-  }, 2000);
-  
-  // Initialize all systems
-  initializeApp();
-});
+(function () {
+  const $ = id => document.getElementById(id);
+  const query = new URLSearchParams(location.search);
 
-// Initialize application
-function initializeApp() {
-  // Get all DOM elements
-  const elements = {
-    // Music player elements
-    playBtn: document.getElementById('playBtn'),
-    prevBtn: document.getElementById('prevBtn'),
-    nextBtn: document.getElementById('nextBtn'),
-    rewindBtn: document.getElementById('rewindBtn'),
-    forwardBtn: document.getElementById('forwardBtn'),
-    shuffleBtn: document.getElementById('shuffleBtn'),
-    sequenceBtn: document.getElementById('sequenceBtn'),
-    bgMusic: document.getElementById('bgMusic'),
-    songTitle: document.getElementById('songTitle'),
-    
-    // Weather system elements
-    weatherBtn: document.getElementById('weatherBtn'),
-    weatherMenu: document.getElementById('weatherMenu'),
-    cloudLayer: document.getElementById('cloudLayer'),
-    rainBackground: document.getElementById('rainBackground'),
-    alpineScene: document.getElementById('alpineScene'),
-    
-    // Other elements
-    heartButton: document.getElementById('heartButton')
-  };
-  
-  // Initialize music player
+  // The player comes first and depends on nothing else on the page
   MusicPlayer.init({
-    playBtn: elements.playBtn,
-    prevBtn: elements.prevBtn,
-    nextBtn: elements.nextBtn,
-    rewindBtn: elements.rewindBtn,
-    forwardBtn: elements.forwardBtn,
-    shuffleBtn: elements.shuffleBtn,
-    sequenceBtn: elements.sequenceBtn,
-    bgMusic: elements.bgMusic,
-    songTitle: elements.songTitle
+    playBtn: $('playBtn'),
+    prevBtn: $('prevBtn'),
+    nextBtn: $('nextBtn'),
+    rewindBtn: $('rewindBtn'),
+    forwardBtn: $('forwardBtn'),
+    shuffleBtn: $('shuffleBtn'),
+    sequenceBtn: $('sequenceBtn'),
+    bgMusic: $('bgMusic'),
+    songTitle: $('songTitle')
   });
-  
-  // Initialize weather system (now using weather-core.js)
-  WeatherSystem.init({
-    weatherBtn: elements.weatherBtn,
-    weatherMenu: elements.weatherMenu,
-    cloudLayer: elements.cloudLayer,
-    rainBackground: elements.rainBackground,
-    alpineScene: elements.alpineScene
-  });
-  
-  // Setup heart button
-  setupHeartButton(elements.heartButton);
-  
-  // Setup mouse trail
-  setupMouseTrail();
-}
+  Shell.init();
 
-// Setup heart button functionality
-function setupHeartButton(heartButton) {
-  const heartTypes = ['❤️', '💕', '💞', '💓', '💗', '💖', '💘', '💙', '💜', '🧡'];
-  
-  heartButton.addEventListener('click', () => {
-    // Create falling hearts
-    for (let i = 0; i < 15; i++) {
-      setTimeout(() => createHeart(heartTypes), i * 80);
+  // A canvas that failed once cannot change its kind, so the retry gets a new one
+  function openStage() {
+    const canvas = $('sky');
+    try { Weather.init(canvas, { force2d: query.has('2d') }); return true; }
+    catch (e) { console.warn('WebGL stage failed, using the plain canvas.', e); }
+    try {
+      const fresh = canvas.cloneNode(false);
+      canvas.replaceWith(fresh);
+      Weather.init(fresh, { force2d: true });
+      return true;
+    } catch (e) { console.warn('No canvas available. The music still plays.', e); return false; }
+  }
+
+  function plainPage() {
+    document.body.classList.remove('booting');
+    document.body.classList.add('no-stage');
+  }
+
+  if (!openStage()) { plainPage(); return; }
+
+  try {
+    Shell.attach();
+    MusicVisualizer.init($('bgMusic'), $('water'));
+    HeartBurst.init($('heartButton'));
+    WeatherMenu.init({ button: $('weatherBtn'), menu: $('weatherMenu'), view: $('weatherView'), now: $('weatherNow'), card: $('card') });
+
+    const wanted = query.get('scene');
+    if (wanted && WOL.themes[wanted]) {
+      // The card must have its final size before a scene looks at it
+      document.fonts.ready.then(() => { Shell.reveal(); WeatherMenu.show(wanted); });
+    } else {
+      Loader.run(() => WeatherMenu.show('clear-sky'), Shell.reveal);
     }
-    
-    // Button feedback animation
-    heartButton.style.transform = 'scale(0.95)';
-    setTimeout(() => {
-      heartButton.style.transform = '';
-    }, 150);
-  });
-}
+  } catch (e) {
+    console.error(e);
+    plainPage();
+    return;
+  }
 
-// Create falling heart
-function createHeart(heartTypes) {
-  const heart = document.createElement('div');
-  heart.classList.add('heart');
-  heart.textContent = heartTypes[Math.floor(Math.random() * heartTypes.length)];
-  heart.style.left = Math.random() * 100 + 'vw';
-  heart.style.top = '-100px';
-  heart.style.fontSize = (20 + Math.random() * 40) + 'px';
-  
-  const hueShift = Math.random() > 0.5 ? Math.random() * 30 : 280 + Math.random() * 80;
-  heart.style.filter = `hue-rotate(${hueShift}deg)`;
-  
-  document.body.appendChild(heart);
-  
-  setTimeout(() => {
-    heart.remove();
-  }, 4000);
-}
-
-// Setup mouse trail hearts
-// This runs unconditionally regardless of which weather (if any) is
-// active, so it's pure overhead stacked on top of whatever particle
-// system is already running. Throttled to ~25fps (40ms) instead of the
-// previous 60fps (16ms) — more than halves DOM churn on fast mouse
-// movement with no visible difference in trail smoothness — and capped
-// at MAX_TRAIL_HEARTS concurrent elements as a hard backstop in case
-// removal timers ever fall behind (e.g. under heavy weather load).
-function setupMouseTrail() {
-  let lastTrailTime = 0;
-  const MAX_TRAIL_HEARTS = 20;
-  let activeTrailHearts = 0;
-
-  document.addEventListener('mousemove', (e) => {
-    const now = Date.now();
-    if (now - lastTrailTime < 40) return;
-    if (activeTrailHearts >= MAX_TRAIL_HEARTS) return;
-    lastTrailTime = now;
-
-    const trailHeart = document.createElement('div');
-    trailHeart.classList.add('trail-heart');
-    trailHeart.textContent = '💗';
-    trailHeart.style.left = (e.clientX - 10 + Math.random() * 20) + 'px';
-    trailHeart.style.top  = (e.clientY - 10 + Math.random() * 20) + 'px';
-    document.body.appendChild(trailHeart);
-    activeTrailHearts++;
-
-    setTimeout(() => {
-      trailHeart.remove();
-      activeTrailHearts--;
-    }, 800);
-  });
-}
+  // Whatever happens to the pictures, she always gets to the music
+  let waited = 0;
+  const guard = setInterval(() => {
+    if (!document.hidden) waited++;
+    if (!document.body.classList.contains('booting')) clearInterval(guard);
+    else if (waited > 8) { clearInterval(guard); Shell.reveal(); }
+  }, 1000);
+})();

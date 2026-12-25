@@ -1,0 +1,201 @@
+/* ========================================
+   WEATHER
+   The stage: one canvas, one loop, one theme at a time.
+
+   Themes live in js/themes/ and register themselves with WOL.defineTheme().
+   Starting a theme creates a fresh scene state; stopping it drops that
+   state. Themes own no timers, listeners or DOM nodes, so nothing can
+   survive a switch.
+   ======================================== */
+
+const Weather = (function () {
+  const { AsciiRenderer, FrameBuffer, Pointer, Wind, Scene, Trail, SubBuffer, Painter, Noise, themes, clamp, glyph } = WOL;
+
+  const SWITCH_SECONDS = 1.4;
+  const SPARKS = Array.from('·+*✦✧♥#%@').map(glyph);
+
+  const W = {
+    current: null,        // theme id
+    scene: null,
+    renderer: null,
+    music: { playing: false, level: 0, bass: 0, bars: null },   // filled in by the visualizer
+    glass: [],            // [{ el, radius, alpha(), tint, card }] registered by the interface
+    overlays: [],         // { start(S), update(S), draw(fb, t, S) } drawn over every theme
+    paused: false,
+    stats: { cpu: 0, frame: 16, half: false }
+  };
+
+  let last = 0, slow = 0, calm = 0, retry = 6, raf = 0, before = null, mix = 1, layoutAge = 9, accent = [1, 0.5, 0.75], listeners = [];
+
+  W.init = function (canvas, options) {
+    W.renderer = new AsciiRenderer(canvas, options);
+    W.pointer = new Pointer((x, y) => W.renderer.toCells(x, y));
+    let timer = 0;
+    window.addEventListener('resize', () => { clearTimeout(timer); timer = setTimeout(rebuild, 140); });
+    document.addEventListener('visibilitychange', () => { last = 0; });
+    raf = requestAnimationFrame(frame);
+    return W;
+  };
+
+  W.onChange = fn => { listeners.push(fn); };
+
+  /* ---------- Theme lifecycle ---------- */
+
+  function makeState(theme) {
+    const R = W.renderer, rand = Noise.rng((W.seed || Date.now()) >>> 0);
+    const S = {
+      cols: R.cols, rows: R.rows, aspect: R.ch / R.cw, atlas: R.atlas,
+      W: R.cols, H: R.rows * (R.ch / R.cw),       // size in square units
+      t: 0, dt: 0, rand, noise: Noise, pointer: W.pointer, music: W.music,
+      wind: new Wind(theme.wind || 'petal', rand),
+      shake: R.shake, layout: { card: null, focus: { x: 0, y: 0 }, wide: true },
+      acc: null, trail: null,
+      sub: new SubBuffer(R.cols, R.rows, R.atlas),            // shared scratch, clear() before use
+      painter: (cols, rows) => new Painter(cols, rows, R.atlas),
+      paint: (cols, rows, draw, o) => new Painter(cols, rows, R.atlas).paint(draw, o)
+    };
+    readLayout(S);
+    return S;
+  }
+
+  // Drop everything the running theme created
+  W.stopAll = function () {
+    W.scene = null;
+    if (W.renderer) { W.renderer.shake[0] = 0; W.renderer.shake[1] = 0; }
+    W.pointer.clicks.length = 0;
+  };
+
+  W.start = function (id) {
+    const theme = themes[id];
+    if (!theme) throw new Error('Unknown weather: ' + id);
+    const R = W.renderer;
+    if (W.scene || before) {
+      before = before || new FrameBuffer(R.cols, R.rows, R.atlas);
+      if (before.n !== R.fb.n) before = new FrameBuffer(R.cols, R.rows, R.atlas);
+      before.copyFrom(R.fb);
+      mix = 0;
+    } else { mix = 1; }
+    W.stopAll();
+    W.current = id;
+    accent = WOL.Color.hex(theme.accent || '#ff80b3');
+    R.grade = Object.assign({}, WOL.DEFAULT_GRADE, theme.grade);
+    const S = makeState(theme);
+    if (theme.setup) theme.setup(S);
+    if (theme.trail && !S.trail) S.trail = new Trail(theme.trail, S);
+    W.scene = new Scene(theme, S);
+    W.overlays.forEach(o => { if (o.start) o.start(S); });
+    listeners.forEach(fn => fn(id, theme));
+    last = 0; retry = 6; fullSpeed();
+  };
+
+  function rebuild() {
+    if (!W.renderer.resize()) return;
+    before = null;
+    if (W.current) { const id = W.current; W.stopAll(); W.start(id); }
+  }
+
+  /* ---------- Layout: where the interface sits, in cells ---------- */
+
+  function readLayout(S) {
+    const R = W.renderer, L = S.layout;
+    R.glass = W.glass.map(g => {
+      const q = g.el.getBoundingClientRect(), a = g.alpha ? g.alpha() : 1;
+      return { x: q.left, y: q.top, w: a > 0.004 ? q.width : 0, h: q.height, radius: g.radius, tint: g.tint, alpha: a, card: g.card };
+    });
+    const c = R.glass.find(g => g.card);
+    if (c && c.w > 0) {
+      const [x0, y0] = R.toCells(c.x, c.y), [x1, y1] = R.toCells(c.x + c.w, c.y + c.h);
+      const old = L.card;
+      L.card = { x0: Math.round(x0), y0: Math.round(y0), x1: Math.round(x1), y1: Math.round(y1) };
+      // Text can reflow (fonts, longer song title): keep ledges on the card
+      if (old && S.acc && old.y0 !== L.card.y0) S.acc.surfaces.forEach(s => { if (s.card) s.y += L.card.y0 - old.y0; });
+      // The open side of the screen is where a scene puts its main subject
+      const left = L.card.x0, right = S.cols - L.card.x1;
+      L.wide = Math.max(left, right) > S.cols * 0.3;
+      if (L.wide) { L.focus.x = right >= left ? (L.card.x1 + S.cols) / 2 : left / 2; L.focus.y = S.rows * 0.45; }
+      else { L.focus.x = S.cols / 2; L.focus.y = Math.max(S.rows * 0.18, L.card.y0 * 0.5); }
+    } else { L.card = null; L.wide = true; L.focus.x = S.cols * 0.62; L.focus.y = S.rows * 0.45; }
+  }
+
+  /* ---------- Frame ---------- */
+
+  function step(dt) {
+    const S = W.scene.S, theme = W.scene.theme;
+    S.t += dt; S.dt = dt;
+    layoutAge += dt;
+    if (layoutAge > 0.2) { layoutAge = 0; readLayout(S); }
+    W.pointer.update(dt);
+    S.wind.update(dt);
+    if (theme.update) theme.update(S);
+    for (const o of W.overlays) if (o.update) o.update(S);
+    for (const c of W.pointer.clicks) {
+      if (S.acc) S.acc.burst(c[0], c[1], S.acc.o.radius * 1.5, 0.8);
+      if (theme.click) theme.click(S, c[0], c[1]);
+    }
+    W.pointer.clicks.length = 0;
+    if (S.acc) S.acc.update(dt);
+    if (S.trail) S.trail.update(dt);
+  }
+
+  function draw(dt) {
+    const S = W.scene.S, fb = W.renderer.clear();
+    W.scene.run(fb, S.t);
+    for (const o of W.overlays) o.draw(fb, S.t, S);
+    if (S.trail) S.trail.draw(fb);
+    if (mix < 1) dissolve(fb, mix = Math.min(1, mix + dt / SWITCH_SECONDS));
+    else before = null;
+    W.renderer.t = S.t; W.renderer.dt = dt;
+  }
+
+  // The old scene burns away in drifting patches of loose characters
+  function dissolve(fb, k) {
+    const { cols, rows } = fb, e = k * 1.45 - 0.2;
+    for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) {
+      const th = 0.5 + 0.38 * Noise.noise2(c * 0.022, r * 0.045) + 0.12 * Noise.noise2(c * 0.11, r * 0.2);
+      const d = e - th;
+      if (d >= 0.2) continue;
+      if (d < 0) {
+        fb.copyCell(i, before, i);
+      } else {
+        const h = Noise.hash2(c + ((k * 24) | 0) * 31, r), q = 1 - d / 0.2;
+        if (h < q * 0.85) fb.ink(i, SPARKS[(h * 997 | 0) % SPARKS.length], accent[0], accent[1], accent[2], q, q * 1.2, 0);
+      }
+    }
+  }
+
+  function frame(now) {
+    raf = requestAnimationFrame(frame);
+    if (!W.scene || W.paused || document.hidden) { last = 0; return; }
+    const gap = last ? now - last : 16.7;
+    // On slow machines a steady 30 looks better than an uneven 40
+    if (W.stats.half && last && gap < 25) return;
+    // Fast screens (120, 144 Hz) get every second frame: just as smooth, half the battery
+    if (last && gap < 10.5) return;
+    last = now;
+    const dt = clamp(gap / 1000, 0.001, 0.05), start = performance.now();
+    step(dt); draw(dt); W.renderer.present();
+    const ms = performance.now() - start, s = W.stats;
+    s.cpu += (ms - s.cpu) * 0.05; s.frame += (gap - s.frame) * 0.05;
+    if (!s.half && mix >= 1 && W.scene.S.t > 3) {
+      slow = s.frame > 23 ? slow + dt : Math.max(0, slow - dt * 2);
+      if (slow > 4) { s.half = true; calm = 0; }
+    } else if (s.half) {
+      // A slow spell can pass (another program, the battery): try 60 again
+      // when there is room for it, waiting longer after every failed try
+      calm = s.cpu < 10 ? calm + dt : 0;
+      if (calm > retry) { fullSpeed(); retry = Math.min(120, retry * 2); }
+    }
+  }
+
+  function fullSpeed() { W.stats.half = false; W.stats.frame = 16; slow = 0; calm = 0; }
+
+  // For tests: run the scene forward without waiting, then show one frame
+  W.advance = function (seconds, dt) {
+    dt = dt || 1 / 30;
+    // Physics runs every step; painting only matters near the end
+    for (let t = 0; t < seconds; t += dt) { step(dt); if (seconds - t < 0.25 || mix < 1) draw(dt); }
+    W.renderer.present();
+  };
+
+  return W;
+})();

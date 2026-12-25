@@ -3,119 +3,107 @@
 <head>
   <meta charset="UTF-8">
   <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <meta name="theme-color" content="#07030c">
   <title>Para mi cati hermosa💗</title>
-  
+
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💗</text></svg>">
 
-  <!-- Google Fonts -->
-  <link href="https://fonts.googleapis.com/css2?family=Dancing+Script:wght@400;700&family=Poppins:wght@300;400;600&display=swap" rel="stylesheet">
-  
-  <!-- CSS Files - ORDER MATTERS! -->
+  <link rel="stylesheet" href="css/fonts.css">
   <link rel="stylesheet" href="css/styles.css">
-  <link rel="stylesheet" href="css/weather-base.css">
-  <link rel="stylesheet" href="css/themes.css">
-  <link rel="stylesheet" href="css/weather/clear-sky.css">
-  <link rel="stylesheet" href="css/weather/heart-rain.css">
-  <link rel="stylesheet" href="css/weather/love-snow.css">
-  <link rel="stylesheet" href="css/weather/rose-petals.css">
 </head>
-<body class="bg-clear-sky">
-  <!-- Loading Screen -->
-  <div class="loader" id="loader">
-    <div class="loader-heart">💖</div>
-  </div>
+<body class="booting">
+  <!-- The whole world is painted here: scenes, glass, water, hearts -->
+  <canvas id="sky" aria-hidden="true"></canvas>
 
-  <!-- Main Content -->
-  <div class="glass-container">
-    <h1 data-text="Bienvenida al portal del amor mi reina💗">Bienvenida al portal del amor mi reina💗</h1>
-    
-    <div class="button-container">
-      <button id="heartButton">Presióname mi vida! 💕</button>
-    </div>
+  <!-- The letter. Its frosted pane is drawn by the canvas, underneath. -->
+  <main class="card" id="card" data-ui>
+    <h1 id="greeting">Bienvenida al portal del amor mi reina💗</h1>
 
-    <div class="music-player">
-      <div class="music-info">
-        <div class="song-title" id="songTitle">No hay música</div>
-        <div style="opacity: 0.7; font-size: 0.9rem;">Música para ti 🎵</div>
+    <button class="heart-button" id="heartButton" type="button">Presióname mi vida! 💕</button>
+
+    <!-- The water line is drawn by the canvas, over this space -->
+    <div class="water" id="water" aria-hidden="true"></div>
+
+    <section class="player" aria-label="Música">
+      <div class="track">
+        <p class="song"><span class="song-title" id="songTitle" aria-live="polite">No hay música</span><span class="song-typing" id="songTyping" aria-hidden="true"></span></p>
+        <p class="for-you">Música para ti 🎵</p>
       </div>
-      <div class="music-controls">
-        <button class="music-btn" id="shuffleBtn">⇄</button>
-        <button class="music-btn prev" id="prevBtn">⏮</button>
-        <button class="music-btn rewind" id="rewindBtn">↺</button>
-        <button class="music-btn play play-btn" id="playBtn">▶︎</button>
-        <button class="music-btn forward" id="forwardBtn">↻</button>
-        <button class="music-btn next" id="nextBtn">⏭</button>
-        <button class="music-btn active" id="sequenceBtn">↳↰</button>
-      </div>
-    </div>
-  </div>
+
+      <button class="control mode" id="shuffleBtn" type="button" aria-label="Aleatorio" title="Aleatorio">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 7h3.2c1.6 0 3 .8 3.9 2.1l3.8 5.8c.9 1.3 2.3 2.1 3.9 2.1H21M3 17h3.2c1.6 0 3-.8 3.9-2.1l.5-.8M13.4 9.9l.5-.8C14.8 7.8 16.2 7 17.8 7H21M18.3 4.2 21.1 7l-2.8 2.8M18.3 14.2l2.8 2.8-2.8 2.8"/></svg>
+      </button>
+      <button class="control" id="prevBtn" type="button" aria-label="Canción anterior" title="Canción anterior">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M19 6.2v11.6a.9.9 0 0 1-1.4.75L9 12.75a.9.9 0 0 1 0-1.5l8.6-5.8a.9.9 0 0 1 1.4.75Z"/><path d="M5.5 5.5v13"/></svg>
+      </button>
+      <button class="control" id="rewindBtn" type="button" aria-label="Retroceder 15 segundos" title="Retroceder 15 segundos">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.2 7.1A8.7 8.7 0 1 1 3.3 12.5M4.6 3.1l.4 4.3 4.3-.4"/><text x="12.2" y="15.3">15</text></svg>
+      </button>
+      <span class="play" id="playState" data-playing="false">
+        <button class="play-button" id="playBtn" type="button" aria-label="Reproducir">▶︎</button>
+        <svg class="when-paused" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11.2-6.8a1 1 0 0 0 0-1.72L9.5 4.34A1 1 0 0 0 8 5.2Z"/></svg>
+        <svg class="when-playing" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M7.2 4.5h2.1a.9.9 0 0 1 .9.9v13.2a.9.9 0 0 1-.9.9H7.2a.9.9 0 0 1-.9-.9V5.4a.9.9 0 0 1 .9-.9ZM14.7 4.5h2.1a.9.9 0 0 1 .9.9v13.2a.9.9 0 0 1-.9.9h-2.1a.9.9 0 0 1-.9-.9V5.4a.9.9 0 0 1 .9-.9Z"/></svg>
+      </span>
+      <button class="control" id="forwardBtn" type="button" aria-label="Adelantar 15 segundos" title="Adelantar 15 segundos">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M18.8 7.1A8.7 8.7 0 1 0 20.7 12.5M19.4 3.1l-.4 4.3-4.3-.4"/><text x="11.8" y="15.3">15</text></svg>
+      </button>
+      <button class="control" id="nextBtn" type="button" aria-label="Canción siguiente" title="Canción siguiente">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M5 6.2v11.6a.9.9 0 0 0 1.4.75L15 12.75a.9.9 0 0 0 0-1.5L6.4 5.45A.9.9 0 0 0 5 6.2Z"/><path d="M18.5 5.5v13"/></svg>
+      </button>
+      <button class="control mode active" id="sequenceBtn" type="button" aria-label="En orden" title="En orden">
+        <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M3 6.5h11M3 12h8M3 17.5h11M18 5.5v12.7M14.9 15.2l3.1 3.2 3.1-3.2"/></svg>
+      </button>
+    </section>
+  </main>
 
   <!-- Hidden audio element -->
   <audio id="bgMusic" preload="auto"></audio>
 
-  <!-- Weather Floating Button -->
-  <div class="weather-float-btn" id="weatherBtn" title="Weather of Love">
-    ☁️
-  </div>
+  <!-- Weather of Love. The little scenes inside are painted by the canvas. -->
+  <button class="weather-button" id="weatherBtn" type="button" title="Weather of Love" aria-label="Weather of Love" aria-haspopup="menu" aria-expanded="false" aria-controls="weatherMenu">
+    <span class="weather-view" id="weatherView"></span>
+    <span class="weather-now" id="weatherNow">Clear Sky</span>
+  </button>
 
-  <!-- Cloud Layer (for weather effects) -->
-  <div class="cloud-layer" id="cloudLayer"></div>
-
-  <!-- Rain Background Layer -->
-  <div class="rain-background" id="rainBackground"></div>
-
-  <!-- Alpine Scene (for snow weather) -->
-  <div class="alpine-scene" id="alpineScene"></div>
-
-  <!-- Weather Menu Popup -->
-  <div class="weather-menu" id="weatherMenu">
-    <div class="weather-menu-title">Weather of Love 💖</div>
-    <div class="weather-options">
-      <div class="weather-option" data-weather="heart-rain">
-        <div class="weather-icon">💗</div>
-        <div class="weather-label">Heart Rain</div>
-      </div>
-      <div class="weather-option" data-weather="love-snow">
-        <div class="weather-icon">❄️</div>
-        <div class="weather-label">Love Snow</div>
-      </div>
-      <div class="weather-option" data-weather="rose-petals">
-        <div class="weather-icon">🌹</div>
-        <div class="weather-label">Rose Petals</div>
-      </div>
-      <div class="weather-option" data-weather="cherry-blossoms">
-        <div class="weather-icon">🌸</div>
-        <div class="weather-label">Cherry Blossoms</div>
-      </div>
-      <div class="weather-option" data-weather="starry-romance">
-        <div class="weather-icon">✨</div>
-        <div class="weather-label">Starry Romance</div>
-      </div>
-      <div class="weather-option" data-weather="sunny-bliss">
-        <div class="weather-icon">☀️</div>
-        <div class="weather-label">Sunny Bliss</div>
-      </div>
-      <div class="weather-option selected" data-weather="clear-sky">
-        <div class="weather-icon">☁️</div>
-        <div class="weather-label">Clear Sky</div>
-      </div>
+  <div class="weather-menu" id="weatherMenu" data-ui inert>
+    <h2 class="weather-menu-title" id="weatherTitle">Weather of Love 💖</h2>
+    <div class="weather-options" role="menu" aria-labelledby="weatherTitle">
+      <button class="weather-option" type="button" role="menuitemradio" aria-checked="false" data-weather="heart-rain">Heart Rain</button>
+      <button class="weather-option" type="button" role="menuitemradio" aria-checked="false" data-weather="love-snow">Love Snow</button>
+      <button class="weather-option" type="button" role="menuitemradio" aria-checked="false" data-weather="rose-petals">Rose Petals</button>
+      <button class="weather-option" type="button" role="menuitemradio" aria-checked="false" data-weather="cherry-blossoms">Cherry Blossoms</button>
+      <button class="weather-option" type="button" role="menuitemradio" aria-checked="false" data-weather="starry-romance">Starry Romance</button>
+      <button class="weather-option" type="button" role="menuitemradio" aria-checked="false" data-weather="sunny-bliss">Sunny Bliss</button>
+      <button class="weather-option selected" type="button" role="menuitemradio" aria-checked="true" data-weather="clear-sky">Clear Sky</button>
     </div>
   </div>
 
-  <!-- JavaScript Files - ORDER MATTERS! -->
-  <!-- Load music player (standalone) -->
+  <!-- Order matters: engine, stage, scenes, interface, player, start -->
+  <script src="js/engine/noise.js"></script>
+  <script src="js/engine/color.js"></script>
+  <script src="js/engine/ascii-renderer.js"></script>
+  <script src="js/engine/raster.js"></script>
+  <script src="js/engine/physics.js"></script>
+  <script src="js/engine/composer.js"></script>
+  <script src="js/engine/interactive.js"></script>
+  <script src="js/weather.js"></script>
+
+  <script src="js/themes/heart-rain.js"></script>
+  <script src="js/themes/love-snow.js"></script>
+  <script src="js/themes/rose-petals.js"></script>
+  <script src="js/themes/cherry-blossoms.js"></script>
+  <script src="js/themes/starry-romance.js"></script>
+  <script src="js/themes/sunny-bliss.js"></script>
+  <script src="js/themes/clear-sky.js"></script>
+
+  <script src="js/ui/shell.js"></script>
+  <script src="js/ui/loader.js"></script>
+  <script src="js/ui/song-pulse.js"></script>
+  <script src="js/ui/music-visualizer.js"></script>
+  <script src="js/ui/heart-burst.js"></script>
+  <script src="js/ui/weather-menu.js"></script>
+
   <script src="js/music.js"></script>
-  
-  <!-- Load individual weather modules FIRST -->
-  <script src="js/weather/clear-sky.js"></script>
-  <script src="js/weather/heart-rain.js"></script>
-  <script src="js/weather/love-snow.js"></script>
-  <script src="js/weather/rose-petals.js"></script>
-  
-  <!-- Load weather core (uses weather modules) -->
-  <script src="js/weather-core.js"></script>
-  
-  <!-- Load main initialization (uses everything) -->
   <script src="js/main.js"></script>
 </body>
 </html>

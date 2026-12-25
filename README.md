@@ -1,253 +1,65 @@
-# Para Mi Cati Hermosa 💗
+# Para mi cati hermosa 💗
 
-A beautiful, romantic interactive website with music player and dynamic weather effects.
+A love letter that plays music. A small Spanish-language player floats over seven animated worlds, and every one of them is painted live out of text characters.
 
-## 📁 Project Structure
+No framework, no build step, no server: open `index.html` in a browser.
+
+## The seven weathers
+
+| Weather | What is in it | Try |
+|---|---|---|
+| Heart Rain | A giant heart beating behind storm clouds, two people under an umbrella, rain that leans with the wind | Click anywhere |
+| Love Snow | A moonlit canyon with a waterfall, a cabin, northern lights, Santa, frost on the glass | Sweep the snow off the card |
+| Rose Petals | A rose that blooms under a flowered arch at sunset | Click for petals |
+| Cherry Blossoms | A red bridge and a koi pond on a pale morning | Rest the cursor on the water |
+| Starry Romance | Two glowing jellyfish over a quiet lake, a boat with a lantern | Let the cursor rest among the stars |
+| Sunny Bliss | Sunflowers and butterflies in the last golden light | Move through the grass |
+| Clear Sky | Ribbons of light. The calm one, and the first one you see | Move slowly |
+
+## How it is put together
 
 ```
-/ (root)
-├─ index.html              # Main HTML structure
-├─ README.md               # This file
-│
-├─ /css/
-│   ├─ styles.css          # General page layout, typography, buttons, UI components
-│   ├─ weather-base.css    # Base weather styles (shared particles, clouds, animations)
-│   ├─ themes.css          # Placeholder weather theme backgrounds
-│   └─ /weather/           # Individual weather-specific styles
-│       ├─ clear-sky.css   # Clear sky styles (stars)
-│       ├─ heart-rain.css  # Heart rain styles (rain streaks, splash effects)
-│       └─ love-snow.css   # Love snow styles (alpine scene, Santa, gifts)
-│
-├─ /js/
-│   ├─ main.js             # Main application initialization and UI event handlers
-│   ├─ music.js            # Music player system (playlist, controls, shuffle/sequence)
-│   ├─ weather-core.js     # Weather system coordinator (manages all weather modules)
-│   └─ /weather/           # Individual weather modules
-│       ├─ clear-sky.js    # Clear sky weather logic (twinkling stars)
-│       ├─ heart-rain.js   # Heart rain weather logic (falling hearts, wind, splash)
-│       └─ love-snow.js    # Love snow weather logic (snowfall, alpine scene, Santa)
-│
-├─ /songs/
-│   └─ (MP3 files)         # Music playlist files
-│
-└─ /assets/ (optional)
-    └─ (Images, icons)     # Additional media resources
+index.html
+css/      fonts.css (embedded handwriting), styles.css
+js/
+  engine/   noise, color, ascii-renderer, raster, physics, composer, interactive
+  weather.js    the stage: one canvas, one loop, one scene at a time
+  themes/   one file per weather
+  ui/       shell, loader, weather-menu, music-visualizer, song-pulse, heart-burst
+  music.js      the player
+  main.js       puts it all together
+songs/
 ```
 
-## 🎵 Features
+**The engine.** The screen is a grid of about 275 x 84 cells. Each cell has a character, an ink colour and a background colour for its upper and lower half. Scenes draw into that grid with noise, particles and lit 3D shapes; the engine then picks the character whose ink best matches the light in each cell. WebGL2 adds the glow and the frosted glass. Without WebGL2, a plain canvas shows a simpler version.
 
-### Music Player
-- 15-song romantic playlist
-- Play/Pause with smooth fade effects
-- Previous/Next track navigation
-- Shuffle and Sequence modes
-- Skip forward/backward 15 seconds
-- Auto-play next song when current ends
-- Visual feedback on all controls
+**A scene** is a list of small layers, painted back to front:
 
-### Weather System
-Choose from 7 romantic weather effects:
-1. **Clear Sky** ☁️ - Default animated gradient with twinkling stars
-2. **Heart Rain** 💗 - Falling hearts with wind gusts, rain streaks, and splash effects
-3. **Love Snow** ❄️ - Gentle snowflakes with alpine mountain scene and Santa sleigh
-4. **Rose Petals** 🌹 - (Placeholder for future implementation)
-5. **Cherry Blossoms** 🌸 - (Placeholder for future implementation)
-6. **Starry Romance** ✨ - (Placeholder for future implementation)
-7. **Sunny Bliss** ☀️ - (Placeholder for future implementation)
-
-### Interactive Elements
-- Mouse trail hearts following cursor
-- Falling hearts on button click
-- Glassmorphism UI design
-- Smooth animations and transitions
-- Fully responsive design
-
-## 🚀 Setup Instructions
-
-1. **Clone or download** this project
-2. **Organize your files** according to the structure above
-3. **Add your music files** to the `/songs/` folder
-4. **Update file paths** in `music.js` if your song filenames differ
-5. **Open `index.html`** in a modern web browser
-
-## 🎨 Customization
-
-### Adding New Songs
-Edit the `playlist` array in `js/music.js`:
-
-```javascript
-playlist: [
-  { title: "Song Name - Artist", src: "songs/filename.mp3" },
-  // Add more songs here
-]
+```js
+WOL.defineTheme('my-weather', {
+  accent: '#ff66a3', wind: 'petal',
+  setup(S) { /* build things on S */ },
+  update(S) { /* move them, S.dt seconds */ },
+  layers: [
+    { name: 'sky', fps: 15, draw(fb, t, S) {} },   // redrawn 15 times a second
+    { name: 'hills', bake(fb, S) {} },             // painted once
+    { name: 'petals', draw(fb, t, S) {} }          // every frame
+  ]
+});
 ```
 
-### Changing Colors
-Edit the gradient backgrounds in individual weather CSS files:
-- Clear Sky: `css/weather/clear-sky.css`
-- Heart Rain: `css/weather/heart-rain.css`
-- Love Snow: `css/weather/love-snow.css`
+Scenes own no timers, listeners or page elements. Everything lives on `S`, which is thrown away when the weather changes, so nothing can leak from one scene into the next.
 
-### Adjusting Weather Effects
-Modify particle settings in individual weather JS modules:
-- Clear Sky: `js/weather/clear-sky.js`
-- Heart Rain: `js/weather/heart-rain.js`
-- Love Snow: `js/weather/love-snow.js`
+## Changing things
 
-Each module has its own `start()` and `stop()` functions for clean weather transitions.
+- **Add a song:** put the MP3 in `songs/` and add a line to `playlist` in `js/music.js`. The water in the player follows measured loudness from `js/ui/song-pulse.js`; a song that is not in that table still plays and gets a gentle made-up pulse.
+- **Change the words:** they are in `index.html`.
+- **Add a weather:** a new file in `js/themes/`, a script tag and a menu button in `index.html`.
 
-## 🔧 Technical Details
+For testing, `index.html?scene=love-snow` opens straight into a weather, and `?2d` forces the plain canvas.
 
-### Module Structure
+## Credits
 
-**main.js** - Entry point
-- Initializes all systems
-- Handles DOM element references
-- Sets up UI interactions (heart button, mouse trail)
-
-**music.js** - Music player module (standalone)
-- Manages playlist and playback state
-- Handles all music controls
-- Implements shuffle/sequence logic
-- Auto-advances to next track
-
-**weather-core.js** - Weather system coordinator
-- Manages weather menu and button interactions
-- Coordinates weather transitions
-- Maintains shared state (particles, wind, etc.)
-- Delegates to individual weather modules
-
-**weather/clear-sky.js** - Clear sky weather module
-- Spawns twinkling stars
-- Manages star animation lifecycle
-
-**weather/heart-rain.js** - Heart rain weather module
-- Creates falling heart particles with 3 depth layers
-- Implements wind gust system
-- Generates rain streak background
-- Creates cloud layer
-- Handles splash effects on landing
-
-**weather/love-snow.js** - Love snow weather module
-- Creates snowfall particles with 3 depth layers
-- Builds alpine mountain scene
-- Spawns Santa sleigh with reindeers
-- Handles gift dropping from sleigh
-- Manages snow clouds and fog
-
-### Key Functions
-
-#### Music Player
-- `MusicPlayer.init()` - Initialize player with DOM elements
-- `MusicPlayer.playSong()` - Play current song
-- `MusicPlayer.pauseSong()` - Pause with fade out
-- `MusicPlayer.getNextSong()` - Calculate next song (shuffle/sequence)
-- `MusicPlayer.updateSongTitle()` - Update display
-
-#### Weather System
-- `WeatherSystem.init()` - Initialize weather system
-- `WeatherSystem.applyWeatherEffect()` - Switch weather themes
-- `WeatherSystem.stopAllWeather()` - Clean up all effects
-- `ClearSky.start()` / `ClearSky.stop()` - Start/stop clear sky
-- `HeartRain.start()` / `HeartRain.stop()` - Start/stop heart rain
-- `LoveSnow.start()` / `LoveSnow.stop()` - Start/stop love snow
-
-### Modular Design Benefits
-
-✅ **Separation of Concerns**: Each weather effect is self-contained  
-✅ **Easy to Extend**: Add new weather types by creating new modules  
-✅ **Maintainable**: Small, focused files instead of one large file  
-✅ **Clean Transitions**: Each module handles its own cleanup  
-✅ **Shared Resources**: Common state managed by weather-core
-
-## 🌐 Browser Compatibility
-
-- Chrome 90+ ✅
-- Firefox 88+ ✅
-- Safari 14+ ✅
-- Edge 90+ ✅
-
-**Note:** Requires JavaScript enabled and audio autoplay permissions.
-
-## 📱 Responsive Design
-
-The website is fully responsive with breakpoints at:
-- Desktop: > 768px
-- Mobile: ≤ 768px
-
-Mobile optimizations include:
-- Smaller button sizes
-- Adjusted font sizes
-- Repositioned floating weather button
-- Compact weather menu
-
-## 🎯 Future Enhancements
-
-### Remaining Weather Effects
-To implement new weather types, create:
-1. New CSS file in `css/weather/[name].css`
-2. New JS module in `js/weather/[name].js`
-3. Add background gradient to `css/themes.css`
-4. Update `weather-core.js` to call new module
-
-Potential weather effects:
-- **Rose Petals**: Falling rose petals with romantic pink theme
-- **Cherry Blossoms**: Sakura petals with spring aesthetic
-- **Starry Romance**: Night sky with shooting stars
-- **Sunny Bliss**: Warm sunshine with lens flare effects
-
-### Additional Features
-- Volume control slider
-- Progress bar for current song
-- Playlist display panel
-- Additional particle effects
-- Sound effects for weather changes
-- Day/night cycle for Love Snow (aurora borealis, blizzards)
-
-## 💡 Tips
-
-1. **Music Files**: Ensure all MP3 files are in the correct folder with exact filenames
-2. **Performance**: Weather modules automatically limit particles to 50 max
-3. **Weather Menu**: Click weather button to open/close menu
-4. **Mobile**: Touch interactions work the same as mouse clicks
-5. **Module Loading**: Script order in `index.html` is critical - don't rearrange!
-
-## 🐛 Troubleshooting
-
-**Music won't play:**
-- Check browser console for errors
-- Verify MP3 file paths are correct
-- Ensure browser allows audio autoplay (user interaction required)
-
-**Weather effects not showing:**
-- Check browser console for JavaScript errors
-- Verify all JS files are loaded in correct order
-- Ensure CSS files are properly linked
-- Check that weather modules are in correct folders
-
-**Performance issues:**
-- Each weather module has built-in particle limits
-- Close other browser tabs
-- Temporarily switch to Clear Sky weather
-
-**Module errors:**
-- Ensure folder structure matches exactly: `js/weather/` and `css/weather/`
-- Verify all files are uploaded to correct locations
-- Check that old `js/weather.js` file is deleted
-
-## 📄 License
-
-This is a personal romantic project. Feel free to use and modify for personal purposes! 💕
-
-## 🙏 Credits
-
-- Font: Google Fonts (Dancing Script, Poppins)
-- Design: Custom glassmorphism and gradient animations
-- Music: Personal playlist selection
-- Architecture: Modular weather system for scalability
-
----
+Handwriting: Playwrite CO by The Playwrite Project Authors, SIL Open Font License 1.1.
 
 Made with 💗 for Cati
-
-**Enjoy the music and the weather of love! 🎵☁️💕**

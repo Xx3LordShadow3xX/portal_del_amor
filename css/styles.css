@@ -1,602 +1,317 @@
 /* ========================================
-   RESET & BASE STYLES
+   INTERFACE
+
+   The scenes, the frosted panes, the water and the hearts are painted by the
+   canvas. This file only sets the letter that lies on top of them.
+
+   Two voices: the words written to her are in handwriting (--hand); song
+   names and weather names are typed (--typed), in the same face the canvas
+   cuts its characters from.
+
+   Nothing here blurs, filters or animates anything but opacity and
+   transform: the graphics chip is busy painting the weather.
    ======================================== */
 
-* {
-  margin: 0;
-  padding: 0;
-  box-sizing: border-box;
+:root {
+  --paper: #fff6f1;
+  --ink: #2a0b22;
+  --night: #07030c;
+  --accent: #ff80b3;          /* follows the scene, see js/ui/shell.js */
+  --accent-ink: #2a0b22;      /* what reads on top of the accent */
+  --accent-light: #ffa9cb;    /* the accent, bright enough to be a letter */
+
+  --hand: "Playwrite CO", "Segoe Script", "Snell Roundhand", cursive;
+  --typed: ui-monospace, "Cascadia Mono", Consolas, Menlo, "DejaVu Sans Mono", monospace;
+
+  --edge: 4.5vw;
+  --pad: clamp(20px, min(2.1vw, 3.8vh), 34px);
+  --control: clamp(36px, min(2.9vw, 6vh), 46px);
+  --play: clamp(54px, min(4.5vw, 9vh), 70px);
+  --strip: 42px;              /* a whole number of canvas rows, set by script */
+  --strip-gap: 10px;
 }
+
+* { margin: 0; padding: 0; box-sizing: border-box; }
+
+html { background: var(--night); }
 
 body {
-  height: 100vh;
-  font-family: 'Poppins', sans-serif;
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  flex-direction: column;
-  overflow: hidden;
-  position: relative;
-}
-
-/* ========================================
-   LOADING ANIMATION
-   ======================================== */
-
-.loader {
   position: fixed;
-  top: 0;
-  left: 0;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(45deg, #ff6b9d, #4d79ff);
-  display: flex;
-  justify-content: center;
-  align-items: center;
-  z-index: 9999;
-  transition: opacity 0.5s ease;
-}
-
-.loader.hidden {
-  opacity: 0;
-  pointer-events: none;
-}
-
-.loader-heart {
-  font-size: 4rem;
-  animation: pulse 1s ease-in-out infinite alternate;
-}
-
-@keyframes pulse {
-  from { 
-    transform: scale(1); 
-    opacity: 0.8; 
-  }
-  to { 
-    transform: scale(1.3); 
-    opacity: 1; 
-  }
-}
-
-/* ========================================
-   MOUSE TRAIL HEARTS
-   ======================================== */
-
-.trail-heart {
-  position: absolute;
-  pointer-events: none;
-  font-size: 20px;
-  animation: trailFade 0.8s ease-out forwards;
-  z-index: 5;
-}
-
-@keyframes trailFade {
-  0% {
-    opacity: 1;
-    transform: scale(1);
-  }
-  100% {
-    opacity: 0;
-    transform: scale(0.5) translateY(-20px);
-  }
-}
-
-/* ========================================
-   BACKGROUND STARS
-   ======================================== */
-
-.bg-star {
-  position: absolute;
-  pointer-events: none;
-  font-size: 16px;
-  z-index: -1;
-  animation: starTwinkle 3s ease-in-out infinite;
-}
-
-@keyframes starTwinkle {
-  0%, 100% { 
-    opacity: 0; 
-    transform: scale(0.5);
-  }
-  50% { 
-    opacity: 0.8; 
-    transform: scale(1.2);
-  }
-}
-
-/* ========================================
-   GLASSMORPHISM CONTAINER
-   ======================================== */
-
-.glass-container {
-  position: relative;
-  z-index: 2; /* above the alpine scene (0) and chimney smoke (1) */
-  max-width: calc(100% - 2rem);
-  background: rgba(255, 255, 255, 0.1);
-  backdrop-filter: blur(20px);
-  border-radius: 30px;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  padding: 3rem;
-  text-align: center;
-  box-shadow: 0 25px 50px rgba(0, 0, 0, 0.15);
-  transform: translateY(30px);
-  opacity: 0;
-  animation: slideIn 1s ease 0.5s forwards;
-}
-
-@keyframes slideIn {
-  to {
-    transform: translateY(0);
-    opacity: 1;
-  }
-}
-
-h1 {
-  font-family: 'Dancing Script', cursive;
-  font-size: 3rem;
-  color: #fff;
-  margin-bottom: 2rem;
-  position: relative;
-  text-shadow: 0 4px 8px rgba(0, 0, 0, 0.3), 0 0 20px rgba(255, 255, 255, 0.5);
-}
-
-/* The pulse fades a second copy of the glow. Animating text-shadow itself
-   repainted the title every frame and cost more than half the frame rate. */
-h1::after {
-  content: attr(data-text);
-  content: attr(data-text) / "";
-  position: absolute;
   inset: 0;
-  color: transparent;
-  text-shadow: 0 0 30px rgba(255, 255, 255, 0.8);
-  pointer-events: none;
-  will-change: opacity;
-  animation: textGlow 2s ease-in-out infinite alternate;
+  overflow: hidden;
+  color: var(--paper);
+  font-family: var(--typed);
+  -webkit-tap-highlight-color: transparent;
 }
 
-@keyframes textGlow {
-  from { opacity: 0; }
-  to   { opacity: 1; }
-}
-
-/* ========================================
-   BUTTONS
-   ======================================== */
-
-.button-container {
-  display: flex;
-  gap: 1rem;
-  flex-wrap: wrap;
-  justify-content: center;
-  margin-bottom: 2rem;
-}
+#sky { position: fixed; inset: 0; width: 100%; height: 100%; display: block; }
 
 button {
-  padding: 1rem 2rem;
-  font-size: 1.2rem;
-  font-weight: 600;
-  background: rgba(255, 255, 255, 0.2);
-  color: white;
-  border: none;
-  border-radius: 15px;
+  font: inherit;
+  color: inherit;
+  background: none;
+  border: 0;
   cursor: pointer;
-  border: 1px solid rgba(255, 255, 255, 0.3);
-  transition: all 0.3s ease;
-  position: relative;
-  overflow: hidden;
+  touch-action: manipulation;
 }
 
-button::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.2), transparent);
-  transition: left 0.5s;
-}
+:focus-visible { outline: 2px solid var(--paper); outline-offset: 3px; }
 
-button:hover::before {
-  left: 100%;
-}
+/* ---------- The letter ---------- */
 
-button:hover {
-  transform: translateY(-3px) scale(1.05);
-  box-shadow: 0 10px 25px rgba(0, 0, 0, 0.2);
-  background: rgba(255, 255, 255, 0.3);
-}
-
-button:active {
-  transform: translateY(-1px) scale(1.02);
-}
-
-/* ========================================
-   MUSIC PLAYER
-   ======================================== */
-
-.music-player {
-  background: rgba(255, 255, 255, 0.15);
-  border-radius: 20px;
-  padding: 1.5rem;
-  border: 1px solid rgba(255, 255, 255, 0.2);
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 1rem;
-  min-width: 280px;
-}
-
-.music-controls {
-  display: flex;
-  align-items: center;
-  gap: 1rem;
-}
-
-.music-btn {
-  flex: none;
-  padding: 0; /* the generic button padding stretched these into ovals */
-  width: 50px;
-  height: 50px;
-  border-radius: 50%;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.3), rgba(255, 255, 255, 0.1));
-  border: 2px solid rgba(255, 255, 255, 0.4);
-  color: white;
-  font-size: 20px;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  box-shadow: 0 4px 15px rgba(0, 0, 0, 0.2), inset 0 1px 0 rgba(255, 255, 255, 0.3);
-  position: relative;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-}
-
-.music-btn.active {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.5), rgba(255, 255, 255, 0.3));
-  border-color: rgba(255, 255, 255, 0.7);
-  box-shadow: 0 4px 15px rgba(255, 255, 255, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.5);
-}
-
-.music-btn.rewind {
-  transform: rotate(90deg);
-}
-
-.music-btn.forward {
-  transform: rotate(-90deg);
-}
-
-.music-btn.rewind:hover {
-  transform: rotate(-90deg) scale(1.1) translateY(-2px);
-}
-
-.music-btn.forward:hover {
-  transform: rotate(90deg) scale(1.1) translateY(-2px);
-}
-
-.music-btn.rewind:active {
-  transform: rotate(90deg) scale(1.05) translateY(0);
-}
-
-.music-btn.forward:active {
-  transform: rotate(-90deg) scale(1.05) translateY(0);
-}
-
-.music-btn:hover {
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.4), rgba(255, 255, 255, 0.2));
-  transform: scale(1.1) translateY(-2px);
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.4);
-  border-color: rgba(255, 255, 255, 0.6);
-}
-
-.music-btn:active {
-  transform: scale(1.05) translateY(0);
-}
-
-.play-btn {
-  width: 65px;
-  height: 65px;
-  font-size: 24px;
-  background: linear-gradient(135deg, rgba(255, 255, 255, 0.35), rgba(255, 255, 255, 0.15));
-  box-shadow: 0 6px 20px rgba(0, 0, 0, 0.25), inset 0 1px 0 rgba(255, 255, 255, 0.4);
-}
-
-.play-btn:hover {
-  transform: scale(1.15) translateY(-3px);
-  box-shadow: 0 8px 25px rgba(0, 0, 0, 0.3), inset 0 1px 0 rgba(255, 255, 255, 0.5);
-}
-
-.music-info {
-  color: white;
-  font-size: 1rem;
-  text-align: center;
-  font-weight: 500;
-}
-
-.song-title {
-  font-size: 1.1rem;
-  margin-bottom: 0.3rem;
-}
-
-/* ========================================
-   HEART ANIMATIONS
-   ======================================== */
-
-.heart {
-  position: absolute;
-  font-size: 30px;
-  animation: heartFall 4s linear forwards;
-  pointer-events: none;
-  z-index: 10;
-}
-
-@keyframes heartFall {
-  0% {
-    transform: translateY(-100px) rotate(0deg) scale(0.5);
-    opacity: 1;
-  }
-  50% {
-    transform: translateY(50vh) rotate(180deg) scale(1);
-    opacity: 0.8;
-  }
-  100% {
-    transform: translateY(100vh) rotate(360deg) scale(0.3);
-    opacity: 0;
-  }
-}
-
-/* ========================================
-   WEATHER FLOATING BUTTON
-   ======================================== */
-
-.weather-float-btn {
+.card {
   position: fixed;
-  bottom: 30px;
-  right: 30px;
-  width: 70px;
-  height: 70px;
+  left: var(--edge);
+  inset-block: 0;
+  margin-block: auto;
+  height: fit-content;
+  width: clamp(330px, 29vw, 460px);
+  padding: var(--pad);
+  border-radius: 26px;        /* same as its pane */
+  text-shadow: 0 1px 2px rgba(20, 4, 24, .45), 0 2px 16px rgba(20, 4, 24, .45);
+}
+
+/* Until the loader hands over (js/ui/shell.js fades them in) */
+.booting .card, .booting .weather-button { opacity: 0; visibility: hidden; }
+
+h1 {
+  font: 300 clamp(24px, min(2.6vw, 4.8vh), 44px) / 1.52 var(--hand);
+  letter-spacing: 0;
+  text-wrap: balance;
+  margin-top: -.18em;
+}
+
+/* The greeting arrives word by word, once, as if it were being written */
+.word { display: inline-block; opacity: 0; }
+body:not(.booting) .word { animation: write .8s ease-out calc(.25s + var(--i) * .13s) forwards; }
+@keyframes write { to { opacity: 1; } }
+
+.heart-button {
+  position: relative;
+  isolation: isolate;
+  margin-top: clamp(10px, 2.1vh, 22px);
+  margin-left: -4px;
+  padding: .62em 1.15em .7em;
+  border-radius: 99px;
+  font: 300 clamp(15px, min(1.2vw, 2.3vh), 19px) / 1.5 var(--hand);
+  text-shadow: inherit;
+  box-shadow: inset 0 0 0 1px rgba(255, 246, 241, .42);
+  transition: transform .18s ease-out;
+}
+.heart-button::before, .heart-button::after {
+  content: "";
+  position: absolute;
+  inset: 0;
+  z-index: -1;
+  border-radius: inherit;
+  background: rgba(255, 246, 241, .13);
+}
+.heart-button::after { background: var(--accent); opacity: 0; transition: opacity .22s ease-out; }
+.heart-button:hover::after, .heart-button:focus-visible::after { opacity: .62; }
+.heart-button:active { transform: scale(.955); }
+.heart-button:active::after { opacity: .85; }
+
+/* The water line runs from edge to edge: letter above, music below */
+.water {
+  height: clamp(38px, 11.6vh, 106px);
+  margin: clamp(6px, 1.6vh, 18px) calc(var(--pad) * -1) clamp(4px, 1vh, 10px);
+}
+
+/* ---------- Music ---------- */
+
+.player {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr) auto repeat(3, 1fr);
+  align-items: center;
+  justify-items: center;
+}
+/* The outer two line up with the edge of the text */
+#shuffleBtn { justify-self: start; margin-left: -9px; }
+#sequenceBtn { justify-self: end; margin-right: -9px; }
+
+.track { grid-column: 1 / -1; justify-self: stretch; margin-bottom: clamp(8px, 1.9vh, 20px); }
+
+.song { position: relative; font-size: clamp(14px, min(1.1vw, 2.3vh), 17px); font-weight: 600; line-height: 1.35; }
+.song-typing { position: absolute; inset: 0; color: var(--accent-light); }
+.for-you { font: 300 clamp(13px, min(.95vw, 1.9vh), 15px) / 1.7 var(--hand); margin-top: .15em; }
+
+.control {
+  position: relative;
+  width: var(--control);
+  height: var(--control);
   border-radius: 50%;
-  background: rgba(255, 255, 255, 0.15);
-  backdrop-filter: blur(20px);
-  border: 2px solid rgba(255, 255, 255, 0.3);
+  display: grid;
+  place-items: center;
+}
+.control::before {
+  content: "";
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  background: rgba(255, 246, 241, .18);
+  opacity: 0;
+  transform: scale(.8);
+  transition: opacity .16s ease-out, transform .16s ease-out;
+}
+.control:hover::before, .control:focus-visible::before { opacity: 1; transform: none; }
+.control:active svg { transform: scale(.86); }
+
+svg {
+  position: relative;
+  width: clamp(22px, 60%, 27px);
+  aspect-ratio: 1;
+  fill: none;
+  stroke: currentColor;
+  stroke-width: 1.7;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+  transition: transform .12s ease-out;
+  filter: none;
+}
+svg .solid { fill: currentColor; stroke-width: 1; }
+svg text { fill: currentColor; stroke: none; font: 700 7.6px var(--typed); text-anchor: middle; }
+
+/* Shuffle and in-order are a pair: the lit one is on */
+.mode { color: rgba(255, 246, 241, .5); }
+.mode.active { color: var(--accent-light); }
+.mode::after {
+  content: "";
+  position: absolute;
+  bottom: 9%;
+  width: 5px;
+  height: 5px;
+  border-radius: 50%;
+  background: currentColor;
+  opacity: 0;
+  transform: scale(0);
+  transition: opacity .2s, transform .2s;
+}
+.mode.active::after { opacity: 1; transform: none; }
+
+.play {
+  position: relative;
+  width: var(--play);
+  height: var(--play);
+  margin-inline: clamp(4px, .5vw, 10px);
+  display: grid;
+  place-items: center;
+  color: var(--ink);
+}
+/* js/music.js keeps writing its own ▶/⏸ into the button; it stays invisible */
+.play-button {
+  position: absolute;
+  inset: 0;
+  border-radius: 50%;
+  font-size: 0;
+  background: var(--paper);
+  box-shadow: 0 6px 22px rgba(20, 4, 24, .34);
+  transition: transform .18s cubic-bezier(.2, 1.6, .4, 1);
+}
+.play svg { grid-area: 1 / 1; width: 46%; pointer-events: none; transition: opacity .14s, transform .18s; }
+.play .when-playing, .play[data-playing="true"] .when-paused { opacity: 0; transform: scale(.6); }
+.play[data-playing="true"] .when-playing { opacity: 1; transform: none; }
+.play-button:hover { transform: scale(1.06); }
+.play-button:active { transform: scale(.95); }
+
+/* ---------- Weather of Love ---------- */
+
+.weather-button {
+  position: fixed;
+  right: var(--edge);
+  bottom: clamp(14px, 4.4vh, 40px);
+  height: 58px;
+  padding: 0 24px 0 10px;
+  border-radius: 29px;
   display: flex;
   align-items: center;
-  justify-content: center;
-  font-size: 32px;
-  cursor: pointer;
-  box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-  transition: all 0.3s ease;
-  z-index: 1000;
-  animation: weatherPulse 3s ease-in-out infinite;
+  gap: 12px;
+  font-size: 15px;
+  font-weight: 600;
+  text-shadow: 0 1px 8px rgba(20, 4, 24, .6);
 }
-
-@keyframes weatherPulse {
-  0%, 100% {
-    transform: scale(1);
-    box-shadow: 0 8px 32px rgba(0, 0, 0, 0.1);
-  }
-  50% {
-    transform: scale(1.05);
-    box-shadow: 0 8px 32px rgba(255, 255, 255, 0.3);
-  }
-}
-
-.weather-float-btn:hover {
-  transform: scale(1.1) translateY(-3px);
-  background: rgba(255, 255, 255, 0.25);
-  border-color: rgba(255, 255, 255, 0.5);
-  box-shadow: 0 12px 40px rgba(255, 255, 255, 0.3);
-  animation: none;
-}
-
-.weather-float-btn:active {
-  transform: scale(1.05) translateY(-1px);
-}
-
-/* ========================================
-   WEATHER MENU POPUP
-   ======================================== */
+.weather-view { width: 74px; height: var(--strip); }
 
 .weather-menu {
   position: fixed;
-  bottom: 110px;
-  right: 30px;
-  background: rgba(255, 255, 255, 0.15);
-  backdrop-filter: blur(25px);
-  border-radius: 25px;
-  border: 2px solid rgba(255, 255, 255, 0.3);
-  padding: 1.5rem;
-  box-shadow: 0 15px 50px rgba(0, 0, 0, 0.2);
-  z-index: 999;
+  right: var(--edge);
+  bottom: calc(clamp(14px, 4.4vh, 40px) + 58px + 12px);
+  width: 324px;
+  padding: 14px 14px 16px;
+  border-radius: 24px;
   opacity: 0;
-  transform: translateY(20px) scale(0.9);
-  pointer-events: none;
-  transition: all 0.4s cubic-bezier(0.68, -0.55, 0.265, 1.55);
+  visibility: hidden;
 }
-
-.weather-menu.active {
-  opacity: 1;
-  transform: translateY(0) scale(1);
-  pointer-events: all;
-}
+.weather-menu.active { visibility: visible; }
 
 .weather-menu-title {
-  color: white;
-  font-size: 1.3rem;
-  font-weight: 600;
-  margin-bottom: 1rem;
-  text-align: center;
-  text-shadow: 0 2px 8px rgba(0, 0, 0, 0.3);
+  font: 300 16px/1.8 var(--hand);
+  padding: 0 10px 6px;
+  text-shadow: 0 1px 8px rgba(20, 4, 24, .5);
 }
-
-.weather-options {
-  display: grid;
-  grid-template-columns: repeat(2, 1fr);
-  gap: 0.8rem;
-  min-width: 280px;
-}
+.weather-options { display: grid; gap: var(--strip-gap); }
 
 .weather-option {
-  background: rgba(255, 255, 255, 0.1);
-  border: 2px solid rgba(255, 255, 255, 0.2);
-  border-radius: 15px;
-  padding: 1rem;
-  cursor: pointer;
-  transition: all 0.3s ease;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  gap: 0.5rem;
   position: relative;
-  overflow: hidden;
+  height: var(--strip);
+  padding: 0 12px 0 32px;
+  border-radius: 12px;
+  text-align: left;
+  font-size: 14.5px;
+  font-weight: 600;
+  text-shadow: 0 1px 6px rgba(20, 4, 24, .7);
+}
+.weather-option::before, .weather-option::after { content: ""; position: absolute; opacity: 0; transition: opacity .16s; }
+.weather-option::before { inset: -3px -4px; border-radius: 13px; background: rgba(255, 246, 241, .12); }
+.weather-option::after { content: "♥\FE0E"; left: 11px; top: 50%; line-height: 0; color: var(--accent-light); }
+.weather-option:hover::before, .weather-option:focus-visible::before { opacity: 1; }
+.weather-option:focus-visible { outline-offset: 2px; }
+.weather-option.dimmed { color: rgba(255, 246, 241, .84); }
+.weather-option.dimmed:hover, .weather-option.dimmed:focus-visible { color: var(--paper); }
+.weather-option.selected::after { opacity: 1; }
+.weather-option[aria-disabled="true"] { color: rgba(255, 246, 241, .38); cursor: default; }
+
+/* ---------- Phones: the letter lies at the bottom, the scene above ---------- */
+
+@media (max-width: 760px) {
+  :root {
+    --edge: 16px;
+    --pad: clamp(14px, 4.6vw, 22px);
+    --control: clamp(40px, 12vw, 48px);
+    --play: clamp(50px, 15vw, 62px);
+  }
+  .card { inset-block: auto 18px; right: 16px; width: auto; border-radius: 24px; }
+  h1 { font-size: clamp(19px, min(6.2vw, 3.2vh), 28px); line-height: 1.46; }
+  .heart-button { margin-top: clamp(4px, 1vh, 12px); font-size: clamp(13px, min(4vw, 2.1vh), 17px); padding-block: .45em .52em; }
+  .water { height: clamp(24px, 6.4vh, 60px); margin-block: 6px 2px; }
+
+  /* Song and its two modes share a line; the five transport keys get the next */
+  .player { grid-template-columns: repeat(5, 1fr); }
+  .track { grid-column: 1 / 4; margin-bottom: clamp(2px, .8vh, 10px); }
+  .song { font-size: clamp(12px, 3.5vw, 15px); }
+  .for-you { font-size: clamp(11.5px, 3.2vw, 14px); }
+  #shuffleBtn { justify-self: end; margin: 0; }
+  #sequenceBtn { grid-row: 1; grid-column: 5; justify-self: end; }
+
+  .weather-button { top: 16px; bottom: auto; padding: 0 8px; height: 54px; border-radius: 27px; }
+  .weather-now { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+  .weather-view { width: 62px; }
+  .weather-menu { top: 80px; bottom: auto; width: min(324px, calc(100vw - 32px)); }
 }
 
-.weather-option::before {
-  content: '';
-  position: absolute;
-  top: 0;
-  left: -100%;
-  width: 100%;
-  height: 100%;
-  background: linear-gradient(90deg, transparent, rgba(255, 255, 255, 0.15), transparent);
-  transition: left 0.5s;
+/* Very low windows: keep every control on screen */
+@media (max-height: 470px) and (min-width: 761px) {
+  :root { --pad: 16px; --control: 34px; --play: 48px; }
+  .water { height: 26px; margin-block: 4px 2px; }
+  .weather-menu { bottom: auto; top: 8px; right: calc(var(--edge) + 210px); }
 }
 
-.weather-option:hover::before {
-  left: 100%;
-}
+/* ---------- Without any canvas the player still has a page to lie on ---------- */
 
-.weather-option:hover {
-  background: rgba(255, 255, 255, 0.2);
-  border-color: rgba(255, 255, 255, 0.4);
-  transform: translateY(-3px) scale(1.05);
-  box-shadow: 0 8px 20px rgba(0, 0, 0, 0.15);
-}
+.no-stage { background: linear-gradient(160deg, #35103a, #a83a68 60%, #ffb18a); }
+.no-stage .card { background: rgba(42, 11, 34, .55); }
+.no-stage .weather-button { display: none; }
+.no-stage .water { height: 14px; }
 
-.weather-option.selected {
-  background: rgba(255, 255, 255, 0.3);
-  border-color: rgba(255, 255, 255, 0.6);
-  box-shadow: 0 0 20px rgba(255, 255, 255, 0.4), inset 0 0 20px rgba(255, 255, 255, 0.2);
-}
-
-.weather-option.dimmed {
-  opacity: 0.5;
-  background: rgba(255, 255, 255, 0.05);
-}
-
-.weather-option.dimmed:hover {
-  opacity: 0.7;
-}
-
-.weather-icon {
-  font-size: 2.5rem;
-  filter: drop-shadow(0 2px 8px rgba(0, 0, 0, 0.3));
-}
-
-.weather-label {
-  color: white;
-  font-size: 0.9rem;
-  font-weight: 500;
-  text-align: center;
-  text-shadow: 0 2px 4px rgba(0, 0, 0, 0.3);
-}
-
-/* ========================================
-   RESPONSIVE DESIGN
-   ======================================== */
-
-@media (max-width: 768px) {
-  .glass-container {
-    margin: 1rem;
-    padding: 2rem;
-  }
-  
-  h1 {
-    font-size: 2rem;
-  }
-  
-  button {
-    padding: 0.8rem 1.5rem;
-    font-size: 1rem;
-  }
-
-  .weather-float-btn {
-    width: 60px;
-    height: 60px;
-    font-size: 28px;
-    bottom: 20px;
-    right: 20px;
-  }
-
-  .weather-menu {
-    bottom: 90px;
-    right: 20px;
-    padding: 1.2rem;
-  }
-
-  .weather-options {
-    min-width: 240px;
-    gap: 0.6rem;
-  }
-
-  .weather-option {
-    padding: 0.8rem;
-  }
-
-  .weather-icon {
-    font-size: 2rem;
-  }
-
-  .weather-label {
-    font-size: 0.8rem;
-  }
-}
-
-/* Phones: transport controls on one row, playback modes beneath */
-@media (max-width: 620px) {
-  .glass-container {
-    padding: 1.5rem 1rem;
-  }
-
-  .music-player {
-    min-width: 0;
-    padding: 1rem 0.75rem;
-  }
-
-  .music-controls {
-    display: grid;
-    grid-template-areas:
-      "prev rewind play forward next"
-      "shuffle shuffle . sequence sequence";
-    justify-items: center;
-    gap: 0.75rem 4px;
-  }
-
-  .music-btn {
-    width: min(44px, 12.5vw);
-    height: min(44px, 12.5vw);
-  }
-
-  .play-btn {
-    width: min(60px, 16vw);
-    height: min(60px, 16vw);
-  }
-
-  #prevBtn     { grid-area: prev; }
-  #rewindBtn   { grid-area: rewind; }
-  #playBtn     { grid-area: play; }
-  #forwardBtn  { grid-area: forward; }
-  #nextBtn     { grid-area: next; }
-  #shuffleBtn  { grid-area: shuffle; }
-  #sequenceBtn { grid-area: sequence; }
-
-  .weather-menu {
-    max-width: calc(100vw - 40px);
-    max-height: calc(100vh - 110px);
-    overflow-y: auto;
-  }
-
-  .weather-options {
-    min-width: 0;
-  }
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after { transition-duration: .01s !important; animation-duration: .01s !important; animation-delay: 0s !important; }
 }

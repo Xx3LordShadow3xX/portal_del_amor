@@ -1,0 +1,223 @@
+/* ========================================
+   UI / SHELL
+   The letter, its glass and its small manners: fading in and out, taking the
+   colour of the scene, staying readable, and stepping back when nobody is
+   touching anything.
+
+   A pane of glass is painted by the canvas, the words on it by the browser.
+   Both take their opacity from the same numbers here, so they move as one.
+   ======================================== */
+
+const Shell = (function () {
+  const $ = id => document.getElementById(id);
+  const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
+  const mixer = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
+
+  const Sh = {
+    idleAfter: 25       // seconds without input, while music plays, before stepping back
+  };
+
+  let el = {};
+
+  /* ---------- Fades ---------- */
+
+  const fades = {};     // name -> { v, from, to, start, ms }
+  let running = false;
+
+  const value = name => fades[name].v;
+  const define = (name, v) => { fades[name] = { v, from: v, to: v, start: 0, ms: 0 }; };
+  define('shown', 0);   // 0 during the loader
+  define('quiet', 1);   // 0.25 when stepping back
+  define('cover', 1);   // 0 while the weather menu needs the card's place
+  define('menu', 0);
+
+  Sh.fade = function (name, to, ms) {
+    const f = fades[name];
+    if (f.to === to) return;
+    Object.assign(f, { from: f.v, to, start: performance.now(), ms: calm.matches ? Math.min(ms, 120) : ms });
+    if (!running) { running = true; requestAnimationFrame(tick); }
+  };
+
+  function tick() {
+    const now = performance.now();
+    running = false;
+    for (const f of Object.values(fades)) {
+      if (f.v === f.to) continue;
+      const k = Math.min(1, (now - f.start) / f.ms);
+      f.v = k >= 1 ? f.to : f.from + (f.to - f.from) * k * k * (3 - 2 * k);
+      if (k < 1) running = true;
+    }
+    apply();
+    if (running) requestAnimationFrame(tick);
+  }
+
+  Sh.cardOpacity = () => value('shown') * value('quiet') * value('cover');
+  Sh.buttonOpacity = () => value('shown') * value('quiet');
+  Sh.menuOpacity = () => value('menu');
+
+  function apply() {
+    const c = Sh.cardOpacity();
+    el.card.style.opacity = c;
+    el.card.style.visibility = c < 0.01 ? 'hidden' : '';
+    el.weatherBtn.style.opacity = Sh.buttonOpacity();
+    el.menu.style.opacity = Sh.menuOpacity();
+    glass();
+  }
+
+  /* The stage measures the panes five times a second, which is plenty for
+     their place but would make a fade visibly step. Keep the opacity fresh. */
+  function glass() {
+    const R = Weather.renderer;
+    if (!R || R.glass.length !== Weather.glass.length) return;
+    Weather.glass.forEach((g, i) => {
+      const pane = R.glass[i], a = g.alpha();
+      pane.alpha = a;
+      if (a > 0.004 && pane.w <= 0) {
+        const q = g.el.getBoundingClientRect();
+        pane.x = q.left; pane.y = q.top; pane.w = q.width; pane.h = q.height;
+      }
+    });
+  }
+
+  // Bring the interface in. Called once, when the first scene starts.
+  Sh.reveal = function () {
+    if (!document.body.classList.contains('booting')) return;
+    fades.shown.v = 0.01;           // scenes look for the card the moment they start
+    document.body.classList.remove('booting');
+    apply();
+    Sh.fade('shown', 1, 1100);
+    input();
+  };
+
+  /* ---------- Colour ---------- */
+
+  const css = c => 'rgb(' + c.map(v => Math.round(Math.max(0, Math.min(1, v)) * 255)).join(' ') + ')';
+  const bright = c => c[0] * 0.3 + c[1] * 0.59 + c[2] * 0.11;
+
+  function takeAccent(hex) {
+    const c = WOL.Color.hex(hex), l = bright(c), root = document.documentElement.style;
+    root.setProperty('--accent', css(c));
+    root.setProperty('--accent-light', css(mixer(c, [1, 1, 1], Math.max(0.2, Math.min(0.8, (0.78 - l) * 1.3)))));
+    Sh.accent = c;
+  }
+  Sh.accent = [1, 0.5, 0.7];
+
+  /* White words need something dark enough behind them. When a bright scene
+     shines through a pane, its glass turns smokier, just as much as needed. */
+  let theme = [0.06, 0.05, 0.09];
+  const panes = [];     // { glass, base, ceiling, smoke }
+
+  // base: colour added to the glass (null = whatever the scene asks for)
+  function pane(glass, base, ceiling) {
+    glass.tint = [0, 0, 0];
+    Weather.glass.push(glass);
+    panes.push({ glass, base, ceiling, smoke: 0 });
+  }
+
+  function readable(fb, S) {
+    const R = Weather.renderer;
+    for (const p of panes) {
+      const at = R.glass[Weather.glass.indexOf(p.glass)], base = p.base || theme;
+      if (!at || at.w <= 0) continue;
+      const [x0, y0] = R.toCells(at.x, at.y), [x1, y1] = R.toCells(at.x + at.w, at.y + at.h);
+      let sum = 0, n = 0, worst = 0;                    // worst: the brightest band of the pane
+      for (let y = 0; y < 7; y++) { let band = 0; for (let x = 0; x < 9; x++) {
+        const col = Math.round(x0 + (x1 - x0) * (x + 0.5) / 9), row = Math.round(y0 + (y1 - y0) * (y + 0.5) / 7);
+        if (!fb.inside(col, row)) continue;
+        const i = row * fb.cols + col;
+        let l = fb.br[i] * 0.3 + fb.bg[i] * 0.59 + fb.bb[i] * 0.11;
+        if (fb.gl[i]) l += (fb.ir[i] * 0.3 + fb.ig[i] * 0.59 + fb.ib[i] * 0.11 - l) * fb.ia[i] * 0.35;
+        l = Math.min(1, l); sum += l; band += l / 9; n++;
+      } worst = Math.max(worst, band); }
+      const want = n ? Math.max(0, (sum / n * 0.45 + worst * 0.55) * 0.66 + bright(base) - p.ceiling) : 0;
+      // A pane that is just appearing should be right from the start
+      p.smoke += (want - p.smoke) * (at.alpha < 0.3 ? 1 : Math.min(1, (S.dt || 0.016) * 2.5));
+      for (let k = 0; k < 3; k++) p.glass.tint[k] = base[k] - p.smoke;
+    }
+  }
+
+  /* ---------- Stepping back ---------- */
+
+  let last = 0;
+  function input() {
+    last = performance.now();
+    Sh.fade('quiet', 1, 240);
+  }
+  function stepBack() {
+    if (Weather.music.playing && !Sh.menuOpen && performance.now() - last > Sh.idleAfter * 1000) Sh.fade('quiet', 0.25, 1800);
+    else if (!Weather.music.playing) Sh.fade('quiet', 1, 600);
+  }
+
+  /* ---------- What the player shows ----------
+     js/music.js only knows its own buttons. The page listens to what it
+     writes there, so its logic stays exactly as it was. */
+
+  function followPlayer() {
+    const { playBtn, playState, songTitle, songTyping, shuffleBtn, sequenceBtn } = el;
+    const watch = (node, options, fn) => { new MutationObserver(fn).observe(node, options); fn(); };
+
+    watch(playBtn, { childList: true, characterData: true, subtree: true }, () => {
+      const playing = playBtn.textContent === '⏸';
+      playState.dataset.playing = playing;
+      playBtn.setAttribute('aria-label', playing ? 'Pausar' : 'Reproducir');
+    });
+    [shuffleBtn, sequenceBtn].forEach(b => watch(b, { attributes: true, attributeFilter: ['class'] }, () => {
+      b.setAttribute('aria-pressed', b.classList.contains('active'));
+    }));
+
+    // A new song types itself in: loose characters settle into its name
+    let shown = null, timer = 0;
+    const LOOSE = Array.from('·+*xo%#♥=~');
+    watch(songTitle, { childList: true, characterData: true, subtree: true }, () => {
+      const name = songTitle.textContent;
+      if (shown === null || shown === name || calm.matches) { shown = name; return; }
+      shown = name;
+      clearInterval(timer);
+      const letters = Array.from(name), start = performance.now();
+      songTitle.style.opacity = 0;
+      const type = () => {
+        const k = (performance.now() - start) / 520 * (letters.length + 7);
+        if (k > letters.length + 7) { clearInterval(timer); songTyping.textContent = ''; songTitle.style.opacity = ''; return; }
+        songTyping.textContent = letters.map((ch, i) => ch === ' ' || i < k - 7 ? ch : i < k ? LOOSE[(i * 7 + (k * 3 | 0)) % LOOSE.length] : '\u00a0').join('');
+      };
+      type(); timer = setInterval(type, 33);
+    });
+  }
+
+  /* ---------- Start ---------- */
+
+  Sh.init = function () {
+    ['card', 'greeting', 'weatherBtn', 'playBtn', 'playState', 'songTitle', 'songTyping', 'shuffleBtn', 'sequenceBtn']
+      .forEach(id => { el[id] = $(id); });
+    el.menu = $('weatherMenu');
+
+    // Each word of the greeting gets its turn; the text itself stays the same
+    const words = el.greeting.textContent.split(' ');
+    el.greeting.replaceChildren(...words.flatMap((w, i) => {
+      const s = document.createElement('span');
+      s.className = 'word'; s.textContent = w; s.style.setProperty('--i', i);
+      return i ? [' ', s] : [s];
+    }));
+
+    followPlayer();
+    ['pointermove', 'pointerdown', 'keydown', 'wheel', 'touchstart', 'focusin'].forEach(e => window.addEventListener(e, input, { passive: true }));
+    last = performance.now();
+  };
+
+  // Everything that needs the canvas
+  Sh.attach = function () {
+    pane({ el: el.card, radius: 26, card: true, alpha: Sh.cardOpacity }, null, 0.34);
+    pane({ el: el.weatherBtn, radius: 29, alpha: Sh.buttonOpacity }, [-0.05, -0.06, -0.02], 0.26);
+    pane({ el: el.menu, radius: 24, alpha: Sh.menuOpacity }, [-0.09, -0.11, -0.055], 0.2);     // dark, so its windows glow
+    Weather.onChange((id, t) => {
+      theme = (t.grade && t.grade.glassTint) || WOL.DEFAULT_GRADE.glassTint;
+      takeAccent(t.accent || '#ff80b3');
+    });
+    Weather.overlays.push({
+      update() { glass(); stepBack(); },
+      draw(fb, t, S) { readable(fb, S); }
+    });
+  };
+
+  return Sh;
+})();
