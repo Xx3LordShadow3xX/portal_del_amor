@@ -473,7 +473,7 @@
   uniform sampler2D uInk, uBack, uAtlas, uSoft, uGlow, uWide;
   uniform vec2 uRes; uniform vec2 uCell; uniform ivec2 uGrid; uniform float uTime;
   uniform float uSmooth, uBloom, uVignette, uGrain, uGain;
-  uniform vec4 uGlass[4]; uniform vec4 uGlassTint[4]; uniform float uRadius[4]; uniform int uGlassN;
+  uniform vec4 uGlass[6]; uniform vec4 uGlassTint[6]; uniform float uRadius[6]; uniform int uGlassN;
   uniform vec2 uShake;
   out vec4 o;
   float box(vec2 p, vec2 b, float r){ vec2 q = abs(p)-b+r; return min(max(q.x,q.y),0.)+length(max(q,0.))-r; }
@@ -743,10 +743,10 @@
       gl.uniform1f(u.uTime, this.t % 97);
       gl.uniform1f(u.uSmooth, G.smooth); gl.uniform1f(u.uBloom, G.bloom);
       gl.uniform1f(u.uVignette, G.vignette); gl.uniform1f(u.uGrain, G.grain); gl.uniform1f(u.uGain, G.gain);
-      const n = Math.min(4, this.glass.length);
+      const n = Math.min(6, this.glass.length);
       gl.uniform1i(u.uGlassN, n);
       if (n) {
-        const rect = new Float32Array(16), tint = new Float32Array(16), rad = new Float32Array(4), s = this.dpr;
+        const rect = new Float32Array(24), tint = new Float32Array(24), rad = new Float32Array(6), s = this.dpr;
         for (let i = 0; i < n; i++) {
           const q = this.glass[i], c = q.tint || G.glassTint;
           rect.set([q.x * s, q.y * s, q.w * s, q.h * s], i * 4);

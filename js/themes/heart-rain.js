@@ -10,10 +10,13 @@
      sky        gradient and the lit storm clouds
      heart      the big one, shaded per sample
      veil       clouds that drift in front of it
-     pulse      the light of each beat, running outwards
+     pulse      the light of each beat, running outwards, and of lightning
+     bolt       the channel of a strike, behind the big heart
      hills      far shore
-     water      the wet ground, a rough mirror
-     ripples    rings on the ground
+     water      the wet ground, a rough mirror; a strike glares in it
+     mirror     the couple upside down
+     ripples    rings of rain, and the swells of hearts and hand that bend
+                everything the ground shows
      far rain, the couple, falling hearts, near rain, splashes
 
    Units: x in cells, y in rows, sizes in cell widths. S.aspect converts.
@@ -227,6 +230,10 @@
     S.dist = new Float32Array(S.cols * S.hor);
     S.dens = new Float32Array(S.cols * S.hor);       // cloud per cell, for the pulse of light
     S.vdens = new Float32Array(S.cols * S.hor);
+    const deep = S.rows - S.hor;
+    S.height = new Float32Array(S.cols * deep * 6); S.pool = Array.from({ length: 6 }, () => new Float32Array(S.cols * deep));
+    S.halo = new Float32Array(n);                    // light of a flash on the air around it
+    S.arc = new SubBuffer(S.cols, S.hor + 1, S.atlas); S.flash.on = false; S.flash.k = S.flash.core = 0;
     const top = clamp(Math.floor(S.ty - S.hr * 0.75 / S.aspect), 0, S.hor - 4);
     S.sky = { fb: new FrameBuffer(S.cols, S.rows, S.atlas).clear(true), i: 0, fresh: true, scroll: 0 };
     S.veil = { fb: new FrameBuffer(S.cols, S.hor - top, S.atlas), i: 0, fresh: true, scroll: 0, top };
@@ -234,6 +241,7 @@
     S.waves = new Field(S.cols, S.rows - S.hor + 2, 4, 1);
     S.pair.foot = Math.round(S.hor + (S.floor - S.hor) * (wide ? 0.66 : 0.42));
     S.pair.off = (wide ? 7 : 5) * S.u;
+    S.pair.shift = (c, r) => S.waves.at(clamp(c, 0, S.cols - 1), r - S.hor) * (0.6 + (r - S.pair.foot - 1) * 0.16);
     S.hx = S.glide = S.tx; S.hy = S.ty;
     bakeHills(S);
     aim(S);
@@ -241,11 +249,12 @@
 
   // The couple stands just left of the light on the water, under the heart
   function seat(S) {
-    const P = S.pair, u = P.k;
-    P.x = Math.round(S.hx - P.off);
+    const P = S.pair, C = S.couple, half = C.at.scale * 0.8;
+    // Umbrella and all, also when a gust tilts it, they stay in the part no pane ever covers
+    C.at.x = clamp(Math.round(S.hx - P.off), S.layout.stage.x0 + half, S.layout.stage.x1 - C.at.scale * 0.89); C.at.y = P.foot + 1;
     // Dome of the umbrella in cells, for the drops that land on it
-    P.ux = P.x + (Math.sin(P.lean) * 14 + 0.3) * u; P.uw = 11.5 * u;
-    P.uy = P.foot - 26.6 * u / S.aspect; P.uh = 7.6 * u / S.aspect;
+    const U = C.anchor('umbrella');
+    P.ux = U.x; P.uy = U.y; P.uw = U.w; P.uh = U.h;
   }
 
   // Light direction, falloff and cloud cover for the heart's current spot
@@ -291,6 +300,253 @@
     h.top = Math.floor(h.y0 / 3);
     h.done = new FrameBuffer(S.cols, S.hor + 1 - h.top, S.atlas);
     h.resolve(h.done, 0, -h.top, { ramp: 'foliage', fill: 0.88, ink: 1.35, grain: 0.3, density: 0.9 });
+  }
+
+  /* ---------- Lightning ----------
+     Every 20 to 45 seconds the storm discharges, in one of two ways:
+       bolt    a fractal channel that splits at its end; the two halves run
+               around a small heart and the circuit closes at the tip
+       heart   the flash stays inside the clouds and lights them in the
+               shape of a heart
+     Both follow the same clock as a real one: a faint leader feels its way
+     down, the return stroke lights everything, one or two weaker strokes
+     reuse the channel, and the air cools from white to rose. F.k is the light
+     on the scene (0..1), F.core the light of the channel itself. */
+  const HEARTLINE = new Float32Array(130);        // outline of a heart, 2 wide, from the notch round to the notch, y down
+  for (let i = 0; i < 65; i++) {
+    const a = i / 64 * TAU;
+    HEARTLINE[i * 2] = Math.pow(Math.sin(a), 3);
+    HEARTLINE[i * 2 + 1] = -(13 * Math.cos(a) - 5 * Math.cos(2 * a) - 2 * Math.cos(3 * a) - Math.cos(4 * a)) / 16;
+  }
+
+  // From a to b through the air: every piece is bent at its middle, down to the smallest
+  function channel(R, x0, y0, x1, y1, rough, least) {
+    let p = [x0, y0, x1, y1], len = Math.hypot(x1 - x0, y1 - y0);
+    while (len > least) {
+      const q = [];
+      for (let i = 0; i < p.length - 2; i += 2) {
+        const dx = p[i + 2] - p[i], dy = p[i + 3] - p[i + 1], m = 0.5 + (R() - 0.5) * 0.24, k = (R() - 0.5) * 2 * rough;
+        q.push(p[i], p[i + 1], p[i] + dx * m - dy * k, p[i + 1] + dy * m + dx * k);
+      }
+      q.push(p[p.length - 2], p[p.length - 1]);
+      p = q; len /= 2;
+    }
+    return p;
+  }
+
+  // Store a channel: x0 y0 x1 y1, its strength, and when the leader gets there
+  function wire(F, p, w, from, unit) {
+    let s = from;
+    for (let i = 0; i < p.length - 2 && F.n < F.segs.length / 6; i += 2) {
+      const k = F.n++ * 6, G = F.segs;
+      G[k] = p[i]; G[k + 1] = p[i + 1]; G[k + 2] = p[i + 2]; G[k + 3] = p[i + 3]; G[k + 4] = w; G[k + 5] = s;
+      s += Math.hypot(p[i + 2] - p[i], p[i + 3] - p[i + 1]) / unit;
+    }
+  }
+
+  function strike(S) {
+    const F = S.flash, R = S.rand, asp = S.aspect, L = S.layout, ask = S.options && S.options.now;
+    F.on = true; F.t = 0; F.k = F.core = 0; F.n = 0; F.struck = false;
+    // Beside the giant heart, on either side, never in front of it
+    const u = Math.max(0.72, S.u), size = 8 * u, card = L.wide && L.card && L.card.x1 < S.hx ? L.card.x1 : 0;
+    const l0 = card + size + 3, l1 = S.hx - S.hr - size - 1, r0 = S.hx + S.hr + size + 2, r1 = S.cols - size - 3;
+    const left = l1 > l0 && (r1 <= r0 || R() < 0.7), roomy = left || r1 > r0;
+    const side = left ? -1 : roomy ? 1 : R() < 0.5 ? -1 : 1;
+    F.kind = !roomy ? 'bolt' : ask === 'bolt' || ask === 'heart' ? ask : R() < 0.62 ? 'bolt' : 'heart';
+    if (F.kind === 'bolt') {
+      const x = roomy ? left ? lerp(l0, l1, R()) : lerp(r0, r1, R()) : side < 0 ? size + 2 : S.cols - size - 2;
+      const y = S.hor * asp * (roomy ? 0.5 + 0.14 * R() : 0.68);          // the notch of the small heart
+      const x0 = roomy ? clamp(x + (R() - 0.5) * 52 * u, left ? card - 4 : 4, S.cols - 8) : x - side * (6 + 12 * R()) * u, y0 = asp * 1.5;
+      const main = channel(R, x0, y0, x, y, 0.2, 2), n = main.length / 2, unit = (y - y0) * 1.25;
+      wire(F, main, 1, 0, unit);
+      const twigs = 4 + (R() * 3 | 0);
+      for (let i = 0; i < twigs; i++) {
+        const j = Math.floor(n * (0.06 + 0.66 * (i + R()) / twigs)), jx = main[j * 2], jy = main[j * 2 + 1], at = j / n;
+        const run = (y - jy) * (0.3 + 0.4 * R()), a = Math.atan2(y - jy, x - jx) + (i % 2 ? 1 : -1) * (0.45 + 0.45 * R());
+        const twig = channel(R, jx, jy, jx + Math.cos(a) * run, jy + Math.sin(a) * run, 0.15, 3.4);
+        wire(F, twig, 0.5, at, unit);
+        for (let m = 0; m < (i & 1) + 1; m++) {
+          const g = Math.floor(twig.length / 2 * (0.25 + 0.5 * R())) * 2, b = a + (R() < 0.5 ? 1 : -1) * (0.4 + 0.5 * R()), d = run * (0.2 + 0.25 * R());
+          wire(F, channel(R, twig[g], twig[g + 1], twig[g] + Math.cos(b) * d, twig[g + 1] + Math.sin(b) * d, 0.14, 3.4), 0.28, at + 0.2, unit);
+        }
+      }
+      // The end parts and closes again: two halves of a heart
+      for (const m of [1, -1]) {
+        const p = [];
+        for (let i = 0; i <= 32; i++) {
+          const q = (i / 32) * (1 - i / 32) * 1.6;
+          p.push(x + m * HEARTLINE[i * 2] * size + (R() - 0.5) * q, y + (HEARTLINE[i * 2 + 1] - HEARTLINE[1]) * size + (R() - 0.5) * q);
+        }
+        wire(F, p, 0.96, 1, unit * 1.4);
+      }
+      F.tip = x; F.x = lerp(x0, x, 0.35); F.y = lerp(y0, y, 0.3) / asp; F.r = 36 * u; F.lead = 0.3;
+      glowOf(S, F);
+    } else {
+      const w = 21 * u, a = left ? card : S.hx + S.hr, b = left ? S.hx - S.hr : S.cols;
+      F.x = F.tip = (a + b) / 2 + (R() - 0.5) * 8 * u;
+      F.y = S.hor * (0.23 + 0.11 * R()); F.r = w * 1.2; F.lead = 0.3;
+      heartOf(S, F, w);
+    }
+    // At most three strokes, each softer than the one before
+    const gap = 0.2 + R() * 0.12;
+    F.strokes[0] = F.lead; F.strokes[1] = 1;
+    F.strokes[2] = F.lead + gap; F.strokes[3] = 0.6 + R() * 0.12;
+    F.strokes[4] = R() < 0.55 ? F.lead + gap * 2 + 0.06 + R() * 0.16 : 99; F.strokes[5] = 0.4 + R() * 0.1;
+    // Thunder needs its time to arrive; the farther, the later and the softer
+    const far = R();
+    F.delay = lerp(0.6, 2.4, far); F.power = lerp(1, 0.45, far);
+  }
+
+  // Light that the channel throws on the air around it, per half cell
+  function glowOf(S, F) {
+    const { cols, hor, aspect, halo } = S, G = F.segs, reach = 13;
+    halo.fill(0);
+    for (let k = 0; k < F.n; k++) {
+      const w = G[k * 6 + 4];
+      if (w < 0.4 && k % 2) continue;
+      const x = (G[k * 6] + G[k * 6 + 2]) / 2, y = (G[k * 6 + 1] + G[k * 6 + 3]) / 2, a = w * w * 0.8, R = reach * (0.35 + 0.65 * w);
+      const r0 = Math.max(0, Math.floor((y - R) / aspect * 2)), r1 = Math.min(hor * 2 - 1, Math.ceil((y + R) / aspect * 2));
+      for (let r = r0; r <= r1; r++) for (let c = Math.max(0, Math.floor(x - R)); c <= Math.min(cols - 1, x + R); c++) {
+        const dx = c + 0.5 - x, dy = (r + 0.5) / 2 * aspect - y, d = Math.sqrt(dx * dx + dy * dy) / R;
+        if (d >= 1) continue;
+        const q = a * (1 - d) * (1 - d) / (1 + d * d * 14), i = r * cols + c;
+        if (q > halo[i]) halo[i] = q;
+      }
+    }
+  }
+
+  /* The other kind: a heart of cloud, w units to each side, lit from within.
+     The billows come from the same sheet as the storm, so it is made of the
+     same stuff: they push its edge out and in, their thin rims let the light
+     through and the folds between them stay dark. */
+  function heartOf(S, F, w) {
+    const { cols, hor, aspect, halo } = S, cy = F.y * aspect, H = HEARTLINE, A = S.sheet, shift = Math.floor(S.rand() * A.w);
+    halo.fill(0);
+    const R = w * 1.7, r0 = Math.max(0, Math.floor((cy - R) / aspect * 2)), r1 = Math.min(hor * 2 - 1, Math.ceil((cy + R) / aspect * 2));
+    for (let r = r0; r <= r1; r++) for (let c = Math.max(0, Math.floor(F.x - R)); c <= Math.min(cols - 1, F.x + R); c++) {
+      const x = (c + 0.5 - F.x) / w, y = ((r + 0.5) / 2 * aspect - cy) / w;
+      let near = 9, inside = false;
+      for (let i = 0; i < 64; i++) {
+        const ax = H[i * 2], ay = H[i * 2 + 1], bx = H[i * 2 + 2], by = H[i * 2 + 3], ex = x - ax, ey = y - ay, d = ex * ex + ey * ey;
+        if (d < near) near = d;
+        if (ay > y !== by > y && x < (bx - ax) * (y - ay) / (by - ay) + ax) inside = !inside;
+      }
+      const j = Math.min(A.h - 1, r + 20) * A.W + (c * 2 + shift) % A.w, puff = A.d[j];
+      const d = Math.sqrt(near) * w * (inside ? 1 : -1) + clamp(puff, -0.7, 0.7) * w * 0.07;
+      // Slopes turned towards the middle, where the light is
+      const l = Math.hypot(x, y + 0.2) + 0.01, face = clamp(0.62 + (A.gx[j] * x + A.gy[j] * (y + 0.2)) / l * 9, 0.12, 1.3);
+      const core = Math.exp(-(x * x + (y + 0.2) * (y + 0.2)) * 2.2), rim = Math.exp(-Math.max(0, d) / (w * 0.075));
+      halo[r * cols + c] = smooth(-0.7, 0.7, d) * (0.16 + 0.42 * face * (0.55 + 0.75 * core) + 0.34 * rim) + 0.24 * Math.exp(-Math.abs(d) / (w * 0.24)) * (d < 0 ? 1 : 0.4);
+    }
+  }
+
+  function stepStorm(S, dt) {
+    const F = S.flash, R = S.rand;
+    F.next -= dt;
+    if (F.next <= 0 && !F.on) { strike(S); F.next = S.options && S.options.now ? 5 + R() * 4 : 20 + R() * 25; }
+    if (F.on) {
+      F.t += dt;
+      let k = 0, core = 0;
+      for (let i = 0; i < 6; i += 2) {
+        const t = F.t - F.strokes[i], p = F.strokes[i + 1];
+        if (t <= 0) continue;
+        // A few frames to rise, so it never stings the eyes
+        const rise = p * smooth(0, 0.08, t);
+        k = Math.max(k, rise * (0.62 * Math.exp(-6.5 * t) + 0.38 * Math.exp(-1.9 * t)));
+        core = Math.max(core, p * smooth(0, 0.04, t) * Math.exp(-4 * t));
+      }
+      F.k = k; F.core = core;
+      if (!F.struck && F.t >= F.lead) {
+        F.struck = true; F.boom = -F.delay;
+        beat(S, 1.35);                                 // the giant heart answers
+        if (!S.duo.kiss) { S.couple.look('up'); S.duo.gaze = 1.6 + R() * 1.5; }
+        S.sound('thunder', { x: clamp(F.tip / S.cols, 0, 1), power: F.power, delay: F.delay });
+      }
+      if (F.t > F.lead + 2.6) { F.on = false; F.k = F.core = 0; }
+    }
+    // The rumble, felt more than seen
+    let sx = 0, sy = 0;
+    if (F.boom < 4) {
+      F.boom += dt;
+      if (F.boom > 0) {
+        const a = 1.5 * F.power * smooth(0, 0.18, F.boom) * Math.exp(-F.boom * 1.5) * (0.7 + 0.3 * Math.sin(F.boom * 5.3));
+        sx = a * Noise.noise2(S.t * 9, 3) * 1.6; sy = a * Noise.noise2(S.t * 11, 8) * 1.6;
+      }
+    }
+    S.jolt *= Math.exp(-7 * dt);
+    S.shake[0] = sx; S.shake[1] = S.jolt + sy;
+  }
+
+  /* A line one dot wide (half a cell), stored as strength, heat and kind.
+     The hottest one keeps the dot. */
+  function thread(sub, x0, y0, x1, y1, a, heat, main) {
+    const { w, h } = sub, ax = x0 * 2, ay = y0 * 3 / sub.aspect, bx = x1 * 2, by = y1 * 3 / sub.aspect;
+    const n = Math.max(1, Math.ceil(Math.max(Math.abs(bx - ax), Math.abs(by - ay))));
+    for (let i = 0; i < n; i++) {
+      const x = Math.floor(ax + (bx - ax) * i / n), y = Math.floor(ay + (by - ay) * i / n);
+      if (x < 0 || y < 0 || x >= w || y >= h) continue;
+      const k = y * w + x;
+      if (sub.a[k] >= a) continue;
+      sub.a[k] = a; sub.r[k] = heat; sub.g[k] = main;
+      sub.touch(x, y);
+    }
+  }
+
+  // Which character looks most like these six dots. Solid half blocks for the
+  // channel, so it stays crisp; pen strokes for its branches.
+  const BLOCKY = Array.from("▌▐▀▄▂/\\'.,`-").map(glyph), PEN = Array.from("|/\\'.,-_│╱╲─").map(glyph);
+  function strokeTable(atlas, set, least) {
+    const T = new Uint8Array(64);
+    for (let bits = 1; bits < 64; bits++) {
+      let best = 9e9;
+      for (const g of set) {
+        let e = 0, top = least;
+        for (let k = 0; k < 6; k++) top = Math.max(top, atlas.regions[g * 6 + k]);
+        for (let k = 0; k < 6; k++) { const v = atlas.regions[g * 6 + k] / top - (bits >> k & 1); e += v * v; }
+        if (e < best) { best = e; T[bits] = g; }
+      }
+    }
+    return T;
+  }
+
+  function drawBolt(fb, t, S) {
+    const F = S.flash;
+    if (!F.on || F.kind !== 'bolt') return;
+    const sub = S.arc, G = F.segs, after = F.t - F.lead, front = 1.75 * clamp(F.t / F.lead, 0, 1);
+    sub.clear();
+    // Branches carry only the first stroke; the channel and its heart stay the longest
+    const first = after > 0 ? Math.exp(-3.4 * after) : 0, ember = after > 0 ? 0.95 * Math.exp(-1.9 * after) : 0, linger = after > 0 ? Math.exp(-1.25 * after) : 0;
+    for (let i = 0; i < F.n; i++) {
+      const k = i * 6, w = G[k + 4], s = G[k + 5], main = w > 0.9 ? 1 : 0;
+      let a, heat;
+      if (after <= 0) {
+        if (s > front) continue;
+        heat = Math.exp(-(front - s) * 7) * 0.6; a = (0.42 + 0.55 * heat) * (main ? 1 : 0.8);
+      } else {
+        heat = main ? Math.max(F.core, s >= 1 ? linger : ember) : first * (0.5 + w);
+        a = Math.min(1, heat * 2.1) * (main ? 1 : 0.4 + w);
+        // Cooling air breaks up into beads
+        if (heat < 0.42) a *= clamp(1.5 - (0.42 - heat) * 5 * Noise.hash2(i >> 1, 7), 0, 1);
+      }
+      a *= smooth(-0.02, 0.1, s);                      // the root is lost in the cloud
+      if (a > 0.04) thread(sub, G[k], G[k + 1], G[k + 2], G[k + 3], a, heat, main);
+    }
+    if (sub.x1 < 0) return;
+    const A = sub.a, w = sub.w, body = S.sub.a, bw = S.sub.w, T = S.strokes || (S.strokes = [strokeTable(S.atlas, PEN, 0.35), strokeTable(S.atlas, BLOCKY, 0.5)]);
+    for (let r = Math.floor(sub.y0 / 3); r <= Math.floor(sub.y1 / 3); r++) for (let c = sub.x0 >> 1; c <= sub.x1 >> 1; c++) {
+      const i = r * 3 * w + c * 2;
+      let bits = 0, a = 0, heat = 0, main = 0;
+      for (let k = 0; k < 6; k++) {
+        const j = i + (k >> 1) * w + (k & 1);
+        if (A[j] <= 0) continue;
+        bits |= 1 << k; if (A[j] > a) a = A[j]; if (sub.r[j] > heat) heat = sub.r[j]; if (sub.g[j] > main) main = sub.g[j];
+      }
+      // It strikes behind the giant heart
+      if (!bits || body[(r * 3 + 1) * bw + c * 2] > 0) continue;
+      const hot = smooth(0.2, 0.6, heat), g = lerp(0.36, 0.95, hot), b = lerp(0.66, 1, hot), d = r * fb.cols + c, e = a * (main ? 0.2 : 0.08) * (0.4 + 0.6 * hot);
+      fb.light(d, 1, 0.6, 0.95, e);
+      fb.ink(d, T[main][bits], 1, g, b, a, (main ? 0.6 : 0.3) * (0.35 + hot), main ? BOLD : 0);
+    }
   }
 
   /* ---------- Layers: sky and clouds ---------- */
@@ -442,9 +698,11 @@
 
   // Runs every frame over clouds that are only redrawn 15 times a second
   function drawPulse(fb, t, S) {
-    const { cols, hor, fall, dist, dens, vdens, shocks } = S, b0 = S.beats[0], b1 = S.beats[1], F = S.flash, asp = S.aspect;
+    const { cols, hor, fall, dist, dens, vdens, shocks, halo } = S, b0 = S.beats[0], b1 = S.beats[1], F = S.flash, asp = S.aspect;
     const body = S.sub.a, bw = S.sub.w;                    // S.sub still holds the heart
-    const t0 = b0.t * 128, t1 = b1.t * 128, p0 = b0.power * 0.52, p1 = b1.power * 0.52, late = 128 / 150, flash = F.k > 0.004;
+    const t0 = b0.t * 128, t1 = b1.t * 128, p0 = b0.power * 0.52, p1 = b1.power * 0.52, late = 128 / 150;
+    const wide = F.kind === 'heart', wake = 0.13 * smooth(0, F.lead, F.t) * Math.exp(-Math.max(0, F.t - F.lead) * 3);   // it stirs before it strikes
+    const puffs = fb.ramp('cloud'), flash = F.on ? Math.max(0.002, wide ? Math.max(F.k * 0.95, wake) : Math.max(F.core, F.k * 0.8) * 0.75) : 0, rr = F.r * F.r, near = wide ? 0.4 : 1;
     for (let r = 0, i = 0; r < hor; r++) {
       const fy = (r - F.y) * asp, up = r * 2 * cols, row = (r * 3 + 1) * bw;
       for (let c = 0; c < cols; c++, i++) {
@@ -458,8 +716,25 @@
         }
         if (a > 0.006) fb.light(i, 1, 0.36, 0.46, body[row + c * 2] > 0 ? a * 0.3 : a);
         if (flash) {
-          const fx = c - F.x, q = 1 / (1 + (fx * fx + fy * fy * 3) / (F.r * F.r));
-          fb.light(i, 1, 0.52, 0.86, q * q * (0.1 + dens[i]) * F.k);
+          // Clouds glow from within: strongest near the strike, and on every
+          // side that is turned towards it
+          const fx = c - F.x, d2 = fx * fx + fy * fy * 2.2, q = rr / (rr + d2), n = dens[i], solid = body[row + c * 2] > 0 ? 0.22 : 1;
+          const gx = c > 0 && c < cols - 1 ? dens[i + 1] - dens[i - 1] : 0, gy = r > 0 && r < hor - 1 ? dens[i + cols] - dens[i - cols] : 0;
+          const face = clamp(0.75 + (gx * fx + gy * fy * 1.6) * 3 / (Math.sqrt(d2) + 1), 0.45, 2), m = (q * q * (0.16 + n * face * 2.1) * near + 0.05 + n * 0.09) * F.k * solid;
+          const z = flash * solid * (wide ? 1.15 : 1), u = m + halo[up + c] * z, l = m + halo[up + cols + c] * z;
+          // Added like light on film: what is bright already gains little, so
+          // nothing burns out to grey and the sky keeps its rose
+          let e = u * 2.6 / (1 + u * 2.6), v = fb.br[i]; if (v < 1) fb.br[i] = v + (1 - v) * e;
+          v = fb.bb[i]; if (v < 0.97) fb.bb[i] = v + (0.97 - v) * e * 0.93;
+          v = fb.bg[i]; if (v < 0.85) fb.bg[i] = v + (0.85 - v) * e * 0.72;
+          e = l * 2.6 / (1 + l * 2.6); v = fb.lr[i]; if (v < 1) fb.lr[i] = v + (1 - v) * e;
+          v = fb.lb[i]; if (v < 0.97) fb.lb[i] = v + (0.97 - v) * e * 0.93;
+          v = fb.lg[i]; if (v < 0.85) fb.lg[i] = v + (0.85 - v) * e * 0.72;
+          if (wide && u + l > 0.3 && solid === 1 && halo[up + c] > 0.12) {
+            // What the light uncovers is cloud, so it is written like cloud
+            const h = Noise.hash2(c, r); v = Math.min(1, (u + l) * 0.62);
+            fb.ink(i, puffs[((clamp(v + (h - 0.5) * 0.12, 0, 1) * 63) | 0) * 4 + ((h * 4) & 3)], 0.5 + v * 0.6, 0.24 + v * 0.66, 0.55 + v * 0.55, Math.min(1, v * 1.7), v * 0.25);
+          } else if (fb.gl[i]) { e = (u + l) / (1 + u + l); fb.ir[i] += (1.05 - fb.ir[i]) * e; fb.ig[i] += (0.9 - fb.ig[i]) * e * 0.72; fb.ib[i] += (1.02 - fb.ib[i]) * e * 0.93; }
         }
       }
     }
@@ -507,6 +782,25 @@
     }
   }
 
+  /* The strike in the wet ground: a cold, broken path of light below it, wider
+     towards us, and a sheen on every wave that is turned the right way */
+  function drawGlare(fb, S) {
+    const { cols, hor, waves, flash: F } = S, rows = fb.rows, deep = rows - hor, k = F.k, wide = F.kind === 'heart' ? 2.4 : 1;
+    for (let r = hor; r < rows; r++) {
+      const q = (r - hor + 0.5) / deep, w = (3.5 + 11 * q) * S.u * wide, far = 1 / (60 * S.u);
+      for (let c = 0, i = r * cols; c < cols; c++, i++) {
+        const n = waves.at(c, r - hor), h = Noise.hash2(c, r + 7), d = c - F.tip + n * 7 * q, dx = d / w, p = dx > 2.2 || dx < -2.2 ? 0 : Math.exp(-dx * dx);
+        const sheen = k * (0.035 + 0.15 * smooth(0.05, 0.6, n)) / (1 + d * d * far * far), g = p && p * smooth(-0.3, 0.6, n + (h - 0.5) * 0.5 + p * 0.3) * k;
+        const u = sheen + g * 0.55, l = sheen + g * 0.4;
+        fb.br[i] += u; fb.bg[i] += u * 0.7; fb.bb[i] += u * 0.96; fb.lr[i] += l; fb.lg[i] += l * 0.7; fb.lb[i] += l * 0.96;
+        if (g > 0.1) {
+          fb.gl[i] = DASH[Math.min(3, (g * 4 + h) | 0)];
+          fb.ir[i] = 1; fb.ig[i] = lerp(0.62, 0.93, g); fb.ib[i] = 1; fb.ia[i] = Math.min(1, 0.4 + g * 1.2); fb.glow[i] = g * 0.55;
+        } else if (fb.gl[i]) { fb.ir[i] += sheen * 1.4; fb.ig[i] += sheen * 1.05; fb.ib[i] += sheen * 1.4; }
+      }
+    }
+  }
+
   // Horizon glow: a band of lit spray where sky and ground meet
   function drawShore(fb, t, S) {
     const { cols, hor } = S;
@@ -531,7 +825,7 @@
     q.r = c ? lerp(1, c[0], 0.45) : 1; q.g = c ? lerp(0.72, c[1], 0.45) : 0.68; q.b = c ? lerp(0.78, c[2], 0.45) : 0.78;
   }
 
-  const G_IN = glyph('('), G_OUT = glyph(')'), G_HI = glyph("'"), G_MID = glyph('-'), G_LO = glyph('_'), G_DOT = glyph('.');
+  const G_IN = glyph('('), G_OUT = glyph(')'), G_HI = glyph("'"), G_MID = glyph('-'), G_LO = glyph('_'), G_DOT = glyph('.'), G_FW = glyph('/'), G_BW = glyph('\\');
   function drawRipples(fb, t, S) {
     const { cols, rows } = fb, deep = S.rows - S.hor;
     for (const q of S.rings) {
@@ -551,9 +845,87 @@
           if (thin && back && !side) continue;
           const gi = rx < 1 ? G_DOT : side ? (RC[i] < 0 ? G_IN : G_OUT) : thin ? G_LO : back ? (f < 0.5 ? G_HI : G_MID) : f < 0.5 ? G_MID : G_LO;
           // The far side of a ring faces the heart and shines more
-          fb.ink(r * cols + c, gi, q.r, q.g, q.b, a * (back ? 1 : 0.7), 0.14);
+          // and all of it takes on what the ground reflects there
+          const i2 = r * cols + c, m = 0.62;
+          fb.ink(i2, gi, lerp(q.r, Math.min(1.1, fb.br[i2] * 1.9 + 0.3), m), lerp(q.g, Math.min(1, fb.bg[i2] * 1.9 + 0.2), m), lerp(q.b, Math.min(1.1, fb.bb[i2] * 1.9 + 0.27), m), a * (back ? 1 : 0.7), 0.14);
         }
       }
+    }
+  }
+
+  /* Swells: the rings of hearts and of the hand are real waves. Their heights
+     are added up on a grid of 2 x 3 dots per cell, so where rings cross they
+     lift or cancel each other. The surface they bend then shows what the wet
+     ground already reflects, a little further up or down: a ring that runs
+     through the light of the heart is pink, one below the dark clouds violet. */
+  function swell(S, x, y, size, life, power) {
+    let q = S.swells[0];
+    for (const s of S.swells) { if (s.k <= 0) { q = s; break; } if (s.k < q.k) q = s; }
+    q.x = x; q.y = y; q.size = size; q.life = life; q.k = 1; q.power = power; q.lam = clamp(size * 0.3, 3.6, 12);
+    q.flat = (0.17 + 0.2 * clamp((y - S.hor) / (S.rows - S.hor), 0, 1)) / S.aspect;       // rows per unit, seen this flat
+  }
+
+  function drawSwells(fb, t, S) {
+    let live = false;
+    for (const q of S.swells) if (q.k > 0) live = true;
+    if (!live) return;
+    const { cols, hor } = S, deep = fb.rows - hor, w = cols * 2, h = deep * 3, H = S.height;
+    H.fill(0);
+    for (const q of S.swells) {
+      if (q.k <= 0) continue;
+      const g = 1 - q.k, R = q.size * (1 - (1 - g) * (1 - g)), lam = q.lam, out = R + lam * 0.5, back = Math.max(0, R - lam * 1.5);
+      const A = q.power * Math.min(1, g * 9) * Math.pow(1 - g, 1.15), turn = 512 / lam;
+      const y0 = Math.max(0, Math.ceil((q.y - out * q.flat - hor) * 3 - 0.5)), y1 = Math.min(h - 1, Math.floor((q.y + out * q.flat - hor) * 3 - 0.5));
+      for (let sy = y0; sy <= y1; sy++) {
+        const Y = ((sy + 0.5) / 3 + hor - q.y) / q.flat, yy = Y * Y, span = out * out - yy;
+        if (span <= 0) continue;
+        const xo = Math.sqrt(span), xi = yy < back * back ? Math.sqrt(back * back - yy) : 0, row = sy * w;
+        for (let half = 0; half < 2; half++) {
+          const a = half ? q.x + xi : q.x - xo, b = half ? q.x + xo : q.x - xi;
+          for (let sx = Math.max(0, Math.ceil(a * 2 - 0.5)), e = Math.min(w - 1, Math.ceil(b * 2 - 0.5) - 1); sx <= e; sx++) {
+            const X = (sx + 0.5) / 2 - q.x, u = Math.sqrt(X * X + yy) - R, v = u / lam;
+            // One steep crest in front, a trough, and a second one that dies away
+            H[row + sx] += SIN[(u * turn + 1664) & 511] * (v > 0 ? 1 - v / 0.5 : 1 + v / 1.5) * A;
+          }
+        }
+      }
+    }
+    // What the ground shows right now, before it is bent
+    const P = S.pool, n = cols * deep, from = hor * cols, src = [fb.br, fb.bg, fb.bb, fb.lr, fb.lg, fb.lb];
+    for (let k = 0; k < 6; k++) P[k].set(src[k].subarray(from, from + n));
+    const F = S.flash;
+    for (let r = 0; r < deep; r++) for (let c = 0, d = from + r * cols, i = r * 3 * w; c < cols; c++, d++, i += 2) {
+      const a0 = H[i], a1 = H[i + 1], a2 = H[i + w], a3 = H[i + w + 1], a4 = H[i + w * 2], a5 = H[i + w * 2 + 1];
+      const top = Math.max(a0, a1, a2, a3, a4, a5), low = Math.min(a0, a1, a2, a3, a4, a5);
+      if (top < 0.05 && low > -0.05) continue;
+      const sx = (a1 + a3 + a5 - a0 - a2 - a4) / 3, sy = (a4 + a5 - a0 - a1) / 2;
+      const c1 = clamp(c + Math.round(sx * 7), 0, cols - 1), r1 = clamp(r + Math.round(sy * 3.2), 0, deep - 1), j = r1 * cols + c1;
+      const up = (a0 + a1 + (a2 + a3) * 0.5) / 3, dn = (a4 + a5 + (a2 + a3) * 0.5) / 3;
+      const ku = clamp(1 + up * 1.6, 0.38, 2.5), kl = clamp(1 + dn * 1.6, 0.38, 2.5), lu = Math.max(0, up) * 0.09, ll = Math.max(0, dn) * 0.09;
+      const R1 = P[0][j], G1 = P[1][j], B1 = P[2][j], R2 = P[3][j], G2 = P[4][j], B2 = P[5][j];
+      fb.br[d] = R1 * ku + lu; fb.bg[d] = G1 * ku + lu * 0.5; fb.bb[d] = B1 * ku + lu; fb.lr[d] = R2 * kl + ll; fb.lg[d] = G2 * kl + ll * 0.5; fb.lb[d] = B2 * kl + ll;
+      if (top > 0.1) {
+        /* Only the ridge gets a line. Lying: a dash, or a low line, which is
+           also the top edge of the row below. Standing: the ends of a ring. */
+        const v0 = r > 0 ? H[i - w] + H[i - w + 1] : -1, v1 = a0 + a1, v2 = a2 + a3, v3 = a4 + a5, v4 = r < deep - 1 ? H[i + w * 3] + H[i + w * 3 + 1] : -1;
+        const lying = v1 >= v0 && v1 > v2 ? 1 : v2 >= v1 && v2 > v3 ? 2 : v3 >= v2 && v3 > v4 ? 3 : 0;
+        const bow = lying === 1 ? 2 * v1 - v0 - v2 : lying === 2 ? 2 * v2 - v1 - v3 : lying ? 2 * v3 - v2 - v4 : 0;
+        const west = c > 0 ? H[i + w - 2] + H[i + w - 1] : 0, east = c < cols - 1 ? H[i + w + 2] + H[i + w + 3] : 0, stands = v2 >= west && v2 > east && v2 > 0.2;
+        const steep = stands ? 2 * v2 - west - east : 0;
+        let g = 0, at = d;
+        if (stands && steep > bow * 0.6) {
+          const slant = a1 + a4 - a0 - a5;
+          g = bow > steep * 0.5 && Math.abs(slant) > 0.12 ? slant > 0 ? G_FW : G_BW : (c > 2 ? H[i + w - 6] : 0) > (c < cols - 3 ? H[i + w + 7] : 0) ? G_IN : G_OUT;
+        } else if (lying === 1 && r > 0) { g = G_LO; at = d - cols; }
+        else if (lying) g = lying === 3 ? G_LO : G_MID;
+        if (g) {
+          // The ridge carries the reflected colour, brightened by the sky behind it
+          const e = Math.min(1, top * 1.35), l = 0.12 + 0.2 * top + F.k * 0.4;
+          fb.ink(at, g, Math.min(1.2, (R1 + R2) * 1.3 + l), Math.min(1.1, (G1 + G2) * 1.3 + l * 0.62), Math.min(1.15, (B1 + B2) * 1.3 + l * 0.86), 0.3 + 0.7 * e, 0.1 + 0.35 * e * e);
+          if (at === d) continue;
+        }
+      }
+      if (fb.gl[d]) { const k = low < -0.1 ? 0.55 : 0.85; fb.ia[d] *= k; fb.glow[d] *= k; }
     }
   }
 
@@ -577,13 +949,17 @@
       mote(S, x + a * w * 0.4, y - 0.3, a * (9 + w * 1.7) * (0.6 + R() * 0.7) + S.wind.x * 5, -up * (0.45 + 0.75 * R()) * (1 - Math.abs(a) * 0.45), 0.55 + R() * 0.5, color, i % 3 ? 1 : 2);
     }
     for (let i = 0; i < w; i++) mote(S, x + (R() - 0.5) * w, y, (R() - 0.5) * 34, -(4 + R() * up * 0.7), 0.35 + R() * 0.3, RAINLIT, 0);
-    if (wet) ripple(S, x, y, w * 2.3 + 2, 1.1 + w * 0.09, 1, color);
+    if (wet) {
+      if (w < 3) ripple(S, x, y, w * 2.3 + 2, 1.1 + w * 0.09, 1, color);
+      else swell(S, x, y, w * 2.5 + 4, 1.5 + w * 0.1, 0.62 + Math.min(0.4, w * 0.03));
+    }
     S.lights.push({ x, y, c: color, k: 1, w: w * 1.6 });
     if (S.lights.length > 8) S.lights.shift();
   }
 
   function stepSplashes(S, dt) {
     for (const q of S.rings) if (q.k > 0) q.k -= dt / q.life;
+    for (const q of S.swells) if (q.k > 0) q.k -= dt / q.life;
     for (const q of S.motes) {
       if (q.k <= 0) continue;
       q.k -= dt / q.life;
@@ -710,7 +1086,7 @@
           const e = Math.abs(Math.hypot(c - S.hx, (r - S.hy) * S.aspect) - shocks[m].r);
           if (e < 11) more += (1 - e / 11) * shocks[m].k;
         }
-        lit = Math.min(1, lit * (0.6 + 0.5 * S.lamp) + more * 0.7);
+        lit = Math.min(1, lit * (0.6 + 0.5 * S.lamp) + more * 0.7 + S.flash.k * 0.35);
         const R = 0.72 + 0.28 * lit, Gr = 0.5 + 0.34 * lit, B = 0.8 + 0.08 * lit;
         if (soft) {
           const w = soft * q * q * (0.6 + lit) + more * 0.12;
@@ -780,7 +1156,13 @@
         if (p.depth === 1 && Math.abs(p.x - P.ux) < P.uw && foot > P.uy && foot < P.uy + 4 && p.vy > 0) {
           burst(S, p.x, foot, p.size * 0.8, p.color, false); return false;
         }
-        if (foot >= p.g) { if (p.x > -4 && p.x < S.cols + 4) burst(S, p.x, Math.min(p.g, S.rows - 0.6), p.size, p.color, true); return false; }
+        if (foot >= p.g) { 
+          if (p.x > -4 && p.x < S.cols + 4) {
+            burst(S, p.x, Math.min(p.g, S.rows - 0.6), p.size, p.color, true);
+            if (p.depth === 2 && S.t > S.nextDrop) { S.nextDrop = S.t + 2.5 + S.rand() * 6; S.sound('drop', { x: clamp(p.x / S.cols, 0, 1) }); }
+          }
+          return false;
+        }
       },
       draw(fb, p, S) {
         if (p.size < 3) {
@@ -798,75 +1180,109 @@
   }
   const HEART = glyph('♥'), WAKE = glyph('·');
 
-  /* ---------- Two people, one umbrella ---------- */
+  /* ---------- Two people, one umbrella ----------
+     The figures and the umbrella come from js/engine/couple.js. */
 
-  function paintPair(S) {
-    const P = S.pair, u = P.k, lean = P.lean;
-    P.fb = P.painter.paint((g, W, H) => {
-      const foot = H - 0.6;
-      g.translate(W / 2, foot); g.scale(u, u);
-      const back = g.createLinearGradient(0, -24, 0, 0);
-      back.addColorStop(0, '#3a0f3c'); back.addColorStop(1, '#1a0722');
-      // Umbrella, lit through from behind
-      g.save();
-      g.translate(0.3, -11); g.rotate(lean); g.translate(0, -11);     // turns in their hands
-      const cloth = g.createRadialGradient(2, -1, 1, 0, 0, 13);
-      cloth.addColorStop(0, '#ff6d8d'); cloth.addColorStop(0.55, '#d81e58'); cloth.addColorStop(1, '#7c0c3c');
-      g.fillStyle = cloth;
-      g.beginPath(); g.moveTo(-12, 3.4);
-      g.bezierCurveTo(-10.5, -6.6, 10.5, -6.6, 12, 3.4);
-      g.quadraticCurveTo(9.6, 1.5, 7.2, 3); g.quadraticCurveTo(3.8, 1.2, 0, 2.9);
-      g.quadraticCurveTo(-3.8, 1.2, -7.2, 3); g.quadraticCurveTo(-9.6, 1.5, -12, 3.4); g.fill();
-      g.strokeStyle = 'rgba(80,4,40,.75)'; g.lineWidth = 0.5;
-      for (const x of [-7.2, 0, 7.2]) { g.beginPath(); g.moveTo(0, -4.3); g.quadraticCurveTo(x * 0.75, -3.4, x, 3); g.stroke(); }
-      g.strokeStyle = '#ffc0b4'; g.lineWidth = 0.75;
-      g.beginPath(); g.moveTo(-10.6, 0.2); g.bezierCurveTo(-7.5, -5.7, 7.5, -5.7, 10.6, 0.2); g.stroke();
-      g.fillStyle = '#ffc0b4'; g.fillRect(-0.3, -5.8, 0.7, 1.6);
-      g.strokeStyle = '#5a1440'; g.lineWidth = 0.65; g.beginPath(); g.moveTo(0, 2.6); g.lineTo(0, 11.6); g.stroke();
-      g.restore();
-      // Seen from behind: coat, shoulders, neck, head, legs
-      const body = (x, h, shoulder, hem, knee, headX) => {
-        g.fillStyle = back;
-        g.beginPath();
-        g.moveTo(x - 0.6, -h + 2.6); g.lineTo(x - 0.7, -h + 3.7); g.quadraticCurveTo(x - shoulder, -h + 4, x - shoulder, -h + 5.6);
-        g.quadraticCurveTo(x - shoulder * 0.9, -h * 0.5, x - hem, -knee); g.lineTo(x + hem, -knee);
-        g.quadraticCurveTo(x + shoulder * 0.9, -h * 0.5, x + shoulder, -h + 5.6);
-        g.quadraticCurveTo(x + shoulder, -h + 4, x + 0.7, -h + 3.7); g.lineTo(x + 0.6, -h + 2.6); g.fill();
-        g.fillRect(x - 1.25, -knee - 0.4, 1, knee + 0.4); g.fillRect(x + 0.25, -knee - 0.4, 1, knee + 0.4);
-        g.beginPath(); g.ellipse(x + headX, -h + 1.5, 1.45, 1.7, 0, 0, 7); g.fill();
-      };
-      body(-3.2, 17, 2.35, 2.2, 5.6, 0.3);
-      body(3.1, 15.2, 1.95, 3.3, 5.2, -0.3);
-      // Long hair
-      g.beginPath(); g.moveTo(1.3, -13.7); g.quadraticCurveTo(2.7, -17, 4.4, -13.7); g.quadraticCurveTo(5, -11, 4.2, -9.2); g.quadraticCurveTo(2.9, -8.6, 1.7, -9.4); g.quadraticCurveTo(1.1, -11.5, 1.3, -13.7); g.fill();
-      // Their hands meet on the handle
-      g.strokeStyle = '#2a0c32'; g.lineWidth = 1.15; g.lineCap = 'round'; g.lineJoin = 'round';
-      g.beginPath(); g.moveTo(-1.3, -11.6); g.lineTo(-0.5, -9.4); g.lineTo(0.3, -11.2); g.stroke();
-      g.beginPath(); g.moveTo(1.6, -10.2); g.lineTo(0.9, -8.9); g.lineTo(0.3, -10.6); g.stroke();
-      // Edge light
-      g.strokeStyle = '#ff7f92'; g.lineWidth = 0.5;
-      g.beginPath(); g.moveTo(4.6, -13.4); g.quadraticCurveTo(5.1, -11, 4.5, -9.6); g.quadraticCurveTo(4.9, -7.4, 6.2, -5.3); g.stroke();
-      g.globalAlpha = 0.7; g.beginPath(); g.moveTo(-1.6, -16.2); g.quadraticCurveTo(-1.3, -15.2, -1.7, -14.4); g.stroke(); g.globalAlpha = 1;
-      g.globalAlpha = 0.7; g.beginPath(); g.moveTo(-5.4, -11.4); g.quadraticCurveTo(-5.3, -8.6, -5.3, -5.8); g.stroke();
-    }, P.out);
-    P.fb.clear(); crisp(P.fb, P.painter.sub, 0, 0, P.out);
+  function makePair(S) {
+    const scale = 31.4 * clamp(S.u, 0.62, 1.2);
+    S.couple = WOL.placeCouple(S, { x: S.hx, y: S.pair.foot + 1, scale, pose: 'standing', facing: 'away', outfit: 'rain', hold: 'umbrella', holding: { size: 0.92 },
+      lighting: { body: '#4a1746', shade: '#1c0824', rim: '#ff94a0', rimSide: 1, rimPower: 0.95, show: 0.34 } });
   }
 
-  function drawPair(fb, t, S) {
-    const P = S.pair, s = P.fb, x0 = P.x - (s.cols >> 1), y0 = P.foot - s.rows + 1, cols = fb.cols;
-    // Mirror image, torn by the waves
-    for (let r = 0; r < s.rows; r++) {
-      const y = P.foot + 1 + r;
-      if (y >= fb.rows) break;
-      const src = (s.rows - 1 - r) * s.cols, a = 0.72 * (1 - r / s.rows * 0.6);
-      for (let c = 0; c < s.cols; c++) {
-        const x = x0 + c + Math.round(S.waves.at(clamp(x0 + c, 0, cols - 1), y - S.hor) * (0.6 + r * 0.16));
-        const q = src + c;
-        if (x < 0 || x >= cols || (s.cov[q] < 0.05 && s.lov[q] < 0.05)) continue;
-        fb.halves(y * cols + x, s.lr[q] * 0.6, s.lg[q] * 0.6, s.lb[q] * 0.6 + 0.02, s.lov[q] * a, s.br[q] * 0.6, s.bg[q] * 0.6, s.bb[q] * 0.6 + 0.02, s.cov[q] * a);
-      }
+  const LIT_BY_HEART = { body: [0.29, 0.09, 0.275], shade: [0.11, 0.031, 0.141], rim: [1, 0.58, 0.627], power: 0.95 };
+  const LIT_BY_STRIKE = { body: [0.5, 0.42, 0.72], shade: [0.24, 0.17, 0.4], rim: [0.93, 0.93, 1] };
+  const mix3 = (out, a, b, k) => { for (let i = 0; i < 3; i++) out[i] = a[i] + (b[i] - a[i]) * k; return out; };
+  /* For a moment the strike is stronger than the heart: a cold edge on their
+     side of it, then the warm one comes back. The two never swap while lit. */
+  function lightPair(S) {
+    const F = S.flash, P = S.pair, C = S.couple, k = Math.min(1, F.k * 1.25);
+    if (Math.abs(k - P.cold) < 0.045 && (k > 0.02 || !P.cold)) return;
+    P.cold = k > 0.02 ? k : 0;
+    const cold = P.cold > 0.16, L = P.light, U = C.prop;
+    mix3(L.body, LIT_BY_HEART.body, LIT_BY_STRIKE.body, P.cold * 0.4); mix3(L.shade, LIT_BY_HEART.shade, LIT_BY_STRIKE.shade, P.cold * 0.4);
+    mix3(L.rim, cold ? LIT_BY_STRIKE.rim : LIT_BY_HEART.rim, LIT_BY_STRIKE.rim, 0);
+    L.rimSide = cold && F.tip < C.at.x ? -1 : 1;
+    L.rimPower = cold ? Math.min(1.5, (P.cold - 0.16) * 2.4) : LIT_BY_HEART.power * (1 - P.cold / 0.16);
+    C.light(L);
+    // The cloth glows cold too, its edge most of all
+    if (U && U.edge) {
+      if (!P.cloth) P.cloth = { edge: Array.from(U.edge), stops: Array.from(U.stops) };
+      mix3(U.edge, P.cloth.edge, LIT_BY_STRIKE.rim, P.cold * 0.8);
+      for (let i = 0; i < 9; i++) U.stops[i] = lerp(P.cloth.stops[i], [1, 0.78, 1][i % 3], P.cold * (i < 3 ? 0.42 : i < 6 ? 0.26 : 0.14));
     }
-    fb.blit(s, x0, y0);
+    C.dirty = true;                                   // repaint now, the flash does not wait
+  }
+
+  // Mirror image, torn by the waves. The rings run over it and bend it further
+  function drawMirror(fb, t, S) { S.couple.reflect(fb, { y: S.pair.foot + 1, alpha: 0.72, tint: WET, shift: S.pair.shift }); }
+  function drawPair(fb, t, S) { S.couple.draw(fb); drawSighs(fb, S); }
+  const WET = [0.6, 0.6, 0.62];
+
+  /* Their life besides the rig's own breathing and glances. Every wait is
+     random, a gust or a thunderclap brings them closer, and a click makes them
+     kiss. While they kiss nothing else reaches them. */
+  function stepPair(S, dt) {
+    const C = S.couple, D = S.duo, R = S.rand, w = S.wind.x, U = D.umbrella;
+    /* The umbrella is a weight on a spring. A gust first carries it along,
+       then he turns it into the wind, a little too far, and it settles. */
+    const want = 0.04 - clamp(w, -1.5, 1.5) * 0.2, pull = dt > 0 ? clamp((w - U.wind) / dt, -4, 4) : 0;
+    U.wind = w;
+    U.v += ((want - U.a) * 27 - U.v * 3.3 + pull * 1.9 + Math.abs(w) * 0.9 * Noise.noise2(S.t * 2.7, 31)) * dt;
+    U.a = clamp(U.a + U.v * dt, -0.42, 0.42);
+    if (C.prop) C.prop.tilt = C.lean = U.a;
+
+    if (D.kiss) { if (C.busy) return; D.kiss = false; D.pose = 'standing'; D.next = 7 + R() * 12; C.look('out'); }
+    const blow = Math.abs(w), F = S.flash;
+    D.windy = clamp(D.windy + (blow > 1 ? dt : -dt * 0.7), 0, 1);
+    const scared = F.boom >= 0 && F.boom < 0.5 && F.power > 0.6 && D.boom !== F.power;
+    if (scared) D.boom = F.power;
+    if (D.gaze > 0 && (D.gaze -= dt) <= 0) C.look('out');
+    if (C.busy) return;
+    if (D.pose !== 'leaning-together' && (D.windy > 0.3 || scared && R() < 0.75)) {
+      C.pose('leaning-together', { seconds: scared ? 0.9 : 1.2 }); D.pose = 'leaning-together'; D.stay = 1.6 + R() * 2.4; D.shelter = true;
+    } else if (D.shelter) {
+      // They let go of each other only after it has been quiet for a while
+      D.stay = blow > 0.7 ? Math.max(D.stay, 1.2) : D.stay - dt;
+      if (D.stay <= 0) { C.pose('standing', { seconds: 1.8 }); D.pose = 'standing'; D.shelter = false; D.next = 8 + R() * 14; }
+    } else if ((D.next -= dt) <= 0) {
+      const q = R();
+      if (D.pose !== 'standing') { C.pose('standing', { seconds: 1.9 }); D.pose = 'standing'; D.next = 9 + R() * 18; }
+      else if (q < 0.4) { C.pose('arm-around', { seconds: 1.9, look: R() < 0.5 ? 'up' : 'out' }); D.pose = 'arm-around'; D.next = 7 + R() * 9; }
+      else if (q < 0.65) { C.pose('leaning-together', { seconds: 2 }); D.pose = 'leaning-together'; D.next = 6 + R() * 8; }
+      else { C.look(q < 0.85 ? 'up' : 'each'); D.gaze = 2.5 + R() * 3; D.next = 8 + R() * 12; }
+    }
+  }
+
+  function kiss(S) {
+    const C = S.couple, D = S.duo, R = S.rand;
+    if (D.kiss) return;
+    D.kiss = true; D.shelter = false; D.gaze = 0;
+    C.pose('kiss', { then: [() => {
+      const h = C.anchor('heads');
+      S.sound('kiss', { x: clamp(h.x / S.cols, 0, 1) });
+      beat(S, 1.5);                                   // the big heart feels it
+      for (let i = 0; i < 5; i++) S.sighs.push({ x: h.x + (R() - 0.5) * 5, y: h.y - 1, k: 1, wait: i * 0.24 + R() * 0.16, side: (i % 2 ? 1 : -1) * (1 + R()), size: (3.4 + R() * 1.8) * Math.max(0.8, S.u), seed: R() * 9, color: HEARTS[(R() * HEARTS.length) | 0] });
+      swell(S, C.at.x, S.pair.foot + 0.8, 20 * S.u, 2.2, 0.55);
+    }, 1.5 + R() * 0.6, ['standing', { seconds: 1.8, look: 'each' }], 0.7] });
+  }
+
+  // Small hearts that float up from a kiss, out from under the umbrella
+  function stepSighs(S, dt) {
+    for (let i = S.sighs.length - 1; i >= 0; i--) {
+      const q = S.sighs[i];
+      if (q.wait > 0) { q.wait -= dt; continue; }
+      q.k -= dt / 2.6; q.y -= (4.2 + 2 * (1 - q.k)) * dt; q.x += (q.side * 7 * q.k + S.wind.x * 6 * (1 - q.k) + Math.sin(S.t * 2.4 + q.seed) * 2) * dt;
+      if (q.k <= 0) S.sighs.splice(i, 1);
+    }
+  }
+  function drawSighs(fb, S) {
+    for (const q of S.sighs) if (q.wait <= 0) smallHeart(fb, S, q.x, q.y, q.size * (0.55 + 0.45 * smooth(1, 0.8, q.k)), facing(0.35 * Math.sin(S.t * 1.8 + q.seed)), 0.25 * Math.sin(S.t * 1.3 + q.seed), q.color, smooth(0, 0.35, q.k), 0.4);
+  }
+
+  // Is this point on the giant heart? Read from its own outline
+  function onHeart(S, x, y) {
+    const m = S.mapsL[0], k = m.s / S.hr, sx = Math.floor(((x - S.hx) * k + m.cx) * 2), sy = Math.floor(((y - S.hy) * S.aspect * k + m.cy) / S.aspect * 3);
+    return sx >= 0 && sy >= 0 && sx < m.w && sy < m.h && m.a[sy * m.w + sx] > 0;
   }
 
   /* ---------- Theme ---------- */
@@ -891,21 +1307,24 @@
       S.beats = [{ t: 0.2, power: 1 }, { t: 9, power: 0 }];
       S.nextBeat = REST; S.thump = 0; S.glow = 0.5; S.lamp = 1;
       S.shocks = []; S.lights = [];
-      S.flash = { k: 0, t: 99, next: 9 + S.rand() * 8, x: 0, y: 0, r: 30 };
+      S.flash = { on: false, kind: '', t: 0, k: 0, core: 0, x: 0, y: 0, r: 30, tip: 0, lead: 0.2, strokes: new Float32Array(6), segs: new Float32Array(6 * 900), n: 0, struck: false,
+        next: S.options && S.options.now ? 0.6 + S.rand() : 12 + S.rand() * 16, boom: 9, delay: 1, power: 1 };
+      S.jolt = 0;
       S.hand = { x: -99, y: -99, r: 0 };
       S.scroll = S.rand() * 400; S.drift = 0;
       S.rings = Array.from({ length: 150 }, () => ({ k: 0 })); S.ri = 0;
+      S.swells = Array.from({ length: 30 }, () => ({ k: 0 })); S.wake = 0; S.linger0 = 8; S.linger = 1;
       S.motes = Array.from({ length: 420 }, () => ({ k: 0 })); S.mi = 0;
       S.hero = heroMesh();
       S.heroOut = { ramp: 'standard', alpha: 1, fill: 0.7, ink: 1.36, glow: 0.4, density: 1 };
       S.mapsL = heartMaps(S, 26); S.mapsS = heartMaps(S, 10);
       S.tiny = new SubBuffer(26, 16, S.atlas);
       S.sheet = cloudSheet(Math.round(Math.max(S.cols * 1.35, 180)), S.rows * 2, 62 * clamp(S.cols / 275, 0.6, 1.2), 77, S.cols + 2);
-      S.pair = { x: 0, foot: 0, off: 7, lean: 0.1, last: 9, k: 1, painter: null, fb: null, out: { ramp: 'standard', alpha: 1, fill: 0.92, ink: 1.3, density: 1, glow: 0.05 } };
+      S.pair = { foot: 0, off: 7, shift: null, ux: 0, uy: 0, uw: 1, uh: 1, cold: 0, cloth: null, light: { body: [0, 0, 0], shade: [0, 0, 0], rim: [0, 0, 0], rimSide: 1, rimPower: 0.95 } };
+      S.duo = { kiss: false, pose: 'standing', shelter: false, stay: 0, windy: 0, gaze: 0, next: 9 + S.rand() * 12, boom: 0, umbrella: { a: 0.04, v: 0, wind: 0 } };
+      S.sighs = []; S.nextDrop = 0;
       place(S);
-      S.pair.k = clamp(S.u, 0.62, 1.2) * 1.32;
-      S.pair.painter = S.painter(Math.ceil(30 * S.pair.k), Math.ceil(29 * S.pair.k / S.aspect));
-      paintPair(S); seat(S);
+      makePair(S); seat(S);
       S.rain = makeRain(S);
       S.hearts = makeHearts(S);
       // Start in the middle of the storm: spread hearts over the whole fall
@@ -928,7 +1347,7 @@
       const p = pulseAt(S.beats[0].t) * S.beats[0].power + pulseAt(S.beats[1].t) * S.beats[1].power * 0.6;
       S.thump += (p - S.thump) * damp(38, dt);
       S.glow += (Math.min(1.5, p + S.music.level * 0.25) - S.glow) * damp(p > S.glow ? 22 : 4.5, dt);
-      S.lamp = 0.8 + 0.5 * S.glow;
+      S.lamp = 0.8 + 0.5 * S.glow + 0.3 * S.flash.k;
 
       S.scroll -= (1.1 + S.wind.x * 4.2) * dt;
       S.drift += (0.8 + S.wind.x * 7) * dt;
@@ -946,33 +1365,40 @@
         H.x += (q.x - H.x) * damp(13, dt); H.y += (q.y - H.y) * damp(13, dt);
       } else if (H.r < 0.3) H.x = -99;
 
-      // Silent lightning, deep in the clouds: one soft swell, then a softer one
-      const F = S.flash; F.t += dt; F.next -= dt;
-      if (F.next <= 0) {
-        F.next = 13 + S.rand() * 17; F.t = 0; F.r = 26 + S.rand() * 26;
-        // Off to one side: the heart needs no help
-        F.x = clamp(S.hx + (S.rand() < 0.5 ? -1 : 1) * S.hr * (1.15 + S.rand()), 4, S.cols - 4); F.y = S.hor * (0.05 + S.rand() * 0.45);
-      }
-      F.k = F.t < 2 ? 1.6 * smooth(0, 0.2, F.t) * Math.exp(-F.t * 3.4) + 1.1 * smooth(0.34, 0.6, F.t) * Math.exp(-Math.max(0, F.t - 0.5) * 3) : 0;
+      stepStorm(S, dt);
 
-      // The umbrella leans into the wind
-      const P = S.pair;
-      P.lean += (0.04 - S.wind.x * 0.2 - P.lean) * damp(2.4, dt);
-      if (Math.abs(P.lean - P.last) > 0.022) { P.last = P.lean; paintPair(S); }
+      // A hand close to the ground draws a wake; resting there it stirs now and then
+      if (q.active && q.y > S.hor - 1.5 && q.y < S.rows) {
+        const y = Math.max(q.y, S.hor + 0.8);
+        S.wake += q.speed * dt; S.linger -= dt;
+        if (S.wake > S.linger0) {
+          S.wake = 0; S.linger0 = 7 + S.rand() * 7;
+          swell(S, q.x + (S.rand() - 0.5) * 2, y, (9 + Math.min(16, q.speed * 0.13)) * (0.8 + 0.4 * S.rand()), 1.3 + S.rand() * 0.5, 0.5 + Math.min(0.3, q.speed * 0.003));
+        } else if (S.linger < 0 && q.idle < 5) { S.linger = 0.9 + S.rand() * 1.3; swell(S, q.x, y, 8 + S.rand() * 5, 1.5, 0.45); }
+      }
+
       seat(S);
+      stepPair(S, dt); stepSighs(S, dt);
+      lightPair(S);
+      S.couple.update(dt);
 
       stepRain(S, dt);
       S.hearts.update(dt);
       stepSplashes(S, dt);
-      S.shake[0] *= Math.exp(-7 * dt); S.shake[1] *= Math.exp(-7 * dt);
     },
+
+    // The cursor becomes a hand over the two of them and over the giant heart
+    hot(S, x, y) { return S.couple.hit(x, y) ? !S.duo.kiss : onHeart(S, x, y); },
 
     // The heart answers a click with one strong beat, and the click itself blooms
     click(S, x, y) {
+      if (S.couple.hit(x, y)) { kiss(S); return; }
+      if (onHeart(S, x, y)) S.note(x, y);              // it also keeps a love note
+      if (y > S.hor + 0.5) swell(S, x, y, 26 * S.u, 2, 0.8);
       beat(S, 1.7);
       S.shocks.push({ t: 0, r: 0, k: 1 });
       if (S.shocks.length > 3) S.shocks.shift();
-      S.shake[1] = 3.5;
+      S.jolt = 3.5;
       const n = 14, R = S.rand;
       for (let i = 0; i < n; i++) {
         const a = i / n * TAU + R() * 0.2, v = 42 + R() * 10;
@@ -986,10 +1412,12 @@
       { name: 'heart', draw: drawHero },
       { name: 'veil', draw: drawVeil },
       { name: 'pulse', draw: drawPulse },
+      { name: 'bolt', draw: drawBolt },
       { name: 'hills', draw: drawHills },
-      { name: 'water', draw: drawWater },
+      { name: 'water', draw(fb, t, S) { drawWater(fb, t, S); if (S.flash.k > 0.01) drawGlare(fb, S); } },
       { name: 'shore', draw: drawShore },
-      { name: 'ripples', draw: drawRipples },
+      { name: 'mirror', draw: drawMirror },
+      { name: 'ripples', draw(fb, t, S) { drawRipples(fb, t, S); drawSwells(fb, t, S); } },
       { name: 'far rain', draw(fb, t, S) { S.hearts.draw(fb, FAR); drawRain(fb, S, S.rain[0]); } },
       { name: 'rain', draw(fb, t, S) { drawRain(fb, S, S.rain[1]); S.hearts.draw(fb, MID); } },
       { name: 'couple', draw: drawPair },

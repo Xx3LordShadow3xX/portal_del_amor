@@ -8,10 +8,97 @@
 
   <link rel="icon" href="data:image/svg+xml,<svg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 100 100'><text y='.9em' font-size='90'>💗</text></svg>">
 
-  <link rel="stylesheet" href="css/fonts.css">
-  <link rel="stylesheet" href="css/styles.css">
+  <!-- The handwriting is large. It comes along without holding anything up; js/main.js waits for it before showing the letter. -->
+  <link rel="stylesheet" href="css/fonts.css" id="fonts" media="print" onload="this.media='all'">
+
+  <!-- What she sees while the rest is still on its way. It must not need any other file.
+       The heart beats where the first spark of js/ui/loader.js will light up, on the same night. -->
+  <style>
+    html { background: #07030c; }
+    .booting #sky, .booting .card, .booting .weather-button, .booting .sound, .booting .weather-menu { visibility: hidden; }
+    .booting.open #sky { visibility: visible; }
+    .boot { position: fixed; inset: 0; overflow: hidden; z-index: 5; pointer-events: none; color: #ffd3e2; font: 600 12px/1 ui-monospace, "Cascadia Mono", Consolas, Menlo, "DejaVu Sans Mono", monospace; }
+    .boot i { position: absolute; font-style: normal; font-size: 13px; color: #ffd3ee; text-shadow: 0 0 9px #ff7fb0; opacity: .28; animation: twinkle 4s ease-in-out infinite alternate; }
+    .boot-heart { position: absolute; left: 50%; top: calc(47% + min(16.5vw, 14.85vh)); width: 0; height: 0; animation: arrive .8s ease-out both; }
+    .boot-heart::before { content: ""; position: absolute; inset: max(-46vh, -62vw); border-radius: 50%; background: radial-gradient(closest-side, rgba(255, 46, 122, .42), rgba(214, 32, 110, .2) 30%, rgba(170, 24, 100, .07) 62%, rgba(170, 24, 100, 0)); animation: glow 1.35s ease-out infinite; }
+    .boot pre { position: absolute; left: -11.5ch; top: -6.6em; width: 23ch; margin: 0; font: 700 clamp(8px, min(1.55vh, 2.3vw), 14px)/1.02 ui-monospace, "Cascadia Mono", Consolas, Menlo, "DejaVu Sans Mono", monospace; animation: beat 1.35s ease-out infinite; }
+    .boot pre { color: rgba(255, 90, 150, .5); }
+    .boot .lit { color: #ff6ea6; background: radial-gradient(circle at 32% 22%, #ffe9f1, #ff8ab6 32%, #ff3d86 68%, #d51a63); -webkit-background-clip: text; background-clip: text; -webkit-text-fill-color: transparent; clip-path: inset(calc(100% - var(--got, 22%)) -9px 0 -9px); transition: clip-path .5s ease-out; }
+    .boot p { position: absolute; left: 0; right: 0; top: calc(47% + min(38.4vw, 34.56vh)); margin: 0; text-align: center; opacity: .8; }
+    .boot.cut { pointer-events: auto; cursor: pointer; }
+    .boot.gone > *, body:not(.booting) .boot > * { opacity: 0; animation: leave .6s ease-out; }
+    .boot.gone .boot-heart { animation: shrink .5s cubic-bezier(.4, 0, .7, .6); }
+    .boot.gone p { animation-duration: .2s; }
+    .boot.gone .lit { clip-path: inset(0 -9px); transition-duration: .16s; }
+    @keyframes arrive { from { opacity: .75; transform: scale(.55); } }
+    @keyframes glow { 0%, 60%, to { opacity: .8; } 12% { opacity: 1; } 24% { opacity: .86; } 36% { opacity: .95; } }
+    @keyframes leave { from { opacity: 1; } }
+    @keyframes shrink { from { opacity: 1; transform: none; } 70% { opacity: .9; } to { opacity: 0; transform: scale(.06); } }
+    @keyframes twinkle { to { opacity: 1; } }
+    @keyframes beat { 0%, 60%, to { transform: none; } 12% { transform: scale(1.1); } 24% { transform: scale(1.01); } 36% { transform: scale(1.06); } }
+    @media (prefers-reduced-motion: reduce) { .boot *, .boot i { animation: none !important; } .boot i { opacity: .5; } }
+  </style>
 </head>
 <body class="booting">
+  <div class="boot" id="boot" role="status">
+    <div aria-hidden="true"><i style="left:61%;top:72%;animation-duration:3.4s;animation-delay:-0.9s">+</i><i style="left:78%;top:91%;animation-duration:4.4s;animation-delay:-3.6s">·</i><i style="left:72%;top:89%;animation-duration:3.4s;animation-delay:-2.4s">·</i><i style="left:5%;top:46%;animation-duration:4.7s;animation-delay:-0.4s">+</i><i style="left:92%;top:63%;animation-duration:4.1s;animation-delay:-2.0s">·</i><i style="left:88%;top:14%;animation-duration:3.2s;animation-delay:-3.0s">·</i><i style="left:47%;top:26%;animation-duration:5.0s;animation-delay:-2.3s">✦</i><i style="left:3%;top:23%;animation-duration:2.9s;animation-delay:-4.9s">·</i><i style="left:29%;top:88%;animation-duration:4.4s;animation-delay:-4.0s">·</i><i style="left:75%;top:18%;animation-duration:3.5s;animation-delay:-1.0s">+</i><i style="left:61%;top:15%;animation-duration:4.2s;animation-delay:-0.7s">·</i><i style="left:2%;top:84%;animation-duration:5.3s;animation-delay:-2.1s">·</i><i style="left:22%;top:23%;animation-duration:2.9s;animation-delay:-1.9s">+</i><i style="left:95%;top:84%;animation-duration:5.1s;animation-delay:-1.5s">·</i><i style="left:21%;top:91%;animation-duration:3.9s;animation-delay:-5.0s">·</i><i style="left:87%;top:31%;animation-duration:5.1s;animation-delay:-4.9s">✦</i><i style="left:36%;top:18%;animation-duration:5.5s;animation-delay:-3.4s">·</i><i style="left:16%;top:9%;animation-duration:3.4s;animation-delay:-1.4s">·</i><i style="left:31%;top:59%;animation-duration:3.9s;animation-delay:-4.5s">+</i><i style="left:2%;top:66%;animation-duration:3.6s;animation-delay:-4.9s">·</i><i style="left:34%;top:32%;animation-duration:5.5s;animation-delay:-3.1s">·</i><i style="left:80%;top:48%;animation-duration:4.0s;animation-delay:-1.7s">+</i><i style="left:32%;top:48%;animation-duration:4.0s;animation-delay:-2.6s">·</i><i style="left:69%;top:8%;animation-duration:4.2s;animation-delay:-2.5s">·</i><i style="left:95%;top:5%;animation-duration:2.6s;animation-delay:-4.0s">✦</i><i style="left:37%;top:57%;animation-duration:4.6s;animation-delay:-3.3s">·</i><i style="left:3%;top:7%;animation-duration:4.8s;animation-delay:-1.8s">·</i><i style="left:21%;top:73%;animation-duration:4.7s;animation-delay:-1.4s">✦</i><i style="left:90%;top:91%;animation-duration:3.2s;animation-delay:-4.9s">·</i><i style="left:12%;top:73%;animation-duration:4.7s;animation-delay:-4.8s">·</i><i style="left:11%;top:35%;animation-duration:3.5s;animation-delay:-0.9s">+</i><i style="left:60%;top:88%;animation-duration:3.9s;animation-delay:-3.9s">·</i><i style="left:34%;top:89%;animation-duration:3.4s;animation-delay:-1.4s">·</i><i style="left:54%;top:32%;animation-duration:3.3s;animation-delay:-2.5s">+</i></div>
+    <div class="boot-heart" aria-hidden="true"><pre>
+   =o000o+. .=+oox+:
+ :0@@@@@@0O+oOOOOOOO+.
+ 0@@@@@00OOooooooOOoo+
+-@@@@@00000OOOoooxxxx+.
+=@@0000000000OOoxx+++=.
+ OOOO00@@@@@00Ooox+==-
+ +oOO00@@@@@00Ooox=-:.
+  +oOO0000000OOox+=-.
+   +oOO0000OOOox+=-.
+    -xooOOOooox+=-.
+     .-+xxxxx+=-:.
+       .:====-..
+          .:.</pre><pre class="lit">
+   =o000o+. .=+oox+:
+ :0@@@@@@0O+oOOOOOOO+.
+ 0@@@@@00OOooooooOOoo+
+-@@@@@00000OOOoooxxxx+.
+=@@0000000000OOoxx+++=.
+ OOOO00@@@@@00Ooox+==-
+ +oOO00@@@@@00Ooox=-:.
+  +oOO0000000OOox+=-.
+   +oOO0000OOOox+=-.
+    -xooOOOooox+=-.
+     .-+xxxxx+=-:.
+       .:====-..
+          .:.</pre></div>
+    <p id="bootText">abriendo el portal</p>
+  </div>
+  <script>
+    // Fills the heart from its tip while the files arrive. Everything up to js/main.js is needed to begin
+    (function () {
+      var boot = document.getElementById('boot'), text = document.getElementById('bootText'), heart = boot.querySelector('.lit'), shown = 0, began = Date.now(), need = null;
+      function step() {
+        if (!boot.parentNode || boot.classList.contains('gone') || !document.body.classList.contains('booting')) { clearInterval(timer); return; }
+        if (!need && document.readyState !== 'loading') {
+          var all = Array.prototype.map.call(document.querySelectorAll('script[src]'), function (s) { return s.src; });
+          need = all.slice(0, all.findIndex(function (s) { return /\/main\.js/.test(s); }) + 1);
+        }
+        var here = performance.getEntriesByType('resource').filter(function (e) { return e.responseEnd > 0; }).map(function (e) { return e.name; });
+        var goal = need ? need.filter(function (s) { return here.indexOf(s) >= 0; }).length / need.length : Math.min(0.3, here.length / 40);
+        shown = Math.min(1, Math.max(shown + 0.0012, shown + (goal - shown) * 0.5));       // it never quite stands still
+        heart.style.setProperty('--got', Math.round(22 + shown * 78) + '%');
+        if (Date.now() - began > 9000 && !boot.classList.contains('cut')) text.textContent = 'ya casi, la conexión va lenta';
+      }
+      var timer = setInterval(step, 150);
+      // A file that got lost on the way. Without it the page cannot begin, so offer to try again
+      document.addEventListener('error', function (e) {
+        if (!e.target || e.target.tagName !== 'SCRIPT' || !document.body.classList.contains('booting') || (need && need.indexOf(e.target.src) < 0)) return;
+        text.textContent = 'se cortó la conexión · toca para seguir';
+        boot.classList.add('cut'); boot.onclick = function () { location.reload(); };
+      }, true);
+    })();
+  </script>
+
+  <link rel="stylesheet" href="css/styles.css">
+
   <!-- The whole world is painted here: scenes, glass, water, hearts -->
   <canvas id="sky" aria-hidden="true"></canvas>
 
@@ -28,6 +115,7 @@
       <div class="track">
         <p class="song"><span class="song-title" id="songTitle" aria-live="polite">No hay música</span><span class="song-typing" id="songTyping" aria-hidden="true"></span></p>
         <p class="for-you">Música para ti 🎵</p>
+        <p class="for-you getting" id="songGetting" aria-hidden="true"></p>
       </div>
 
       <button class="control mode" id="shuffleBtn" type="button" aria-label="Aleatorio" title="Aleatorio">
@@ -39,7 +127,8 @@
       <button class="control" id="rewindBtn" type="button" aria-label="Retroceder 15 segundos" title="Retroceder 15 segundos">
         <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M5.2 7.1A8.7 8.7 0 1 1 3.3 12.5M4.6 3.1l.4 4.3 4.3-.4"/><text x="12.2" y="15.3">15</text></svg>
       </button>
-      <span class="play" id="playState" data-playing="false">
+      <span class="play" id="playState" data-playing="false" data-loading="false">
+        <svg class="ring" viewBox="0 0 48 48" aria-hidden="true"><circle cx="24" cy="24" r="22.4"/><circle class="got" cx="24" cy="24" r="22.4" pathLength="100"/></svg>
         <button class="play-button" id="playBtn" type="button" aria-label="Reproducir">▶︎</button>
         <svg class="when-paused" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M8 5.2v13.6a1 1 0 0 0 1.5.86l11.2-6.8a1 1 0 0 0 0-1.72L9.5 4.34A1 1 0 0 0 8 5.2Z"/></svg>
         <svg class="when-playing" viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M7.2 4.5h2.1a.9.9 0 0 1 .9.9v13.2a.9.9 0 0 1-.9.9H7.2a.9.9 0 0 1-.9-.9V5.4a.9.9 0 0 1 .9-.9ZM14.7 4.5h2.1a.9.9 0 0 1 .9.9v13.2a.9.9 0 0 1-.9.9h-2.1a.9.9 0 0 1-.9-.9V5.4a.9.9 0 0 1 .9-.9Z"/></svg>
@@ -78,32 +167,47 @@
     </div>
   </div>
 
-  <!-- Order matters: engine, stage, scenes, interface, player, start -->
-  <script src="js/engine/noise.js"></script>
-  <script src="js/engine/color.js"></script>
-  <script src="js/engine/ascii-renderer.js"></script>
-  <script src="js/engine/raster.js"></script>
-  <script src="js/engine/physics.js"></script>
-  <script src="js/engine/composer.js"></script>
-  <script src="js/engine/interactive.js"></script>
-  <script src="js/weather.js"></script>
+  <!-- The sound of the weather. The tide inside the slider is painted by the canvas. -->
+  <div class="sound" id="soundPill" data-ui role="group" aria-label="Sonido del clima" data-state="waiting">
+    <button class="sound-button" id="soundBtn" type="button" aria-label="Activar el sonido del clima">
+      <svg viewBox="0 0 24 24" aria-hidden="true"><path class="solid" d="M4 9.6h2.7l4.2-3.5a.7.7 0 0 1 1.1.55v10.7a.7.7 0 0 1-1.1.55l-4.2-3.5H4a.9.9 0 0 1-.9-.9v-3a.9.9 0 0 1 .9-.9Z"/><path class="wave" d="M15.2 9.2a4 4 0 0 1 0 5.6"/><path class="wave far" d="M17.9 6.7a7.6 7.6 0 0 1 0 10.6"/><path class="quiet" d="m15.6 9.7 4.6 4.6M20.2 9.7l-4.6 4.6"/></svg>
+    </button>
+    <input class="sound-level" id="soundLevel" type="range" min="0" max="100" step="5" value="60" aria-label="Volumen del sonido del clima">
+  </div>
 
-  <script src="js/themes/heart-rain.js"></script>
-  <script src="js/themes/love-snow.js"></script>
-  <script src="js/themes/rose-petals.js"></script>
-  <script src="js/themes/cherry-blossoms.js"></script>
-  <script src="js/themes/starry-romance.js"></script>
-  <script src="js/themes/sunny-bliss.js"></script>
-  <script src="js/themes/clear-sky.js"></script>
+  <!-- Order matters: engine, stage, first scene, interface, player, start. defer keeps the order. -->
+  <script defer src="js/engine/noise.js" fetchpriority="high"></script>
+  <script defer src="js/engine/color.js" fetchpriority="high"></script>
+  <script defer src="js/engine/ascii-renderer.js" fetchpriority="high"></script>
+  <script defer src="js/engine/raster.js" fetchpriority="high"></script>
+  <script defer src="js/engine/physics.js" fetchpriority="high"></script>
+  <script defer src="js/engine/composer.js" fetchpriority="high"></script>
+  <script defer src="js/engine/interactive.js" fetchpriority="high"></script>
+  <script defer src="js/engine/couple.js" fetchpriority="high"></script>
+  <script defer src="js/weather.js" fetchpriority="high"></script>
 
-  <script src="js/ui/shell.js"></script>
-  <script src="js/ui/loader.js"></script>
-  <script src="js/ui/song-pulse.js"></script>
-  <script src="js/ui/music-visualizer.js"></script>
-  <script src="js/ui/heart-burst.js"></script>
-  <script src="js/ui/weather-menu.js"></script>
+  <script defer src="js/themes/clear-sky.js" fetchpriority="high"></script>
 
-  <script src="js/music.js"></script>
-  <script src="js/main.js"></script>
+  <script defer src="js/ui/shell.js" fetchpriority="high"></script>
+  <script defer src="js/ui/loader.js" fetchpriority="high"></script>
+  <script defer src="js/ui/music-visualizer.js" fetchpriority="high"></script>
+  <script defer src="js/ui/heart-burst.js" fetchpriority="high"></script>
+  <script defer src="js/ui/weather-menu.js" fetchpriority="high"></script>
+  <script defer src="js/data/love-notes.js" fetchpriority="high"></script>
+  <script defer src="js/ui/love-notes.js" fetchpriority="high"></script>
+  <script defer src="js/ui/ambient-sound.js" fetchpriority="high"></script>
+
+  <script defer src="js/song-store.js" fetchpriority="high"></script>
+  <script defer src="js/music.js" fetchpriority="high"></script>
+  <script defer src="js/main.js" fetchpriority="high"></script>
+
+  <!-- The page is already alive when these arrive: the other weathers, and the measured songs -->
+  <script defer src="js/themes/heart-rain.js" fetchpriority="low"></script>
+  <script defer src="js/themes/love-snow.js" fetchpriority="low"></script>
+  <script defer src="js/themes/rose-petals.js" fetchpriority="low"></script>
+  <script defer src="js/themes/cherry-blossoms.js" fetchpriority="low"></script>
+  <script defer src="js/themes/starry-romance.js" fetchpriority="low"></script>
+  <script defer src="js/themes/sunny-bliss.js" fetchpriority="low"></script>
+  <script defer src="js/ui/song-pulse.js" fetchpriority="low"></script>
 </body>
 </html>

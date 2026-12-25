@@ -30,6 +30,8 @@ const Shell = (function () {
   define('quiet', 1);   // 0.25 when stepping back
   define('cover', 1);   // 0 while the weather menu needs the card's place
   define('menu', 0);
+  define('note', 0);    // js/ui/love-notes.js
+  define('sound', 0);   // js/ui/ambient-sound.js: 1 when its slider is out
 
   Sh.fade = function (name, to, ms) {
     const f = fades[name];
@@ -51,6 +53,7 @@ const Shell = (function () {
     if (running) requestAnimationFrame(tick);
   }
 
+  Sh.value = value;
   Sh.cardOpacity = () => value('shown') * value('quiet') * value('cover');
   Sh.buttonOpacity = () => value('shown') * value('quiet');
   Sh.menuOpacity = () => value('menu');
@@ -77,6 +80,15 @@ const Shell = (function () {
         pane.x = q.left; pane.y = q.top; pane.w = q.width; pane.h = q.height;
       }
     });
+    queue(Weather.glass, R.glass);
+  }
+
+  /* The canvas grinds six panes at a time. Should there ever be more, closed
+     ones wait at the end of the list. */
+  const SLOTS = 6;
+  function queue(...lists) {
+    const shut = lists[1].findIndex((p, i) => i < SLOTS && p.alpha <= 0.004), open = lists[1].findIndex((p, i) => i >= SLOTS && p.alpha > 0.004);
+    if (shut >= 0 && open >= 0) lists.forEach(l => { [l[shut], l[open]] = [l[open], l[shut]]; });
   }
 
   // Bring the interface in. Called once, when the first scene starts.
@@ -113,6 +125,7 @@ const Shell = (function () {
     Weather.glass.push(glass);
     panes.push({ glass, base, ceiling, smoke: 0 });
   }
+  Sh.pane = pane;
 
   function readable(fb, S) {
     const R = Weather.renderer;
@@ -165,6 +178,20 @@ const Shell = (function () {
       b.setAttribute('aria-pressed', b.classList.contains('active'));
     }));
 
+    // A song only starts when all of it has arrived. Show how far it is
+    const getting = $('songGetting'), track = getting.parentElement;
+    const arrival = () => {
+      const s = MusicPlayer.loading();
+      playState.dataset.loading = track.dataset.loading = !!s;
+      const playing = playBtn.textContent === '⏸';
+      playBtn.setAttribute('aria-label', s ? 'Pausar, la canción se está descargando' : playing ? 'Pausar' : 'Reproducir');
+      if (!s) return;                                     // the last words stay while they fade
+      playState.style.setProperty('--got', Math.max(0.02, s.share).toFixed(3));
+      getting.textContent = (s.waiting ? 'Esperando la conexión… ' : 'Bajando tu canción… ') + Math.floor(s.share * 100) + '%';
+    };
+    SongStore.onChange = arrival;
+    new MutationObserver(arrival).observe(playBtn, { childList: true, characterData: true, subtree: true });
+
     // A new song types itself in: loose characters settle into its name
     let shown = null, timer = 0;
     const LOOSE = Array.from('·+*xo%#♥=~');
@@ -207,8 +234,8 @@ const Shell = (function () {
   // Everything that needs the canvas
   Sh.attach = function () {
     pane({ el: el.card, radius: 26, card: true, alpha: Sh.cardOpacity }, null, 0.34);
-    pane({ el: el.weatherBtn, radius: 29, alpha: Sh.buttonOpacity }, [-0.05, -0.06, -0.02], 0.26);
-    pane({ el: el.menu, radius: 24, alpha: Sh.menuOpacity }, [-0.09, -0.11, -0.055], 0.2);     // dark, so its windows glow
+    pane({ el: el.weatherBtn, name: 'button', radius: 29, alpha: Sh.buttonOpacity }, [-0.05, -0.06, -0.02], 0.26);
+    pane({ el: el.menu, name: 'menu', radius: 24, alpha: Sh.menuOpacity }, [-0.09, -0.11, -0.055], 0.2);     // dark, so its windows glow
     Weather.onChange((id, t) => {
       theme = (t.grade && t.grade.glassTint) || WOL.DEFAULT_GRADE.glassTint;
       takeAccent(t.accent || '#ff80b3');

@@ -9,8 +9,9 @@
    Units: square units (1 = one cell width). Rows appear only when drawing.
    Depth, back to front:
      sky, aurora, moon, stars -> meteor, Santa -> land (peaks, cliffs, valley)
-     -> waterfall, smoke, window -> pines -> lake -> far snow -> storm haze
-     -> near bank, big tree -> near snow -> piles -> frost on the card
+     -> waterfall, smoke, window -> pines -> lake, skate tracks -> far snow
+     -> storm haze -> near bank, big tree -> the two, their bench and a young
+     bare tree -> piles -> near snow -> frost on the card
    ======================================== */
 
 (function () {
@@ -155,7 +156,13 @@
     P.fall = { x: P.X(0.6), w: 0.125 * w, top: P.Y(0.325), foot: P.shore + 1 };
     P.cabin = { x: P.X(wide ? 0.33 : 0.3), y: P.shore - 3 * k, s: k * (wide ? 1.12 : 1.2) };
     P.tree = { x: P.X(wide ? 0.855 : 0.9), y: P.Y(0.865), h: 70 * k };
-    P.bench = { x: P.X(0.665), y: P.Y(0.905) };
+    /* The two on their bench: foreground, right third of the strip that no
+       pane ever covers (S.layout.stage), on a small point of snow that reaches
+       into the lake. Clear of the cabin to the left, of the heart in the snow
+       and of the open menu to the right. */
+    const G = S.layout.stage, sx0 = G ? Math.max(G.x0, x0) : x0, sx1 = G ? Math.min(G.x1, x0 + w * 0.61) : x0 + w * 0.61;
+    const tall = wide ? clamp(33 * k, 24, 40) : clamp(20 * Math.min(w / 87, h / 90), 0, 24), half = tall * 0.47;
+    P.bench = { x: Math.round((wide ? Math.min(lerp(sx0, sx1, 0.755), sx1 - half - 1) : P.X(0.66)) * 2) / 2, y: 0, s: tall, half, on: tall >= 15 && sx1 - sx0 > half * 3 };
 
     const rimR = curve([[0.40, 0.72], [0.425, 0.6], [0.45, 0.47], [0.475, 0.40], [0.51, 0.345], [0.535, 0.318], [0.555, 0.325],
       [0.645, 0.325], [0.665, 0.30], [0.71, 0.262], [0.75, 0.205], [0.80, 0.18], [0.86, 0.105], [0.93, 0.065], [1.02, 0.0], [1.3, -0.1]]);
@@ -172,7 +179,11 @@
     const bank = wide
       ? curve([[-0.5, 0.80], [-0.05, 0.845], [0.12, 0.895], [0.34, 0.935], [0.52, 0.918], [0.68, 0.865], [0.84, 0.812], [1, 0.785], [1.2, 0.77]])
       : curve([[-0.2, 0.90], [0.15, 0.93], [0.4, 0.955], [0.62, 0.93], [0.8, 0.87], [1, 0.835], [1.2, 0.82]]);
-    P.bank = x => P.Y(bank(P.U(x))) + fbm2(x * 0.03, 9.1, 3) * 2.4 * k;
+    const shoreline = x => P.Y(bank(P.U(x))) + fbm2(x * 0.03, 9.1, 3) * 2.4 * k, Q = P.bench;
+    // The point under the bench: level where they sit, soft shoulders
+    const seatRow = Math.min(Math.round(P.Y(0.945) / S.aspect), wide || !G ? S.rows : G.y1); Q.y = seatRow * S.aspect;
+    const lip = Q.y - Q.s * 0.27;
+    P.bank = x => { const y = shoreline(x), q = Math.exp(-Math.pow((x - Q.x - Q.s * 0.1) / (Q.half * 1.5), 4)); return Q.on && y > lip ? lerp(y, lip + noise2(x * 0.11, 3) * 0.7 * k, q) : y; };
     return P;
   }
 
@@ -636,6 +647,7 @@
     // Boulders along the water, each with its cap of snow
     const stones = [[0.10, 4.2], [0.165, 2.6], [0.47, 3.4], [0.505, 2.2], [0.585, 2.8], [0.955, 4.6], [-0.3, 5]];
     for (const [u, size] of stones) {
+      if (P.bench.on && Math.abs(P.X(u) - P.bench.x) < P.bench.half * 1.5 + size * k * 2) continue;       // the two sit here
       const px = P.X(u), r = size * k * 1.25, py = P.bank(px) + 0.5 * k;
       for (let sy = Math.floor((py - r * 1.3 - y0) * ky); sy <= (py + r - y0) * ky; sy++) for (let sx = Math.floor((px - r * 1.7) * 2); sx <= (px + r * 1.7) * 2; sx++) {
         if (sx < 0 || sy < 0 || sx >= B.w || sy >= B.h) continue;
@@ -665,25 +677,70 @@
       groove(0.74, 0.86, 1, 0.5, 0.9 * k, 1.1 * k, 1.1 * k);                  // the thrown-up rim, lit by the moon
       groove(0.15, 0.20, 0.50, 0.5, 0, 0, 0.95 * k);
     }
-    paintBench(S, B, P, y0);
     const fb = new FrameBuffer(S.cols, rows, S.atlas);
     whole(B).resolve(fb, 0, 0, { ramp: 'snow', fill: 0.9, ink: 1.1, grain: 0.16 });
     return new Slab(loosen(fb), row0);
   }
 
-  function paintBench(S, B, P, y0) {
-    const s = P.k * 1.05, T = S.painter(Math.ceil(26 * s), Math.ceil(17 * s / S.aspect));
+  /* The bench, seen from behind like the two on it, a little from above. It
+     comes in two parts, because they sit between them: seat and front legs
+     are farther away than their backs, the backrest is nearer.
+     Units: his height = 28, the ground at y = 0. */
+  function makeBench(S, P) {
+    const Q = P.bench, s = Q.s / 28, w = 12.8, cols = Math.ceil((w * 2 + 5) * s), rows = Math.ceil(14 * s / S.aspect) + 2, down = 2;
+    const rail = Math.round(9.2 * s / S.aspect), top = -rail * S.aspect / s;                  // the top rail lies on a row: real snow settles on it (S.acc)
+    const part = draw => loosen(S.paint(cols, rows, c => { c.translate(cols / 2, (rows - down) * S.aspect); c.scale(s, s); c.lineCap = 'butt'; draw(c); }, { ramp: 'bark', fill: 0.95, ink: 1.03, grain: 0.1 }));
+    const box = (c, x0, y0, x1, y1, col) => { c.fillStyle = col; c.fillRect(x0, y0, x1 - x0, y1 - y0); };
+    const seat = part(c => {
+      for (const x of [-w + 2.2, w - 2.2]) box(c, x - 0.5, -6, x + 0.5, -1.2, '#1a1226');
+      box(c, -w + 0.4, -6.6, w - 0.4, -4.6, '#3a2a44');
+      // Snow that nobody sits on
+      c.fillStyle = '#a9bdf0';
+      for (const d of [-1, 1]) { c.beginPath(); c.moveTo(d * w, -6.2); c.quadraticCurveTo(d * (w - 0.3), -7.6, d * (w - 2.4), -7.4); c.quadraticCurveTo(d * (w - 4.6), -7.3, d * (w - 5.6), -6.2); c.fill(); }
+    });
+    for (let i = 0; i < seat.n; i++) seat.ia[i] *= 0.5;
+    const back = part(c => {
+      for (const x of [-w + 1.4, w - 1.4]) { box(c, x - 0.75, top, x + 0.75, 0.4, '#241828'); box(c, x - 0.75, top, x - 0.2, 0.4, '#75648a'); }      // posts, moonlit on the left
+      // Two rails with a gap: coats and lake show through
+      for (const y of [top, top + 3.15]) { box(c, -w, y, w, y + 1.6, '#4b3650'); box(c, -w, y, w, y + 0.55, '#84719a'); box(c, -w, y + 1.15, w, y + 1.6, '#291c34'); }
+      for (const x of [-w + 1.4, w - 1.4]) { c.fillStyle = '#8ba0de'; c.beginPath(); c.ellipse(x, 0.7, 2.6, 0.8, 0, 0, 7); c.fill(); }        // drifts at its feet
+    });
+    return { seat, back, col: Math.round(Q.x - cols / 2), row: Math.round(Q.y / S.aspect) - (rows - down), rail: Math.round(Q.y / S.aspect) - rail, x0: Math.round(Q.x - w * s), x1: Math.round(Q.x + w * s) };
+  }
+
+  /* A young bare tree beside the bench. Its branches lean over the two and
+     carry a line of snow along the top. Painted once, then bent by the wind
+     like the others. */
+  function makeSapling(S, tall, seed) {
+    const R = Noise.rng(seed), T = S.painter(Math.ceil(tall * 1.15), Math.ceil(tall * 1.06 / S.aspect)), limbs = [];
+    const cx = T.cols * 0.6, base = T.rows * S.aspect - 0.6;
+    const grow = (x, y, a, len, w, n) => {
+      const pts = [[x, y]], steps = 7;
+      for (let i = 0; i < steps; i++) { a += (R() - 0.5) * 0.24 + (n ? -Math.sin(a) * 0.055 : -0.02); x += Math.sin(a) * len / steps; y -= Math.cos(a) * len / steps; pts.push([x, y]); }
+      limbs.push({ pts, w });
+      if (n > 2) return;
+      const kids = [5, 3, 1][n];
+      for (let i = 0; i < kids; i++) {
+        const q = pts[Math.min(steps, Math.round((n ? 0.3 : 0.47) * steps + (i + R() * 0.6) / kids * steps * (n ? 0.7 : 0.53)))], side = (i & 1 ? 1 : -1) * (n ? 1 : -1);
+        // More of it on the side of the bench
+        const l = len * (n ? 0.42 + 0.2 * R() : side < 0 ? 0.40 + 0.12 * R() : 0.30 + 0.10 * R()) * (1 - i * 0.045);
+        grow(q[0], q[1], a * 0.3 + side * (0.72 + 0.4 * R()), l, w * 0.52, n + 1);
+      }
+    };
+    grow(cx, base, -0.1, tall * 0.9, tall * 0.03, 0);
     T.paint(c => {
-      c.translate(3 * s, 15 * s); c.scale(s, s); c.lineCap = 'round';
-      const bar = (x0, y0, x1, y1, w, col) => { c.strokeStyle = col; c.lineWidth = w; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
-      bar(-1, 1.4, 21, 2, 1.6, 'rgba(58,72,140,.75)');
-      bar(1, 1, 1, -10, 1.3, '#1d1420'); bar(18, 1.6, 18, -9.4, 1.3, '#1d1420');
-      bar(4, 2, 4, -3, 1, '#150e18'); bar(20, 2.4, 20, -2.6, 1, '#150e18');
-      for (const [y, col] of [[-8.6, '#5b4350'], [-6.4, '#4b3745']]) bar(0.4, y, 18.6, y + 0.6, 1.25, col);
-      bar(1, -3.6, 20, -3, 1.6, '#55404c'); bar(2.4, -2.2, 21, -1.6, 1, '#33242f');
-      bar(0.4, -9.9, 18.6, -9.3, 1.05, '#eaf2ff'); bar(1.4, -4.8, 19.8, -4.2, 1.1, '#c3d3fa');
-    }, { fill: 0.9 });
-    stamp(B, T.sub, P.bench.x - 3 * s, P.bench.y - 15 * s - y0);
+      c.lineCap = c.lineJoin = 'round';
+      const run = (l, dx, dy, w, col) => { c.strokeStyle = col; for (let i = 1; i < l.pts.length; i++) { const p = l.pts[i - 1], q = l.pts[i]; c.lineWidth = Math.max(0.42, w * (1 - 0.62 * i / l.pts.length)); c.beginPath(); c.moveTo(p[0] + dx, p[1] + dy); c.lineTo(q[0] + dx, q[1] + dy); c.stroke(); } };
+      for (const l of limbs) run(l, 0, 0, l.w * 1.9, '#1c1530');
+      for (const l of limbs) if (l.w > tall * 0.012) run(l, -l.w * 0.45, 0, l.w * 0.6, '#5f5a86');      // moonlit bark
+      for (const l of limbs) for (let i = 1; i < l.pts.length; i++) {
+        const p = l.pts[i - 1], q = l.pts[i], flat = Math.abs(q[0] - p[0]) / (Math.hypot(q[0] - p[0], q[1] - p[1]) + 0.01);
+        if (flat < 0.5) continue;
+        c.strokeStyle = '#dbe7ff'; c.lineWidth = 0.45 + 0.5 * (flat - 0.5) * 2 * (1 - i / 12); c.beginPath(); c.moveTo(p[0], p[1] - 0.45 - l.w * 0.6); c.lineTo(q[0], q[1] - 0.4 - l.w * 0.4); c.stroke();
+      }
+    });
+    const B = T.sub; B.ax = cx; B.ay = base; B.tall = tall;
+    return whole(B);
   }
 
   /* ========================================
@@ -692,7 +749,7 @@
 
   const CREST = Array.from('▁▂▃▄▅▆▇█').map(glyph);
   const FLAKE = Array.from('❄✻❅✼❆*').map(glyph), DUST = Array.from('·•∙').map(glyph), BITS = Array.from('*✻•°').map(glyph);
-  const G = {}; for (const ch of "'·.•°*|!:;~-=_❄❅✻✦█─╱╲░") G[ch] = glyph(ch);
+  const G = {}; for (const ch of "'·.•°*|!:;~-=_❄❅✻✦█─╱╲│▁░") G[ch] = glyph(ch);
 
   function setup(S) {
     const P = S.P = plan(S), k = P.k, R = S.rand;
@@ -715,6 +772,7 @@
     // The sky is only painted where the land leaves it open
     S.open = new Uint8Array(land.n); for (let i = 0; i < land.n; i++) S.open[i] = land.cov[i] > 0.99 && land.lov[i] > 0.99 ? 0 : 1;
     S.bank = paintBank(S, P);
+    if (P.bench.on) setupPair(S, P);
     setupSky(S, P);
     setupWater(S, P);
     setupWoods(S, P);
@@ -731,6 +789,10 @@
       S.floor.h[i] = 1.9 + 1.9 * fbm2(i * 0.022, 5.5, 3);
     }
     S.ledge = null;
+    if (S.couple) {
+      const A = S.benchArt, q = S.acc.surface({ x0: A.x0, x1: A.x1, y: A.rail, max: 1.05, taper: 2 });
+      for (let i = 0; i < q.n; i++) q.h[i] = S.acc.cap(q, i) * (0.72 + 0.2 * noise2(i * 0.21, 6.6));
+    }
 
     /* --- Things that come and go --- */
     S.santa = { on: false, next: 2.2, dir: 1, runs: 0, gifts: [], arts: null };
@@ -738,6 +800,8 @@
     S.meteor = { on: false, next: 9 + R() * 14 };
     S.storm = { level: 0, want: 0, left: 0, next: 70 + R() * 80, dir: 1 };
     S.frost = { card: null };
+    S.mood.night = 1;
+    setupHearth(S);
     S.haze = new Field(S.cols, S.rows, 6, 3);
   }
 
@@ -990,49 +1054,107 @@
 
   /* ---------- Cabin light and smoke ---------- */
 
+  /* The hearth. Logs sink and catch again over many seconds, flames lick about
+     once a second, their tips tremble fast, and only as much as the flames
+     allow. Nothing here ever switches: it is always a sum of smooth curves. */
+  function setupHearth(S) {
+    S.fire = 0.85;
+    S.hearth = { flare: 0, next: S.options.now ? 2.5 : 5 + S.rand() * 9, sparks: Array.from({ length: 9 }, () => ({ k: 0 })) };
+    // What the wind did in the last seconds, 16 notes a second: smoke that is
+    // high up left the chimney earlier and still carries the wind of that time
+    S.draft = { n: 128, i: 0, at: 0, way: 0, far: new Float32Array(128), thick: new Float32Array(128), gust: 0 };
+  }
+
+  function updateHearth(S) {
+    const q = S.hearth, D = S.draft, t = S.t, dt = S.dt, wind = S.wind.x, storm = S.storm.level;
+    q.flare *= Math.exp(-dt * 2.4);
+    const slow = noise2(t * 0.21, 3.1), lick = noise2(t * 1.25, 8.2), tips = noise2(t * 5.7, 1.7) * (0.6 + 0.6 * lick);
+    S.fire = clamp(0.86 + 0.15 * slow + 0.14 * lick + 0.08 * tips + 0.2 * q.flare + 0.12 * S.music.bass, 0.52, 1.22);
+
+    D.gust += (smooth(0.16, 0.85, Math.abs(wind)) - D.gust) * damp(2.2, dt);
+    D.way += wind * dt;
+    for (; D.at <= t; D.at += 1 / 16) { D.i = (D.i + 1) % D.n; D.far[D.i] = D.way; D.thick[D.i] = D.gust; }
+
+    // Now and then a log cracks: the room lights up and sparks leave the chimney
+    q.next -= dt;
+    if (q.next <= 0 && storm < 0.5) {
+      q.next = 6 + S.rand() * S.rand() * 26; q.flare = 0.7 + 0.5 * S.rand();
+      const [x, y] = S.P.chimney, k = S.P.cabin.s;
+      let n = 2 + (S.rand() * 4 | 0);
+      for (const p of q.sparks) if (p.k <= 0 && n-- > 0) { p.k = 1; p.life = 0.8 + S.rand() * 1.3; p.x = x + (S.rand() - 0.5) * 2 * k; p.y = y - 0.4; p.vx = (S.rand() - 0.5) * 5 * k; p.vy = -(10 + S.rand() * 11) * k; p.s = S.rand() * 90; p.wait = S.rand() * 0.25; }
+      S.sound('crackle', { x: clamp(x / S.cols, 0, 1) });
+    }
+    for (const p of q.sparks) {
+      if (p.k <= 0 || (p.wait -= dt) > 0) continue;
+      p.k -= dt / p.life;
+      p.vx += (wind * 16 + noise2(t * 1.9, p.s) * 13 - p.vx) * damp(2, dt); p.vy += (-5.5 - p.vy) * damp(1.3, dt);
+      p.x += p.vx * dt; p.y += p.vy * dt;
+    }
+  }
+
+  // Firelight on snow: the blue goes out of it, amber comes in
+  function warmth(fb, i, k) {
+    const cool = 1 - 0.42 * k, r = 0.40 * k, g = 0.12 * k;
+    fb.br[i] = fb.br[i] * (1 - 0.1 * k) + r; fb.bg[i] = fb.bg[i] * (1 - 0.16 * k) + g; fb.bb[i] *= cool;
+    fb.lr[i] = fb.lr[i] * (1 - 0.1 * k) + r; fb.lg[i] = fb.lg[i] * (1 - 0.16 * k) + g; fb.lb[i] *= cool;
+    fb.ir[i] = fb.ir[i] * (1 - 0.1 * k) + r * 1.15; fb.ig[i] = fb.ig[i] * (1 - 0.14 * k) + g * 1.2; fb.ib[i] *= cool;
+  }
+
   function drawCabin(fb, t, S) {
-    const P = S.P, W = P.window, s = P.cabin.s, a = S.aspect;
-    // A fire: slow breathing with quick small dips
-    const f = S.fire = clamp(0.86 + 0.13 * noise2(t * 1.1, 1) + 0.10 * noise2(t * 5.3, 9) + 0.12 * S.music.bass, 0.5, 1.15);
-    const pane = (p, q, m) => {
+    const P = S.P, W = P.window, s = P.cabin.s, a = S.aspect, f = S.fire;
+    const pane = (p, q, m, seed) => {
       for (let r = Math.floor(p[1] / a); r <= Math.floor(q[1] / a - 0.01); r++) for (let c = Math.round(p[0]); c < Math.round(q[0]); c++) {
         if (!fb.inside(c, r)) continue;
         const i = r * fb.cols + c, u = (c + 0.5 - p[0]) / (q[0] - p[0]), v = ((r + 0.5) * a - p[1]) / (q[1] - p[1]);
-        const l = m * f * (0.8 + 0.3 * (1 - Math.abs(u * 2 - 1)) - 0.12 * v + 0.12 * noise2(u * 2 + t * 0.9, v * 2 - t * 1.4));
-        fb.back(i, l, l * 0.70, l * 0.30);
+        // Shadows of the flames wander over the wall inside
+        const l = m * f * (0.8 + 0.3 * (1 - Math.abs(u * 2 - 1)) - 0.12 * v + 0.17 * noise2(u * 1.7 + t * 0.8 + seed, v * 1.6 - t * 1.3)), red = 0.70 + 0.10 * (f - 0.86);
+        fb.back(i, l, l * red, l * (red - 0.40));
         const bar = Math.abs(u - 0.5) < 0.5 / (q[0] - p[0]) + 0.01;
         fb.ink(i, bar ? G['|'] : hash2(c, r) < 0.5 ? G['='] : G['-'], bar ? 0.42 : l, bar ? 0.22 : l * 0.86, bar ? 0.12 : l * 0.52, 0.9, 1.25 * f * m);
       }
     };
-    pane(W.a, W.b, 1); pane(W.c, W.d, 0.8);
+    pane(W.a, W.b, 1, 0); pane(W.c, W.d, 0.8, 20);
     const vc = Math.floor(W.v[0]), vr = Math.floor(W.v[1] / a);
     if (fb.inside(vc, vr)) fb.ink(vr * fb.cols + vc, G['•'], f, f * 0.72, f * 0.35, 1, 0.9 * f);
-    // Light on the snow: a warm pool that thins out with distance
-    const lx = (W.a[0] + W.b[0]) / 2, ly = P.cabin.y + 0.5 * s;
-    for (let r = Math.floor((ly - 7 * s) / a); r < P.shoreRow; r++) for (let c = Math.floor(lx - 20 * s); c < lx + 24 * s; c++) {
+    // Light on the snow in front: a warm pool that breathes with the fire and
+    // reaches farther when it flares. On the ice it goes on in paintLake.
+    const lx = (W.a[0] + W.b[0]) / 2, ly = P.cabin.y + 0.5 * s, wide = 13.5 * s * (0.82 + 0.2 * f);
+    for (let r = Math.floor((ly - 7 * s) / a); r < P.shoreRow; r++) for (let c = Math.floor(lx - 24 * s); c < lx + 28 * s; c++) {
       if (!fb.inside(c, r)) continue;
-      const y = (r + 0.5) * a, dx = (c + 0.5 - lx) / (14 * s), dy = y > ly - 1.4 * s ? (y - ly) / (6 * s) : (ly - y) / (4.2 * s), d = dx * dx + dy * dy;
-      if (d < 1.6) fb.light(r * fb.cols + c, 1, 0.56, 0.2, 0.34 * f * Math.exp(-d * 2.1));
+      const y = (r + 0.5) * a, dx = (c + 0.5 - lx - 2 * s) / wide, below = y > ly - 1.4 * s, dy = below ? (y - ly) / (6.5 * s) : (ly - y) / (4.2 * s), d = dx * dx + dy * dy;
+      if (d < 2) warmth(fb, r * fb.cols + c, Math.min(1, f * (below ? 0.86 : 0.45) * Math.exp(-d * 1.9)));
     }
   }
 
   function drawSmoke(fb, t, S) {
-    const P = S.P, [x0, y0] = P.chimney, k = P.cabin.s, a = S.aspect, tall = 40 * k, ramp = fb.ramp('cloud');
-    const wind = S.windSlow, r1 = Math.floor(y0 / a);
+    const P = S.P, [x0, y0] = P.chimney, k = P.cabin.s, a = S.aspect, D = S.draft, gust = D.gust, tall = (40 - 9 * gust) * k, ramp = fb.ramp('cloud');
+    const r1 = Math.floor(y0 / a), now = D.far[D.i], most = 34;
+    let was = null;
     for (let r = r1; r >= Math.max(0, (y0 - tall) / a); r--) {
       const s = clamp((y0 - (r + 0.5) * a) / tall, 0, 1);
-      // Rises straight out of the chimney, then the wind takes it
-      const x = x0 + (wind * 34 * s * s + noise2(s * 2.4 - t * 0.33, 4) * 11 * s + noise2(s * 6 - t * 0.7, 8) * 3 * s) * k + 11 * s * s * k;
-      const half = (1.7 + 7.5 * Math.pow(s, 0.7)) * k + 0.4, fade = Math.pow(1 - s, 1.1) * (0.55 + 0.45 * smooth(0, 0.12, s));
+      // Rises straight out of the chimney, then the wind of its own moment takes it
+      const back = Math.min(D.n - 2, 78 * Math.pow(s, 0.85)), i0 = back | 0, e = back - i0, p0 = (D.i - i0 + D.n) % D.n, p1 = (p0 - 1 + D.n) % D.n;
+      const push = (now - lerp(D.far[p0], D.far[p1], e)) * 13 * (0.45 + 0.75 * s), full = lerp(D.thick[p0], D.thick[p1], e);
+      const x = x0 + (most * Math.tanh(push / most) + noise2(s * 2.4 - t * 0.33, 4) * 9 * s + noise2(s * 6 - t * 0.7, 8) * 3 * s) * k + 9 * s * s * k;
+      // Where it leans, a row has to cover the way to the next one, or it would break into steps
+      const slant = was === null ? 0 : Math.min(9 * k, Math.abs(x - was) * 0.6); was = x;
+      const puff = 0.93 + 0.24 * noise2(t * 0.8 - s * 4.2, 17), half = (1.7 + 7.5 * Math.pow(s, 0.7)) * k * (1 + 0.32 * full) * (0.9 + 0.14 * puff) + 0.4 + slant;
+      const fade = Math.pow(1 - s, 1.1) * (0.55 + 0.45 * smooth(0, 0.12, s)) * puff * (1 + 0.75 * full) * (1.12 - 0.5 * slant / (half + 1));
       for (let c = Math.floor(x - half * 1.4); c <= x + half * 1.4; c++) {
         if (!fb.inside(c, r)) continue;
-        const d = (c + 0.5 - x) / half, n = noise3(c * 0.2 / k, r * 0.2 / k + t * 0.7, t * 0.25), w = Math.max(0, 0.4 - s * 3.4);
-        const v = clamp(Math.exp(-d * d * 1.9) * fade * (0.86 + 0.42 * n), 0, 0.85), i = r * fb.cols + c, l = clamp(0.76 - d * 0.18 + n * 0.26, 0.6, 1);
+        const d = (c + 0.5 - x) / half, n = noise3(c * 0.2 / k - now * 1.6, r * 0.2 / k + t * 0.7, t * 0.25), w = Math.max(0, 0.4 - s * 3.4) * (0.6 + 0.5 * S.fire);
+        const v = clamp(Math.exp(-d * d * 1.9) * fade * (0.86 + 0.42 * n), 0, 0.9), i = r * fb.cols + c, l = clamp(0.76 - d * 0.18 + n * 0.26, 0.6, 1);
         if (v < 0.03) continue;
         const R = (0.60 + w * 0.6) * l + 0.13, Gr = (0.66 + w * 0.2) * l + 0.15, B = (0.82 - w * 0.4) * l + 0.18;
         fb.back(i, R, Gr, B, v);
         fb.ink(i, ramp[((clamp(0.2 + l * 0.75, 0, 1) * 63) | 0) * 4 + ((hash2(c, r) * 4) | 0)], R * 1.12, Gr * 1.12, B * 1.1, v * 0.8, 0);
       }
+    }
+    // Sparks: white hot, then orange, then a red speck that goes out
+    for (const p of S.hearth.sparks) {
+      if (p.k <= 0 || p.wait > 0) continue;
+      const c = Math.round(p.x), r = Math.floor(p.y / a), h = p.k;
+      if (fb.inside(c, r)) fb.ink(r * fb.cols + c, h > 0.7 ? G['*'] : h > 0.35 ? G['•'] : G['·'], 1, 0.36 + 0.5 * h, 0.10 + 0.45 * h * h, Math.min(1, h * 2.4), 0.5 + 1.1 * h);
     }
   }
 
@@ -1099,7 +1221,229 @@
       const cr = L.crack[n]; if (cr > 0.06) fb.back(i, 0.62, 0.74, 0.98, cr * 0.5);
       const sn = L.snow[n];
       if (sn > 0.04) { snowTone(0.56 + rip * 0.03 + (hash2(c, r) - 0.5) * 0.1 - 0.12 * q, c3); fb.back(i, c3[0], c3[1], c3[2], sn); if (sn > 0.5) fb.ink(i, hash2(c, r) < 0.5 ? G['·'] : G['~'], c3[0] * 1.12, c3[1] * 1.12, c3[2] * 1.1, 0.7, 0); }
+      // The pool of firelight before the cabin runs out over the frozen edge
+      if (y - P.shore < 13 * k) {
+        const u = (c + 0.5 - wx - 2 * k) / (14 * k * (0.82 + 0.2 * S.fire)), w = S.fire * Math.exp(-u * u * 1.7 - (y - P.shore) / (5.2 * k)) * (0.25 + 0.5 * sn);
+        if (w > 0.02) warmth(fb, i, Math.min(1, w));
+      }
     }
+  }
+
+  /* ========================================
+     THE TWO
+     ======================================== */
+
+  // Moonlight: it comes from the upper left, from behind the mountain, so they
+  // stand against it, blue, with a cold bright edge on that side
+  const MOONLIT = { body: '#2c3a70', shade: '#161c44', rim: '#dcebff', rimSide: -1, rimPower: 1, show: 0.5, warm: 0, glow: 0 };
+
+  /* One perspective for all of it: whoever stands at height y (units) is
+     size(y) tall. It fits the bench in front and the cabin door on the far
+     shore. Distances on the ice are counted in body heights, so they move at
+     an even pace and look slower and smaller the farther out they are. */
+  function setupPair(S, P) {
+    const Q = P.bench, R = S.rand;
+    S.benchArt = makeBench(S, P);
+    const T = makeSapling(S, Q.s * 1.24, 23), x = Q.x + Q.half + Q.s * 0.24, y = Q.y + 0.4;
+    const N = S.sapling = { T, x, y, next: 0, col0: Math.floor(x - T.ax - 5), row0: Math.floor((y - T.ay) / S.aspect) - 1 };
+    N.sub = new SubBuffer(T.cols + 10, T.rows + 3, S.atlas); N.fb = new FrameBuffer(T.cols + 10, T.rows + 3, S.atlas);
+    S.couple = WOL.placeCouple(S, { x: Q.x, y: Q.y / S.aspect, scale: Q.s, pose: 'sitting', facing: 'away', outfit: 'winter', seat: Q.s * 0.2, lighting: MOONLIT });
+    const far = 7.4 * P.cabin.s, eye = Q.y - Q.s * (Q.y - P.shore) / (Q.s - far);
+    S.pair = {
+      mode: 'bench', eye, slope: Q.s / (Q.y - eye), way: null, at: 0, v: 0, wait: 0,
+      next: S.options.now ? 3 + R() * 2 : 60 + R() * 90, mood: 9 + R() * 14, sound: 0, up: false,
+      trail: Array.from({ length: 420 }, () => ({ born: -99 })), ti: 0, last: 0
+    };
+  }
+
+  // The way of one outing: out over the snow, one or two wide loops, back along the shore
+  function planWay(S) {
+    const P = S.P, Q = P.bench, q = S.pair, R = S.rand, a = S.aspect, G = S.layout.stage, size = y => q.slope * (y - q.eye);
+    const y0 = P.shore + (P.wide ? 9.5 : 5) * P.k, edge = P.bank(Q.x) - 0.5 * a, y1 = edge - 0.2, cy = (y0 + y1) / 2, ry = (y1 - y0) / 2, room = size(cy) * 0.66;
+    const left = Math.max(G ? G.x0 : 0, S.side.x + S.side.T.cols * 0.36) + room, right = Math.min(G ? G.x1 : S.cols, Q.x + Q.s) - room;
+    const loops = R() < 0.45 ? 1 : 2, pts = [], put2 = (x, y) => pts.push({ x, y, s: size(y), d: 0 });
+    const cx = (left + right) / 2, rx = (right - left) / 2, t0 = Math.acos(clamp((Q.x - cx) / rx, -0.8, 0.84)), t1 = -Math.PI * 1.5 + 0.3 - (loops - 1) * Math.PI * 2;
+    // Every loop is a little different: never twice over the same line
+    const vary = Array.from({ length: 5 }, () => [0.86 + 0.14 * R(), 0.8 + 0.2 * R(), (R() - 0.5) * 0.12]);
+    const on = th => {
+      const u = Math.max(0, (t0 - th) / Math.PI), i = Math.min(3, u | 0), e = sstep(u - i), v = vary[i], w = vary[i + 1], kx = lerp(v[0], w[0], e), ky = lerp(v[1], w[1], e), dx = lerp(v[2], w[2], e);
+      return [cx + rx * (Math.cos(th) * kx + dx), cy + ry * Math.sin(th) * ky];
+    };
+    const curveTo = (A, da, B, db) => { for (let i = 0; i < 24; i++) { const t = i / 24, u = 1 - t, b0 = u * u * u, b1 = 3 * u * u * t, b2 = 3 * u * t * t, b3 = t * t * t; put2(A[0] * b0 + (A[0] + da[0]) * b1 + (B[0] - db[0]) * b2 + B[0] * b3, A[1] * b0 + (A[1] + da[1]) * b1 + (B[1] - db[1]) * b2 + B[1] * b3); } };
+    const home = [Q.x, Q.y - 0.055 * Q.s], tangent = th => { const p = on(th + 0.02), n = on(th - 0.02), l = 0.04; return [(n[0] - p[0]) / l, (n[1] - p[1]) / l]; };
+    const A = on(t0), da = tangent(t0), B = on(t1), db = tangent(t1);
+    curveTo(home, [0, (A[1] - home[1]) * 0.55], A, [da[0] * 0.35, da[1] * 0.6]);
+    for (let th = t0; th > t1; th -= 0.045) put2(...on(th));
+    curveTo(B, [db[0] * 0.4, db[1] * 0.4], home, [Q.s * 0.3, 0]);
+    put2(...home);
+    // Length along the way in body heights, sideways and into the distance
+    const deep = 4 * Q.s;
+    for (let i = 1; i < pts.length; i++) { const p = pts[i - 1], n = pts[i]; n.d = p.d + Math.hypot((n.x - p.x) * 2 / (n.s + p.s), deep / n.s - deep / p.s); }
+    // Which part of it is ice
+    const ice = p => p.y < P.bank(p.x) - 0.2;
+    let i0 = 0, i1 = pts.length - 1; while (i0 < i1 && !ice(pts[i0])) i0++; while (i1 > i0 && !ice(pts[i1])) i1--;
+    q.way = { pts, i: 0, long: pts[pts.length - 1].d, ice0: pts[i0].d, ice1: pts[i1].d, deep };
+  }
+
+  const SPOT = { x: 0, y: 0, s: 1 };
+  function along(W, d) {
+    const p = W.pts; let i = W.i;
+    while (i < p.length - 2 && p[i + 1].d < d) i++; while (i > 0 && p[i].d > d) i--;
+    W.i = i;
+    const e = clamp((d - p[i].d) / (p[i + 1].d - p[i].d + 1e-6), 0, 1);
+    SPOT.x = lerp(p[i].x, p[i + 1].x, e); SPOT.y = lerp(p[i].y, p[i + 1].y, e); SPOT.s = lerp(p[i].s, p[i + 1].s, e);
+    return SPOT;
+  }
+
+  function updatePair(S) {
+    const C = S.couple, q = S.pair, P = S.P, Q = P.bench, dt = S.dt, a = S.aspect, R = S.rand, storm = S.storm.level, W = q.way;
+    if (!C) return;
+    const rough = S.storm.want > 0 && storm > 0.12 || storm > 0.45;
+    if (q.mode === 'bench') {
+      q.next -= dt; q.mood -= dt;
+      if (rough && !q.cold) { q.cold = true; C.pose('arm-around', { sit: true, seconds: 1.5, look: 'down' }); }       // hold on to each other
+      else if (!rough && q.cold) { q.cold = false; q.mood = 5 + R() * 8; C.look('out'); }
+      if (!q.cold) {
+        // Something flies by: they follow it with their eyes
+        const see = S.santa.on && S.santa.x > S.cols * 0.12 && S.santa.x < S.cols * 0.95 || S.meteor.on;
+        if (see !== q.up) { q.up = see; C.look(see ? 'up' : 'out'); }
+        if (q.next <= 0 && !C.busy && !see && storm < 0.03) { q.mode = 'rise'; q.wait = 0; planWay(S); C.pose('standing', { seconds: 2.1, look: 'each' }); }
+        else if (q.mood <= 0 && !C.busy && !see && q.next > 6) {
+          const r = R();
+          q.mood = 11 + R() * 26;
+          if (r < 0.34) C.pose('sitting'); else if (r < 0.62) C.pose('arm-around', { sit: true }); else if (r < 0.86) C.pose('leaning-together', { sit: true });
+          else C.pose('kiss', { sit: true, then: [1.6 + R() * 1.6, 'sitting'] });
+        }
+      }
+    } else if (q.mode === 'rise') {
+      // Up, and half a step away from the seat
+      q.wait += dt;
+      const e = sstep(q.wait / 2);
+      C.at.y = lerp(Q.y, q.way.pts[0].y, e) / a; C.at.scale = lerp(Q.s, q.way.pts[0].s, e);
+      if (q.wait > 2.5) { q.mode = 'way'; q.at = 0; q.v = 0; q.step = ''; q.halt = false; q.last = 0; q.sound = 1; }
+    } else if (q.mode === 'way') {
+      const ice = q.at > W.ice0 + 0.1 && q.at < W.ice1 - 0.25, left = W.long - q.at;
+      // A blizzard on the lake: they stop and hold each other until it has passed
+      const stop = rough || (q.halt && storm > 0.2);
+      const want = stop ? 0 : (ice ? 0.86 * smooth(-0.2, 2.2, W.ice1 - q.at) + 0.34 : 0.62) * Math.min(1, left * 1.3 + 0.12);
+      q.v += (want - q.v) * damp(stop ? 1.5 : 1.15, dt);
+      if (stop && !q.halt && q.v < 0.28) { q.halt = true; C.pose('arm-around', { look: 'down', seconds: 1.6 }); }
+      if (!stop && q.halt) { q.halt = false; q.step = ''; }
+      const step = ice ? 'skating' : 'walking';
+      if (!q.halt && q.step !== step) { q.step = step; C.pose(step, { look: 'out' }); }
+      q.at = Math.min(W.long, q.at + q.v * dt);
+      const x0 = C.at.x, s0 = C.at.scale, p = along(W, q.at);
+      C.at.x = p.x; C.at.y = p.y / a; C.at.scale = p.s;
+      // Feet follow the whole way travelled; the figures only know about x
+      const side = Math.abs(p.x - x0) / p.s, all = Math.hypot(side, W.deep / p.s - W.deep / s0);
+      if (!q.halt && side > 1e-5) C.phase += (all - side) / (ice ? 1.5 : 0.52);
+      // They turn into the bend a moment before it comes
+      const px = p.x, ps = p.s, n = along(W, Math.min(W.long, q.at + 0.55)), hx = (n.x - px) / ps, hz = W.deep / n.s - W.deep / ps, l = Math.hypot(hx, hz);
+      if (l > 0.05 && !q.halt) {
+        const c = hx / l, d = hz / l, f = C.facing, hold = { right: c, left: -c, away: d, front: -d };
+        let best = f; for (const k in hold) if (hold[k] > hold[best] + (best === f ? 0.16 : 0)) best = k;
+        if (best !== f && (q.turned || 0) < S.t) { C.face(best, 1.5); q.turned = S.t + 1; }
+      }
+      if (ice && !q.halt) {
+        if (q.at - q.last > 0.09) {
+          q.last = q.at;
+          // Side by side they leave two lines, one behind the other nearly one
+          for (const k of [-1, 1]) { const e = q.trail[q.ti = (q.ti + 1) % q.trail.length]; e.x = px + k * 0.21 * ps; e.y = P2Y(C, a); e.born = S.t; e.k = k; e.s = ps; e.h = R(); }
+        }
+        if ((q.sound -= dt) <= 0 && q.v > 0.45) { q.sound = 2.4 + R() * 3.6; S.sound('skate', { x: clamp(px / S.cols, 0, 1) }); }
+      }
+      if (left < 0.02) { q.mode = 'sit'; q.wait = 0; C.pose('standing', { seconds: 1 }); C.face('away', 1.7); }
+    } else if (q.mode === 'sit') {
+      q.wait += dt;
+      if (q.wait > 1.9 && !q.down) { q.down = true; C.pose('sitting', { seconds: 2.2 }); }
+      const e = sstep((q.wait - 1.9) / 2), A = q.way.pts[0];
+      C.at.y = lerp(A.y, Q.y, e) / a; C.at.scale = lerp(A.s, Q.s, e);
+      if (q.wait > 4.2) { q.mode = 'bench'; q.down = false; q.up = false; q.next = S.options.now ? 14 + R() * 8 : 60 + R() * 90; q.mood = 8 + R() * 10; }
+    }
+    C.update(dt);
+  }
+  const P2Y = (C, a) => C.at.y * a - 0.3;                                                 // the blades, just above the ground line
+
+  /* A hairline from (x0, y0) to (x1, y1) in cells. Flat parts lie on one of two
+     heights inside a cell, steeper ones take the stroke that leans their way:
+     a thin clean line, never a row of letters. */
+  function scratch(fb, x0, y0, x1, y1, a, glow) {
+    const dx = x1 - x0, dy = (y1 - y0) * fb.aspect, n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(y1 - y0)) * 1.5)), lean = Math.abs(dy) / (Math.abs(dx) + 1e-4);
+    for (let i = 0; i <= n; i++) {
+      const c = Math.floor(lerp(x0, x1, i / n)), y = lerp(y0, y1, i / n), h = Math.round(y * 2);
+      const r = lean > 0.55 ? Math.floor(y) : h & 1 ? (h - 1) / 2 : h / 2 - 1, g = lean > 2.6 ? '│' : lean > 0.55 ? (dx * dy > 0 ? '╲' : '╱') : h & 1 ? '─' : '▁';
+      if (!fb.inside(c, r)) continue;
+      // It fades by taking on the colour of the ice, so no other character shows through
+      const d = r * fb.cols + c;
+      fb.ink(d, G[g], lerp((fb.br[d] + fb.lr[d]) / 2, 0.86, a), lerp((fb.bg[d] + fb.lg[d]) / 2, 0.96, a), lerp((fb.bb[d] + fb.lb[d]) / 2, 1, a), 1, glow);
+    }
+  }
+
+  // Two fine cuts in the ice that glitter and heal
+  function drawIce(fb, t, S) {
+    const q = S.pair, C = S.couple, a = S.aspect, last = [null, null];
+    for (let n = 1; n <= q.trail.length; n++) {
+      const e = q.trail[(q.ti + n) % q.trail.length], age = t - e.born, j = e.k > 0 ? 1 : 0, o = last[j];
+      if (age > 15) continue;
+      last[j] = e;
+      if (!o || e.born - o.born > 0.8) continue;
+      const v = Math.pow(1 - age / 15, 1.5) * (0.45 + 0.55 * smooth(8, 24, e.s));
+      if (v > 0.04) scratch(fb, o.x, o.y / a, e.x, e.y / a, v * 0.72, 0.25 * v);
+    }
+    for (const e of q.trail) {
+      const age = t - e.born;
+      if (age > 12 || e.h > 0.3) continue;
+      const tw = noise2(e.h * 900, t * 1.6) * 1.5 + (age < 0.5 ? 0.5 : 0) - 0.25, c = Math.round(e.x), r = Math.floor(e.y / a);
+      if (tw > 0.05 && fb.inside(c, r)) fb.ink(r * fb.cols + c, tw > 0.55 && e.s > 15 ? G['✦'] : tw > 0.3 ? G['*'] : G['·'], 0.95, 0.99, 1, Math.min(1, tw * 1.6) * (1 - age / 12), 1.1 * tw);
+    }
+    if (q.mode === 'way') C.reflect(fb, { alpha: 0.46 * (1 - 0.6 * S.storm.level), tint: [0.50, 0.60, 0.82], squash: 0.9, fade: 0.75, shift: (c, r) => noise2(c * 0.05, r * 0.7 + t * 0.35) * 1.3 });
+  }
+
+  // The moon throws their shadow and that of the bench towards us
+  function drawShade(fb, S) {
+    const Q = S.P.bench, a = S.aspect, y0 = Q.y - 1.2, len = Q.s * 0.36;
+    for (let r = Math.floor(y0 / a); r < Math.min(fb.rows, (y0 + len) / a); r++) {
+      const v = clamp(((r + 0.5) * a - y0) / len, 0, 1), x = Q.x + v * Q.s * 0.2, half = Q.half * (1 - 0.1 * v);
+      for (let c = Math.max(0, Math.floor(x - half - 2)); c < Math.min(fb.cols, x + half + 3); c++) {
+        const e = smooth(half + 1.5, half - 3, Math.abs(c + 0.5 - x)) * (1 - v * v) * 0.52, i = r * fb.cols + c;
+        if (e < 0.02) continue;
+        const k = 1 - e, m = 1 - e * 0.62;
+        fb.br[i] *= k; fb.bg[i] *= k; fb.bb[i] *= m; fb.lr[i] *= k; fb.lg[i] *= k; fb.lb[i] *= m; fb.ir[i] *= k; fb.ig[i] *= k; fb.ib[i] *= m;
+      }
+    }
+  }
+
+  const HUSH = { fog: HAZE, fogAmount: 0 };
+  function drawContact(fb, S, C, k) {
+    const a = S.aspect, half = C.at.scale * 0.36, x = C.at.x + C.at.scale * 0.05, y = C.at.y * a + 0.3, tall = Math.max(1, C.at.scale * 0.055);
+    for (let r = Math.floor((y - tall) / a); r <= (y + tall) / a; r++) for (let c = Math.floor(x - half); c <= x + half; c++) {
+      if (!fb.inside(c, r)) continue;
+      const i = r * fb.cols + c, u = (c + 0.5 - x) / half;
+      for (let h = 0; h < 2; h++) {
+        const v = ((r + 0.25 + h * 0.5) * a - y) / tall, e = 0.5 * k * smooth(1, 0.2, u * u + v * v); if (e < 0.02) continue;
+        if (h) { fb.lr[i] *= 1 - e; fb.lg[i] *= 1 - e; fb.lb[i] *= 1 - 0.7 * e; } else { fb.br[i] *= 1 - e; fb.bg[i] *= 1 - e; fb.bb[i] *= 1 - 0.7 * e; }
+      }
+    }
+  }
+
+  function drawPair(fb, t, S) {
+    const A = S.benchArt;
+    drawShade(fb, S);
+    fb.blit(A.seat, A.col, A.row);
+    const C = S.couple, q = S.pair;
+    if (q.mode !== 'bench') drawContact(fb, S, C, (q.mode === 'way' ? 0.9 : 0.6) * (1 - 0.6 * S.storm.level));
+    // Distance and driving snow take some of their colour
+    HUSH.fogAmount = clamp(0.34 * (1 - C.at.scale / S.P.bench.s) + 0.30 * S.storm.level, 0, 0.6);
+    C.draw(fb, HUSH);
+    fb.blit(A.back, A.col, A.row);
+    const N = S.sapling;
+    if (turn(S, N, 15)) {
+      N.sub.clear(); N.fb.clear();
+      plant(N.sub, N.T, N.x - N.col0, N.y - N.row0 * S.aspect, sway(S, N.x, 5, t, 0.045 * S.P.bench.s), t, 1);
+      N.sub.resolve(N.fb, 0, 0, { ramp: 'soft', fill: 0.97, ink: 1, grain: 0.05 });
+      for (let i = 0; i < N.fb.n; i++) N.fb.ia[i] *= 0.6;                                   // twigs are brush strokes, not letters
+    }
+    fb.blit(N.fb, N.col0, N.row0);
   }
 
   /* ========================================
@@ -1185,30 +1529,41 @@
       if (q.next <= 0 && S.storm.level < 0.15) {
         q.on = true; q.dir = q.runs % 2 ? -1 : 1; q.runs++;
         const way = Math.max(0.8, Math.min(1.3, P.k * 1.14));                                // scale of the path
-        q.k = Math.max(1, way * 1.28); q.len = 66 * q.k;
-        q.x = q.dir > 0 ? -8 : S.W + 8; q.speed = (S.W + 116 * way) / (P.wide ? 23 : 17);
+        /* Size: half of what it was (1.28), so he reads as far away. Tried at 1,
+           0.7, 0.58 and 0.5 before the moon, the aurora and the plain sky. At
+           half size the old drawing lost its antler tines and the curl of the
+           runner, because strokes got thinner than one cut. With strokes that
+           never fall below a cut (thin), plain antlers and a lower sack, team,
+           sleigh and Santa's cap read at once, so half it is. 0.72 is the floor:
+           below it legs are single dots, and phones stop there. */
+        q.k = Math.max(0.72, way * 0.64); q.len = 66 * q.k;
+        q.x = q.dir > 0 ? -8 : S.W + 8; q.speed = (S.W + 116 * way) / (P.wide ? 29 : 21);
         q.y = P.Y(0.13 + S.rand() * 0.05); q.wild = way * (P.wide ? 1 : 0.42); q.mx = P.moon.x; q.phase = 0; q.drops = 0;
         // Bend this pass so that the team crosses the face of the moon. Of a few
         // random paths take the one that best clears the summit and the screen's edge.
         const aim = P.wide ? 1.5 * q.k + (S.rand() - 0.5) * 6 * way : -1.6, high = 10.5 * q.k + 1, low = P.Y(0.17) - 5 * q.k;
+        const card = P.wide && S.layout.card, over = card && { x0: card.x0, x1: card.x1 + 4, y: card.y0 * S.aspect - 5.5 * q.k };      // above the card, not behind it
         let best = 1e9, seed = 0, lift = 0;
-        for (let n = 0; n < 12; n++) {
+        for (let n = 0; n < 20; n++) {
           q.seed = S.rand() * 500; q.lift = 0; q.lift = flightY(q, P.moon.x) - P.moon.y - aim;
           let e = Math.max(0, flightY(q, P.X(0.355)) - low) * 6;
           for (let u = -0.15; u < 0.75; u += 0.06) e += Math.max(0, high - flightY(q, P.X(u)));
+          if (over) for (let x = over.x0; x < over.x1; x += 8) e += Math.max(0, flightY(q, x) - over.y) * 1.5;
           if (e < best) { best = e; seed = q.seed; lift = q.lift; }
         }
         q.seed = seed; q.lift = lift;
-        q.drop = S.W * 0.16;
+        q.drop = S.W * 0.16; q.bell = 0.3;
       }
     } else {
       q.x += q.dir * q.speed * dt; q.phase += dt * 9.5; q.drop -= q.speed * dt;
-      const back = q.x - q.dir * SLED * q.k, u = P.U(back);
+      const back = q.x - q.dir * SLED * q.k, u = P.U(back), mid = (q.x - q.dir * q.len * 0.5) / S.W;
+      // Bells, nearly in time with the gallop, loudest while he is overhead
+      if ((q.bell -= dt) <= 0 && mid > -0.06 && mid < 1.06) { q.bell = 0.85 + 0.35 * S.rand(); S.sound('bells', { x: clamp(mid, 0, 1), power: 0.18 + 0.82 * Math.exp(-Math.pow((mid - 0.5) / 0.27, 2)) }); }
       if (q.drop <= 0 && q.drops < (P.wide ? 6 : 4) && u > -0.4 && u < 0.62) {
         q.drops++; q.drop = S.W * (0.07 + 0.07 * S.rand());
         const g = q.gifts.find(e => !e.on) || (q.gifts.push({}), q.gifts[q.gifts.length - 1]);
         Object.assign(g, { on: true, x: back - q.dir * 9 * q.k, y: flightY(q, back) + q.k,   // over the back of the sleigh
-          vx: q.dir * q.speed * 0.35, vy: 1, age: 0, seed: S.rand() * 90, k: q.k / 1.28 });
+          vx: q.dir * q.speed * 0.35, vy: 1, age: 0, seed: S.rand() * 90, k: Math.max(0.6, q.k / 1.28) });
       }
       if (q.dir > 0 ? q.x - q.len > S.W + 4 : q.x + q.len < -4) { q.on = false; q.next = 25 + S.rand() * 20; }
     }
@@ -1223,36 +1578,37 @@
   }
 
   /* Drawn facing right, feet down, in simple shapes with clear gaps: at this
-     size a limb is one or two steps wide, so anything finer would be noise. */
-  function reindeer(c, ph) {
+     size a limb is one or two steps wide, so anything finer would be noise.
+     thin(w) keeps every stroke at least as wide as one cut. */
+  function reindeer(c, ph, thin) {
     c.beginPath(); c.moveTo(-3.4, -0.9); c.quadraticCurveTo(-0.8, -1.7, 1.5, -1.6);      // back
     c.lineTo(3.5, -4.6); c.lineTo(5.3, -3.6); c.quadraticCurveTo(4.5, -0.7, 3.4, 0.9);   // neck and chest
     c.quadraticCurveTo(2.3, 1.9, 0.8, 1.1); c.quadraticCurveTo(-0.8, 0.6, -2.2, 1.1);    // belly
     c.quadraticCurveTo(-4.2, 1.2, -3.4, -0.9); c.fill();
     c.beginPath(); c.moveTo(3.6, -4.9); c.lineTo(5.2, -5.4); c.lineTo(7.5, -4.1); c.lineTo(7.2, -3.2); c.lineTo(4.8, -3.2); c.fill();   // head
     c.beginPath(); c.moveTo(-3.1, -1.1); c.lineTo(-4.5, -1.9); c.lineTo(-3.5, 0.1); c.fill();   // tail
-    c.lineWidth = 0.54; c.beginPath();                                                   // antlers: a lyre with one tine each
-    c.moveTo(4.2, -5); c.lineTo(3, -6.7); c.lineTo(3.3, -8.6); c.moveTo(3, -6.7); c.lineTo(1.7, -7.5);
-    c.moveTo(5, -5); c.lineTo(5.7, -6.7); c.lineTo(5.3, -8.6); c.moveTo(5.7, -6.7); c.lineTo(6.9, -7.5); c.stroke();
+    c.lineWidth = thin(0.54); c.beginPath();                                             // antlers: one sweeps back, one stands up
+    c.moveTo(4.4, -4.9); c.lineTo(2.6, -6.5); c.lineTo(1.9, -8.7);
+    c.moveTo(5, -5); c.lineTo(5.9, -6.8); c.lineTo(5.5, -9.1); c.stroke();
     // Gallop: both pairs reach out, then gather under the body; never crossing
     const leg = (x, a, b) => {
       const kx = x + Math.sin(a) * 2.2, ky = 0.6 + Math.cos(a) * 2.2;
-      c.lineWidth = 1.05; c.beginPath(); c.moveTo(x, 0.5); c.lineTo(kx, ky); c.stroke();
-      c.lineWidth = 0.8; c.beginPath(); c.moveTo(kx, ky); c.lineTo(kx + Math.sin(b) * 2.3, ky + Math.cos(b) * 2.3); c.stroke();
+      c.lineWidth = thin(1.05); c.beginPath(); c.moveTo(x, 0.5); c.lineTo(kx, ky); c.stroke();
+      c.lineWidth = thin(0.8); c.beginPath(); c.moveTo(kx, ky); c.lineTo(kx + Math.sin(b) * 2.3, ky + Math.cos(b) * 2.3); c.stroke();
     };
     const f = Math.sin(ph) * 0.5, g = Math.sin(ph - 0.5) * 0.5;
     leg(2.6, 0.85 + f * 0.7, 0.45 + f * 1.4); leg(1.7, 0.25 + g * 0.8, -0.4 + g * 1.4);
     leg(-2.7, -0.7 - f * 0.7, -0.95 - f * 0.8); leg(-1.9, 0.02 - g * 0.7, -0.45 - g * 0.8);
   }
 
-  function sleigh(c, t) {
+  function sleigh(c, t, thin) {
     // Runner with its curl, struts, then the body: high back, open top, raised front
-    c.lineWidth = 0.85; c.beginPath(); c.moveTo(-7.8, 5); c.lineTo(5.6, 5); c.quadraticCurveTo(9.8, 4.9, 9.7, 1.6); c.quadraticCurveTo(9.4, -0.7, 7.7, 0.1); c.stroke();
+    c.lineWidth = thin(0.85); c.beginPath(); c.moveTo(-7.8, 5); c.lineTo(5.6, 5); c.quadraticCurveTo(9.8, 4.9, 9.7, 1.6); c.quadraticCurveTo(9.4, -0.7, 7.7, 0.1); c.stroke();
     c.beginPath(); c.moveTo(-4.4, 4.8); c.lineTo(-4, 2.8); c.moveTo(3.4, 4.8); c.lineTo(3, 2.8); c.stroke();
     c.beginPath(); c.moveTo(-9, -4.4); c.lineTo(-7.3, -4.7); c.quadraticCurveTo(-6.4, -0.4, -4.4, -0.2); c.lineTo(3.4, -0.2);
     c.quadraticCurveTo(5.4, -0.3, 6, -2); c.lineTo(7, -1.6); c.quadraticCurveTo(6.9, 3, 3.4, 3.2); c.lineTo(-4, 3.2); c.quadraticCurveTo(-7.8, 2.6, -9, -4.4); c.fill();
-    c.beginPath(); c.ellipse(-3.9, -2.1, 2.3, 2.7, -0.12, 0, 7); c.fill();                 // sack with its tied neck
-    c.beginPath(); c.moveTo(-4.3, -4.4); c.lineTo(-5.2, -5.9); c.lineTo(-3.3, -5.9); c.lineTo(-3.8, -4.4); c.fill();
+    c.beginPath(); c.ellipse(-4.3, -1.8, 2.1, 2.4, -0.12, 0, 7); c.fill();                 // sack with its tied neck
+    c.beginPath(); c.moveTo(-4.8, -3.8); c.lineTo(-5.7, -5.2); c.lineTo(-3.9, -5.2); c.lineTo(-4.2, -3.8); c.fill();
     c.beginPath(); c.ellipse(0.9, -1.8, 2.7, 2.9, 0, 0, 7); c.fill();                      // Santa: round body, head, beard
     c.beginPath(); c.arc(1.5, -6, 1.5, 0, 7); c.fill(); c.beginPath(); c.moveTo(1.4, -5.6); c.lineTo(3.5, -6); c.lineTo(3.9, -4.6); c.lineTo(2.7, -3.4); c.lineTo(1, -4); c.fill();
     const flap = Math.sin(t * 5) * 0.35;                                                   // his cap, and its ball that swings behind
@@ -1337,7 +1693,7 @@
   function drawSanta(fb, t, S) {
     const q = S.santa, a = S.aspect;
     if (!q.on) return;
-    const k = q.k, d = q.dir;
+    const k = q.k, d = q.dir, thin = w => Math.max(w, 0.8 / k);
     if (!q.arts) {
       const box = (w, h) => cutter(S, Math.ceil(w * k) + 2, Math.ceil(h * k / a) + 2);
       q.arts = [box(18, 20), box(18, 20), box(18, 20), box(24, 25)];
@@ -1352,7 +1708,7 @@
       const x = q.x - d * (i < 3 ? TEAM[i] : SLED) * k, y = flightY(q, x), slope = (flightY(q, x + d * 4) - flightY(q, x - d * 4)) / 8, T = q.arts[i];
       const p = q.pose[i] = { x: Math.round(x * 2) / 2, y: Math.round(y / a * 8) / 8 * a, turn: Math.round(clamp(Math.atan(slope), -0.3, 0.3) * 24) / 24, next: t + (all ? (i + 1) / 128 : 1 / 32) };
       p.x0 = Math.floor(p.x - T.cols / 2); p.y0 = Math.floor(p.y / a - T.rows * (i < 3 ? 0.56 : 0.6));
-      carve(T, a, c => { c.translate(p.x - p.x0, p.y - p.y0 * a); c.scale(d * k, k); c.rotate(p.turn); if (i < 3) reindeer(c, Math.round((q.phase - i * 1.3) * 2.6) / 2.6); else sleigh(c, t); });
+      carve(T, a, c => { c.translate(p.x - p.x0, p.y - p.y0 * a); c.scale(d * k, k); c.rotate(p.turn); if (i < 3) reindeer(c, Math.round((q.phase - i * 1.3) * 2.6) / 2.6, thin); else sleigh(c, t, thin); });
     }
     // A point of a figure, in the scene
     const at = (p, x, y) => { const u = Math.cos(p.turn), v = Math.sin(p.turn); return [p.x + d * (x * u - y * v) * k, p.y + (x * v + y * u) * k]; };
@@ -1525,6 +1881,10 @@
 
   const FAR = ['far'], NEAR = ['mid', 'close'];
 
+  const atMoon = (S, x, y) => { const M = S.P.moon; return Math.hypot(x - M.x, y * S.aspect - M.y) < M.r * 1.25; };
+  // Both windows and the wall between them, with a little room for the finger
+  const atWindow = (S, x, y) => { const W = S.P.window, m = 1.6; return x > W.a[0] - m && x < W.d[0] + m && y * S.aspect > W.a[1] - m * 1.4 && y * S.aspect < W.b[1] + m * 1.4; };
+
   WOL.defineTheme('love-snow', {
     accent: '#bfe0ff',
     wind: 'snow',
@@ -1538,17 +1898,20 @@
       // The card can arrive after the scene (loader), so the ledge waits for it
       if (!S.ledge && S.layout.card) { S.ledge = S.acc.cardLedge({ max: 3.8, taper: 12 }); if (S.ledge) for (let i = 0; i < S.ledge.n; i++) S.ledge.h[i] = (0.75 + 0.55 * noise2(i * 0.07, 2)) * S.acc.cap(S.ledge, i) / 3.8; }
       updateStorm(S);
-      S.windSlow = (S.windSlow || 0) + (S.wind.x - (S.windSlow || 0)) * damp(0.8, dt);
+      updateHearth(S);
       S.run = (S.run || 0) + st.dir * (20 + 95 * st.level) * dt;                  // distance travelled by the storm
       S.snow.rate = (46 + 170 * st.level) * S.cols * S.rows / 23100;
       S.snow.update(dt); S.bits.update(dt);
-      updateSanta(S); updateMeteor(S);
+      updateSanta(S); updateMeteor(S); updatePair(S);
     },
 
+    hot: (S, x, y) => atWindow(S, x, y) || atMoon(S, x, y),
+
     click(S, x, y) {
-      const M = S.P.moon;
+      // Someone is home: the lit windows hide a love note
+      if (atWindow(S, x, y)) { const W = S.P.window; S.hearth.flare = Math.max(S.hearth.flare, 0.8); S.note((W.a[0] + W.b[0]) / 2, W.a[1] / S.aspect); return; }
       // Secret: touch the moon and the mountain answers
-      if (Math.hypot(x - M.x, y * S.aspect - M.y) < M.r * 1.25) { startStorm(S, 18); return; }
+      if (atMoon(S, x, y)) { startStorm(S, 18); return; }
       for (let i = 0; i < 46; i++) {
         const a = S.rand() * Math.PI * 2, v = 12 + S.rand() * 74;
         S.bits.spawn({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v / S.aspect - 5, life: 0.9 + S.rand() * 1.5 });
@@ -1572,9 +1935,11 @@
       { name: 'mist', draw(fb, t, S) { drawMist(fb, t, S); } },
       { name: 'gifts', draw(fb, t, S) { drawGifts(fb, t, S); } },
       { name: 'lake', draw(fb, t, S) { drawLake(fb, t, S); } },
+      { name: 'ice', draw: drawIce, when: S => S.couple && (S.pair.mode === 'way' || S.t - S.pair.trail[S.pair.ti].born < 15) },
       { name: 'snow far', draw(fb, t, S) { S.snow.draw(fb, FAR); } },
       { name: 'storm', draw(fb, t, S) { drawStorm(fb, t, S); }, when: S => S.storm.level > 0.01 },
       { name: 'near', draw(fb, t, S) { drawNear(fb, t, S); } },
+      { name: 'pair', draw: drawPair, when: S => !!S.couple },
       { name: 'piles', draw(fb, t, S) { drawPiles(fb, t, S); } },
       { name: 'snow', draw(fb, t, S) { S.snow.draw(fb, NEAR); S.bits.draw(fb); if (S.storm.level > 0.02) drawStreaks(fb, t, S); } },
       { name: 'frost', draw(fb, t, S) { drawFrost(fb, t, S); } }

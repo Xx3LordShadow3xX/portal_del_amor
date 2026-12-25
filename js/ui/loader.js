@@ -136,13 +136,26 @@ const Loader = (function () {
     ]
   });
 
-  /* Show the loader, then hand over to `first` and call done().
-     If that scene cannot start, the heart simply stays and keeps beating. */
-  function run(first, done) {
-    let handed = false;
+  /* Before any script is there, index.html shows a small heart of its own.
+     It shrinks into the spark that this scene begins with. */
+  function takeOver() {
+    const boot = document.getElementById('boot');
+    if (!boot) return;
+    boot.classList.add('gone');
+    setTimeout(() => boot.remove(), 900);
+  }
+
+  /* Show the loader, then hand over to `first` and call done(). ready() may
+     ask for a little more time; the heart keeps beating while it waits.
+     If that scene cannot start, the heart simply stays. */
+  function run(first, done, ready) {
+    let handed = false, met = false;
     const hand = () => { if (!handed) { handed = true; done(); first(); } };
     Weather.overlays.push({
-      update(S) { if (!handed && Weather.current === 'loader' && S.t > DONE) queueMicrotask(hand); },
+      update(S) {
+        if (!met) { met = true; takeOver(); }                 // the first picture is being painted right now
+        if (!handed && Weather.current === 'loader' && S.t > DONE && (!ready || ready())) queueMicrotask(hand);
+      },
       draw() {}
     });
     Weather.start('loader');

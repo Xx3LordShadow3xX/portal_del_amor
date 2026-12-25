@@ -124,5 +124,48 @@
     }
   }
 
-  Object.assign(WOL, { Wind, WIND, Particles, DEPTH, between });
+  /* Something that crosses the whole screen now and then: birds, a sleigh, a
+     balloon. It always begins and ends completely outside, whatever its size,
+     and never keeps a rhythm.
+       S.birds = new Crossing({
+         w: 40,                  // full width of everything that flies, in cells
+         gap: [60, 120],         // seconds of empty sky in between
+         first: [4, 12],         // seconds before the first one
+         speed: [9, 13],         // cells per second
+         y: [0.12, 0.3],         // height of the path, as a share of the rows
+         climb: 0.05, bob: 0.6   // how far the path wanders (share), small waves (rows)
+       }, S)
+       update: S.birds.update(S.dt)
+       draw:   if (S.birds.on) ... at S.birds.x, S.birds.y (centre), S.birds.dir (1 right, -1 left)
+     k runs 0..1 along the way. ?now in the address brings the first one at once. */
+  class Crossing {
+    constructor(o, S) {
+      this.o = Object.assign({ w: 20, margin: 4, gap: [40, 90], first: [6, 20], speed: [8, 12], y: [0.1, 0.3], climb: 0.04, bob: 0.5 }, o);
+      this.S = S; this.on = false; this.x = this.y = -999; this.k = 0; this.dir = 1; this.trips = 0;
+      this.wait = S.options && S.options.now ? 0.5 : between(S.rand, this.o.first);
+    }
+    start(dir) {
+      const { o, S } = this, R = S.rand;
+      this.dir = dir || (R() < 0.5 ? 1 : -1);
+      this.reach = o.w / 2 + o.margin;
+      this.speed = between(R, o.speed); this.y0 = between(R, o.y); this.rise = (R() - 0.5) * 2 * o.climb; this.seed = R() * 100;
+      this.x = this.dir > 0 ? -this.reach : S.cols + this.reach;
+      this.on = true; this.k = 0; this.trips++;
+      this.path(0);
+    }
+    path() {
+      const { o, S } = this;
+      this.k = (this.dir > 0 ? this.x + this.reach : S.cols + this.reach - this.x) / (S.cols + this.reach * 2);
+      this.y = (this.y0 + this.rise * (this.k * 2 - 1) + o.climb * Noise.noise2(this.k * 2.2, this.seed)) * S.rows + o.bob * Noise.noise2(S.t * 0.5, this.seed + 9);
+    }
+    // push: extra speed from the wind, cells per second
+    update(dt, push) {
+      if (!this.on) { this.wait -= dt; if (this.wait <= 0) this.start(); return; }
+      this.x += (this.dir * this.speed + (push || 0)) * dt;
+      this.path();
+      if (this.k >= 1) { this.on = false; this.x = -999; this.wait = between(this.S.rand, this.o.gap); }
+    }
+  }
+
+  Object.assign(WOL, { Wind, WIND, Particles, DEPTH, Crossing, between });
 })(window);

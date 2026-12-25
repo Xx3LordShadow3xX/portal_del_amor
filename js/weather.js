@@ -20,12 +20,15 @@ const Weather = (function () {
     renderer: null,
     music: { playing: false, level: 0, bass: 0, bars: null },   // filled in by the visualizer
     glass: [],            // [{ el, radius, alpha(), tint, card }] registered by the interface
-    overlays: [],         // { start(S), update(S), draw(fb, t, S) } drawn over every theme
+    overlays: [],         // { start(S), update(S), draw(fb, t, S), click(S, x, y) } over every theme; click returns true to keep it
+    options: {},          // switches from the address, for testing: time, phase, now (see js/main.js)
+    sound: null,          // fn(name, details, S), set by js/ui/ambient-sound.js
+    note: null,           // fn(x, y, S), set by js/ui/love-notes.js
     paused: false,
     stats: { cpu: 0, frame: 16, half: false }
   };
 
-  let last = 0, slow = 0, calm = 0, retry = 6, raf = 0, before = null, mix = 1, layoutAge = 9, accent = [1, 0.5, 0.75], listeners = [];
+  let last = 0, slow = 0, calm = 0, retry = 6, raf = 0, before = null, mix = 1, layoutAge = 9, hotAge = 0, accent = [1, 0.5, 0.75], listeners = [];
 
   W.init = function (canvas, options) {
     W.renderer = new AsciiRenderer(canvas, options);
@@ -50,6 +53,14 @@ const Weather = (function () {
       wind: new Wind(theme.wind || 'petal', rand),
       shake: R.shake, layout: { card: null, focus: { x: 0, y: 0 }, wide: true },
       acc: null, trail: null,
+      options: W.options,
+      mood: { night: 0 },                          // 0 day .. 1 night; a theme keeps it up to date, the sound follows it
+      hour: () => {                                // the viewer's own clock, 0..24
+        const fixed = parseFloat(W.options.time), d = new Date();
+        return fixed >= 0 ? fixed % 24 : d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
+      },
+      sound: (name, o) => { if (W.sound) W.sound(name, o || {}, S); },
+      note: (x, y) => { if (W.note) W.note(x, y, S); },
       sub: new SubBuffer(R.cols, R.rows, R.atlas),            // shared scratch, clear() before use
       painter: (cols, rows) => new Painter(cols, rows, R.atlas),
       paint: (cols, rows, draw, o) => new Painter(cols, rows, R.atlas).paint(draw, o)
@@ -63,6 +74,7 @@ const Weather = (function () {
     W.scene = null;
     if (W.renderer) { W.renderer.shake[0] = 0; W.renderer.shake[1] = 0; }
     W.pointer.clicks.length = 0;
+    if (W.renderer) W.renderer.canvas.style.cursor = '';
   };
 
   W.start = function (id) {
@@ -102,6 +114,13 @@ const Weather = (function () {
       const q = g.el.getBoundingClientRect(), a = g.alpha ? g.alpha() : 1;
       return { x: q.left, y: q.top, w: a > 0.004 ? q.width : 0, h: q.height, radius: g.radius, tint: g.tint, alpha: a, card: g.card };
     });
+    const box = name => {
+      const g = W.glass.find(g => g.name === name), q = g && g.el.getBoundingClientRect();
+      if (!q || q.width < 1) return null;
+      const [x0, y0] = R.toCells(q.left, q.top), [x1, y1] = R.toCells(q.right, q.bottom);
+      return { x0: Math.floor(x0), y0: Math.floor(y0), x1: Math.ceil(x1), y1: Math.ceil(y1) };
+    };
+    L.button = box('button'); L.menu = box('menu');     // the menu's place, open or not
     const c = R.glass.find(g => g.card);
     if (c && c.w > 0) {
       const [x0, y0] = R.toCells(c.x, c.y), [x1, y1] = R.toCells(c.x + c.w, c.y + c.h);
@@ -115,6 +134,17 @@ const Weather = (function () {
       if (L.wide) { L.focus.x = right >= left ? (L.card.x1 + S.cols) / 2 : left / 2; L.focus.y = S.rows * 0.45; }
       else { L.focus.x = S.cols / 2; L.focus.y = Math.max(S.rows * 0.18, L.card.y0 * 0.5); }
     } else { L.card = null; L.wide = true; L.focus.x = S.cols * 0.62; L.focus.y = S.rows * 0.45; }
+    L.stage = openStage(S, L);
+  }
+
+  /* The part no pane ever covers, even with the menu open: between card and
+     menu on a wide screen, above the card on a phone. People belong here. */
+  function openStage(S, L) {
+    const { card, menu, button } = L;
+    if (!L.wide) return { x0: 2, y0: button ? button.y1 + 1 : 0, x1: S.cols - 2, y1: card ? card.y0 - 1 : S.rows };
+    const x0 = card ? card.x1 + 2 : 2, x1 = menu ? menu.x0 - 2 : S.cols - 2;
+    if (x1 - x0 >= 40) return { x0, y0: 0, x1, y1: S.rows };
+    return { x0, y0: 0, x1: S.cols - 2, y1: button ? button.y0 - 1 : S.rows };
   }
 
   /* ---------- Frame ---------- */
@@ -129,10 +159,18 @@ const Weather = (function () {
     if (theme.update) theme.update(S);
     for (const o of W.overlays) if (o.update) o.update(S);
     for (const c of W.pointer.clicks) {
+      if (W.overlays.some(o => o.click && o.click(S, c[0], c[1]))) continue;
       if (S.acc) S.acc.burst(c[0], c[1], S.acc.o.radius * 1.5, 0.8);
       if (theme.click) theme.click(S, c[0], c[1]);
     }
     W.pointer.clicks.length = 0;
+    // The hand appears over whatever a theme says can be clicked
+    hotAge += dt;
+    if (hotAge > 0.1) {
+      hotAge = 0;
+      const want = theme.hot && W.pointer.active && theme.hot(S, W.pointer.x, W.pointer.y) ? 'pointer' : '', style = W.renderer.canvas.style;
+      if (style.cursor !== want) style.cursor = want;
+    }
     if (S.acc) S.acc.update(dt);
     if (S.trail) S.trail.update(dt);
   }

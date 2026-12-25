@@ -72,7 +72,7 @@ button {
 }
 
 /* Until the loader hands over (js/ui/shell.js fades them in) */
-.booting .card, .booting .weather-button { opacity: 0; visibility: hidden; }
+.booting .card, .booting .weather-button, .booting .sound { opacity: 0; visibility: hidden; }
 
 h1 {
   font: 300 clamp(24px, min(2.6vw, 4.8vh), 44px) / 1.52 var(--hand);
@@ -134,6 +134,13 @@ body:not(.booting) .word { animation: write .8s ease-out calc(.25s + var(--i) * 
 .song { position: relative; font-size: clamp(14px, min(1.1vw, 2.3vh), 17px); font-weight: 600; line-height: 1.35; }
 .song-typing { position: absolute; inset: 0; color: var(--accent-light); }
 .for-you { font: 300 clamp(13px, min(.95vw, 1.9vh), 15px) / 1.7 var(--hand); margin-top: .15em; }
+
+/* While a song is on its way, this line takes the place of the one above */
+.getting { position: absolute; left: 0; bottom: 0; margin: 0; opacity: 0; white-space: nowrap; }
+.track { position: relative; }
+.track .for-you { transition: opacity .3s; }
+.track[data-loading="true"] .for-you { opacity: 0; transition-delay: .5s; }
+.track[data-loading="true"] .getting { opacity: 1; }
 
 .control {
   position: relative;
@@ -210,6 +217,10 @@ svg text { fill: currentColor; stroke: none; font: 700 7.6px var(--typed); text-
 .play svg { grid-area: 1 / 1; width: 46%; pointer-events: none; transition: opacity .14s, transform .18s; }
 .play .when-playing, .play[data-playing="true"] .when-paused { opacity: 0; transform: scale(.6); }
 .play[data-playing="true"] .when-playing { opacity: 1; transform: none; }
+/* How much of the song has arrived, while she waits for it (js/song-store.js) */
+.play .ring { position: absolute; inset: -7px; width: auto; transform: rotate(-90deg); opacity: 0; color: rgba(255, 246, 241, .24); stroke-width: 2.2; transition: opacity .25s; }
+.play .ring .got { stroke: var(--accent-light); stroke-dasharray: 100; stroke-dashoffset: calc(100 - 100 * var(--got, 0)); transition: stroke-dashoffset .3s linear; }
+.play[data-loading="true"] .ring { opacity: 1; transition-delay: .25s; }
 .play-button:hover { transform: scale(1.06); }
 .play-button:active { transform: scale(.95); }
 
@@ -270,6 +281,73 @@ svg text { fill: currentColor; stroke: none; font: 700 7.6px var(--typed); text-
 .weather-option.selected::after { opacity: 1; }
 .weather-option[aria-disabled="true"] { color: rgba(255, 246, 241, .38); cursor: default; }
 
+/* ---------- The sound of the weather (js/ui/ambient-sound.js) ---------- */
+
+.sound {
+  position: fixed;
+  right: calc(var(--edge) + var(--weather-w, 200px) + 10px);
+  bottom: clamp(14px, 4.4vh, 40px);
+  width: 58px;
+  height: 58px;
+  opacity: 0;                 /* the script fades it in together with its glass */
+}
+.sound-button { width: 100%; height: 100%; border-radius: 50%; display: grid; place-items: center; }
+.sound-button svg { width: 26px; filter: drop-shadow(0 1px 4px rgba(20, 4, 24, .55)); }
+.sound-button:active svg { transform: scale(.88); }
+.sound .wave, .sound .quiet { opacity: 0; transition: opacity .2s ease-out; }
+.sound[data-state="on"] .wave { opacity: 1; }
+.sound[data-state="on"] .far { opacity: .7; }
+.sound[data-state="waiting"] .wave { opacity: .45; }
+.sound[data-state="off"] .quiet { opacity: 1; }
+.sound[data-state="off"] .solid { opacity: .6; }
+
+.sound-level {
+  position: absolute;
+  right: 100%;
+  top: 0;
+  width: 132px;
+  height: 100%;
+  margin: 0 -6px 0 0;
+  padding: 0 4px 0 14px;
+  appearance: none;
+  -webkit-appearance: none;
+  background: none;
+  cursor: pointer;
+  opacity: 0;
+  visibility: hidden;
+  touch-action: none;
+}
+.sound-level::-webkit-slider-runnable-track { height: 100%; background: none; }
+.sound-level::-moz-range-track { height: 100%; background: none; }
+.sound-level::-webkit-slider-thumb { -webkit-appearance: none; width: 4px; height: 30px; margin-top: 14px; border-radius: 2px; background: var(--paper); box-shadow: 0 0 8px rgba(20, 4, 24, .6); }
+.sound-level::-moz-range-thumb { width: 4px; height: 30px; border: 0; border-radius: 2px; background: var(--paper); box-shadow: 0 0 8px rgba(20, 4, 24, .6); }
+.sound-level:focus-visible { outline-offset: -8px; border-radius: 20px; }
+
+/* ---------- Hidden love notes (texts: js/data/love-notes.js) ---------- */
+
+.note {
+  --size: 1;
+  position: fixed;
+  left: 0;
+  top: 0;
+  width: max-content;
+  max-width: min(calc(100vw - 32px), clamp(250px, 23vw, 350px));
+  max-height: calc(100vh - 32px);
+  overflow: hidden;
+  padding: 18px 24px 20px;
+  opacity: 0;
+  visibility: hidden;
+  pointer-events: none;       /* any click closes it, the stage takes care of that */
+  text-shadow: 0 1px 2px rgba(20, 4, 24, .5), 0 1px 12px rgba(20, 4, 24, .5);
+}
+.note.long { max-width: min(calc(100vw - 32px), clamp(300px, 33vw, 500px)); }
+.note-text { font: 300 calc(var(--size) * clamp(16px, min(1.25vw, 2.5vh), 20px)) / 1.85 var(--hand); white-space: pre-wrap; text-wrap: balance; }
+.note-wet { opacity: .55; }
+.note-rest { color: transparent; text-shadow: none; }
+.note-heart { position: absolute; right: 20px; bottom: 8px; font-size: 13px; color: var(--accent-light); opacity: 0; transition: opacity .9s ease-out .2s; }
+.note-heart.on { opacity: 1; }
+.note-voice { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
+
 /* ---------- Phones: the letter lies at the bottom, the scene above ---------- */
 
 @media (max-width: 760px) {
@@ -296,6 +374,14 @@ svg text { fill: currentColor; stroke: none; font: 700 7.6px var(--typed); text-
   .weather-now { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
   .weather-view { width: 62px; }
   .weather-menu { top: 80px; bottom: auto; width: min(324px, calc(100vw - 32px)); }
+  .sound { top: 16px; bottom: auto; width: 54px; height: 54px; }
+  .sound-level::-webkit-slider-thumb { margin-top: 12px; }
+}
+
+/* Narrow windows: the weather button gives its name away, so the sound fits beside it */
+@media (min-width: 761px) and (max-width: 870px) {
+  .weather-button { padding: 0 10px; }
+  .weather-now { position: absolute; width: 1px; height: 1px; overflow: hidden; clip-path: inset(50%); }
 }
 
 /* Very low windows: keep every control on screen */
@@ -303,13 +389,14 @@ svg text { fill: currentColor; stroke: none; font: 700 7.6px var(--typed); text-
   :root { --pad: 16px; --control: 34px; --play: 48px; }
   .water { height: 26px; margin-block: 4px 2px; }
   .weather-menu { bottom: auto; top: 8px; right: calc(var(--edge) + 210px); }
+  .sound { right: var(--edge); bottom: calc(clamp(14px, 4.4vh, 40px) + 68px); }
 }
 
 /* ---------- Without any canvas the player still has a page to lie on ---------- */
 
 .no-stage { background: linear-gradient(160deg, #35103a, #a83a68 60%, #ffb18a); }
 .no-stage .card { background: rgba(42, 11, 34, .55); }
-.no-stage .weather-button { display: none; }
+.no-stage .weather-button, .no-stage .sound { display: none; }
 .no-stage .water { height: 14px; }
 
 @media (prefers-reduced-motion: reduce) {

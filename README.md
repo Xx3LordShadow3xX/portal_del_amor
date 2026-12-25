@@ -1,6 +1,6 @@
 # Para mi cati hermosa 💗
 
-A love letter that plays music. A small Spanish-language player floats over seven animated worlds, and every one of them is painted live out of text characters.
+A love letter that plays music. A small Spanish-language player floats over seven animated worlds, and every one of them is painted live out of text characters. The same two people live in them, each world has its own quiet sound, and each one hides a note.
 
 No framework, no build step, no server: open `index.html` in a browser.
 
@@ -8,13 +8,13 @@ No framework, no build step, no server: open `index.html` in a browser.
 
 | Weather | What is in it | Try |
 |---|---|---|
-| Heart Rain | A giant heart beating behind storm clouds, two people under an umbrella, rain that leans with the wind | Click anywhere |
-| Love Snow | A moonlit canyon with a waterfall, a cabin, northern lights, Santa, frost on the glass | Sweep the snow off the card |
-| Rose Petals | A rose that blooms under a flowered arch at sunset | Click for petals |
-| Cherry Blossoms | A red bridge and a koi pond on a pale morning | Rest the cursor on the water |
-| Starry Romance | Two glowing jellyfish over a quiet lake, a boat with a lantern | Let the cursor rest among the stars |
-| Sunny Bliss | Sunflowers and butterflies in the last golden light | Move through the grass |
-| Clear Sky | Ribbons of light. The calm one, and the first one you see | Move slowly |
+| Heart Rain | A giant heart beating behind storm clouds, lightning that draws hearts, two people under an umbrella | Click the two of them |
+| Love Snow | A moonlit canyon with a lit cabin, northern lights, Santa, a couple on a bench who get up to skate | Click the moon |
+| Rose Petals | A rose blooms under a flowered arch while the sunset turns to night and a heart-shaped balloon drifts by | Click for petals |
+| Cherry Blossoms | A red bridge over a koi pond, from pale morning to a night of floating lanterns | Rest the cursor on the water |
+| Starry Romance | Two glowing jellyfish over a quiet lake, a boat with a lantern | Click the boat. Connect the stars |
+| Sunny Bliss | A picnic among sunflowers and bees, in light that sinks to gold and comes back | Click a dandelion |
+| Clear Sky | Ribbons of light that follow the real time of day. The calm one, and the first one you see | Come back at another hour |
 
 ## How it is put together
 
@@ -22,10 +22,12 @@ No framework, no build step, no server: open `index.html` in a browser.
 index.html
 css/      fonts.css (embedded handwriting), styles.css
 js/
-  engine/   noise, color, ascii-renderer, raster, physics, composer, interactive
+  engine/   noise, color, ascii-renderer, raster, physics, composer, interactive, couple
   weather.js    the stage: one canvas, one loop, one scene at a time
   themes/   one file per weather
-  ui/       shell, loader, weather-menu, music-visualizer, song-pulse, heart-burst
+  ui/       shell, loader, weather-menu, music-visualizer, song-pulse, heart-burst, ambient-sound, love-notes
+  data/     love-notes.js, the hidden notes
+  song-store.js downloads each song completely before it plays
   music.js      the player
   main.js       puts it all together
 songs/
@@ -50,13 +52,19 @@ WOL.defineTheme('my-weather', {
 
 Scenes own no timers, listeners or page elements. Everything lives on `S`, which is thrown away when the weather changes, so nothing can leak from one scene into the next.
 
+**The two people** are one drawing, `js/engine/couple.js`, used by every scene: they walk, sit, skate, lean, kiss and hold a lantern, in the light of wherever they are.
+
+**The sounds** are made in the browser with Web Audio, without sound files. A scene only says what happened (`S.sound('thunder', { x: 0.3 })`). They stay under the music and start after the first click, as browsers require.
+
+**The songs** are downloaded completely before they start, so a weak connection can delay a song but never cut it. The next one is fetched while the current one plays.
+
 ## Changing things
 
 - **Add a song:** put the MP3 in `songs/` and add a line to `playlist` in `js/music.js`. The water in the player follows measured loudness from `js/ui/song-pulse.js`; a song that is not in that table still plays and gets a gentle made-up pulse.
-- **Change the words:** they are in `index.html`.
+- **Change the words:** the card is in `index.html`, the hidden notes are in `js/data/love-notes.js`. Both are public once the site is.
 - **Add a weather:** a new file in `js/themes/`, a script tag and a menu button in `index.html`.
 
-For testing, `index.html?scene=love-snow` opens straight into a weather, and `?2d` forces the plain canvas.
+For testing, `index.html?scene=love-snow` opens straight into a weather and `?2d` forces the plain canvas. `?phase=0.6` holds the evening of Rose Petals, Cherry Blossoms and Sunny Bliss at one moment, `?time=21` sets the hour of Clear Sky, and `?now` makes rare events come soon.
 
 ## Credits
 

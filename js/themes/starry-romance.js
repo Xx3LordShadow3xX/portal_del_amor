@@ -5,7 +5,8 @@
    rose, dance in the sky: they swim by contracting their bells, lean towards
    each other, and now and then their tentacles meet and a heart of light
    forms between them. Down on the lake a small boat with two people and a
-   lantern watches them.
+   lantern watches them. A click on the boat lets a lantern rise; clicks on
+   stars tie them into constellations.
 
    Nearly everything that shines is drawn into a Light buffer: real additive
    light at 2x3 samples per character, spread over neighbouring samples so
@@ -46,6 +47,13 @@
       B[i] += b * a; B[i + 1] += b * c; B[j] += b * d; B[j + 1] += b * e;
       if (ix < this.x0) this.x0 = ix; if (ix + 1 > this.x1) this.x1 = ix + 1;
       if (iy < this.y0) this.y0 = iy; if (iy + 1 > this.y1) this.y1 = iy + 1;
+    }
+    // How much light is there already
+    at(x, y) {
+      const ix = Math.round(x * 2 - 0.5), iy = Math.round(y * this.ky - 0.5);
+      if (ix < 1 || iy < 1 || ix >= this.w - 1 || iy >= this.h - 1) return 0;
+      const i = iy * this.w + ix, G = this.g, B = this.b;
+      return G[i] + B[i] + G[i - 1] + B[i - 1] + G[i + 1] + B[i + 1] + G[i - this.w] + B[i - this.w] + G[i + this.w] + B[i + this.w];
     }
     line(x0, y0, x1, y1, r, g, b, e0, e1) {
       const n = Math.max(1, Math.ceil(Math.max(Math.abs(x1 - x0) * 2, Math.abs(y1 - y0) * this.ky)));
@@ -137,7 +145,7 @@
     const count = Math.round(S.W * S.hzY / 78);
     for (let i = 0; i < count; i++) {
       const [x, y] = place(), b = Math.min(1.6, 0.19 * Math.pow((i + 0.6) / count, -0.47));
-      S.stars.push({ hx: x, hy: y, x, y, b, c: TINTS[(R() * TINTS.length) | 0], seed: R() * 900, rate: 0.5 + R() * 1.6, depth: 0.4 + Math.min(1, b) * 0.9, lit: 0, near: [], slot: -1, tw: 1, flash: 0 });
+      S.stars.push({ hx: x, hy: y, x, y, b, c: TINTS[(R() * TINTS.length) | 0], seed: R() * 900, rate: 0.5 + R() * 1.6, depth: 0.4 + Math.min(1, b) * 0.9, lit: 0, near: [], slot: -1, tw: 1, flash: 0, hold: 0, links: 0, born: 1 });
     }
     // Neighbours, for the constellation lines
     const pick = S.stars.filter(s => s.b > 0.27);
@@ -274,7 +282,7 @@
   }
 
   function makeJelly(S, side, tint, rate) {
-    const J = { side, tint, rate, phase: side > 0 ? 0.35 : 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, lean: 0, spin: side, c: 0, last: 0, chains: [], ring: new Float32Array(RINGS * 6), ax: 0, ay: 0, az: 0, p: 1, live: 0 };
+    const J = { side, tint, rate, phase: side > 0 ? 0.35 : 0, x: 0, y: 0, z: 0, vx: 0, vy: 0, vz: 0, lean: 0, spin: side, c: 0, last: 0, chains: [], ring: new Float32Array(RINGS * 6), ax: 0, ay: 0, az: 0, p: 1, live: 0, answer: 0 };
     const chain = (n, u, r, len, arm) => {
       J.chains.push({ n, u, r, len, arm, p: new Float32Array(n * 3), q: new Float32Array(n * 3), seed: S.rand() * 50, reach: 0 });
     };
@@ -297,7 +305,7 @@
   function updateCouple(S) {
     const D = S.dance = choreography(S.t + S.danceFrom), dt = S.dt, R = S.R, f = S.layout.focus;
     S.fx += (f.x - S.fx) * damp(2, dt);
-    const FX = S.fx, FY = S.coupleY, half = R * lerp(2.02, 1.66, D.close);
+    const FX = S.fx, FY = S.coupleY - S.lift * R * 0.34, half = R * lerp(2.02, 1.66, D.close);
     const [A, B] = S.pair;
     S.meetX = (A.x + B.x) / 2; S.meetY = (A.y + B.y) / 2 + R * 1.72; S.meetZ = (A.z + B.z) / 2;
     for (const J of S.pair) {
@@ -306,6 +314,9 @@
       // Hearts fall into step when the two are close
       J.phase += dt * lerp(J.rate, 0.31, D.close);
       if (D.close > 0.2) { const e = O.phase - J.phase, w = e - Math.round(e); J.phase += w * damp(0.5 * D.close, dt); }
+      // A lantern passing close by makes them glow a little more
+      const N = S.show && S.show.lamp, ld = N ? Math.hypot(J.x - N.x, (J.y - N.y) * 0.8) / (R * 1.9) : 9;
+      J.answer += ((ld < 2.2 ? Math.exp(-ld * ld) * 0.5 * N.lit : 0) - J.answer) * damp(1.3, dt);
       const c = squeeze(J.phase), push = Math.max(0, c - J.c) / Math.max(dt, 1e-3); J.c = c;
       // Swimming: a kick along the body on every squeeze, then a glide with drag
       const dx = O.x - J.x, dz = O.z - J.z, dist = Math.hypot(dx, dz) || 1;
@@ -340,6 +351,8 @@
     const R = S.R, rim = (RINGS - 1) * 6, P = S.pointer, steps = Math.min(3, Math.ceil(dt * 60 - 0.2)) || 1, h = Math.min(dt, 0.05) / steps;
     const keep = Math.exp(-2.3 * h), other = J.side > 0 ? -1 : 1, t = S.t;
     const px = P.active ? P.x : -999, py = P.y * S.aspect, stir = P.active ? Math.min(1, P.speed / 60) : 0;
+    // Tentacles part for a flying lantern and keep clear of the two in the boat
+    const N = S.show && S.show.lamp, lx = N ? N.x : -999, ly = N ? N.y : -999, floor = S.lift > 0.02 ? S.headY : 1e9, bx = S.boat ? S.boat.x : 0;
     const toOther = (S.pair[0] === J ? S.pair[1] : S.pair[0]).x - J.x > 0 ? 1 : -1;
     for (const C of J.chains) {
       const u = C.u + J.spin, cu = Math.cos(u), su = Math.sin(u);
@@ -364,6 +377,9 @@
           }
           const dx = x - px, dy = y - py, d2 = dx * dx + dy * dy;
           if (d2 < 200) { const g = (1 - d2 / 200) * (18 + stir * 130) / (Math.sqrt(d2) + 1); fx += dx * g; fy += dy * g; }
+          const ex = x - lx, ey = y - ly, e2 = ex * ex + ey * ey;
+          if (e2 < 150) { const g = (1 - e2 / 150) * 46 / (Math.sqrt(e2) + 1); fx += ex * g; fy += ey * g; }
+          if (y > floor && x > bx - 34 && x < bx + 34) { fy -= Math.min(60, (y - floor) * 8) * S.lift; fx += (x < bx ? -9 : 9) * S.lift; }
           p[k] = x + (x - q[k]) * keep + fx * h * h; p[k + 1] = y + (y - q[k + 1]) * keep + fy * h * h; p[k + 2] = z + (z - q[k + 2]) * keep + fz * h * h;
           q[k] = x; q[k + 1] = y; q[k + 2] = z;
         }
@@ -380,7 +396,7 @@
 
   function drawJelly(L, S, J) {
     const R = S.R, { core, mid, deep } = J.tint, ring = J.ring, P = S.bell, cs = Math.cos(J.spin), sn = Math.sin(J.spin);
-    const persp = 0.0032, fx = S.fx, fy = S.coupleY, near = clamp(0.92 + J.z * 0.005, 0.6, 1.2) * (1 + S.music.level * 0.35 + S.music.bass * 0.25);
+    const persp = 0.0032, fx = S.fx, fy = S.coupleY, near = clamp(0.92 + J.z * 0.005, 0.6, 1.2) * (1 + S.music.level * 0.35 + S.music.bass * 0.25 + J.answer);
     const E = near * Math.pow(R * J.p / 23, 1.4), phase = J.phase - Math.floor(J.phase), wave = phase * 3.4;
     // Colour and strength per ring; a wave of light runs down after each squeeze
     for (let j = 0; j < RINGS; j++) {
@@ -454,7 +470,7 @@
     const A = S.aspect, L = S.light.clear();
     // Soft halos first, so the night around them takes their colour
     for (const J of S.pair) {
-      const x = S.fx + (J.x - S.fx) * J.p, y = S.coupleY + (J.y - S.coupleY) * J.p, rad = S.R * 2.3, h = J.tint.halo, k = 0.62 + 0.25 * J.c + 0.3 * S.music.level;
+      const x = S.fx + (J.x - S.fx) * J.p, y = S.coupleY + (J.y - S.coupleY) * J.p, rad = S.R * 2.3, h = J.tint.halo, k = 0.62 + 0.25 * J.c + 0.3 * S.music.level + 0.5 * J.answer;
       const c0 = Math.max(0, Math.floor(x - rad)), c1 = Math.min(fb.cols - 1, Math.ceil(x + rad)), r1 = Math.min(S.hz - 1, Math.ceil((y + rad) / A));
       for (let r = Math.max(0, Math.floor((y - rad) / A)); r <= r1; r++) for (let c = c0; c <= c1; c++) {
         const dx = (c + 0.5 - x) / rad, dy = ((r + 0.5) * A - y) / rad, d = dx * dx + dy * dy;
@@ -470,6 +486,7 @@
     }
     const far = S.pair[0].z < S.pair[1].z ? 0 : 1;
     drawJelly(L, S, S.pair[far]); drawJelly(L, S, S.pair[1 - far]);
+    for (const F of S.figures) for (const l of F.lines) thread(null, L, S, l.a, l.b, l.k, 1.5, l.seed, F.fade);
     drawHeart(L, S);
     L.resolve(fb, { ramp: 'standard', fill: 0.36, ink: 1.22, glow: 0.06, bloom: 0.46, grain: 0.06 });
   }
@@ -483,10 +500,10 @@
     const turn = 0.085 * Math.sin(t * 0.021); S.turnC = Math.cos(turn); S.turnS = Math.sin(turn);
     const mx = P.x, my = P.y * S.aspect, on = P.active && P.idle < 40;
     // A resting cursor gathers the nearest stars into a heart
-    const rest = on && P.idle > 1.1 && my < S.hzY - 8;
+    const rest = on && P.idle > 1.1 && my < S.hzY - 8 && (S.gather || !(S.open || nearFigure(S, mx, my, 34)));
     if (rest && !S.gather) {
       S.gather = true; S.heartX = mx; S.heartY = my;
-      const n = 16, size = 13, left = S.pick.slice();
+      const n = 16, size = 13, left = S.pick.filter(s => !s.links && s.hold < 0.1);
       S.pick.forEach(s => { s.slot = -1; });
       for (let i = 0; i < n; i++) {
         const a = along(i / n), x = mx + heartX(a) * size, y = my + heartY(a) * size;
@@ -510,7 +527,170 @@
       s.tw = 1 + Noise.noise2(s.seed, t * s.rate) * air * 0.75 + s.flash; s.flash *= 1 - dt * 1.6;
       const d = on ? Math.hypot(s.x - mx, s.y - my) : 99;
       const want = s.slot >= 0 ? 1 : d < 36 ? 1 - d / 36 * 0.55 : 0;
+      // Stars of a figure stay bright until its light has gone
+      s.hold += ((s.links ? 1 : 0) - s.hold) * damp(s.links ? 5 : 0.8, dt); if (s.born < 1) s.born = Math.min(1, s.born + dt * 2.2);
       s.lit += (want - s.lit) * damp(want > s.lit ? 7 : 1.1, dt);
+    }
+  }
+
+  /* ---------- Constellations she draws ----------
+     Click a star, then another: a thread of light runs from one to the next.
+     THE RULE, so that figures and shooting stars never fight:
+       no figure open   a star in reach begins one; empty sky throws the
+                        shooting star it always threw, except close to a figure
+                        that still shines, where an empty click is writing too
+       figure open      every click in the sky continues it. Where no star is in
+                        reach a small new one is born, so any letter can be written
+       it ends with a click on its last star, on the hills, the water or the
+       boat, or by itself after a while without clicks */
+
+  const REACH = 5, DEPTH = 0.8, PATIENCE = 16, MAX_FIGURES = 14;
+  let learned = false;                      // she has drawn her first line: the caption never comes back
+
+  const inSky = (S, x, y) => { const c = clamp(Math.floor(x), 0, S.cols - 1); return y / S.aspect < S.shoreTop[c] - 0.5; };
+
+  function nearFigure(S, x, y, d) {
+    for (const F of S.figures) if (F.fade > 0.5) for (const s of F.stars) if (Math.abs(s.x - x) < d && Math.abs(s.y - y) < d) return true;
+    return false;
+  }
+
+  // The star a click means: bright ones reach far, faint ones only just around them
+  function starAt(S, x, y) {
+    const last = S.open ? S.open.stars[S.open.stars.length - 1] : null;
+    let best = null, bs = 1;
+    for (const s of S.stars) {
+      const dx = s.x - x, dy = s.y - y;
+      if (dx > REACH || dx < -REACH || dy > REACH || dy < -REACH || s.slot >= 0 || !inSky(S, s.x, s.y)) continue;
+      const far = s === last ? 3 : s.links ? 4.4 : lerp(2, REACH, smooth(0.24, 0.55, s.b)), k = Math.hypot(dx, dy) / far;
+      if (k < bs) { bs = k; best = s; }
+    }
+    return best;
+  }
+
+  // Tie a star to the figure's own depth without moving it, so a drawn letter keeps its shape when the sky shifts
+  function anchorStar(S, s, x, y) {
+    const qx = x - S.parX * DEPTH - S.poleX, qy = y - S.parY * DEPTH - S.poleY;
+    s.depth = DEPTH; s.x = x; s.y = y;
+    s.hx = S.poleX + qx * S.turnC + qy * S.turnS; s.hy = S.poleY - qx * S.turnS + qy * S.turnC;
+  }
+
+  function bornStar(S, x, y) {
+    // A star that had only come to form the cursor's heart leaves its light behind
+    for (const s of S.pick) if (s.slot >= 0 && Math.hypot(s.x - x, s.y - y) < 4) { x = s.x; y = s.y; break; }
+    const s = { hx: 0, hy: 0, x, y, b: 0.34, c: TINTS[(S.rand() * TINTS.length) | 0], seed: S.rand() * 900, rate: 0.5 + S.rand() * 1.6, depth: DEPTH, lit: 1, near: [], slot: -1, tw: 1, flash: 1.6, hold: 0, links: 0, born: 0, mine: true };
+    S.stars.push(s);
+    return s;
+  }
+
+  // Returns true when the click belonged to a figure
+  function tapSky(S, x, y) {
+    let F = S.open, s = starAt(S, x, y);
+    if (!F) {
+      if (!s && !nearFigure(S, x, y, 26)) return false;
+      while (S.figures.length >= MAX_FIGURES) { const old = S.figures.shift(); old.stars.forEach(q => { q.links--; }); }
+      F = S.open = { stars: [], lines: [], idle: 0, open: true, life: 0, fade: 1, tapX: -99, tapY: 0 };
+      S.figures.push(F);
+    }
+    const last = F.stars[F.stars.length - 1];
+    if (last && (s === last || Math.hypot(x - F.tapX, y - F.tapY) < 1.6)) { endFigure(S); return true; }
+    F.tapX = x; F.tapY = y;
+    if (!s) s = bornStar(S, x, y);
+    anchorStar(S, s, s.x, s.y);
+    s.links++; s.flash = Math.max(s.flash, 1.1); F.stars.push(s); F.idle = 0;
+    if (last && !F.lines.some(l => (l.a === last && l.b === s) || (l.a === s && l.b === last)))
+      F.lines.push({ a: last, b: s, k: 0, seed: S.rand() * 90 });
+    S.sound('star', { x: clamp(s.x / S.W, 0, 1), step: F.stars.length });
+    return true;
+  }
+
+  function endFigure(S) {
+    const F = S.open;
+    if (!F) return;
+    S.open = null; F.open = false;
+    // One star alone is no figure: it just goes back to sleep
+    F.life = F.lines.length ? 40 + S.rand() * 20 : 0.2;
+    if (F.lines.length) for (const s of F.stars) s.flash = Math.max(s.flash, 0.9);
+  }
+
+  function updateFigures(S) {
+    const dt = S.dt;
+    S.drawing += ((S.open ? 1 : 0) - S.drawing) * damp(S.open ? 5 : 1.2, dt);
+    if (S.open && (S.open.idle += dt) > PATIENCE) endFigure(S);
+    for (const F of S.figures) {
+      for (const l of F.lines) if (l.k < 1) {
+        l.k = Math.min(1, l.k + dt / (0.32 + Math.hypot(l.a.x - l.b.x, l.a.y - l.b.y) / 85));
+        if (l.k >= 1) { l.b.flash = Math.max(l.b.flash, 1.2); learned = true; }
+      }
+      if (!F.open && (F.life -= dt) < 0) F.fade -= dt / (F.lines.length ? 11 : 1);
+    }
+    if (S.figures.length && S.figures[0].fade <= 0 || S.figures.some(F => F.fade <= 0)) {
+      S.figures = S.figures.filter(F => { if (F.fade > 0) return true; F.stars.forEach(s => { s.links--; }); return false; });
+    }
+    // Her own stars go out with the figure they were born for
+    for (let i = S.stars.length - 1; i >= 0 && S.stars[i].mine; i--) if (!S.stars[i].links && S.stars[i].hold < 0.03) S.stars.splice(i, 1);
+    const hint = learned || S.show || S.t < 3.5 || S.drawing > 0.5 && S.open && S.open.lines.length ? 0 : 1;
+    S.hint += (hint - S.hint) * damp(hint ? 0.7 : 1.6, dt);
+  }
+
+  /* A thread of light: brightest where it leaves a star, thinner in the middle,
+     with slow glimmers wandering along it. Old ones go out in pieces. */
+  const GLOW = new Float32Array(63); for (let v = 0; v < 7; v++) for (let z = 0; z < 9; z++) GLOW[v * 9 + z] = Math.exp(-((z - 4) * (z - 4) + (v - 3) * (v - 3) * 3.4) / 6.5);
+  // fb = null: only what shines through a jellyfish that is passing in front
+  function thread(fb, L, S, a, b, k, power, seed, fade) {
+    const dx = b.x - a.x, dy = b.y - a.y, len = Math.hypot(dx, dy);
+    if (len < 1) return;
+    const n = Math.ceil(len * 2), nx = -dy / len * 0.85, ny = dx / len * 0.85, t = S.t;
+    for (let i = 0; i < n; i++) {
+      const f = (i + 0.5) / n, s = f * len;
+      if (f > k) break;
+      const end = Math.min(s, len - s);
+      if (end < 1.1) continue;
+      const shimmer = 0.78 + 0.42 * Noise.noise2(s * 0.13 - t * 0.5, seed) + 0.2 * Noise.noise2(s * 0.7, t * 1.1 + seed);
+      let e = power * shimmer * (0.62 + 0.75 * Math.exp(-end * 0.22));
+      if (fade < 1) e *= clamp(fade * 2 - 0.5 - 0.5 * Noise.noise2(s * 0.2, seed + 7), 0, 1);
+      if (k < 1) { const h = (k - f) * len; e += 1.7 * Math.exp(-h * h * 0.09); }
+      if (e < 0.02) continue;
+      // Warm as candlelight, with a little of the colour of the star it is closer to
+      const x = a.x + dx * f, y = a.y + dy * f, r = lerp(a.c[0], b.c[0], f) * 0.25 + 0.78, g = lerp(a.c[1], b.c[1], f) * 0.3 + 0.58, u = lerp(a.c[2], b.c[2], f) * 0.35 + 0.42;
+      if (!fb) { if (L.at(x, y) > 0.05) L.dot(x, y, r * e, g * e, u * e); continue; }
+      L.dot(x, y, r * e, g * e, u * e);
+      if (i & 1) {
+        const q = e * 0.14;
+        L.dot(x + nx, y + ny, r * q, g * q * 0.8, u * q * 0.8); L.dot(x - nx, y - ny, r * q, g * q * 0.8, u * q * 0.8);
+      }
+      if (i % 4 === 1) {
+        // and the air around it glows
+        const h = Math.min(0.08, e * 0.038), c = Math.floor(x) - 4, w = Math.floor(y / S.aspect) - 3;
+        for (let v = 0; v < 7; v++) for (let z = 0; z < 9; z++) if (fb.inside(c + z, w + v)) fb.light((w + v) * fb.cols + c + z, 1, 0.60, 0.74, GLOW[v * 9 + z] * h);
+      }
+    }
+  }
+
+  function drawFigures(fb, L, S) {
+    for (const F of S.figures) for (const l of F.lines) thread(fb, L, S, l.a, l.b, l.k * l.k * (3 - 2 * l.k), 1.7, l.seed, F.fade);
+    const F = S.open, P = S.pointer;
+    if (!F) return;
+    // The chosen star waits inside a small ring of light, and a faint thread already looks for the next one
+    const s = F.stars[F.stars.length - 1], grow = smooth(0, 0.35, F.idle), rad = 3.7 + 0.2 * Math.sin(S.t * 2.3) + 2.5 * (1 - grow), left = smooth(PATIENCE, PATIENCE - 4, F.idle);
+    for (let i = 0; i < 48; i++) {
+      const a = i / 48 * TAU, e = 0.8 * grow * left * (0.8 + 0.3 * Math.sin(a * 2 + S.t * 1.7));
+      L.dot(s.x + Math.cos(a) * rad, s.y + Math.sin(a) * rad, e, e * 0.84, e * 0.72);
+    }
+    if (P.active && P.idle < 6) {
+      const dx = P.x - s.x, dy = P.y * S.aspect - s.y, d = Math.hypot(dx, dy), m = Math.min(d - 1.5, 46);
+      for (let q = 4.2 + (S.t * 3) % 2.2; q < m; q += 2.2) { const e = 0.6 * left * (1 - q / 48) * smooth(1.5, 6, d - q + 3); L.dot(s.x + dx / d * q, s.y + dy / d * q, e, e * 0.84, e * 0.74); }
+    }
+  }
+
+  // "Conecta las estrellas", written faintly in the open sky until she has drawn her first line
+  const HINT = 'Conecta las estrellas';
+  function caption(fb, S) {
+    if (S.hint < 0.02) return;
+    const st = S.layout.stage, wide = S.layout.wide, step = 2, w = HINT.length * step;
+    const x0 = Math.round(wide ? (st.x0 + st.x1 - w) / 2 : 4), r = Math.round(S.rows * (wide ? 0.075 : 0.045));
+    for (let i = 0; i < HINT.length; i++) if (HINT[i] !== ' ') {
+      const a = S.hint * smooth(0, 0.5, S.hint * 1.5 - i / HINT.length) * (0.46 + 0.16 * Noise.noise2(i * 0.35 - S.t * 0.7, 4));
+      fb.text(x0 + i * step, r, HINT[i], '#cdc6ff', a, a * 0.5);
     }
   }
 
@@ -520,9 +700,9 @@
   function stars(fb, t, S) {
     const L = S.light.clear(), A = S.aspect;
     for (const s of S.stars) {
-      const b = Math.min(1.5, s.b * Math.max(0.12, s.tw) * (1 + s.lit * 0.5)), r = Math.floor(s.y / A), c = Math.floor(s.x);
+      const own = (s.b + (Math.max(s.b, 0.80) - s.b) * s.hold) * s.born, b = Math.min(1.5, own * Math.max(0.12 + 0.6 * s.hold, s.tw) * (1 + s.lit * 0.5 * (1 - s.hold * 0.6))), r = Math.floor(s.y / A), c = Math.floor(s.x);
       if (r < 0 || c < 0 || c >= fb.cols || r >= S.shoreTop[c]) continue;
-      if (s.b < 0.62) {
+      if (own < 0.62) {
         fb.ink(r * fb.cols + c, s.lit > 0.5 ? DOTS[1] : b > 0.46 ? (b > 0.62 ? PIN : DOTS[1]) : DOTS[0], s.c[0], s.c[1], s.c[2], Math.min(1, b * 1.7), b * 0.7);
         continue;
       }
@@ -535,7 +715,7 @@
     }
     // Constellation lines between neighbours the cursor has woken up
     for (const [s, q] of S.edges) {
-      const e = s.slot < 0 && q.slot < 0 ? Math.sqrt(s.lit * q.lit) * 0.62 : 0;
+      const e = s.slot < 0 && q.slot < 0 ? Math.sqrt(s.lit * q.lit) * 0.62 * (1 - S.drawing) * (1 - S.lift) * (1 - Math.max(s.hold, q.hold)) : 0;
       if (e > 0.05) L.line(s.x, s.y, q.x, q.y, 0.66, 0.78, 1, e, e);
     }
     if (S.form > 0.05) {
@@ -549,12 +729,14 @@
         
       }
     }
+    drawFigures(fb, L, S);
     shooting(L, S);
     L.resolve(fb, { ramp: 'spark', fill: 0.16, ink: 1.3, glow: 0.15, bloom: 0.9, grain: 0 });
     if (S.form > 0.1) for (const s of S.pick) if (s.slot >= 0) {
       const c = Math.floor(s.x), r = Math.floor(s.y / A), f = smooth(0.1, 0.9, S.form);
       if (r >= 0 && r < S.hz && c >= 0 && c < fb.cols) fb.ink(r * fb.cols + c, DOTS[2], 1, 0.90, 0.95, f, f * (1.3 + 0.5 * s.tw));
     }
+    caption(fb, S);
     for (const m of S.embers) {
       if (m.k <= 0) continue;
       const c = Math.floor(m.x), r = Math.floor(m.y / A);
@@ -645,48 +827,260 @@
     }
   }
 
-  /* ---------- The boat ---------- */
+  /* ---------- The boat ----------
+     Three pieces, from far to near: the inside with the lantern at the bow,
+     the couple (js/engine/couple.js), and the near side of the hull, which
+     hides their legs. Hull drawings use their own unit, S.boat.k long, with
+     the middle of the boat at 0, 0 and the hull 24 units from end to end. */
 
-  function paintBoat(ctx, W, H, bob) {
-    const k = W / 27.5;
-    ctx.translate(W * 0.5, H * 0.74 + bob); ctx.scale(k, k);
+  function makeBoat(S) {
+    const st = S.layout.stage, k = S.bay ? clamp(S.W * 0.0184, 1.2, 1.8) : Math.min(clamp(S.W * 0.0089, 1.35, 2.7), (st.x1 - st.x0 - 6) / 25.6), A = S.aspect;
+    S.boat = { k, inside: S.painter(Math.ceil(26 * k), Math.ceil(12.4 * k / A)), hull: S.painter(Math.ceil(26 * k), Math.ceil(8 * k / A)), x: 0, row: 0, bob: 0, tilt: 0, rock: 0, rockV: 0, dip: 0, dipV: 0, lamp: { x: 0, y: 0 }, pole: 1, mid: 0, next: 0, idle: 12 + S.rand() * 14, rings: [] };
+    placeBoat(S);
+    S.couple = WOL.placeCouple(S, { x: S.boat.x, y: S.boat.row, scale: 12.4 * k, seat: 1.9 * k, pose: 'sitting', look: 'up', facing: 'away', outfit: 'evening',
+      lighting: { body: '#3b3b82', shade: '#15163c', rim: '#b7a8ff', rimSide: 1, rimPower: 0.8, show: 0.56, warm: 0.95, warmAt: S.boat.lamp, warmReach: 1.7 } });
+  }
+
+  // Under the dancers, but always between the card and the menu
+  function placeBoat(S) {
+    const B = S.boat, st = S.layout.stage, half = 12.8 * B.k + 1;
+    B.x = clamp(S.fx + S.R * 0.2, st.x0 + half, st.x1 - half); B.row = S.bay ? S.hz + 7 - 3.2 * B.k / S.aspect : S.hz + (S.rows - S.hz) * 0.44;
+  }
+
+  function updateBoat(S) {
+    const B = S.boat, t = S.t, C = S.couple, k = B.k, A = S.aspect;
+    placeBoat(S);
+    // Weight that moves in it makes it rock and settle again
+    const h = Math.min(S.dt, 0.05);
+    B.rockV += (-B.rock * 5.6 - B.rockV * 0.75) * h; B.rock += B.rockV * h; B.dipV += (-B.dip * 9 - B.dipV * 1.5) * h; B.dip += B.dipV * h;
+    B.bob = Math.sin(t * 0.7) * 0.5 + Math.sin(t * 0.43 + 1) * 0.4 + B.dip; B.tilt = Math.sin(t * 0.52 + 0.6) * 0.012 + Math.sin(t * 0.31) * 0.009 + B.rock;
+    // Their feet are on the floor of the boat, 1.3 units under its middle
+    C.at.x = B.x - 1.3 * k * Math.sin(B.tilt); C.at.y = B.row + (B.bob + 1.3 * k) / A; C.tilt = B.tilt;
+    B.lamp.x = B.x - 8.2 * k + 6.3 * k * B.tilt; B.lamp.y = B.row + (B.bob - 6.3 * k - 8.2 * k * B.tilt) / A;
+    S.headY = C.at.y * A - C.at.scale * 1.44;
+    updateShow(S);
+    C.update(S.dt);
+  }
+
+  /* ---------- The lantern they let go ----------
+     A click on the boat, on them or on the lamp starts it, once: S.show is the
+     lock, and it only opens when the lantern has left through the top of the
+     sky and they are sitting again. In this order: they stand up, hold a
+     lantern together, look at it, kiss, let it go together, he puts his arm
+     around her, they watch it rise, they sit down while it floats away. */
+
+  function kick(S, turn, dip) {
+    const B = S.boat;
+    B.rockV += turn; B.dipV += dip;
+    B.rings.push({ t: 0, side: turn < 0 ? -1 : 1, k: Math.min(1, Math.abs(turn) * 8) }); if (B.rings.length > 5) B.rings.shift();
+    S.sound('oar', { x: clamp(B.x / S.cols, 0, 1), power: Math.min(1, Math.abs(turn) * 7) });
+  }
+
+  function startShow(S) {
+    const C = S.couple, x = S.boat.x / S.cols, side = S.rand() < 0.5 ? 1 : -1;
+    const W = S.show = { t: 0, lamp: null, left: false, seated: false, sitAt: 0, flown: 0, kicks: [[0.7, 0.085 * side, 0.9], [1.9, -0.11 * side, -1.6], [2.7, 0.05 * side, 0]] };
+    C.pose('standing', { seconds: 3, look: 'each', then: [0.3,
+      () => C.hold('lantern', { size: 0.2, lit: 1.05, halo: 0.42 }), ['holding-lantern', { seconds: 2.2, look: 'down' }], 2 + S.rand() * 0.6,
+      () => C.look('each'), 1.1, ['kiss', { seconds: 2.3 }],
+      () => S.sound('kiss', { x }), 2.7 + S.rand() * 0.5, ['holding-lantern', { seconds: 1.7, look: 'each' }], 0.3,
+      ['release', { seconds: 2.3, look: 'up' }], 0.35,
+      () => letGo(S, W), 1, ['arm-around', { seconds: 2.3, look: 'up' }]] });
+  }
+
+  function letGo(S, W) {
+    const C = S.couple, p = C.anchor('lantern');
+    W.lamp = { x: p.x, y: p.y * S.aspect, vx: 0, vy: 0, size: C.at.scale * 0.2, tilt: 0, lit: 1, h: 0, spark: 0, y0: p.y * S.aspect, seed: S.rand() * 60 };
+    C.hold(null);
+    S.sound('release', { x: clamp(p.x / S.cols, 0, 1) });
+    W.kicks.push([W.t + 0.25, 0.022, -0.5]);
+  }
+
+  function updateShow(S) {
+    const W = S.show, B = S.boat, C = S.couple, dt = S.dt, A = S.aspect, sc = C.at.scale, held = C.prop && C.prop.name === 'lantern';
+    S.lift += ((W && !W.seated ? 1 : 0) - S.lift) * damp(W ? 0.9 : 0.4, dt);
+    const N = W && W.lamp;
+    // The lamp on the pole steps back while the other one has the stage
+    const away = N ? smooth(1.6, 3.4, (N.y0 - N.y) / sc) : 0, pole = W && !(N && away > 0.02) ? 0.3 : W ? 0.3 + 0.7 * away : 1;
+    B.pole += (pole - B.pole) * damp(1.1, dt); B.mid += ((held ? 1 : N ? 1 / (1 + Math.pow((N.y0 - N.y) / sc * 1.3, 2)) : 0) - B.mid) * damp(2.5, dt);
+    LAMP_AT.x = B.lamp.x; LAMP_AT.y = B.lamp.y; LIT.warm = 0.95 * B.pole; LIT.warmReach = 1.7;
+    if (held) LIT.warmReach = 0.95;
+    else if (N) {
+      // Its light on their faces fades as it climbs, until the pole lamp is the stronger one again
+      const far = (N.y0 - N.y) / sc, w = 1.02 * N.lit / (1 + far * far * 1.1);
+      if (w > LIT.warm) { LAMP_AT.x = N.x; LAMP_AT.y = N.y / A; LIT.warm = w; LIT.warmReach = 0.95 + far * 1.2; }
+    }
+    C.light(LIT);
+    updateSparks(S);
+    if (!W) { idle(S); return; }
+
+    W.t += dt;
+    for (const k of W.kicks) if (k[0] > 0 && W.t >= k[0]) { kick(S, k[1], k[2]); k[0] = 0; }
+    if (!N) return;
+    if (!W.left) {
+      const g = N.t = (N.t || 0) + dt, st = S.layout.stage, up = clamp((N.y0 - N.y) / N.y0, 0, 1);
+      // Hesitates in their hands, then warm air takes it. The wind leads it, the open sky keeps it
+      const want = -(1.6 + 7 * smooth(0, 7, g)) * (1 + 0.16 * Noise.noise2(g * 0.35, N.seed));
+      N.vy += (want - N.vy) * damp(1.1, dt);
+      // It drifts out over the open water, where its light can lie on the lake, and climbs past the dancers through the quiet part of the sky
+      // (on a phone there is no room beside them: straight up, between the two)
+      const goal = lerp(st.x0, st.x1, S.bay ? 0.46 : 0.18 + 0.05 * up);
+      const wx = clamp((goal - N.x) * 0.4, -7, 7) * smooth(0.6, 4, g) + S.wind.at(N.x, N.y / A) * 2 + 1.5 * Noise.noise2(g * 0.22, N.seed + 9) + 1.2 * Math.sin(g * 0.9 + N.seed) * smooth(0, 4, g);
+      N.vx += (wx - N.vx) * damp(0.9, dt);
+      N.x += N.vx * dt; N.y += N.vy * dt;
+      const lean = N.vx * 0.035 + 0.09 * Math.sin(g * 1.45 + N.seed) * smooth(0, 3, g);
+      N.tilt += (lean - N.tilt) * damp(2, dt);
+      N.size = sc * 0.2 * lerp(1, 0.42, smooth(0.04, 0.95, up));
+      N.lit = 0.96 + 0.13 * Noise.noise2(S.t * 2.6, 3) + 0.08 * Noise.noise2(S.t * 7, 8);
+      // Sparks stay a little behind it and thin out
+      if ((N.spark -= dt) < 0) {
+        N.spark = 0.07 + S.rand() * 0.16;
+        const p = S.sparks[S.si = (S.si + 1) % S.sparks.length];
+        p.x = N.x + (S.rand() - 0.5) * N.size * 0.7; p.y = N.y + N.size * (0.4 + S.rand() * 0.3); p.vx = N.vx * 0.5 + (S.rand() - 0.5) * 1.6; p.vy = N.vy * (0.25 + S.rand() * 0.35); p.k = 1; p.life = 2.2 + S.rand() * 3; p.seed = S.rand() * 90;
+      }
+      // Stars it passes twinkle
+      for (const s of S.stars) if (Math.abs(s.x - N.x) < 11 && Math.abs(s.y - N.y) < 11) s.flash = Math.max(s.flash, 0.35 + 0.4 * Noise.noise2(s.seed, S.t));
+      if (N.y < -N.size * 3) W.left = true;
+      if (!W.sitAt && up > 0.52 && !C.busy) {
+        W.sitAt = W.t; C.pose('sitting', { seconds: 3.1, look: 'up' });
+        W.kicks.push([W.t + 0.9, 0.08, 0.8], [W.t + 2.3, -0.075, 2]);
+      }
+    }
+    if (W.sitAt && C.name === 'sitting' && !C.busy) W.seated = true;
+    if (W.left && W.seated && (W.flown += dt) > 0.6) {
+      S.show = null; B.idle = 14 + S.rand() * 16;
+      const p = C.anchor('top');
+      S.note(p.x, p.y - 2);           // as if it had carried the words up there
+    }
+  }
+  const LAMP_AT = { x: 0, y: 0 }, LIT = { warm: 1, warmAt: LAMP_AT, warmReach: 1.7 };
+
+  // Between two lanterns: small things, never on a beat
+  function idle(S) {
+    const B = S.boat, C = S.couple, R = S.rand;
+    if ((B.idle -= S.dt) > 0 || C.busy) return;
+    B.idle = 9 + R() * 26;
+    const q = R();
+    if (C.name !== 'sitting') C.pose('sitting', { look: 'up' });
+    else if (q < 0.3) C.pose('arm-around', { sit: true, look: 'up' });
+    else if (q < 0.55) C.pose('leaning-together', { sit: true, look: R() < 0.5 ? 'up' : 'out' });
+    else { C.look(q < 0.75 ? 'each' : q < 0.88 ? 'out' : 'up'); B.idle = 3 + R() * 6; }
+  }
+
+  function updateSparks(S) {
+    const dt = S.dt;
+    for (const p of S.sparks) if (p.k > 0) {
+      p.k -= dt / p.life; p.vy += (-2.2 - p.vy) * dt * 0.5; p.vx += (S.wind.x * 2 + 1.6 * Noise.noise2(S.t * 0.5, p.seed) - p.vx) * dt * 0.8;
+      p.x += p.vx * dt; p.y += p.vy * dt;
+    }
+  }
+
+  // In the air: in front of sky and jellyfish, behind the hands that let it go
+  function flight(fb, t, S) {
+    const A = S.aspect, N = S.show && S.show.lamp;
+    for (const p of S.sparks) if (p.k > 0) {
+      const c = Math.floor(p.x), r = Math.floor(p.y / A);
+      if (!fb.inside(c, r)) continue;
+      const a = Math.min(1, p.k * 1.4) * (0.55 + 0.45 * Noise.noise2(t * 2.6, p.seed));
+      fb.ink(r * fb.cols + c, EMBER[p.k > 0.8 ? 1 : p.k > 0.5 ? 2 : p.k > 0.25 ? 3 : 4], 1, 0.62 + 0.2 * p.k, 0.30 + 0.25 * p.k, clamp(a, 0, 1), a * 0.7);
+    }
+    if (N && !S.show.left) WOL.drawLantern(fb, S, N.x, N.y / A, N.size, { tilt: N.tilt, lit: N.lit, halo: 0.32, reach: 3.6 });
+  }
+
+  /* Its light on the water: a path of broken glints from the far shore towards
+     us, brightest where the lantern would be mirrored */
+  function glints(fb, t, S) {
+    const B = S.boat, W = S.show, A = S.aspect, hz = S.hz, n = fb.rows - hz;
+    for (const q of B.rings) if ((q.t += S.dt) < 3.4) wake(fb, S, q);
+    if (!W) return;
+    const N = W.lamp, held = !N && S.couple.prop;
+    if (W.left || !N && !held) return;
+    const p = held ? S.couple.anchor('lantern') : null, x = N ? N.x : p.x, y = N ? N.y / A : p.y, up = N ? clamp((N.y0 - N.y) / N.y0, 0, 1) : 0;
+    const power = (N ? N.lit * (1 - 0.45 * up) : S.couple.flick || 0) * (N ? smooth(-N.size * 2, N.size * 3, N.y) : 1), line = lerp(B.row, hz, smooth(0.02, 0.4, up)), at = clamp((hz - y) / hz, 0, 1);
+    for (let r = Math.max(hz, Math.floor(line)); r < fb.rows; r++) {
+      const d = (r - hz + 0.5) / n, e = (d - at) / 0.34, bright = power * (0.62 + 0.62 * Math.exp(-e * e)) * smooth(line - 1, line + 2, r), wide = (2.4 + 7 * d + 2 * Math.exp(-e * e)) * (0.9 + 0.5 * Noise.noise2(r * 0.9, t * 0.8 + 3) + 0.3 * Noise.hash2(r, 5));
+      const mid = x + S.ripple.at(clamp(x, 0, fb.cols - 1), r - hz) * (2 + 6 * d);
+      for (let c = Math.max(0, Math.floor(mid - wide)); c <= Math.min(fb.cols - 1, mid + wide); c++) {
+        const u = (c + 0.5 - mid) / wide, w = S.ripple.at(c, r - hz), v = Noise.hash2(c >> 1, r);
+        const gap = smooth(-0.12, 0.3, w + (v - 0.5) * 0.7 + 0.42 - Math.abs(u) * 0.4), bar = smooth(-0.85, 0.25, Math.sin(r * 2.3 - t * 1.2 + w * 4 + u)), q = bright * (1 - u * u) * gap * (0.22 + 0.78 * bar);
+        if (q < 0.03) continue;
+        const i = r * fb.cols + c;
+        fb.light(i, 1, 0.52, 0.2, q * 0.55);
+        if (q > 0.14) fb.ink(i, WAVE[clamp((q * 5 + 1) | 0, 2, 5)][(v * 4) | 0], 1, 0.62 + 0.25 * q, 0.30 + 0.3 * q, Math.min(1, q * 1.5), q * 0.9);
+      }
+    }
+  }
+
+  // A low wave that runs out from the hull when it rocks
+  function wake(fb, S, q) {
+    const B = S.boat, A = S.aspect, k = B.k, age = q.t / 3.4, rx = (11 + 17 * age) * k, ry = (2.6 + 5.5 * age) * k, cy = B.row * A + 2.4 * k, p = q.k * (1 - age) * smooth(0, 0.12, age);
+    if (p < 0.03) return;
+    for (let i = 0, m = Math.ceil(rx * 2.6); i < m; i++) {
+      const a = i / m * TAU, c = Math.floor(B.x + Math.cos(a) * rx), r = Math.floor((cy + Math.sin(a) * ry) / A);
+      if (r < S.hz + 1 || !fb.inside(c, r)) continue;
+      const w = 0.5 + 0.7 * S.ripple.at(c, r - S.hz), e = p * clamp(w, 0, 1) * (0.7 + 0.3 * Math.cos(a) * q.side), j = r * fb.cols + c;
+      if (e > 0.08) fb.ink(j, WAVE[2][(Noise.hash2(c, r) * 4) | 0], 0.62, 0.56, 0.95, Math.min(1, e * 1.3), e * 0.25);
+    }
+  }
+
+  // Cheap: the hull with a margin, the pole with its lamp, and the two themselves
+  function onBoat(S, x, y) {
+    const B = S.boat;
+    if (!B) return false;
+    const u = (x - B.x) / B.k, v = (y - B.row) * S.aspect / B.k;
+    return (Math.abs(u) < 12.6 && v > -3.2 && v < 3.6) || (u > -11 && u < -6 && v > -9.6 && v < 0) || S.couple.hit(x, y);
+  }
+
+  function hullAt(ctx, W, B, y) {
+    ctx.translate(W * 0.5, y + B.bob); ctx.rotate(B.tilt); ctx.scale(B.k, B.k);
     ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-    // Two people, close, her head on his shoulder, looking up. Dark against the
-    // glow, with a warm edge from the lantern and a cool one from the sky.
-    const person = (x, lean, r, w, h) => {
-      ctx.beginPath(); ctx.moveTo(x - w, 0.6); ctx.bezierCurveTo(x - w, -h + 0.4, x - w * 0.7, -h, x + lean, -h); ctx.bezierCurveTo(x + w * 0.7, -h, x + w, -h + 0.4, x + w, 0.6); ctx.closePath(); ctx.fill();
-      ctx.beginPath(); ctx.arc(x + lean * 1.6, -h - r * 0.95, r, 0, TAU); ctx.fill();
-    };
-    const two = (dx, dy, a, b) => { ctx.save(); ctx.translate(dx, dy); ctx.fillStyle = a; person(-2.7, 0.15, 1.35, 2.7, 3.7); ctx.fillStyle = b; person(2.3, -0.65, 1.25, 2.2, 3.1); ctx.beginPath(); ctx.ellipse(1.7, -3.4, 1.15, 2.0, 0.25, 0, TAU); ctx.fill(); ctx.restore(); };
-    two(-0.42, -0.2, '#d9905c', '#b9705c'); two(0.42, -0.2, '#5a66b0', '#b062a8'); two(0, 0.1, '#0b0d2a', '#1a0b28');
-    // Hull and a warm edge from the lantern
-    ctx.fillStyle = '#120b22'; ctx.beginPath(); ctx.moveTo(-12, -2.2); ctx.quadraticCurveTo(0, 1.3, 12, -2.6); ctx.quadraticCurveTo(9.8, 3, 5, 3.2); ctx.lineTo(-6, 3.2); ctx.quadraticCurveTo(-10.4, 2.8, -12, -2.2); ctx.fill();
-    ctx.strokeStyle = '#d98a58'; ctx.lineWidth = 0.55; ctx.beginPath(); ctx.moveTo(-11.6, -2); ctx.quadraticCurveTo(0, 1.5, 11.6, -2.4); ctx.stroke();
-    ctx.strokeStyle = '#6a4038'; ctx.lineWidth = 0.55; ctx.beginPath(); ctx.moveTo(-10, -1.4); ctx.lineTo(-10, -8.2); ctx.lineTo(-8.2, -8.2); ctx.stroke();
-    ctx.fillStyle = '#ffdc94'; ctx.beginPath(); ctx.ellipse(-8.2, -6.3, 1.0, 1.4, 0, 0, TAU); ctx.fill();
+  }
+  const tone = (a, b, k) => '#' + Color.mix(a[0] === '#' ? Color.hex(a) : a, Color.hex(b), clamp(k, 0, 1)).map(v => Math.round(clamp(v, 0, 1) * 255).toString(16).padStart(2, '0')).join('');
+  function paintInside(ctx, W, H, B) {
+    hullAt(ctx, W, B, 10 * B.k);
+    ctx.fillStyle = '#1d1230'; ctx.beginPath(); ctx.moveTo(-12, -2.2); ctx.quadraticCurveTo(0, -1.5, 12, -2.6); ctx.quadraticCurveTo(0, 2.6, -12, -2.2); ctx.fill();
+    ctx.strokeStyle = '#7d5063'; ctx.lineWidth = 0.32; ctx.beginPath(); ctx.moveTo(-11.6, -2.1); ctx.quadraticCurveTo(0, -1.5, 11.6, -2.5); ctx.stroke();
+    ctx.strokeStyle = '#6a4038'; ctx.lineWidth = 0.42; ctx.beginPath(); ctx.moveTo(-10, -1.4); ctx.lineTo(-10, -8.5); ctx.quadraticCurveTo(-9.9, -9, -9, -9); ctx.lineTo(-8.2, -9); ctx.lineTo(-8.2, -7.9); ctx.stroke();
+    ctx.fillStyle = '#8a4a2c'; ctx.fillRect(-8.75, -8.1, 1.1, 0.4); ctx.fillRect(-8.75, -5, 1.1, 0.35);
+    ctx.fillStyle = tone('#6e3a2a', '#ffdc94', 0.12 + 0.88 * B.pole); ctx.beginPath(); ctx.ellipse(-8.2, -6.3, 1.05, 1.4, 0, 0, TAU); ctx.fill();
+  }
+  function paintHull(ctx, W, H, B) {
+    hullAt(ctx, W, B, 3.6 * B.k);
+    const wood = ctx.createLinearGradient(-11, 0, 9, 1);
+    wood.addColorStop(0, '#3a1f30'); wood.addColorStop(0.35, '#1d1230'); wood.addColorStop(1, '#140d2a');
+    ctx.fillStyle = wood; ctx.beginPath(); ctx.moveTo(-12, -2.2); ctx.quadraticCurveTo(0, 1.3, 12, -2.6); ctx.quadraticCurveTo(9.8, 3, 5, 3.2); ctx.lineTo(-6, 3.2); ctx.quadraticCurveTo(-10.4, 2.8, -12, -2.2); ctx.fill();
+    // Planks, then the edge: warm by the lantern, cooler away from it
+    ctx.strokeStyle = 'rgba(120,84,120,.38)'; ctx.lineWidth = 0.24;
+    ctx.beginPath(); ctx.moveTo(-11.2, -0.5); ctx.quadraticCurveTo(0, 2.5, 11, -0.9); ctx.stroke();
+    ctx.beginPath(); ctx.moveTo(-9.9, 1.2); ctx.quadraticCurveTo(0, 3.2, 9.6, 0.9); ctx.stroke();
+    const edge = ctx.createLinearGradient(-11, 0, 11, 0);
+    edge.addColorStop(0, tone('#8a6496', '#ffb070', B.pole)); edge.addColorStop(0.45, tone(tone('#8a6496', '#c9805c', B.pole), '#ffbe80', B.mid)); edge.addColorStop(0.75, tone(tone('#8a6496', '#a2706f', B.pole), '#d68a68', B.mid)); edge.addColorStop(1, '#8a6496');
+    ctx.strokeStyle = edge; ctx.lineWidth = 0.5; ctx.beginPath(); ctx.moveTo(-11.6, -2); ctx.quadraticCurveTo(0, 1.5, 11.6, -2.4); ctx.stroke();
   }
 
   function boat(fb, t, S) {
-    const A = S.aspect, bob = Math.sin(t * 0.7) * 0.45 + Math.sin(t * 0.43 + 1) * 0.35, W = S.boat.cols, H = S.boat.rows * A;
-    const x0 = Math.round(S.boatX - W / 2), r0 = Math.round(S.boatRow - S.boat.rows * 0.74), flick = 0.85 + 0.15 * Noise.noise2(t * 2.1, 3) + 0.2 * S.music.bass;
-    const lx = x0 + W * 0.5 - 8.2 * W / 27.5, ly = r0 * A + H * 0.74 - 6.3 * W / 27.5 + bob;
+    const B = S.boat, A = S.aspect, k = B.k, flick = (0.85 + 0.15 * Noise.noise2(t * 2.1, 3) + 0.2 * S.music.bass) * B.pole, lx = B.lamp.x, ly = B.lamp.y * A;
     // Lamp light on the water and on the air
-    for (let r = Math.max(0, Math.floor((ly - 15) / A)); r < Math.min(fb.rows, (ly + 34) / A); r++) for (let c = Math.max(0, Math.floor(lx - 24)); c < Math.min(fb.cols, lx + 24); c++) {
-      const dx = c + 0.5 - lx, dy = (r + 0.5) * A - ly, below = dy > 6, d = below ? Math.abs(dx) / 4.2 + dy / 34 + Math.abs(S.ripple.at(c, Math.max(0, r - S.hz))) * 0.5 : Math.hypot(dx, dy) / 15;
+    const wide = 11 * k, tall = 15 * k;
+    for (let r = Math.max(0, Math.floor((ly - wide) / A)); r < Math.min(fb.rows, (ly + tall) / A); r++) for (let c = Math.max(0, Math.floor(lx - wide)); c < Math.min(fb.cols, lx + wide); c++) {
+      const dx = c + 0.5 - lx, dy = (r + 0.5) * A - ly, below = dy > 4 * k, d = below ? Math.abs(dx) / (2.2 * k) + dy / tall + Math.abs(S.ripple.at(c, Math.max(0, r - S.hz))) * 0.5 : Math.hypot(dx, dy) / (8 * k);
       if (d < 1) { const q = (1 - d) * (1 - d) * flick * (below ? 0.62 : 0.5); fb.light(r * fb.cols + c, 1, 0.56, 0.24, q); }
     }
-    if (t >= S.nextBoat) { S.nextBoat = t + 1 / 15; S.boat.paint((ctx, w, h) => paintBoat(ctx, w, h, bob), { ramp: 'bark', fill: 0.94, ink: 1.06 }); }
-    const sprite = S.boat.fb;
+    if (t >= B.next) { B.next = t + 1 / (S.show ? 24 : 15); B.inside.paint((ctx, w, h) => paintInside(ctx, w, h, B), WOOD); B.hull.paint((ctx, w, h) => paintHull(ctx, w, h, B), WOOD); }
+    const hull = B.hull.fb, x0 = Math.round(B.x - hull.cols / 2), r0 = Math.round(B.row), h0 = r0 - Math.round(3.6 * k / A);
     // Its own reflection, dark and a little shaken
-    const base = r0 + Math.round(S.boat.rows * 0.74 + (W * 0.114 + bob) / A);
-    for (let k = 0; k < 6; k++) for (let c = 0; c < W; c++) {
-      const s = (base - r0 - 1 - k) * W + c, r = base + k, q = x0 + c + Math.round(S.ripple.at(Math.max(0, x0 + c), Math.max(0, r - S.hz)) * 1.6);
-      if (s >= 0 && sprite.cov[s] > 0.3 && fb.inside(q, r)) fb.back(r * fb.cols + q, sprite.br[s] * 0.5, sprite.bg[s] * 0.5, sprite.bb[s] * 0.55, 0.66 - k * 0.1);
+    const base = r0 + Math.round((3.2 * k + B.bob) / A);
+    for (let q = 0; q < 6; q++) for (let c = 0; c < hull.cols; c++) {
+      const s = (base - h0 - 1 - q) * hull.cols + c, r = base + q, x = x0 + c + Math.round(S.ripple.at(Math.max(0, x0 + c), Math.max(0, r - S.hz)) * 1.6);
+      if (s >= 0 && hull.cov[s] > 0.3 && fb.inside(x, r)) fb.back(r * fb.cols + x, hull.br[s] * 0.5, hull.bg[s] * 0.5, hull.bb[s] * 0.55, 0.66 - q * 0.1);
     }
-    fb.blit(sprite, x0, r0);
-    const li = Math.floor(ly / A) * fb.cols + Math.floor(lx);
-    if (fb.inside(Math.floor(lx), Math.floor(ly / A))) fb.ink(li, glyph('●'), 1, 0.86, 0.55, 1, 1.5 * flick);
+    glints(fb, t, S);
+    fb.blit(B.inside.fb, x0, r0 - Math.round(10 * k / A));
+    S.couple.draw(fb);
+    fb.blit(hull, x0, h0);
+    const c = Math.floor(lx), r = Math.floor(ly / A);
+    if (fb.inside(c, r)) fb.ink(r * fb.cols + c, LAMP, 1, 0.86, 0.55, B.pole, 1.5 * flick);
   }
+  const WOOD = { ramp: 'bark', fill: 0.94, ink: 1.06 }, LAMP = glyph('●');
 
   /* ---------- Theme ---------- */
 
@@ -698,12 +1092,16 @@
 
     setup(S) {
       const wide = S.layout.wide, card = S.layout.card;
-      S.hz = Math.round(S.rows * (wide ? 0.835 : 0.86)); S.hzY = S.hz * S.aspect;
+      // On a phone the lake begins just above the card, so that the boat has water to lie on. Too little room: no boat, the lake stays low
+      S.bay = !wide && !!card && card.y0 > 42 && S.cols > 64;
+      S.hz = S.bay ? card.y0 - 8 : Math.round(S.rows * (wide ? 0.835 : 0.86)); S.hzY = S.hz * S.aspect;
       // Size of the couple follows the open area
       const open = wide && card ? S.W - card.x1 : S.W, tall = wide || !card ? S.hzY : card.y0 * S.aspect;
       S.R = Math.min(open / (wide ? 7.6 : 6.7), tall / 5.1);
       S.fx = S.layout.focus.x; S.coupleY = tall * (wide ? 0.36 : 0.35);
       S.poleX = S.W * 0.55; S.poleY = S.H * 1.3; S.parX = S.parY = 0; S.turnC = 1; S.turnS = 0;
+      S.mood.night = 1;
+      S.figures = []; S.open = null; S.drawing = 0; S.hint = 0;
       S.tmp = [0, 0]; S.form = 0; S.gather = false; S.ring = null; S.danceFrom = 0;
       S.skyTex = paintSky(S); makeStars(S); bakeShore(S);
       S.skyFb = new FrameBuffer(S.cols, S.rows, S.atlas).clear(true); S.band = -1;
@@ -716,16 +1114,30 @@
       });
       S.meteors = Array.from({ length: 4 }, () => ({ on: false })); S.nextMeteor = 3.2;
       S.embers = Array.from({ length: 240 }, () => ({ k: 0 })); S.ei = 0;
-      S.ripple = new Field(S.cols, S.rows - S.hz, 4, 1); S.nextRipple = 0; S.nextBoat = 0;
-      const bw = Math.round(clamp(S.W * 0.16, 24, 44)); S.boat = S.painter(bw, Math.ceil(bw * 0.59 / S.aspect)); S.boatX = wide ? S.fx + S.R * 0.2 : S.W * 0.5; S.boatRow = S.hz + (S.rows - S.hz) * 0.42;
+      S.show = null; S.lift = 0; S.headY = 1e9; S.sparks = Array.from({ length: 48 }, () => ({ k: 0 })); S.si = 0;
+      S.ripple = new Field(S.cols, S.rows - S.hz, 4, 1); S.nextRipple = 0;
+      if (wide || S.bay) makeBoat(S);
       S.dance = choreography(0);
     },
 
-    update(S) { updateStars(S); updateCouple(S); updateMeteors(S); },
+    update(S) { updateFigures(S); updateStars(S); updateCouple(S); updateMeteors(S); if (S.boat) updateBoat(S); },
 
     click(S, x, y) {
+      // The boat first. While the lantern is on its way a click there does nothing at all
+      if (onBoat(S, x, y)) { endFigure(S); if (!S.show) startShow(S); return; }
+      const N = S.show && S.show.lamp;
+      if (N && Math.hypot(x - N.x, y * S.aspect - N.y) < N.size + 2) return;
+      if (inSky(S, x, y * S.aspect)) { if (tapSky(S, x, y * S.aspect)) return; } else if (S.open) { endFigure(S); return; }
       const Y = y * S.aspect, gx = x, gy = Math.min(Y, S.hzY - 3), from = x > S.W / 2 ? -1 : 1;
       shoot(S, gx + from * (55 + S.rand() * 30), Math.max(-6, gy - 60 - S.rand() * 25), [gx, gy]);
+    },
+
+    hot(S, x, y) {
+      if (onBoat(S, x, y)) return !S.show;
+      const Y = y * S.aspect;
+      if (!inSky(S, x, Y)) return false;
+      const s = S.open ? S.open : starAt(S, x, Y);
+      return !!s && (s === S.open || s.b > 0.36 || s.links > 0);
     },
 
     layers: [
@@ -733,7 +1145,8 @@
       { name: 'stars', draw: stars },
       { name: 'couple', draw: couple },
       { name: 'water', draw: water },
-      { name: 'boat', draw: boat, when: S => S.layout.wide }
+      { name: 'flight', draw: flight, when: S => !!S.boat },      // after the water: its mirror image is painted by glints()
+      { name: 'boat', draw: boat, when: S => !!S.boat }
     ]
   });
 })();
