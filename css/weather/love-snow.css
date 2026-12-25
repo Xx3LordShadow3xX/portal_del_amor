@@ -7,6 +7,7 @@
 body.bg-love-snow {
   background: linear-gradient(-45deg, #e3f2fd, #b39ddb, #f8f9fa, #e1bee7, #e3f2fd);
   background-size: 400% 400%;
+  animation: none; /* hidden behind the sky layers, so do not repaint it */
 }
 
 /* ========================================
@@ -20,7 +21,6 @@ body.bg-love-snow {
   background: radial-gradient(circle, rgba(255, 255, 255, 0.8) 0%, transparent 70%);
   border-radius: 50%;
   animation: rainFall linear infinite;
-  filter: blur(1px);
   opacity: 0.5;
 }
 
@@ -171,9 +171,7 @@ body.bg-love-snow {
 /* Mountain Fog */
 .mountain-fog {
   position: absolute;
-  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.3) 0%, transparent 70%);
-  border-radius: 100%;
-  filter: blur(25px);
+  background: radial-gradient(ellipse at center, rgba(255, 255, 255, 0.24) 0%, rgba(255, 255, 255, 0.15) 25%, rgba(255, 255, 255, 0.05) 50%, transparent 70%);
   animation: cloudDrift linear infinite;
 }
 
@@ -197,13 +195,20 @@ body.bg-love-snow {
 
 .santa-sleigh.active {
   opacity: 0.65;
-  animation: sleighFlyNatural 35s cubic-bezier(0.45, 0.05, 0.55, 0.95) forwards;
+  /* Crossing is separate from the swoops so its speed stays even */
+  animation:
+    sleighCross 35s linear forwards,
+    sleighFlyNatural 35s linear forwards;
 }
 
 /* Natural swooping flight path - TRULY RANDOM (big swoops, small dips, varied speeds) */
+@keyframes sleighCross {
+  from { left: -300px; }
+  to   { left: calc(100vw + 300px); }
+}
+
 @keyframes sleighFlyNatural {
   0% {
-    left: -300px;
     top: 8%;
     transform: scale(0.5) rotate(-1deg);
     animation-timing-function: cubic-bezier(0.25, 0.46, 0.45, 0.94);
@@ -309,7 +314,6 @@ body.bg-love-snow {
     animation-timing-function: cubic-bezier(0.21, 0.61, 0.35, 1);
   }
   100% {
-    left: calc(100vw + 300px);
     top: 12%;
     transform: scale(0.5) rotate(0deg);
   }
@@ -502,6 +506,8 @@ body.bg-love-snow {
   transition: opacity 5s ease;
   mix-blend-mode: screen;
   overflow: hidden;
+  -webkit-mask-image: linear-gradient(to bottom, #000 55%, transparent);
+  mask-image: linear-gradient(to bottom, #000 55%, transparent);
   /* Subtle breathing pulse once visible — driven by child animation
      so it doesn't interfere with the container opacity transition */
 }
@@ -701,6 +707,12 @@ body.bg-love-snow {
   100% { transform: scale(var(--tree-scale, 1)) rotate( 1.5deg); }
 }
 
+/* Blur sits inside the swaying element so it is drawn once, not per frame */
+.pine-body {
+  position: absolute;
+  inset: 0;
+}
+
 .pine-trunk {
   position: absolute;
   bottom: 0;
@@ -822,7 +834,7 @@ body.bg-love-snow {
   background: rgba(255, 255, 255, var(--op, 0.7));
   pointer-events: none;
   z-index: 25;
-  animation: blizzardBlast var(--dur, 0.8s) linear var(--del, 0s) forwards;
+  animation: blizzardBlast var(--dur, 0.8s) linear var(--del, 0s) infinite;
 }
 
 @keyframes blizzardBlast {
@@ -848,19 +860,23 @@ body.bg-love-snow {
    PHYSICS SMOKE PARTICLES
    Driven entirely by JS — position, size, opacity, and filter are
    all set per-frame. CSS only defines the visual appearance type.
-   z-index 9 places smoke above the cabin (8) but below UI glass.
+   z-index 1 places smoke above the alpine scene (0) but below UI glass (2).
    ======================================== */
 
 .smoke-particle-dynamic {
   position: fixed;
-  border-radius: 50%;
+  left: -50px;
+  top: -50px;
+  width: 100px;
+  height: 100px;
   background: radial-gradient(
     circle,
-    rgba(200, 212, 225, 0.82) 0%,
-    rgba(178, 192, 208, 0.52) 38%,
-    transparent 72%
+    rgba(200, 212, 225, 0.72) 0%,
+    rgba(190, 203, 217, 0.46) 25%,
+    rgba(178, 192, 208, 0.15) 50%,
+    transparent 70%
   );
   pointer-events: none;
-  z-index: 9;
-  will-change: left, top, opacity, filter;
+  z-index: 1;
+  will-change: transform, opacity;
 }

@@ -80,6 +80,12 @@ body.bg-rose-petals {
    animationDuration and animationDelay are overridden per-element by JS.
    ======================================== */
 
+body.bg-rose-petals .cloud-layer {
+  height: 200px;
+  -webkit-mask-image: none;
+  mask-image: none;
+}
+
 .sparkle-particle {
   position: absolute;
   width: 5px;

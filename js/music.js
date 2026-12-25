@@ -21,6 +21,8 @@ const MusicPlayer = {
   currentSongIndex: 0,
   isShuffleMode: false,
   playedSongs: [],
+  loadedSongIndex: -1,
+  fadeInterval: null,
   
   // Playlist
   playlist: [
@@ -96,19 +98,32 @@ const MusicPlayer = {
     }
   },
   
-  // Play current song
-  playSong: function() {
+  // Stop a pause fade still in progress, so it can't pause new playback
+  cancelFade: function() {
+    if (this.fadeInterval) {
+      clearInterval(this.fadeInterval);
+      this.fadeInterval = null;
+    }
+    this.bgMusic.volume = 1;
+  },
+  
+  // Play current song (resumes in place if it is already loaded)
+  playSong: function(restart) {
+    this.cancelFade();
     this.playBtn.textContent = '⏸';
     this.musicPlaying = true;
     
-    if (!this.bgMusic.src || !this.bgMusic.src.includes(this.playlist[this.currentSongIndex].src)) {
+    // Compare indexes, not URLs: the browser encodes "ñ" in src
+    if (restart || this.loadedSongIndex !== this.currentSongIndex) {
       this.bgMusic.src = this.playlist[this.currentSongIndex].src;
+      this.loadedSongIndex = this.currentSongIndex;
     }
     
-    this.bgMusic.play().then(() => {
-      console.log('Music started playing successfully');
-    }).catch(error => {
+    this.bgMusic.play().catch(error => {
+      // Superseded by a newer track or pause; that action owns the UI now
+      if (error.name === 'AbortError') return;
       console.error('Error playing music:', error);
+      this.loadedSongIndex = -1; // reload on the next attempt
       this.playBtn.textContent = '▶︎';
       this.musicPlaying = false;
     });
@@ -116,14 +131,13 @@ const MusicPlayer = {
   
   // Pause current song
   pauseSong: function() {
-    const fadeOut = setInterval(() => {
+    this.cancelFade();
+    this.fadeInterval = setInterval(() => {
       if (this.bgMusic.volume > 0.05) {
         this.bgMusic.volume -= 0.05;
       } else {
-        this.bgMusic.volume = 0;
         this.bgMusic.pause();
-        this.bgMusic.volume = 1;
-        clearInterval(fadeOut);
+        this.cancelFade();
       }
     }, 20);
     
@@ -146,26 +160,14 @@ const MusicPlayer = {
     this.prevBtn.addEventListener('click', () => {
       this.getPreviousSong();
       this.updateSongTitle();
-      this.bgMusic.src = this.playlist[this.currentSongIndex].src;
-      this.bgMusic.play().then(() => {
-        this.playBtn.textContent = '⏸';
-        this.musicPlaying = true;
-      }).catch(error => {
-        console.error('Error playing music:', error);
-      });
+      this.playSong(true);
     });
     
     // Next button
     this.nextBtn.addEventListener('click', () => {
       this.getNextSong();
       this.updateSongTitle();
-      this.bgMusic.src = this.playlist[this.currentSongIndex].src;
-      this.bgMusic.play().then(() => {
-        this.playBtn.textContent = '⏸';
-        this.musicPlaying = true;
-      }).catch(error => {
-        console.error('Error playing music:', error);
-      });
+      this.playSong(true);
     });
     
     // Shuffle button
@@ -195,6 +197,7 @@ const MusicPlayer = {
     
     // Forward 15 seconds
     this.forwardBtn.addEventListener('click', () => {
+      if (!Number.isFinite(this.bgMusic.duration)) return; // nothing loaded yet
       this.bgMusic.currentTime = Math.min(this.bgMusic.duration, this.bgMusic.currentTime + 15);
     });
     
@@ -202,10 +205,7 @@ const MusicPlayer = {
     this.bgMusic.addEventListener('ended', () => {
       this.getNextSong();
       this.updateSongTitle();
-      this.bgMusic.src = this.playlist[this.currentSongIndex].src;
-      this.bgMusic.play().catch(error => {
-        console.error('Error playing next song:', error);
-      });
+      this.playSong(true);
     });
   }
 };

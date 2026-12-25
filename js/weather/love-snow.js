@@ -34,6 +34,7 @@ const LoveSnow = {
 
   // Blizzard
   blizzardTimeout:       null,
+  blizzardEndTimeout:    null,
   blizzardActive:        false,
   blizzardShakeInterval: null,
 
@@ -132,6 +133,7 @@ const LoveSnow = {
     // Blizzard
     if (this.blizzardTimeout)       { clearTimeout(this.blizzardTimeout);       this.blizzardTimeout = null; }
     if (this.blizzardShakeInterval) { clearInterval(this.blizzardShakeInterval); this.blizzardShakeInterval = null; }
+    if (this.blizzardEndTimeout)    { clearTimeout(this.blizzardEndTimeout);    this.blizzardEndTimeout = null; }
     this.blizzardActive = false;
     document.querySelectorAll('.blizzard-particle').forEach(p => p.remove());
     document.querySelectorAll('.blizzard-overlay').forEach(o => o.remove());
@@ -327,7 +329,7 @@ const LoveSnow = {
     tree.className = 'pine-tree';
     tree.style.left   = leftPct + '%';
     tree.style.zIndex = zIdx;
-    tree.style.filter = blur > 0.1 ? `blur(${blur.toFixed(1)}px)` : 'none';
+    tree.dataset.depth = depth;
     tree.style.setProperty('--tree-scale', scale);
     tree.style.setProperty('--sway-dur',   swayDur);
     tree.style.setProperty('--sway-off',   swayOff);
@@ -336,10 +338,12 @@ const LoveSnow = {
     tree.style.setProperty('--f-light', `hsl(140,55%,${l3}%)`);
 
     tree.innerHTML = `
-      <div class="pine-trunk"></div>
-      <div class="pine-layer pine-layer-3"></div>
-      <div class="pine-layer pine-layer-2"></div>
-      <div class="pine-layer pine-layer-1"></div>
+      <div class="pine-body" style="filter: ${blur > 0.1 ? `blur(${blur.toFixed(1)}px)` : 'none'}">
+        <div class="pine-trunk"></div>
+        <div class="pine-layer pine-layer-3"></div>
+        <div class="pine-layer pine-layer-2"></div>
+        <div class="pine-layer pine-layer-1"></div>
+      </div>
     `;
 
     this.alpineScene.appendChild(tree);
@@ -361,7 +365,10 @@ const LoveSnow = {
     if (this.lightInterval) { clearInterval(this.lightInterval); this.lightInterval = null; }
 
     // Pick a random tree
-    const tree = this.forestTrees[Math.floor(Math.random() * this.forestTrees.length)];
+    // Prefer nearer trees: crisp lights look wrong on a blurred, distant one
+    const near = this.forestTrees.filter(t => t.dataset.depth > 0.6);
+    const pool = near.length ? near : this.forestTrees;
+    const tree = pool[Math.floor(Math.random() * pool.length)];
     this.litTreeEl = tree;
 
     // 9 light positions relative to tree container (110px wide, centered at x=55)
@@ -623,16 +630,12 @@ const LoveSnow = {
       const opacity = Math.pow(Math.sin(t * Math.PI), 0.65) * 0.68;
       // Size: linearly grows birth → death
       const size    = p.size0 + (p.size1 - p.size0) * t;
-      // Blur: increases as particle disperses
-      const blur    = 2 + t * 14;
 
-      const half = size * 0.5;
-      p.el.style.left    = (p.x - half) + 'px';
-      p.el.style.top     = (p.y - half) + 'px';
-      p.el.style.width   = size + 'px';
-      p.el.style.height  = size + 'px';
-      p.el.style.opacity = opacity.toFixed(3);
-      p.el.style.filter  = `blur(${blur.toFixed(1)}px)`;
+      // The puff is a 100px soft gradient; only transform and opacity change,
+      // so the browser never has to repaint or re-blur it. The 1.5 allows for
+      // the gradient fading out before its edge.
+      p.el.style.transform = `translate(${p.x.toFixed(1)}px, ${p.y.toFixed(1)}px) scale(${(size * 1.5 / 100).toFixed(3)})`;
+      p.el.style.opacity   = opacity.toFixed(3);
     }
   },
 
@@ -731,8 +734,14 @@ const LoveSnow = {
     const color = this.snowColors[Math.floor(Math.random() * this.snowColors.length)];
     p.textContent  = shape;
     p.style.fontSize = size + 'px';
-    p.style.color    = color;
-    p.style.filter   = `blur(${blur}px) drop-shadow(0 0 ${blur * 3}px rgba(200,220,255,0.8))`;
+    // Soft layers draw only a blurred shadow of the glyph. It is painted once,
+    // unlike filter: blur(), which is recomputed on every frame.
+    if (blur) {
+      p.style.color      = 'transparent';
+      p.style.textShadow = `0 0 ${blur * 2}px ${color}, 0 0 ${blur * 3}px rgba(200,220,255,0.8)`;
+    } else {
+      p.style.color      = color;
+    }
     p.style.opacity  = opacity;
 
     const startX = Math.random() * window.innerWidth;
@@ -850,6 +859,9 @@ const LoveSnow = {
   },
 
   dropGift: function(sleigh) {
+    const at = sleigh.querySelector('.sleigh-img').getBoundingClientRect();
+    if (!sleigh.isConnected || at.right < 0 || at.left > window.innerWidth) return;
+
     const gift = document.createElement('div');
     gift.classList.add('gift-particle');
     gift.innerHTML = `<div class="gift-box"><div class="gift-ribbon"></div></div>`;
@@ -915,6 +927,14 @@ const LoveSnow = {
     // 4 — Blow Santa away
     const santa = document.querySelector('.santa-sleigh.active');
     if (santa) {
+      // A running CSS animation overrides inline transforms, so freeze
+      // Santa where he is before throwing him off-screen.
+      const pos = getComputedStyle(santa);
+      const left = pos.left, top = pos.top;
+      santa.style.left = left;
+      santa.style.top  = top;
+      santa.style.animation = 'none';
+      santa.getBoundingClientRect(); // commit the start state
       santa.style.transition = 'transform 1.5s cubic-bezier(0.55,0,1,0.45), opacity 1.5s ease';
       santa.style.transform  = 'translateX(130vw) rotate(720deg) scale(0.05)';
       santa.style.opacity    = '0';
@@ -931,7 +951,7 @@ const LoveSnow = {
     if (hadAurora) this.hideAurora();
 
     // 7 — End blizzard
-    setTimeout(() => self.endBlizzard(overlay, hadAurora), duration);
+    this.blizzardEndTimeout = setTimeout(() => self.endBlizzard(overlay, hadAurora), duration);
   },
 
   endBlizzard: function(overlay, restoreAurora) {

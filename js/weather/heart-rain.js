@@ -7,7 +7,7 @@ const HeartRain = {
   shared: null,
   cloudLayer: null,
   rainBackground: null,
-  rainStreaks: [],
+  rainFrame: null,
   
   heartTypes: ['❤️', '💕', '💞', '💓', '💗', '💖', '💘', '💙', '💜', '🧡'],
   colors: [
@@ -58,7 +58,8 @@ const HeartRain = {
       this.rainBackground.style.display = 'none';
     }
     
-    this.rainStreaks = [];
+    cancelAnimationFrame(this.rainFrame);
+    this.rainFrame = null;
   },
   
   // Create clouds
@@ -91,32 +92,75 @@ const HeartRain = {
     }
   },
   
-  // Create rain background
+  // Rain streaks: three depth layers on one canvas, leaning with the wind.
+  // One canvas replaces 150 separately animated, blurred elements.
   createRainBackground: function() {
+    cancelAnimationFrame(this.rainFrame);
     this.rainBackground.innerHTML = '';
-    this.rainStreaks = [];
     
-    const streakCount = 150;
+    const canvas = document.createElement('canvas');
+    canvas.className = 'rain-canvas';
+    this.rainBackground.appendChild(canvas);
+    const ctx = canvas.getContext('2d');
     
-    for (let i = 0; i < streakCount; i++) {
-      const streak = document.createElement('div');
-      streak.classList.add('rain-streak');
+    const layers = [
+      { count: 70, length: 28, speed: 900,  width: 0.7, alpha: 0.10 },
+      { count: 50, length: 48, speed: 1350, width: 1.0, alpha: 0.15 },
+      { count: 30, length: 80, speed: 1900, width: 1.4, alpha: 0.20 }
+    ];
+    // x and y are fractions of the screen, so a resize needs no rebuild
+    layers.forEach(layer => {
+      layer.drops = Array.from({ length: layer.count }, () => ({
+        x: Math.random(),
+        y: Math.random(),
+        vary: 0.75 + Math.random() * 0.5
+      }));
+    });
+    
+    let last = performance.now();
+    const draw = (now) => {
+      if (!canvas.isConnected) return;
+      const dt = Math.min((now - last) / 1000, 0.05);
+      last = now;
       
-      const height = 30 + Math.random() * 50;
-      streak.style.height = height + 'px';
-      streak.style.left = Math.random() * 100 + '%';
+      const w = window.innerWidth;
+      const h = window.innerHeight;
+      if (canvas.width !== w || canvas.height !== h) {
+        canvas.width = w;
+        canvas.height = h;
+      }
+      ctx.clearRect(0, 0, w, h);
+      ctx.lineCap = 'round';
       
-      const duration = 0.3 + Math.random() * 0.5;
-      streak.style.animationDuration = duration + 's';
-      streak.style.animationDelay = -(Math.random() * duration) + 's';
-      // Rotation comes from the shared --rain-angle custom property
-      // (set once per frame on the container in updateRainAngles),
-      // not per-element inline styles — see .rain-streak in heart-rain.css.
-
-      this.rainBackground.appendChild(streak);
-      this.rainStreaks.push(streak);
-    }
-    this.rainBackground.style.setProperty('--rain-angle', '8deg');
+      // Same direction as the hearts: positive wind leans right
+      const angle = (8 + this.shared.currentWindForce.x * 15) * Math.PI / 180;
+      const dx = Math.sin(angle);
+      const dy = Math.cos(angle);
+      
+      layers.forEach(layer => {
+        ctx.beginPath();
+        layer.drops.forEach(drop => {
+          const step = layer.speed * drop.vary * dt;
+          drop.x = (drop.x + dx * step / w + 1) % 1;
+          drop.y += dy * step / h;
+          if (drop.y > 1.1) {
+            drop.y = -0.02;
+            drop.x = Math.random();
+          }
+          const x = drop.x * w;
+          const y = drop.y * h;
+          const length = layer.length * drop.vary;
+          ctx.moveTo(x, y);
+          ctx.lineTo(x - dx * length, y - dy * length);
+        });
+        ctx.lineWidth = layer.width;
+        ctx.strokeStyle = `rgba(255, 255, 255, ${layer.alpha})`;
+        ctx.stroke();
+      });
+      
+      this.rainFrame = requestAnimationFrame(draw);
+    };
+    this.rainFrame = requestAnimationFrame(draw);
   },
   
   // Spawn loop for heart particles
@@ -173,8 +217,14 @@ const HeartRain = {
     
     particle.textContent = heartShape;
     particle.style.fontSize = size + 'px';
-    particle.style.color = color;
-    particle.style.filter = `blur(${blur}px) drop-shadow(0 ${blur}px ${blur * 2}px rgba(255, 0, 100, 0.5))`;
+    // Soft layers draw only a blurred shadow of the heart. It is painted once,
+    // unlike filter: blur(), which is recomputed on every frame.
+    if (blur) {
+      particle.style.color = 'transparent';
+      particle.style.textShadow = `0 0 ${blur * 2}px ${color}, 0 ${blur}px ${blur * 3}px rgba(255, 0, 100, 0.5)`;
+    } else {
+      particle.style.color = color;
+    }
     particle.style.opacity = opacity;
     
     const startX = Math.random() * window.innerWidth;
@@ -299,25 +349,10 @@ const HeartRain = {
       self.shared.currentWindForce.x += (self.shared.targetWindForce.x - self.shared.currentWindForce.x) * lerpFactor;
       self.shared.currentWindForce.y += (self.shared.targetWindForce.y - self.shared.currentWindForce.y) * lerpFactor;
       
-      self.updateRainAngles();
-      
       requestAnimationFrame(interpolateWind);
     }
     
     interpolateWind();
-  },
-  
-  // Update rain streak angles based on wind.
-  // All 150 streaks always share the exact same angle (wind is global,
-  // not per-particle), so writing inline transform to each of them here
-  // meant 150 style writes every single animation frame — one of the
-  // biggest perf costs in this weather. Instead we write ONE CSS custom
-  // property on the shared container, and every .rain-streak reads it
-  // via `rotate(var(--rain-angle))` in CSS (see heart-rain.css).
-  updateRainAngles: function() {
-    const baseAngle = 8;
-    const windAngle = this.shared.currentWindForce.x * 15;
-    this.rainBackground.style.setProperty('--rain-angle', `${baseAngle + windAngle}deg`);
   },
   
   // Wind gust system
