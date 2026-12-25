@@ -984,9 +984,12 @@
     }
     fb.ink(i, glyph('✦'), 1, 0.93, 0.78, b, 1.9 * b);
   }
+  // The star has the notes of the night. The heart cloud has its own, and without any it is only a cloud
+  const DAY_NOTES = 'clear-sky-day', byDay = S => S.now.stars < 0.3;
   function onWish(S, x, y) {
-    if (S.hush > 0.6 && S.now.stars < 0.3) return false;
-    const day = S.now.stars < 0.3 && S.heart, q = day ? S.heart : S.wish, dx = x - q.x, dy = y * S.aspect - q.y, r = (day ? 9 : 5.5) * Math.max(S.size, 0.7);
+    const day = byDay(S);
+    if (day && (S.hush > 0.6 || !S.heart || !S.hasNote(DAY_NOTES))) return false;
+    const q = day ? S.heart : S.wish, dx = x - q.x, dy = y * S.aspect - q.y, r = (day ? 9 : 5.5) * Math.max(S.size, 0.7);
     return dx * dx + dy * dy < r * r;
   }
 
@@ -1125,7 +1128,7 @@
     hot: onWish,
 
     click(S, x, y) {
-      if (onWish(S, x, y)) { S.note(x, y); return; }
+      if (onWish(S, x, y)) { S.note(x, y, byDay(S) ? DAY_NOTES : undefined); return; }
       S.ring = { x, y: y * S.aspect, r: 2, k: 1 };
     },
 

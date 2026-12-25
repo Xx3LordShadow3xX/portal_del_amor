@@ -82,11 +82,20 @@ const LOVE_NOTES = {
     `Alumbras mi vida con cada sonrisa que veo en ti. <3`,
   ],
 
-  // CLEAR SKY: one of the stars
+  // CLEAR SKY AT NIGHT: the warm star. Only while the stars are out
   'clear-sky': [
     `Pueden haber muchas estrellas, pero ninguna brilla como tú. <3`,
     `Te regalaría la luna y las estrellas, pero ya eres dueña del cielo, mi ángel. <3`,
     `Y a cada estrella fugaz que veo, le agradezco por haberme concedido el deseo de conocerte. <3`,
+  ],
+
+  // CLEAR SKY BY DAY: the pink heart cloud. This weather follows the real clock,
+  // so nothing about stars or the moon here. While the list is empty, the cloud
+  // is only a cloud and cannot be clicked
+  'clear-sky-day': [
+    `Hasta las nubes toman forma de corazón cuando pienso en ti. <3`,
+    `No importa la hora que sea, siempre estoy pensando en ti. <3`,
+    `Eres mi cielo, de día y de noche. <3`,
   ],
 
 };

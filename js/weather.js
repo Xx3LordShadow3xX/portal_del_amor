@@ -23,7 +23,8 @@ const Weather = (function () {
     overlays: [],         // { start(S), update(S), draw(fb, t, S), click(S, x, y) } over every theme; click returns true to keep it
     options: {},          // switches from the address, for testing: time, phase, now (see js/main.js)
     sound: null,          // fn(name, details, S), set by js/ui/ambient-sound.js
-    note: null,           // fn(x, y, S), set by js/ui/love-notes.js
+    note: null,           // fn(x, y, S, key), set by js/ui/love-notes.js
+    hasNote: null,        // fn(key): is there anything written in that list?
     paused: false,
     stats: { cpu: 0, frame: 16, half: false }
   };
@@ -60,7 +61,8 @@ const Weather = (function () {
         return fixed >= 0 ? fixed % 24 : d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
       },
       sound: (name, o) => { if (W.sound) W.sound(name, o || {}, S); },
-      note: (x, y) => { if (W.note) W.note(x, y, S); },
+      note: (x, y, key) => { if (W.note) W.note(x, y, S, key); },
+      hasNote: key => !W.hasNote || W.hasNote(key),
       sub: new SubBuffer(R.cols, R.rows, R.atlas),            // shared scratch, clear() before use
       painter: (cols, rows) => new Painter(cols, rows, R.atlas),
       paint: (cols, rows, draw, o) => new Painter(cols, rows, R.atlas).paint(draw, o)

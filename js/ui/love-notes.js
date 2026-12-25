@@ -103,8 +103,9 @@ const LoveNotes = (function () {
 
   /* ---------- Open and close ---------- */
 
-  L.show = function (x, y, S) {
-    const id = Weather.current, list = texts(id);
+  // key: a list of its own inside a weather, such as 'clear-sky-day'
+  L.show = function (x, y, S, key) {
+    const id = key || Weather.current, list = texts(id);
     if (!list.length || !el.note) return false;
     const i = (turn[id] || 0) % list.length;
     turn[id] = i + 1;
@@ -148,7 +149,8 @@ const LoveNotes = (function () {
     glass = { el: el.note, name: 'note', radius: 22, alpha: () => Shell.value('note') };
     Shell.pane(glass, null, 0.31);
 
-    Weather.note = (x, y, S) => L.show(x, y, S);
+    Weather.note = (x, y, S, key) => L.show(x, y, S, key);
+    Weather.hasNote = key => texts(key).length > 0;
     Weather.onChange(() => L.close(true));
     window.addEventListener('resize', () => L.close(true));
     document.addEventListener('keydown', e => { if (e.key === 'Escape') L.close(); });
