@@ -14,10 +14,16 @@
    That is the night. The sky follows her own clock: around it there is a
    sunrise, a day of slow sculpted clouds, a sunset and a dusk in which the
    lights come back. Two people watch it from a low hill. One star is warmer
-   than the others (a love note), and every few minutes there is a secret.
+   than the others (a love note; by day the sun has them), and every few
+   minutes there is a secret.
+
+   Click the two of them: they find shapes in the sky, drawn by the stars or
+   built of cloud. Click the moon: it begins as the real moon of tonight and
+   goes on to its next phase each time. When it is full, something is carved.
 
    Chapters: the veil, stars, ribbons (night) · the hours, clouds, day sky ·
-   the secrets · one star for her · the hill · theme
+   the secrets · her star and her sun · shapes in the sky · the moon · what
+   the two of them do · the hill · theme
    ======================================== */
 
 (function () {
@@ -172,6 +178,7 @@
       const tw = 0.62 + 0.62 * Noise.noise2(s.seed, t * s.rate), i = s.r * fb.cols + s.c;
       let b = s.b * Math.max(0.10, tw) + s.lit * 0.75;
       if (day) b = (b - pale * (0.35 + 0.65 * s.r / S.rows + 0.25 * s.b)) * (1 - S.cover[i + s.r * fb.cols]);      // the brightest stay longest, the low ones go first
+      if (s.away) b *= 1 - s.away;                            // it has gone to stand in a picture
       if (b < 0.06) continue;
       const c = s.col, g = DOT[Math.min(4, (b * 5.2) | 0)];
       fb.ink(i, g, c[0], c[1], c[2], Math.min(1, b * 1.9), Math.min(1.8, b * b * 1.7));
@@ -235,6 +242,7 @@
       face(OUT, 0, yy + half * 0.5 - y, hw, soft, alpha, pale, sn, turn, cr, cg, cb);
       face(OUT, 4, yy + half * 1.5 - y, hw, soft, alpha, pale, sn, turn, cr, cg, cb);
       if (S.now.day) { const k = 1 - 0.85 * S.cover[(r * 2 + 1) * cols + c]; OUT[3] *= k; OUT[7] *= k; }      // clouds are nearer than the lights
+      if (S.moon && Math.abs(c + 0.5 - S.moon.x) < S.moon.r + 3) { const k = 1 - 0.72 * moonShows(S) * smooth(S.moon.r + 3, S.moon.r - 1, Math.hypot(c + 0.5 - S.moon.x, yy + half - S.moon.y)); OUT[3] *= k; OUT[7] *= k; }
       const a = OUT[3], b = OUT[7], m = (a + b) * 0.5;
       if (m < 0.012) continue;
       fb.halves(i, OUT[0], OUT[1], OUT[2], a, OUT[4], OUT[5], OUT[6], b);
@@ -321,7 +329,7 @@
     N.day = N.aurora < 0.999;                                // is anything but night in the sky?
     /* The sun climbs out of the haze next to the letter, stands over the open
        side of the picture at noon and sinks before the menu begins. */
-    const p = (h - 6.0) / 12.75, up = Math.sin(clamp(p, 0, 1) * Math.PI), under = p < 0 ? -p : p > 1 ? p - 1 : 0, q = S.arc;
+    const p = (h - 5.92) / 13.08, up = Math.sin(clamp(p, 0, 1) * Math.PI), under = p < 0 ? -p : p > 1 ? p - 1 : 0, q = S.arc;
     N.x = lerp(q.x0, q.x1, clamp(p, -0.1, 1.1)); N.y = q.low + under * S.H * 1.6 - Math.pow(up, 0.85) * (q.low - q.top);
     N.r = lerp(11, 8.2, smooth(0, 0.6, up)) * S.size; N.disc = 1 - smooth(0.004, 0.03, under);
     for (let d = 0; d < 512; d++) {                          // light around the sun by distance: a tight shine and a wide warmth
@@ -418,7 +426,7 @@
     // Light and shadow on that height map -> opacity and brightness
     *sculpt(out) {
       yield* this.model();
-      const { tw, th, half, z, b, S, base, h, soft, big } = this, N = S.now;
+      const { tw, th, half, z, b, S, h, soft, big } = this, N = S.now, base = this.floats ? th * half : this.base;
       let lx = N.x - this.x, ly = N.y - (this.y - h * 0.4); const far = Math.hypot(lx, ly) || 1; lx /= far; ly /= far;
       // High over us the sun also lights the side we look at; close behind a cloud it only burns its edges
       const front = 0.42 + 0.3 * smooth(30, 160, far), ln = 1 / Math.hypot(1, front), close = Math.exp(-far / 48), over = smooth(0.45, -0.35, ly);
@@ -428,7 +436,7 @@
         for (let c = 1, i = j * tw + 1; c < tw - 1; c++, i++) {
           const v = z[i];
           if (v <= 0) { out.l[i] = 0.5; continue; }
-          const n = b[i], floor = smooth(base - 1.5, base + 2.2, Y + n * 5);
+          const n = b[i], floor = this.floats ? 0 : smooth(base - 1.5, base + 2.2, Y + n * 5);
           const cover = smooth(0.1, soft + 2.2 * Math.max(0, n), v) * (1 - floor);
           out.a[i] = cover * (0.25 + 0.75 * Math.min(1, v / this.core));      // thick in the middle: a cloud that dissolves does so from its edges
           const lean = (H, soft) => { const gx = H[i + 1] - H[i - 1], gy = (H[i + tw] - H[i - tw]) / half; return Math.max(0, (-gx * lx - gy * ly + soft * front) * ln / Math.sqrt(gx * gx + gy * gy + soft * soft)); };
@@ -442,27 +450,13 @@
           }
           const high = smooth(0, 0.8, (base - Y) / h) * over + (1 - smooth(0, 0.9, (base - Y) / h)) * (1 - over) * 0.7, thin = 1 - smooth(0, 6, v);
           const across = ((c - this.cx) / this.w * lx + (Y - base + h * 0.45) / h * ly);
-          out.l[i] = clamp(0.10 + 0.20 * across + 0.66 * dif * (1 - 0.50 * shade) + 0.34 * high + 0.05 * n + thin * (0.06 + 0.5 * close) - 0.12 * (1 - thin) * close, 0, 1);
+          out.l[i] = this.floats ? clamp(0.12 + 0.10 * across + 0.92 * dif * (1 - 0.45 * shade) + 0.16 * high + 0.05 * n + thin * 0.10, 0, 1) : clamp(0.10 + 0.20 * across + 0.66 * dif * (1 - 0.50 * shade) + 0.34 * high + 0.05 * n + thin * (0.06 + 0.5 * close) - 0.12 * (1 - thin) * close, 0, 1);
         }
         if (j % 9 === 8) yield;
       }
       const L = out.l;                                       // one soft pass, so the light lies on it like on cloth
       for (let j = 1; j < th - 1; j++) { let old = L[j * tw]; for (let c = 1, i = j * tw + 1; c < tw - 1; c++, i++) { const v = L[i]; L[i] = (old + v * 2 + L[i + 1]) / 4; old = v; } }
       for (let c = 1; c < tw - 1; c++) { let old = L[c]; for (let j = 1, i = tw + c; j < th - 1; j++, i += tw) { const v = L[i]; L[i] = (old + v * 2 + L[i + tw]) / 4; old = v; } }
-    }
-  }
-
-  // A cloud in the shape of a heart: the only pink one, and it waits to be clicked
-  class HeartCloud extends Cloud {
-    *model() {
-      const { tw, th, half, z, b, seed, tau, cx, w } = this, k = w * 0.40, cy = th * half * 0.52;
-      for (let j = 0, i = 0; j < th; j++) for (let c = 0; c < tw; c++, i++) {
-        const n = b[i] = 0.6 * Noise.noise3((c + seed) * 0.17, j * half * 0.19, tau) + 0.4 * Noise.noise3((c + seed) * 0.4, j * half * 0.42, tau * 1.5);
-        const x = (c + 0.5 - cx) / k, y = (cy - j * half) / k + 0.16, q = x * x + y * y - 0.72, v = q * q * q - x * x * y * y * y * 1.25;
-        const d = -(Math.cbrt(v) + 0.06) + n * 0.10;         // roughly the distance to the outline, inside positive
-        z[i] = d > 0 ? Math.sqrt(d) * w * 0.26 * (1 + 0.16 * n) : 0;
-      }
-      this.broad(); yield;
     }
   }
 
@@ -481,6 +475,42 @@
         if (j % 6 === 5) yield;
       }
       this.broad(); yield;
+    }
+  }
+  // A shape made of cloud: as few and as large puffs as fill it, so it stays a heap of real ones
+  class FigureCloud extends Cloud {
+    reseed() {
+      const n = this.tw * this.th;
+      this.seed = this.S.rand() * 500; this.tau = 0; this.f = 0; this.blank = true; this.ready = this.spare = false; this.work = null;
+      this.puffs = []; this.cx = 0; this.base = 0;
+      this.z = new Float32Array(n); this.b = new Float32Array(n);
+      return this;
+    }
+    fill(mask) {
+      const { tw, th, half, pad, puffs } = this, R = this.S.rand, n = tw * th, d = new Float32Array(n), open = new Uint8Array(n);
+      this.cx = tw / 2;
+      for (let j = 0, i = 0; j < th; j++) for (let c = 0; c < tw; c++, i++) open[i] = pick(mask, c - pad, j - pad) > 0.5 ? 1 : 0;
+      // How far is it to the edge from here? Two sweeps are exact enough
+      const dg = Math.hypot(1, half), far = (i, a, b, c, e) => { if (open[i]) d[i] = Math.min(d[i], d[a] + 1, d[b] + half, d[c] + dg, d[e] + dg); };
+      for (let i = 0; i < n; i++) d[i] = open[i] ? 1e3 : 0;
+      for (let j = 1; j < th; j++) for (let c = 1; c < tw - 1; c++) { const i = j * tw + c; far(i, i - 1, i - tw, i - tw - 1, i - tw + 1); }
+      for (let j = th - 2; j >= 0; j--) for (let c = tw - 2; c > 0; c--) { const i = j * tw + c; far(i, i + 1, i + tw, i + tw + 1, i + tw - 1); }
+      for (let q = 0; q < 220; q++) {
+        let at = -1, best = 0.7;
+        for (let i = 0; i < n; i++) if (open[i] && d[i] > best) { best = d[i]; at = i; }
+        if (at < 0) break;
+        const x = at % tw, y = (at / tw | 0) * half, r = best, near = r * 0.72;
+        puffs.push({ x: x + 0.5 - this.cx, y: -y, r: r * 1.03 + 0.5, z: (R() - 0.5) * r * 0.35, e: 1, p: R() * 50 });
+        for (let j = Math.max(0, Math.floor((y - near) / half)); j <= Math.min(th - 1, (y + near) / half); j++) for (let c = Math.max(0, Math.floor(x - near)); c <= Math.min(tw - 1, x + near); c++) if (Math.hypot(c - x, j * half - y) <= near) open[j * tw + c] = 0;
+      }
+      // Heads of a cauliflower on top of them, or it would be a biscuit
+      const great = puffs.slice();
+      for (let q = 0; q < 900 && puffs.length < great.length + 70; q++) {
+        const i = R() * n | 0, x = i % tw + 0.5 - this.cx, y = (i / tw | 0) * half, r = this.core * (0.75 + 0.95 * R()); if (d[i] < r * 0.7) continue;
+        let top = 0; for (const p of great) { const e = p.r * p.r - (x - p.x) * (x - p.x) - (y + p.y) * (y + p.y); if (e > 0) top = Math.max(top, Math.sqrt(e) + p.z); }
+        puffs.push({ x, y: -y, r, z: top - r * 0.22, e: 1, p: R() * 50 });
+      }
+      return this;
     }
   }
   const pick = (m, x, y) => x < 0 || y < 0 || x >= m.w || y >= m.h ? 0 : m.a[y * m.w + x];
@@ -506,18 +536,16 @@
     for (const c of S.clouds) {
       c.x += c.speed * (1 + 0.5 * S.wind.x) * dt * S.size;
       if (c.x > S.W + c.tw / 2 + 2) { c.x = -c.tw / 2 - 4 - S.rand() * 26; c.reseed(); }      // out of sight: a new one takes its place
-      const top = (c.y - c.h) / S.aspect, z = S.words;            // clouds in front of the writing make room for it
+      const top = (c.y - c.h) / S.aspect, z = S.words || S.figures.find(f => f.cloud);      // clouds in front of the writing make room for it
       c.keep = z && top < z.r1 ? 1 - 0.82 * S.hush : 1;
       c.step(dt);
     }
-    const H = S.heart;
-    H.x = S.wish.x + 4 * S.size * Noise.noise2(S.t * 0.012, 5); H.y = S.wish.y + 2 * S.size * Noise.noise2(S.t * 0.015, 9);
-    H.keep = (1 - smooth(0.12, 0.45, S.now.stars)) * (1 - S.hush); H.step(dt);
-    const w = S.words && S.words.cloud;
-    if (w && w.blank) { for (let i = 0; i < 6 && w.blank; i++) w.toil(); return; }
-    if (w && w.toil()) return;
-    w && w.step(dt);
-    if (S.turn % 3 === 0 && H.toil()) { S.turn++; return; }
+    // What is being written or shown comes first
+    const now = [S.words, ...S.figures].map(f => f && f.cloud).filter(Boolean);
+    for (const w of now) if (w.blank) { for (let i = 0; i < 6 && w.blank; i++) w.toil(); return; }
+    let busy = false;
+    for (const w of now) { busy = busy || w.toil(); w.step(dt); }
+    if (busy) return;
     const fresh = S.clouds.find(c => c.blank);
     if (fresh) { fresh.toil(); return; }
     for (let i = 0; i < S.clouds.length; i++) { S.turn = (S.turn + 1) % S.clouds.length; if (S.clouds[S.turn].toil()) break; }
@@ -596,8 +624,15 @@
       }
       highClouds(y, t, S, N, low);
       if (N.heap > 0.01) for (const o of S.clouds) layCloud(o, y, N, cut, S);
-      if (S.heart.keep > 0.01) layCloud(S.heart, y, N, cut, S);
-      if (S.words && S.words.cloud) { clearing(S.words, hy, S); layCloud(S.words.cloud, y, N, cut, S); }
+      if (S.words && S.words.cloud) { clearing(S.words, hy, S, S.words.k || 0); layCloud(S.words.cloud, y, N, cut, S); }
+      for (const f of S.figures) if (f.cloud && !f.cloud.blank) { clearing(f, hy, S, f.k * 0.8); layFigure(f, y, t, cut, S); }
+      // The sun burns through whatever drifts in front of it, so it can always be found
+      const reach = N.r * 1.7;
+      if (N.disc > 0.02 && Math.abs(dy) < reach) for (let c = Math.max(0, Math.floor(N.x - reach)); c <= Math.min(cols - 1, N.x + reach); c++) {
+        if (A[c] < 0.02) continue;
+        const d = Math.hypot(c + 0.5 - N.x, dy) / N.r, e = A[c] * N.disc * (0.76 + 0.20 * S.sunny.lit) * (d < 0.9 ? 1 : Math.exp(-(d - 0.9) * 5));
+        R[c] += (1 - R[c]) * e; G_[c] += (sg * 0.975 - G_[c]) * e; B[c] += (sb * 0.93 - B[c]) * e; A[c] *= 1 - 0.8 * e;
+      }
       // Light that hangs in the air in front of the clouds
       const i0 = (hy >> 1) * cols, lower = hy & 1, vv = Math.pow(y / S.H - 0.5, 2), X = lower ? fb.lr : fb.br, Y = lower ? fb.lg : fb.bg, Z = lower ? fb.lb : fb.bb, o0 = hy * cols;
       for (let c = 0; c < cols; c++) {
@@ -615,9 +650,9 @@
   }
 
   // Behind the writing the haze opens and the sky is deeper, so that white can be read on it
-  function clearing(m, hy, S) {
+  function clearing(m, hy, S, k) {
     const j = hy - m.r0 * 2, R = S.lineR, G_ = S.lineG, B = S.lineB; if (j < 0 || j >= m.R * 2) return;
-    const x = m.cloud.x - m.W / 2, x0 = Math.floor(x), f = x - x0, row = j * m.W, k = S.hush;
+    const x = m.cloud.x - m.W / 2, x0 = Math.floor(x), f = x - x0, row = j * m.W;
     for (let c = Math.max(0, x0); c <= Math.min(S.cols - 1, x0 + m.W); c++) {
       const p = c - x0, a = ((p < m.W ? m.open[row + p] * (1 - f) : 0) + (p > 0 ? m.open[row + p - 1] * f : 0)) * k;
       if (a > 0.004) { R[c] *= 1 - 0.50 * a; G_[c] *= 1 - 0.31 * a; B[c] *= 1 - 0.10 * a; }
@@ -649,12 +684,38 @@
     }
   }
 
+  // Colours laid over a cloud like glazes, so that the light on it stays
+  const INK = [0.58, 0.43, 0.62], PINK = [1.0, 0.56, 0.70], HONEY = [1.0, 0.74, 0.42];
+  /* One row of a shape. While it is loose its parts lie scattered to both sides, as torn
+     wisps; the looser, the further. That is how it gathers and how it comes apart. */
+  function layFigure(f, y, t, cut, S) {
+    const o = f.cloud, { tw, th, half } = o, L = f.loose * f.loose, far = 34 * S.size * L, J = (y - o.y) / half + th / 2, less = 1 - f.grown;
+    if (f.grown < 0.01 || J < -far || J > th + far) return;
+    const R = S.lineR, G_ = S.lineG, B = S.lineB, A = S.lineA, T = S.lineL, left = o.x - tw / 2, a1 = o.one.a, a2 = o.two.a, l1 = o.one.l, l2 = o.two.l, w = o.ready ? o.f : 0, open = 1 - smooth(0.02, 0.3, f.loose);
+    for (let c = Math.max(0, Math.floor(left - far)), e = Math.min(S.cols - 1, left + tw + far); c <= e; c++) {
+      let x = c - left, j = J;
+      if (L > 0.001) { x += far * 1.7 * Noise.noise3(c * 0.022, y * 0.045, f.seed + t * 0.03); j += far * 0.4 * Noise.noise3(c * 0.03 + 40, y * 0.05, f.seed + t * 0.03); }
+      const c0 = Math.floor(x), j0 = Math.floor(j); if (c0 < 0 || j0 < 0 || c0 >= tw - 1 || j0 >= th - 1) continue;
+      const u = x - c0, v = j - j0, p = j0 * tw + c0, at = m => (m[p] * (1 - u) + m[p + 1] * u) * (1 - v) + (m[p + tw] * (1 - u) + m[p + tw + 1] * u) * v;
+      let a = at(a1) * (1 - w) + (w ? at(a2) * w : 0); a = Math.min(1, (a - less) * 1.9);
+      // A face appears last and goes first; before that it is only cloud
+      const q = Math.round(x) - o.pad, k = Math.floor(j) - o.pad, mark = m => (pick(m, q, k) * (1 - v) + pick(m, q, k + 1) * v) * open;
+      const thread = open > 0 && o.wisp ? mark(o.wisp) * (1 - Math.max(0, a)) : 0; a = Math.max(0, a) + thread;
+      if (a <= 0.008) continue;
+      const l = lerp(at(l1) * (1 - w) + (w ? at(l2) * w : 0), 0.78, 0.10), m = ((l * 255) | 0) * 3, white = 0.26 + 0.16 * f.beat;
+      let r = lerp(cut[m], 1, white), g = lerp(cut[m + 1], 0.975 - 0.05 * f.beat, white), b = lerp(cut[m + 2], 0.985, white);
+      if (open > 0) for (const [mask, [tr, tg, tb]] of o.tints) { const e = mark(mask); if (e > 0.01) { r *= 1 - (1 - tr) * e; g *= 1 - (1 - tg) * e; b *= 1 - (1 - tb) * e; } }
+      R[c] += (r - R[c]) * a; G_[c] += (g - G_[c]) * a; B[c] += (b - B[c]) * a;
+      T[c] += (l - T[c]) * a; A[c] += (1 - A[c]) * a;
+    }
+  }
+
   // One row of one cloud, slid by a fraction of a sample, between two of its shapes
   function layCloud(o, y, N, cut, S) {
     const j = Math.round((y - o.y + (o.mid === undefined ? o.base : o.mid)) / o.half);
     if (j < 1 || j >= o.th - 1 || o.blank) return;
     const R = S.lineR, G_ = S.lineG, B = S.lineB, A = S.lineA, L = S.lineL, { tw, f } = o, left = o.x - o.cx, i0 = Math.ceil(left), fr = i0 - left, row = j * tw;
-    const a1 = o.one.a, a2 = o.two.a, l1 = o.one.l, l2 = o.two.l, ready = o.ready ? f : 0, less = 1 - (o.grown === undefined ? N.heap : o.grown), hz = o.haze, rose = o.rose || 0, white = o.white || 0, edge = o.edge || 4;
+    const a1 = o.one.a, a2 = o.two.a, l1 = o.one.l, l2 = o.two.l, ready = o.ready ? f : 0, less = 1 - (o.grown === undefined ? N.heap : o.grown), hz = o.haze, white = o.white || 0, edge = o.edge || 4;
     const v = Math.min(1, y / S.hz), k = ((Math.min(1, v * 0.5 + 0.42) * 255) | 0) * 3, fr1 = N.sky[k], fg1 = N.sky[k + 1], fb1 = N.sky[k + 2];
     for (let c = Math.max(0, i0), e = Math.min(S.cols - 1, i0 + tw - 2); c <= e; c++) {
       const p = row + c - i0, q = p + 1;
@@ -664,7 +725,6 @@
       if (a <= 0.008) continue;
       const l = (l1[p] + (l1[q] - l1[p]) * fr) * (1 - ready) + (l2[p] + (l2[q] - l2[p]) * fr) * ready, m = ((l * 255) | 0) * 3;
       let r = cut[m], g = cut[m + 1], b = cut[m + 2];
-      if (rose) { g *= 1 - 0.26 * rose; b *= 1 - 0.12 * rose; }
       if (white) { r += (1 - r) * white; g += (0.975 - g) * white; b += (0.985 - b) * white; }
       if (hz) { r += (fr1 - r) * hz; g += (fg1 - g) * hz; b += (fb1 - b) * hz; }
       R[c] += (r - R[c]) * a; G_[c] += (g - G_[c]) * a; B[c] += (b - B[c]) * a;
@@ -768,7 +828,7 @@
     S.comet.update(dt);
     if (S.comet.on) cometFlies(S);
     tail(S);
-    if (S.words || S.comet.on || S.hearts.length) return;
+    if (S.words || S.show || S.figures.length || S.comet.on || S.hearts.length) return;
     if ((q.wait -= dt) > 0) return;
     q.wait = now ? between(S.rand, [14, 26]) : between(S.rand, [180, 480]);
     let kind = now === 'message' || now === 'comet' ? now : S.rand() < 0.5 ? 'message' : 'comet';
@@ -785,7 +845,8 @@
     if (!words) return;
     const places = [];
     if (S.wide && L.menu) places.push({ x0: g.x0 + 3, x1: S.cols - 6, r0: 2, r1: Math.min(L.menu.y0 - 2, Math.round(S.rows * 0.36)) });
-    places.push(S.wide ? { x0: g.x0 + 2, x1: g.x1 - 2, r0: 3, r1: Math.round(S.rows * 0.52) } : { x0: g.x0 + 1, x1: g.x1 - 1, r0: g.y0 + 1, r1: g.y1 - 2 });
+    const M = moonShows(S) > 0.02 ? S.moon : null, head = Math.floor(S.couple.at.y - S.couple.at.scale * 0.78 / S.aspect);
+    places.push(S.wide ? { x0: g.x0 + 2, x1: M ? Math.floor(M.x - M.r - 3) : g.x1 - 2, r0: 3, r1: Math.round(S.rows * 0.52) } : { x0: g.x0 + 1, x1: g.x1 - 1, r0: M ? Math.ceil((M.y + M.r) / S.aspect) + 1 : g.y0 + 1, r1: head - 1 });
     // Every way to break the text into up to three lines
     const parts = words.split(/\s+/), splits = [];
     if (words.includes('\n')) splits.push(words.split('\n'));
@@ -814,21 +875,24 @@
       });
     });
     // From 2 x 3 samples per cell to one per half cell
+    const mask = halfMask(p, W, R);
+    S.words = { t: 0, night, mask, x0: z.x0, r0: z.r0, r1: z.r1, W, R, light: new Float32Array(W * R * 2), warpX: new Field(W, R * 2, 8, 6), warpY: new Field(W, R * 2, 8, 6), form: new Float32Array(W), cloud: null };
+    if (!night) {
+      const pad = 5, half = S.aspect / 2, o = S.words.cloud = new WordCloud(S, { w: W, h: R * S.aspect, soft: 1.5, grown: 0, white: 0.42, edge: 1.9, fat: smooth(10, 20, size) });
+      S.words.open = blurred(mask, Math.max(2, Math.round(size * 0.16)));
+      boxed(o, W, R, pad); o.mask = mask;
+      o.cx = o.tw / 2; o.mid = o.th * half / 2; o.base = o.th * half + 8; o.core = 4.4; o.x = z.x0 + W / 2; o.y = (z.r0 + R / 2) * S.aspect;
+    }
+    S.sound('secret', { x: (z.x0 + W / 2) / S.cols });
+  }
+
+  function halfMask(p, W, R) {
     const mask = { w: W, h: R * 2, a: new Float32Array(W * R * 2) }, A = p.sub.a, sw = p.sub.w;
     for (let r = 0; r < R; r++) for (let c = 0; c < W; c++) {
       const s = j => (A[(r * 3 + j) * sw + c * 2] + A[(r * 3 + j) * sw + c * 2 + 1]) / 2;
       mask.a[r * 2 * W + c] = (s(0) + s(1) * 0.5) / 1.5; mask.a[(r * 2 + 1) * W + c] = (s(2) + s(1) * 0.5) / 1.5;
     }
-    S.words = { t: 0, night, mask, x0: z.x0, r0: z.r0, r1: z.r1, W, R, light: new Float32Array(W * R * 2), warpX: new Field(W, R * 2, 8, 6), warpY: new Field(W, R * 2, 8, 6), form: new Float32Array(W), cloud: null };
-    if (!night) {
-      const pad = 5, half = S.aspect / 2, o = S.words.cloud = new WordCloud(S, { w: W, h: R * S.aspect, soft: 1.5, grown: 0, white: 0.42, edge: 1.9, fat: smooth(10, 20, size) });
-      S.words.open = blurred(mask, Math.max(2, Math.round(size * 0.16)));
-      o.pad = pad; o.mask = mask; o.tw = W + pad * 2; o.th = R * 2 + pad * 2;
-      const n = o.tw * o.th, map = () => ({ a: new Float32Array(n), l: new Float32Array(n) });
-      o.one = map(); o.two = map(); o.next = map(); o.z = new Float32Array(n); o.b = new Float32Array(n);
-      o.cx = o.tw / 2; o.mid = o.th * half / 2; o.base = o.th * half + 8; o.core = 4.4; o.x = z.x0 + W / 2; o.y = (z.r0 + R / 2) * S.aspect;
-    }
-    S.sound('secret', { x: (z.x0 + W / 2) / S.cols });
+    return mask;
   }
 
   // The mask, spread out softly; nothing is left of it at its edges
@@ -852,9 +916,9 @@
   function writeOn(S) {
     const m = S.words; m.t += S.dt;
     const end = m.t > GATHER + HOLD ? (m.t - GATHER - HOLD) / PART : 0;
-    S.hush = smooth(0, GATHER * 0.7, m.t) * (1 - smooth(0.25, 1, end));
+    m.k = smooth(0, GATHER * 0.7, m.t) * (1 - smooth(0.25, 1, end));
     if (m.cloud) { m.cloud.grown = smooth(0.2, GATHER, m.t) * (1 - smooth(0, 0.95, end)) * 0.82; m.cloud.x += 0.35 * S.dt * S.size; }
-    if (end >= 1) { S.words = null; S.hush = 0; }
+    if (end >= 1) S.words = null;
   }
 
   /* Northern lights that turn into handwriting. The letters are there from the
@@ -968,10 +1032,11 @@
   }
 
   /* ---------- One star for her ----------
-     A little warmer and brighter than the rest. By day a small pink cloud in the
-     shape of a heart hangs in the same place. Clicking it opens a love note. */
+     A little warmer and brighter than the rest. Clicking it opens a love note.
+     By day the sun does the same, with notes of its own, from the moment it stands
+     on the horizon until it is gone. */
   function wishStar(fb, t, S) {
-    const w = S.wish, k = smooth(0.15, 0.55, S.now.stars) * (1 - 0.6 * S.hush), A = S.aspect, { cols, rows } = fb, c = w.c, r = w.r;
+    const w = S.wish, k = smooth(0.15, 0.55, S.now.stars) * (1 - 0.6 * S.hush) * (1 - 0.7 * S.dream), A = S.aspect, { cols, rows } = fb, c = w.c, r = w.r;
     const b = k * (0.86 + 0.14 * Noise.noise2(3.3, t * 0.4) + 0.5 * w.lit), far = 11 * S.size;
     for (let y = Math.max(0, Math.floor(r - far / A)); y <= Math.min(rows - 1, r + far / A); y++) for (let x = Math.max(0, Math.floor(c - far)); x <= Math.min(cols - 1, c + far); x++) {
       const d = Math.hypot(x - c, (y - r) * A) / far; if (d < 1) fb.light(y * cols + x, 1, 0.60, 0.42, Math.pow(1 - d, 3) * 0.34 * b);
@@ -984,28 +1049,436 @@
     }
     fb.ink(i, glyph('✦'), 1, 0.93, 0.78, b, 1.9 * b);
   }
-  // The star has the notes of the night. The heart cloud has its own, and without any it is only a cloud
-  const DAY_NOTES = 'clear-sky-day', byDay = S => S.now.stars < 0.3;
+  const DAY_NOTES = 'clear-sky-day';
   function onWish(S, x, y) {
-    const day = byDay(S);
-    if (day && (S.hush > 0.6 || !S.heart || !S.hasNote(DAY_NOTES))) return false;
-    const q = day ? S.heart : S.wish, dx = x - q.x, dy = y * S.aspect - q.y, r = (day ? 9 : 5.5) * Math.max(S.size, 0.7);
-    return dx * dx + dy * dy < r * r;
+    if (S.now.stars < 0.3 || S.dream > 0.6) return false;
+    const q = S.wish; return Math.hypot(x - q.x, y * S.aspect - q.y) < 5.5 * Math.max(S.size, 0.7);
+  }
+  function onSun(S, x, y) {
+    const N = S.now; if (N.disc < 0.5 || !S.hasNote(DAY_NOTES)) return false;
+    const c = clamp(Math.floor(x), 0, S.cols - 1), Y = y * S.aspect; if (S.hill && Y > S.hill.top[c] + 1) return false;
+    return Math.hypot(x - N.x, Y - N.y) < N.r + 2.5;
+  }
+  // Under the hand it grows warmer and stretches its rays; a click sends one soft ring of gold outward
+  function sunny(fb, t, S) {
+    const N = S.now, Q = S.sunny, { cols, rows } = fb, A = S.aspect, k = S.size, far = (30 + 52 * (Q.hit > 0 ? 1 - Q.hit : 0)) * k + N.r, ring = N.r + (1 - Q.hit) * 60 * k, [, hg, hb] = N.halo;
+    for (let r = Math.max(0, Math.floor((N.y - far) / A)); r <= Math.min(rows - 1, (N.y + far) / A); r++) for (let c = Math.max(0, Math.floor(N.x - far)); c <= Math.min(cols - 1, N.x + far); c++) {
+      const dx = c + 0.5 - N.x, dy = (r + 0.5) * A - N.y, d = Math.hypot(dx, dy) - N.r, i = r * cols + c, out = Math.max(0, d);
+      const spoke = 0.5 + 0.5 * Math.sin(Math.atan2(dy, dx) * 14 + 0.7 * Math.sin(t * 0.5) + t * 0.25), e = Q.lit * (Math.exp(-out / (8 * k)) * 0.26 + spoke * spoke * Math.exp(-out / (15 * k)) * 0.26 * smooth(0, 3, d)) + (Q.hit > 0 ? Q.hit * 0.26 * Math.exp(-Math.pow((d + N.r - ring) / (4 * k), 2)) : 0);
+      if (e < 0.004) continue;
+      // Laid over like a glaze: light alone would only turn the bright sky white
+      const g = 0.84 + 0.11 * hg, b = 0.62 + 0.28 * hb;
+      fb.br[i] += (1 - fb.br[i]) * e; fb.bg[i] += (g - fb.bg[i]) * e; fb.bb[i] += (b - fb.bb[i]) * e; fb.lr[i] += (1 - fb.lr[i]) * e; fb.lg[i] += (g - fb.lg[i]) * e; fb.lb[i] += (b - fb.lb[i]) * e;
+    }
+  }
+
+  /* ---------- Shapes in the sky ----------
+     What the two of them find up there. One drawing serves both: by night its
+     corners are stars and its edges thin lines, by day it is filled with cloud.
+     About one unit to each side of the middle, y downwards.
+       rim     closed outlines                 line    open ones
+       eye     single stars, [x, y]
+     Only for the cloud, as strokes [width, x, y, x, y ...]:
+       day     its outline, where it should be rounder than the stars
+       puff    more cloud            wisp    thin threads of it
+       ink     eyes, mouths          fold    the same colour, only a hint
+       rose    noses                 blush   the same, only a hint
+       gold    a beak, a warm heart  glow   the same, only a hint
+     They tint the cloud and never open it, or a face would turn into a skull. */
+  const mirror = list => list.concat(list.slice().reverse().map(([x, y]) => [-x, y]).filter(p => p[0] !== 0));
+  const petals = (n, x, y, out, dip) => Array.from({ length: n * 2 }, (_, i) => { const a = (i / n - 0.5) * Math.PI, r = i % 2 ? dip : out; return [x + Math.cos(a) * r, y + Math.sin(a) * r]; });
+  const round = (n, x, y, r) => Array.from({ length: n }, (_, i) => [x + Math.cos(i / n * TAU) * r, y + Math.sin(i / n * TAU) * r]);
+  const both = (...list) => list.flatMap(([w, ...p]) => [[w, ...p], [w, ...p.map((v, i) => i % 2 ? v : -v)]]);
+  // Part of an oval in half turns: 1 to 2 is the eye of someone happy, 0 to 1 a smile
+  const curve = (x, y, rx, ry, from = 1, to = 2) => Array.from({ length: 11 }, (_, i) => { const a = lerp(from, to, i / 10) * Math.PI; return [x + Math.cos(a) * rx, y + Math.sin(a) * ry]; }).flat();
+  const rays = (n, w, r0, r1, turn = 0) => Array.from({ length: n }, (_, i) => { const a = ((i + turn) / n - 0.25) * TAU, x = Math.cos(a), y = Math.sin(a); return [w, x * r0, y * r0 - 0.38, x * r1, y * r1 - 0.38]; });
+  const spot = (w, x, y) => [w, x - 0.01, y, x + 0.01, y];
+  const SHAPES = {
+    heart: { rim: [mirror([[0, -0.44], [0.24, -0.74], [0.58, -0.80], [0.90, -0.52], [0.88, -0.10], [0.52, 0.40], [0, 0.90]])] },
+    cat: { rim: [mirror([[0.26, -0.56], [0.74, -1.0], [0.86, -0.22], [0.82, 0.26], [0.46, 0.68], [0, 0.80]]), [[-0.11, 0.20], [0.11, 0.20], [0, 0.34]]],
+      line: [[[0.40, 0.30], [1.12, 0.16]], [[0.40, 0.42], [1.10, 0.52]], [[-0.40, 0.30], [-1.12, 0.16]], [[-0.40, 0.42], [-1.10, 0.52]]], eye: [[-0.36, -0.08], [0.36, -0.08]],
+      day: [mirror([[0, -0.54], [0.24, -0.58], [0.62, -1.0], [0.77, -0.94], [0.82, -0.38], [0.92, -0.04], [0.93, 0.26], [0.80, 0.54], [0.50, 0.76], [0, 0.84]])],
+      ink: both([0.06, ...curve(0.42, 0.08, 0.15, 0.14)], [0.04, ...curve(0.095, 0.33, 0.095, 0.09, 0, 1)]), rose: [[0.06, -0.055, 0.22, 0.055, 0.22, 0, 0.285, -0.055, 0.22]], blush: both([0.13, 0.46, -0.62, 0.66, -0.80, 0.70, -0.52, 0.46, -0.62], spot(0.24, 0.58, 0.30)),
+      fold: both([0.035, 0.70, 0.24, 0.98, 0.18], [0.035, 0.70, 0.36, 0.98, 0.39]),
+      wisp: both([0.055, 0.90, 0.195, 1.08, 0.15, 1.25, 0.14], [0.055, 0.90, 0.38, 1.08, 0.41, 1.25, 0.47]) },
+    sunflower: { rim: [petals(9, 0, -0.38, 0.70, 0.38), round(7, 0, -0.38, 0.24), [[0.02, 0.72], [0.30, 0.40], [0.66, 0.36], [0.40, 0.66]], [[0.0, 0.86], [-0.30, 0.52], [-0.66, 0.50], [-0.40, 0.80]]],
+      line: [[[0, 0.06], [0.03, 0.55], [0, 1.08]]],
+      day: [round(16, 0, -0.38, 0.42), [[0.02, 0.72], [0.30, 0.40], [0.66, 0.36], [0.40, 0.66]], [[0.0, 0.86], [-0.30, 0.52], [-0.66, 0.50], [-0.40, 0.80]]], puff: [[0.13, 0, 0, 0.03, 0.55, 0, 1.08]].concat(rays(10, 0.21, 0.38, 0.70)),
+      gold: [spot(0.40, 0, -0.38)], glow: rays(10, 0.21, 0.42, 0.66), fold: [spot(0.26, 0, -0.38), ...rays(10, 0.03, 0.36, 0.52, 0.5), [0.035, 0.14, 0.62, 0.34, 0.50, 0.54, 0.42], [0.035, -0.12, 0.76, -0.32, 0.64, -0.54, 0.56]] },
+    butterfly: { rim: [1, -1].flatMap(k => [[[0, -0.30], [0.34 * k, -0.74], [0.84 * k, -0.88], [1.02 * k, -0.46], [0.62 * k, 0.02], [0, 0.04]], [[0, 0.04], [0.62 * k, 0.02], [0.82 * k, 0.44], [0.54 * k, 0.82], [0.18 * k, 0.56]]]),
+      line: [[[-0.16, -0.92], [0, -0.30], [0, 0.62]], [[0.16, -0.92], [0, -0.30]]],
+      puff: [[0.12, 0, -0.32, 0, 0.56]], ink: [[0.045, 0, -0.30, 0, 0.52]], fold: both([0.03, 0.10, -0.16, 0.36, -0.40, 0.60, -0.54], [0.03, 0.10, 0.16, 0.30, 0.34, 0.44, 0.48], [0.03, 0.16, 0.05, 0.64, 0.02]), blush: both([0.20, 0.68, -0.60, 0.76, -0.50], [0.15, 0.50, 0.50, 0.55, 0.42]),
+      wisp: both([0.055, 0.02, -0.34, 0.07, -0.62, 0.17, -0.84, 0.25, -0.88]) },
+    rabbit: { rim: [mirror([[0.06, -0.20], [0.16, -0.86], [0.36, -1.08], [0.52, -0.86], [0.36, -0.14], [0.64, 0.24], [0.54, 0.68], [0.20, 0.92]])], line: [[[-0.09, 0.42], [0.09, 0.42], [0, 0.54], [0, 0.68]]], eye: [[-0.28, 0.24], [0.28, 0.24]],
+      day: [mirror([[0.05, -0.22], [0.12, -0.84], [0.24, -1.06], [0.40, -1.06], [0.52, -0.84], [0.42, -0.16], [0.70, 0.12], [0.80, 0.46], [0.64, 0.80], [0.28, 0.96]])],
+      ink: both([0.055, ...curve(0.32, 0.30, 0.12, 0.12)], [0.04, ...curve(0.08, 0.53, 0.08, 0.08, 0, 1)]), rose: [[0.055, -0.045, 0.44, 0.045, 0.44, 0, 0.49, -0.045, 0.44]], blush: both([0.13, 0.31, -0.84, 0.27, -0.36], spot(0.21, 0.52, 0.52)) },
+    whale: { rim: [[[-1.02, 0.12], [-0.86, -0.24], [-0.42, -0.42], [0.10, -0.32], [0.50, -0.02], [0.76, -0.16], [0.62, -0.56], [0.90, -0.44], [1.14, -0.68], [1.06, -0.16], [0.82, 0.24], [0.36, 0.56], [-0.30, 0.66], [-0.86, 0.48]]],
+      line: [[[-0.94, 0.34], [-0.62, 0.36], [-0.44, 0.22]], [[-0.44, -0.42], [-0.46, -0.70], [-0.72, -0.94]], [[-0.46, -0.70], [-0.20, -0.96]]], eye: [[-0.58, 0.02]],
+      puff: [[0.09, -0.44, -0.40, -0.46, -0.66]], ink: [[0.055, ...curve(-0.60, 0.06, 0.10, 0.10)], [0.04, -0.92, 0.22, -0.82, 0.29, -0.70, 0.30, -0.60, 0.25]], blush: [spot(0.20, -0.42, 0.20)], fold: [[0.05, -0.02, 0.06, 0.10, 0.22, 0.30, 0.20]],
+      wisp: [[0.085, -0.45, -0.60, -0.50, -0.80, -0.64, -0.92, -0.78, -0.86, -0.80, -0.76], [0.085, -0.45, -0.60, -0.40, -0.80, -0.26, -0.92, -0.12, -0.86, -0.10, -0.76]] },
+    swan: { rim: [[[-0.92, -0.56], [-0.62, -0.88], [-0.34, -0.70], [-0.34, -0.36], [-0.44, 0.02], [-0.10, -0.06], [0.40, -0.34], [1.02, -0.40], [0.90, 0.22], [0.52, 0.60], [-0.16, 0.68], [-0.64, 0.42], [-0.70, 0.04], [-0.56, -0.40], [-0.62, -0.58]]],
+      line: [[[-0.16, 0.30], [0.30, 0.24], [0.80, -0.08]]], eye: [[-0.56, -0.70]],
+      day: [[[-0.94, -0.54], [-0.64, -0.90], [-0.36, -0.74], [-0.34, -0.40], [-0.40, 0.0], [-0.10, 0.04], [0.30, -0.14], [0.64, -0.20], [1.04, -0.50], [1.0, 0.04], [0.72, 0.46], [0.30, 0.66], [-0.20, 0.68], [-0.62, 0.44], [-0.70, 0.04], [-0.56, -0.40], [-0.64, -0.56]]],
+      ink: [[0.045, ...curve(-0.58, -0.70, 0.07, 0.055, 0, 1)]], gold: [[0.10, -0.96, -0.54, -0.82, -0.62]], blush: [spot(0.12, -0.46, -0.60)], fold: [[0.045, -0.16, 0.26, 0.22, 0.30, 0.76, -0.02], [0.04, 0.10, 0.44, 0.44, 0.40, 0.78, 0.18]] },
+    tulip: { rim: [[[0, 0.02], [0.32, -0.06], [0.48, -0.40], [0.44, -0.98], [0.20, -0.66], [0, -1.04], [-0.20, -0.66], [-0.44, -0.98], [-0.48, -0.40], [-0.32, -0.06]], [[0, 0.96], [0.42, 0.62], [0.54, 0.14], [0.20, 0.42]], [[0, 0.96], [-0.42, 0.62], [-0.54, 0.14], [-0.20, 0.42]]],
+      line: [[[0, 0.02], [0, 1.06]]],
+      puff: [[0.12, 0, 0, 0, 1.06]], blush: [[0.24, 0, -0.74, 0, -0.20], ...both([0.20, 0.34, -0.72, 0.26, -0.22])], fold: both([0.04, 0.19, -0.62, 0.17, -0.34, 0.08, -0.06], [0.035, 0.10, 0.80, 0.30, 0.54, 0.44, 0.32]) },
+    bear: { rim: [mirror([[0, -0.60], [0.32, -0.56], [0.46, -0.88], [0.76, -0.86], [0.86, -0.56], [0.68, -0.28], [0.76, 0.16], [0.54, 0.62], [0, 0.82]]), [[-0.28, 0.38], [0, 0.16], [0.28, 0.38], [0, 0.60]]], eye: [[-0.30, -0.06], [0.30, -0.06]],
+      day: [mirror([[0, -0.62], [0.34, -0.60], [0.42, -0.82], [0.58, -0.94], [0.78, -0.88], [0.88, -0.68], [0.80, -0.44], [0.86, -0.10], [0.88, 0.22], [0.74, 0.56], [0.42, 0.80], [0, 0.88]])],
+      ink: both([0.055, ...curve(0.38, 0.02, 0.11, 0.09, 0, 1)], [0.04, ...curve(0.09, 0.40, 0.09, 0.08, 0, 1)]).concat([[0.10, -0.05, 0.24, 0.05, 0.24], [0.035, 0, 0.26, 0, 0.40]]), blush: both(spot(0.20, 0.62, -0.68), spot(0.22, 0.60, 0.28)) }
+  };
+
+  // Every shape comes once before one comes again, and the last one is often a heart
+  function deal(S) {
+    const wish = S.options.shapes; if (wish) return String(wish).split(',').filter(n => SHAPES[n]);
+    const R = S.rand, n = R() < 0.55 ? 3 : 2, out = [];
+    while (out.length < n) {
+      if (!S.deck.length) S.deck = Object.keys(SHAPES).filter(k => !out.includes(k)).map(k => [R(), k]).sort((a, b) => a[0] - b[0]).map(a => a[1]);
+      out.push(S.deck.pop());
+    }
+    const h = out.indexOf('heart'); if (h >= 0) out.push(out.splice(h, 1)[0]);
+    return out;
+  }
+
+  // Free sky for it: clear of the moon, the sun and the last shape, over the heads of the two
+  function roomFor(S, s) {
+    const g = S.layout.stage, A = S.aspect, R = S.rand, M = S.moon, N = S.now, last = S.figures[S.figures.length - 1], head = S.couple.at.y * A - S.couple.at.scale * 0.72;
+    const x0 = g.x0 + s * 1.12 + 1, x1 = g.x1 - s * 1.12 - 1, y0 = g.y0 * A + s * 1.08 + 3, y1 = Math.max(y0 + 1, Math.min(head - s * 1.1 - 4, S.H * (S.wide ? 0.56 : 1)));
+    let best = null;
+    for (let i = 0; i < 160; i++) {
+      const x = lerp(x0, x1, R()), y = lerp(y0, y1, S.wide ? R() * 0.9 : R()); let bad = R() * 6 + (S.wide ? (y - y0) * 0.10 : 0);
+      const keep = (q, qy, room) => { const d = Math.hypot(x - q, y - qy); if (d < room) bad += (room - d) * 6; };
+      if (moonShows(S) > 0.05) keep(M.x, M.y, M.r + s * 1.16);
+      if (N.disc > 0.05) keep(N.x, N.y, N.r * 1.3 + s * 1.12);
+      if (last) keep(last.x, last.y, s * 1.5);
+      if (!best || bad < best.bad) best = { x, y, bad };
+    }
+    return best;
+  }
+
+  function raise(S, name) {
+    const q = SHAPES[name], A = S.aspect, g = S.layout.stage, night = S.now.stars > 0.4, R = S.rand, LOOK = night ? 2.35 : 2.6;   // the picture is a little larger than the shape
+    const s = S.wide ? Math.min((g.x1 - g.x0) * (night ? 0.22 : 0.26), S.H * 0.21, 34 * S.size) : Math.min((g.x1 - g.x0) * 0.25, (S.couple.at.y - g.y0) * A * 0.25), at = roomFor(S, s);
+    const W = Math.ceil(s * LOOK + 4), rows = Math.ceil((s * LOOK + 4) / A), x0 = Math.round(at.x - W / 2), r0 = Math.max(0, Math.round(at.y / A - rows / 2)), cx = x0 + W / 2, cy = (r0 + rows / 2) * A;
+    const f = { name, night, s, x: cx, y: cy, x0, r0, r1: r0 + rows, W, R: rows, t: 0, k: 0, form: 0, leave: 0, beat: 0, loose: 1, grown: 0, seed: R() * 99, at: { x: cx, y: cy / A }, cloud: null, open: null };
+    const trace = (ctx, list) => list.forEach((p, i) => ctx[i ? 'lineTo' : 'moveTo'](p[0], p[1])), brush = draw => {
+      const p = S.painter(W, rows);
+      p.paint((ctx, w, h) => { ctx.translate(w / 2, h / 2); ctx.scale(s, s); ctx.lineJoin = ctx.lineCap = 'round'; ctx.fillStyle = ctx.strokeStyle = '#fff'; draw(ctx); });
+      return halfMask(p, W, rows);
+    };
+    const stroke = (ctx, [w, ...p]) => { ctx.lineWidth = Math.max(w, 1.5 / s); ctx.beginPath(); for (let i = 0; i < p.length; i += 2) ctx[i ? 'lineTo' : 'moveTo'](p[i], p[i + 1]); ctx.stroke(); };
+    const body = brush(ctx => {
+      const rims = night ? q.rim : q.day || q.rim;
+      ctx.lineWidth = 0.05; for (const r of rims) { ctx.beginPath(); trace(ctx, r); ctx.closePath(); ctx.fill(); if (!night) ctx.stroke(); }
+      if (!night) (q.puff || []).forEach(p => stroke(ctx, p));
+    });
+    f.open = blurred(body, Math.max(1, Math.round(s * (night ? 0.05 : 0.14))));
+    if (night) stand(S, f, q);
+    else {
+      const dab = (full, hint) => full || hint ? brush(ctx => {
+        const soft = (p, a) => [1.35, 1, 0.65].forEach(k => { ctx.globalAlpha = a; stroke(ctx, [p[0] * k, ...p.slice(1)]); });
+        (hint || []).forEach(p => soft(p, 0.17)); (full || []).forEach(p => soft(p, 0.52));
+      }) : null;
+      const o = f.cloud = boxed(new FigureCloud(S, { w: W, h: rows * A, soft: 2.4, floats: true, x: cx, y: cy }), W, rows, 5); o.core = 0.14 * s; o.fill(body);
+      o.tints = [[dab(q.ink, q.fold), INK], [dab(q.rose, q.blush), PINK], [dab(q.gold, q.glow), HONEY]].filter(t => t[0]); o.wisp = dab(q.wisp);
+      f.time = 5.2;
+    }
+    S.figures.push(f);
+    return f;
+  }
+  // A cloud with a map of a given size instead of its own
+  function boxed(o, W, R, pad) {
+    o.pad = pad; o.tw = W + pad * 2; o.th = R * 2 + pad * 2;
+    const n = o.tw * o.th, map = () => ({ a: new Float32Array(n), l: new Float32Array(n) });
+    o.one = map(); o.two = map(); o.next = map(); o.z = new Float32Array(n); o.b = new Float32Array(n);
+    return o;
+  }
+
+  // The stars of a shape are real ones that leave their places for a while
+  function stand(S, f, q) {
+    const A = S.aspect, star = f.star = [], edge = f.edge = [], R = S.rand, free = S.stars.filter(s => !s.away && s.b > 0.16);
+    const node = ([x, y], big) => {
+      const X = f.x + x * f.s, Y = f.y + y * f.s; let n = star.findIndex(p => Math.hypot(p.x - X, p.y - Y) < 0.6);
+      if (n >= 0) return n;
+      let at = -1, best = 1e9; free.forEach((s, i) => { const d = Math.hypot(s.c - X, s.r * A - Y) * (0.7 + 0.6 * R()); if (d < best) { best = d; at = i; } });
+      const from = at >= 0 ? free.splice(at, 1)[0] : null;
+      star.push({ x: X, y: Y, hx: from ? from.c + 0.5 : X + (R() - 0.5) * 60, hy: from ? (from.r + 0.5) * A : Y - 20 * R(), from, wait: R() * 0.9, size: R(), big, p: R() * 50, bend: (R() - 0.5) * 0.5 });
+      return star.length - 1;
+    };
+    const run = (list, closed) => { const n = list.map(p => node(p, 0)); for (let i = 0; i < n.length - (closed ? 0 : 1); i++) { const a = n[i], b = n[(i + 1) % n.length]; if (!edge.some(e => (e.a === a && e.b === b) || (e.a === b && e.b === a))) edge.push({ a, b }); } };
+    q.rim.forEach(r => run(r, true)); (q.line || []).forEach(l => run(l, false)); (q.eye || []).forEach(p => node(p, 1));
+    // The lines are drawn one after the other, at an even pace
+    let sum = 0; for (const e of edge) { e.len = Math.hypot(star[e.a].x - star[e.b].x, star[e.a].y - star[e.b].y); e.t0 = sum; sum += e.len; }
+    f.sum = sum; f.gather = 2.3; f.draw = clamp(sum / (52 * S.size), 2.4, 4.4); f.time = f.gather + f.draw; f.chime = 0;
+  }
+
+  function moveFigures(S) {
+    const dt = S.dt; S.dream = 0;
+    for (let i = S.figures.length - 1; i >= 0; i--) {
+      const f = S.figures[i];
+      if (f.leave) f.leave += dt; if (!f.cloud || !f.cloud.blank) f.t += dt;
+      const gone = clamp((f.leave - 0.01) / (f.night ? 3.4 : 5), 0, 1);
+      f.form = smooth(0, 1, f.t / f.time); f.k = smooth(0, 2.2, f.t) * (1 - smooth(0.35, 1, gone)); S.dream = Math.max(S.dream, f.k);
+      f.beat += ((f.warm ? 0.6 + 0.4 * Math.sin(S.t * 4.1) : 0) - f.beat) * damp(3, dt);
+      if (f.cloud) {
+        f.loose = Math.max(1 - smooth(0, 1, f.t / (f.time * 1.02)), 0.8 * smooth(0.1, 1.2, gone)); f.grown = (0.42 * smooth(0, 0.3, f.t / f.time) + 0.51 * smooth(0.35, 0.95, f.t / f.time)) * (1 - smooth(0.08, 0.95, gone));
+        const v = (0.12 + S.wind.x * 0.2 + gone * 1.6) * dt * S.size; f.x += v; f.at.x += v; f.cloud.x += v;
+      } else {
+        const n = Math.floor(clamp((f.t - f.gather) / f.draw, 0, 1) * Math.min(9, f.edge.length));
+        if (n > f.chime && !f.leave) { f.chime = n; S.sound('star', { x: f.x / S.cols, step: n }); }
+        for (const p of f.star) { p.in = smooth(0, 1, (f.t - p.wait) / (f.gather - 0.9)) * (1 - smooth(0.45, 1, gone)); if (p.from) p.from.away = Math.min(1, p.in * 4); }
+      }
+      if (gone >= 1) { if (f.star) f.star.forEach(p => { if (p.from) p.from.away = 0; }); S.figures.splice(i, 1); }
+    }
+  }
+
+  // A thread of light between two points, half a cell fine
+  function thread(fb, S, x0, y0, x1, y1, a, r, g, b, glow) {
+    const half = S.aspect / 2, { cols, rows } = fb, dx = x1 - x0, dy = (y1 - y0) / half, n = Math.max(1, Math.ceil(Math.max(Math.abs(dx), Math.abs(dy)))), flat = Math.abs(dx) > Math.abs(dy), set = (dx * dy > 0 ? FALLING : RISING)[0], sl = Math.abs(dy * half) / (Math.abs(dx) + 1e-4);
+    const g0 = sl < 0.35 ? FLAT : sl > 2.4 ? TALL : dx * dy > 0 ? DOWNHILL : UPHILL;
+    for (let q = 0; q <= n; q++) {
+      const x = x0 + dx * q / n, y = y0 / half + dy * q / n;
+      for (let k = 0; k < 2; k++) {
+        const u = flat ? y - 0.5 : x - 0.5, b0 = Math.floor(u), w = k ? u - b0 : 1 - u + b0, c = flat ? Math.floor(x) : b0 + k, j = flat ? b0 + k : Math.floor(y), rr = j >> 1, i = rr * cols + c, e = a * w;
+        if (c < 0 || c >= cols || j < 0 || rr >= rows || e < 0.01) continue;
+        const X = j & 1 ? fb.lr : fb.br, Y = j & 1 ? fb.lg : fb.bg, Z = j & 1 ? fb.lb : fb.bb;
+        X[i] += (r - X[i]) * e; Y[i] += (g - Y[i]) * e; Z[i] += (b - Z[i]) * e;
+        if (w > 0.5) fb.ink(i, g0, 1, lerp(g, 1, 0.5), 1, Math.min(1, a * 0.9), a * glow);
+      }
+    }
+  }
+  const DOWNHILL = glyph('╲'), UPHILL = glyph('╱'), SPARK = glyph('✦'), POINT = glyph('•');
+
+  function figures(fb, t, S) {
+    const { cols, rows } = fb, A = S.aspect;
+    for (const f of S.figures) if (f.star) {
+      const line = clamp((f.t - f.gather) / f.draw, 0, 1) * f.sum, gone = clamp((f.leave - 0.01) / 3.4, 0, 1), fade = 1 - smooth(0, 0.6, gone), full = smooth(f.time - 1.2, f.time + 1, f.t) * fade, m = f.open;
+      // A breath of light inside, so that one sees what it is at once
+      if (full > 0.01) for (let r = 0; r < f.R; r++) for (let c = 0; c < f.W; c++) {
+        const i = (f.r0 + r) * cols + f.x0 + c; if (f.x0 + c < 0 || f.x0 + c >= cols || f.r0 + r >= rows) continue;
+        const shim = (0.115 + 0.045 * Noise.noise3(c * 0.07, r * 0.13, t * 0.4) + 0.10 * f.beat) * full, u = m[r * 2 * f.W + c] * shim, v = m[(r * 2 + 1) * f.W + c] * shim;
+        if (u + v < 0.004) continue;
+        fb.br[i] += (1 - fb.br[i]) * u; fb.bg[i] += (1 - fb.bg[i]) * u * 0.52; fb.bb[i] += (1 - fb.bb[i]) * u * 0.90; fb.lr[i] += (1 - fb.lr[i]) * v; fb.lg[i] += (1 - fb.lg[i]) * v * 0.52; fb.lb[i] += (1 - fb.lb[i]) * v * 0.90;
+      }
+      for (const e of f.edge) {
+        const u = clamp((line - e.t0) / e.len, 0, 1); if (u <= 0 || fade <= 0) continue;
+        const a = f.star[e.a], b = f.star[e.b], tip = u < 1 ? 1 : 0, x = lerp(a.x, b.x, u), y = lerp(a.y, b.y, u);
+        thread(fb, S, a.x, a.y, x, y, (0.36 + 0.08 * Noise.noise2(t * 0.8, e.t0) + 0.22 * f.beat) * fade, 0.93, 0.80, 1, 0.22);
+        if (tip) { const c = Math.floor(x), r = Math.floor(y / A); if (fb.inside(c, r)) fb.ink(r * cols + c, SPARK, 1, 1, 1, 1, 1.6); }
+      }
+      for (const p of f.star) {
+        const k = p.in; if (k < 0.01) continue;
+        const bow = Math.sin(k * Math.PI) * p.bend, X = lerp(p.hx, p.x, k) - (p.y - p.hy) * bow, Y = lerp(p.hy, p.y, k) + (p.x - p.hx) * bow, c = Math.floor(X), r = Math.floor(Y / A); if (!fb.inside(c, r)) continue;
+        const i = r * cols + c, tw = 0.86 + 0.18 * Noise.noise2(t * 1.3, p.p) + 0.2 * f.beat, b = smooth(0, 0.2, k) * tw, far = (p.big ? 4.6 : 2.2 + 1.8 * p.size) * S.size + 0.5;
+        for (let y = Math.max(0, Math.floor(r - far / A)); y <= Math.min(rows - 1, r + far / A); y++) for (let x = Math.max(0, Math.floor(c - far)); x <= Math.min(cols - 1, c + far); x++) { const d = Math.hypot(x - c, (y - r) * A) / far; if (d < 1) fb.light(y * cols + x, 1, 0.80, 0.94, (1 - d) * (1 - d) * 0.36 * b); }
+        fb.ink(i, SPARK, 1, 0.97, 0.98, Math.min(1, b), 1.5 * b);
+        if (p.big || (S.size > 0.8 && p.size > 0.55)) { if (c > 0) fb.ink(i - 1, FLAT, 1, 0.86, 0.95, 0.45 * b, 0.4 * b); if (c < cols - 1) fb.ink(i + 1, FLAT, 1, 0.86, 0.95, 0.45 * b, 0.4 * b); }
+      }
+    }
+  }
+
+  /* ---------- The moon ----------
+     It starts as the real moon of tonight. A click takes it to the next of its
+     eight phases; the shadow glides over it. phase: 0 new, 0.5 full. */
+
+  // How far the moon is ahead of the sun, after the main terms of Meeus: right to about an hour
+  function moonTonight(ms) {
+    const T = (ms / 864e5 + 2440587.5 - 2451545) / 36525, sin = d => Math.sin(d * Math.PI / 180);
+    const D = 297.8501921 + 445267.1114034 * T, M = 357.5291092 + 35999.0502909 * T, m = 134.9633964 + 477198.8675055 * T;
+    return wrap((D + 6.289 * sin(m) - 2.100 * sin(M) + 1.274 * sin(2 * D - m) + 0.658 * sin(2 * D) + 0.214 * sin(2 * m) + 0.110 * sin(D)) / 360);
+  }
+
+  // The dark seas where they really are: x to the right, y up, half widths, depth
+  const SEAS = [[-0.30, 0.50, 0.30, 0.26, 1], [0.27, 0.42, 0.18, 0.17, 1], [0.42, 0.12, 0.25, 0.18, 1], [0.76, 0.28, 0.10, 0.14, 1], [0.68, -0.10, 0.12, 0.20, 0.8], [0.50, -0.27, 0.11, 0.11, 0.7], [-0.68, 0.20, 0.22, 0.46, 0.8], [-0.58, -0.40, 0.13, 0.13, 0.95], [-0.20, -0.36, 0.24, 0.17, 0.75], [-0.38, -0.14, 0.18, 0.12, 0.7], [0.04, 0.20, 0.11, 0.10, 0.6], [-0.05, 0.83, 0.42, 0.05, 0.5]];
+  const CRATERS = [[-0.12, -0.70, 0.055, 1], [-0.33, 0.16, 0.06, 0.8], [-0.61, 0.13, 0.04, 0.6], [-0.70, 0.40, 0.04, 0.9], [0.62, 0.55, 0.035, 0.5], [0.32, -0.62, 0.05, 0.35], [0.12, -0.44, 0.05, 0.3]];
+  function moonGround(x, y) {
+    const wx = x + 0.055 * Noise.noise2(x * 5 + 3, y * 5), wy = y + 0.055 * Noise.noise2(x * 5, y * 5 + 17); let sea = 0, v = 0.93 + 0.05 * Noise.noise2(x * 7 + 40, y * 7) + 0.045 * Noise.noise2(x * 17, y * 17 + 5);
+    for (const [a, b, p, q, k] of SEAS) { const d = Math.hypot((wx - a) / p, (wy - b) / q); sea = Math.max(sea, k * smooth(1.25, 0.72, d)); }
+    v -= sea * (0.36 + 0.06 * Noise.noise2(x * 9, y * 9 + 60));
+    for (const [a, b, r, k] of CRATERS) { const d = Math.hypot(x - a, y - b) / r; v += k * (0.30 * Math.exp(-Math.pow(d - 1, 2) * 3) - 0.10 * Math.exp(-d * d * 3) + 0.13 * Math.exp(-d * 0.32)); }
+    // The long bright rays of Tycho
+    const dx = x + 0.12, dy = y + 0.70, d = Math.hypot(dx, dy), ray = Math.pow(clamp(0.5 + 0.9 * Noise.noise2(Math.atan2(dy, dx) * 3.4, 4), 0, 1), 3);
+    return clamp(v + 0.20 * ray * Math.exp(-d * 1.5) * smooth(0.05, 0.16, d), 0.3, 1.12);
+  }
+
+  // Everything about its face that never changes is worked out once
+  function makeMoon(S, x, y, r) {
+    const M = S.moon = Object.assign(S.moon || { lit: 0, hot: 0, carve: 0, heal: 0, beat: 0, done: false, dust: [], phase: null }, { x, y, r }), half = S.aspect / 2;
+    if (M.phase === null) { const o = parseFloat(S.options.moon); M.phase = M.goal = M.shown = o >= 0 ? wrap(o) : moonTonight(Date.now()); }
+    const c0 = M.c0 = Math.floor(x - r - 1), w = M.w = Math.ceil(x + r + 1) - c0, j0 = M.j0 = Math.floor((y - r - 1) / half), h = M.h = Math.ceil((y + r + 1) / half) - j0, n = w * h;
+    M.cov = new Float32Array(n); M.ground = new Float32Array(n); M.nx = new Float32Array(n); M.ny = new Float32Array(n); M.nz = new Float32Array(n); M.way = new Float32Array(n); M.deep = new Float32Array(n);
+    // The heart: a closed line, and for every point of the face how far it is from it and when the line gets there
+    const pts = []; for (let i = 0; i < 120; i++) { const a = i / 120 * TAU, k = 0.60 * r / 16; pts.push([16 * Math.pow(Math.sin(a), 3) * k, (-13 * Math.cos(a) + 5 * Math.cos(2 * a) + 2 * Math.cos(3 * a) + Math.cos(4 * a)) * k * 0.98 - 0.02 * r]); }
+    M.line = pts;
+    for (let j = 0, i = 0; j < h; j++) for (let c = 0; c < w; c++, i++) {
+      const dx = c0 + c + 0.5 - x, dy = (j0 + j + 0.5) * half - y, d = Math.hypot(dx, dy), u = dx / r, v = dy / r, z = Math.sqrt(Math.max(0, 1 - u * u - v * v));
+      M.cov[i] = clamp(r - d + 0.5, 0, 1); M.nx[i] = u; M.ny[i] = v; M.nz[i] = z;
+      if (M.cov[i] > 0) { let g = 0; for (let q = 0; q < 4; q++) g += moonGround(u + ((q & 1) - 0.5) * 0.5 / r, -v - ((q >> 1) - 0.5) * 0.5 / r); M.ground[i] = g / 4; }
+      let best = 1e9, at = 0, inside = false;
+      for (let q = 0, p = 119; q < 120; p = q++) { const a = pts[q], b = pts[p], e = Math.hypot(dx - a[0], dy - a[1]); if (e < best) { best = e; at = q; } if ((a[1] > dy) !== (b[1] > dy) && dx < (b[0] - a[0]) * (dy - a[1]) / (b[1] - a[1]) + a[0]) inside = !inside; }
+      M.way[i] = at / 120; M.deep[i] = inside ? best : -best;
+    }
+  }
+
+  const moonShows = S => S.moon ? smooth(0.26, 0.62, S.now.stars) : 0;
+  const isFull = M => Math.round(M.goal * 8) % 8 === 4;
+  function onMoon(S, x, y) {
+    const M = S.moon; if (S.show || moonShows(S) < 0.3) return false;
+    return Math.hypot(x - M.x, y * S.aspect - M.y) < M.r + 1.5;
+  }
+  function touchMoon(S) {
+    const M = S.moon;
+    if (isFull(M) && !M.done && S.couple) { play(S, moonHeart(S)); return; }
+    const was = Math.round(M.goal * 8); M.goal = (was + 1) / 8; M.done = false; M.beat = 1;
+    S.sound('star', { x: M.x / S.cols, step: 1 + (was + 1) % 8 });
+  }
+
+  function moveMoon(S) {
+    const M = S.moon, dt = S.dt, P = S.pointer; if (!M) return;
+    // The shadow starts slowly, sweeps and settles; several clicks in a row simply carry it on
+    M.speed = M.speed || 0; const d = M.goal - M.phase; M.speed += (d * 9 - M.speed * 5.4) * dt; M.phase += M.speed * dt;
+    if (Math.abs(d) < 1e-4 && Math.abs(M.speed) < 1e-4) { const w = Math.floor(M.goal); M.goal -= w; M.phase = M.goal; M.speed = 0; }
+    M.beat = Math.max(0, M.beat - dt / 1.4);
+    M.hot += ((P.active && onMoon(S, P.x, P.y) ? 1 : 0) - M.hot) * damp(5, dt);
+    M.glow = (M.glow || 0) + ((M.warm ? 0.7 + 0.3 * Math.sin(S.t * 4.3) : 0) - (M.glow || 0)) * damp(3, dt);
+    for (let i = M.dust.length - 1; i >= 0; i--) { const p = M.dust[i]; p.k -= dt / p.life; p.vy += 3.2 * dt; p.vx *= 1 - 0.7 * dt; p.x += (p.vx + S.wind.x * 0.6) * dt; p.y += p.vy * dt; if (p.k <= 0) M.dust.splice(i, 1); }
+  }
+  function moonDust(S, x, y, n) {
+    const M = S.moon, R = S.rand;
+    for (let i = 0; i < n; i++) M.dust.push({ x: x + (R() - 0.5), y: y + (R() - 0.5), vx: (R() - 0.5) * 5, vy: -1.5 + R() * 3, k: 1, life: 1.1 + R() * 1.7, p: R() });
+  }
+
+  const PITS = G('·°.:·o∙°'), GRIT = G('·∙.\'');
+  function moon(fb, t, S) {
+    const M = S.moon, { cols, rows } = fb, show = moonShows(S), half = S.aspect / 2, A = S.aspect, r = M.r, ph = wrap(M.phase) * TAU, lx = Math.sin(ph), lz = -Math.cos(ph), part = (1 - Math.cos(ph)) / 2, sky = S.now.day ? 1 - S.now.dark : 0;
+    // Its light in the air
+    const glow = show * (0.05 + 0.20 * part + 0.10 * M.hot + 0.10 * M.beat * M.beat + 0.12 * M.glow) * (1 - 0.45 * S.hush), far = r * 3.3;
+    for (let q = Math.max(0, Math.floor((M.y - far) / A)); q <= Math.min(rows - 1, (M.y + far) / A); q++) for (let c = Math.max(0, Math.floor(M.x - far)); c <= Math.min(cols - 1, M.x + far); c++) {
+      const d = (Math.hypot(c + 0.5 - M.x, (q + 0.5) * A - M.y) - r) / (far - r); if (d > 1 || d < -0.3) continue;
+      const e = Math.pow(1 - Math.max(0, d), 3) * glow; if (e > 0.003) fb.light(q * cols + c, 0.90, 0.80, 1, e);
+    }
+    const cut = M.carve, heal = M.heal, hollow = smooth(0.96, 1.25, cut), wide = Math.max(0.75, r * 0.062);
+    for (let j = 0, i = 0; j < M.h; j++) for (let c = 0; c < M.w; c++, i++) {
+      const cov = M.cov[i] * show, hy = M.j0 + j, C = M.c0 + c; if (cov <= 0 || hy < 0 || C < 0 || C >= cols || hy >> 1 >= rows) continue;
+      const g = M.ground[i], rough = (g - 0.8) * 0.5, sun = M.nx[i] * lx + M.nz[i] * lz, lit = smooth(-0.05, 0.30, sun + rough * (1 - Math.abs(lz)) * 0.9) * (0.80 + 0.20 * Math.sqrt(Math.max(0, sun))) * (0.90 + 0.10 * M.nz[i]);
+      // Ivory in the light, the seas a little violet; in the shadow only what the earth sends up there
+      let R = lit * g * 1.0, Gg = lit * (g * 0.985 - 0.035), B = lit * (0.12 + g * 0.80);
+      const ash = (1 - lit) * (0.50 + 0.5 * g) * (0.75 + 0.45 * (1 - M.nz[i]) + 0.35 * M.hot); R += ash * 0.135; Gg += ash * 0.125; B += ash * 0.26;
+      // Even a new moon has a thin bright edge, or nobody would find it
+      const rim = Math.pow(1 - M.nz[i], 2.5) * Math.pow(1 - part, 3) * (1 - lit) * (0.30 + 0.25 * M.hot); R += rim * 0.85; Gg += rim * 0.80; B += rim;
+      let ember = 0;
+      if (cut > 0) {
+        const d = M.deep[i], keep = 1 - smooth(0, 0.35, heal * 1.35 - (0.5 + 0.5 * Noise.noise2(C * 0.34, hy * 0.34)) * 0.55 - 0.45 * (1 - clamp(d / (r * 0.4), 0, 1)));
+        const age = cut - M.way[i], done = smooth(0, 0.02, age), line = Math.exp(-d * d / (wide * wide)) * done * keep, inner = clamp(d / wide, 0, 1) * hollow * keep;
+        // Cut into the stone: a floor that lies deeper, a wall in the shade above and a lit one below
+        const wall = Math.exp(-Math.pow(d - wide * 1.2, 2) / (wide * wide * 1.6)) * hollow * keep, side = clamp(-(M.nx[i] * 0.5 + M.ny[i]) * 2.2, -1, 1);
+        const floor = 1 - 0.34 * inner - 0.34 * wall * Math.max(0, side) + 0.26 * wall * Math.max(0, -side); R *= floor * (1 + 0.10 * inner); Gg *= floor * (1 - 0.20 * inner); B *= floor * (1 - 0.06 * inner);
+        const hot = Math.exp(-Math.max(0, age) * 9); ember = line * (0.62 + 0.38 * hot + 0.3 * M.glow) + inner * 0.20 * M.glow;
+        R += (1 - R) * Math.min(1, ember); Gg += (lerp(0.42, 0.92, hot * 0.8) - Gg) * Math.min(1, ember); B += (lerp(0.58, 0.86, hot * 0.8) - B) * Math.min(1, ember);
+      }
+      const a = cov * lerp(1, lit, sky * 0.92), i2 = (hy >> 1) * cols + C, low = hy & 1, X = low ? fb.lr : fb.br, Y = low ? fb.lg : fb.bg, Z = low ? fb.lb : fb.bb;
+      X[i2] += (R - X[i2]) * a; Y[i2] += (Gg - Y[i2]) * a; Z[i2] += (B - Z[i2]) * a;
+      if (!low) { if (cov > 0.5 && a > 0.3) { fb.gl[i2] = 0; fb.ia[i2] = 0; fb.glow[i2] = 0; } continue; }
+      if (cov < 0.9) continue;
+      // Grain of the stone, and embers on the cut
+      const h = Noise.hash2(C, hy);
+      if (ember > 0.32) fb.ink(i2, HEAD[(h * 53 | 0) & 7], 1, 0.80, 0.84, Math.min(0.75, ember * 0.8), ember * (0.55 + 0.5 * M.glow));
+      else if (h < 0.62) { const u = lit > 0.25 ? 0.80 : 1.5; fb.ink(i2, PITS[(h * 97 | 0) & 7], R * u, Gg * u, B * u, 0.42 * a, 0.10 * lit); }
+    }
+    for (const p of M.dust) { const c = Math.floor(p.x), q = Math.floor(p.y / A), a = Math.min(1, p.k * 1.6) * show; if (fb.inside(c, q)) fb.ink(q * cols + c, GRIT[(p.p * 4) | 0], 1, 0.66 + 0.2 * p.k, 0.66 + 0.1 * p.k, a, a * 0.9); }
+  }
+
+  /* ---------- What the two of them do ----------
+     Written as one goes along: every number after "yield" is a pause in seconds.
+     While it runs, clicks on the two and on the moon do nothing. */
+  function play(S, beats) { S.show = { beats, wait: 0 }; S.mind = 30; }
+  function direct(S) {
+    const w = S.show; if (!w) return;
+    for (w.wait -= S.dt; w.wait <= 0;) { const b = w.beats.next(); if (b.done) { S.show = null; S.mind = 16 + S.rand() * 24; return; } w.wait += Math.max(0.001, b.value); }
+  }
+
+  function* stargaze(S) {
+    const C = S.couple, R = S.rand, some = (a, b) => a + R() * (b - a), names = deal(S);
+    if (S.words) S.words.t = Math.max(S.words.t, GATHER + HOLD);
+    C.look('each'); yield some(0.5, 0.9);
+    while (S.words) yield 0.15;
+    let who = R() < 0.5 ? 'he' : 'she', last = null;
+    for (let i = 0; i < names.length; i++) {
+      const f = raise(S, names[i]), end = i === names.length - 1;
+      if (!i) { yield some(0.8, 1.3); C.look('up'); yield some(0.5, 0.9); } else yield some(0.7, 1.4);
+      yield Math.max(0.1, f.time * some(0.42, 0.56) - 1.4);
+      C.pose('pointing', { sit: true, at: f.at, who, look: 'at', seconds: some(1.0, 1.5) });
+      while (f.t < f.time) yield 0.1;
+      yield some(0.7, 1.5);
+      if (!i || R() < 0.45) { C.look('each'); yield some(0.5, 0.8); C.laugh(some(1.5, 2.3)); yield some(1.8, 2.5); if (R() < 0.6) { C.look('at'); yield some(0.8, 1.3); } }
+      else { C.look('each'); yield some(0.8, 1.3); C.look('at'); yield some(0.6, 1.2); }
+      if (!end) {
+        // A little closer, still looking, until it comes apart
+        yield C.pose(R() < 0.5 ? 'leaning-together' : 'arm-around', { sit: true, look: 'at', at: f.at, seconds: some(1.4, 1.9) }) * 0.7;
+        f.leave = 0.01; yield some(1.0, 1.8);
+        who = who === 'he' ? 'she' : 'he'; C.look('up');
+      }
+      last = f;
+    }
+    yield C.pose('arm-around', { sit: true, look: 'at', at: last.at, seconds: some(1.5, 2) }) + some(0.4, 1);
+    last.warm = true; C.look('each'); yield some(0.9, 1.4);
+    yield* tender(S, some);
+    last.warm = false;
+    yield C.pose('leaning-together', { sit: true, look: 'at', at: last.at, seconds: some(1.8, 2.3) }) * 0.8;
+    yield some(0.3, 1); last.leave = 0.01;
+    while (S.figures.length) yield 0.2;
+    C.look('up');
+  }
+
+  // Closer, a kiss, and a moment in which nothing happens
+  function* tender(S, some) {
+    const C = S.couple;
+    yield C.pose('kiss', { sit: true, seconds: some(1.7, 2.3) }) * 0.85;
+    S.sound('kiss', { x: clamp(C.at.x / S.cols, 0, 1) });
+    yield some(2.1, 3.2);
+  }
+
+  function* moonHeart(S) {
+    const C = S.couple, M = S.moon, R = S.rand, some = (a, b) => a + R() * (b - a), at = { x: M.x, y: M.y / S.aspect }, x = M.x / S.cols;
+    if (S.words) S.words.t = Math.max(S.words.t, GATHER + HOLD);
+    M.goal = Math.floor(M.goal) + 0.5; M.done = true; M.carve = M.heal = 0; M.beat = 1;
+    yield some(0.4, 0.7); C.look(at); yield some(0.7, 1.1);
+    C.pose('pointing', { sit: true, at, look: 'at', seconds: some(1.0, 1.4) }); yield some(1.5, 2.1);
+    // The line runs once around, slower where it turns
+    const time = some(6.2, 7.4); let chime = 0, held = false;
+    while (M.carve < 1) {
+      const dt = 1 / 30, u = M.carve; M.carve = Math.min(1, u + dt / time * (0.72 + 0.56 * Math.pow(Math.sin(u * Math.PI * 2), 2)) * (1 + 0.25 * Noise.noise2(S.t * 1.3, 5)));
+      const p = M.line[Math.min(119, M.carve * 120 | 0)]; if (R() < 0.62) moonDust(S, M.x + p[0], M.y + p[1], 1);
+      if (Math.floor(M.carve * 6) > chime) { chime++; S.sound('star', { x, step: chime }); }
+      if (!held && M.carve > 0.55) { held = true; C.pose('arm-around', { sit: true, look: 'at', at, seconds: some(1.5, 2) }); }
+      yield dt;
+    }
+    for (const p of M.line) if (R() < 0.3) moonDust(S, M.x + p[0], M.y + p[1], 1);
+    M.warm = true;
+    while (M.carve < 1.3) { M.carve += 0.3 / 1.5 / 30; yield 1 / 30; }
+    yield some(0.9, 1.6); C.look('each'); yield some(1.0, 1.5);
+    yield* tender(S, some);
+    yield C.pose('leaning-together', { sit: true, look: 'at', at, seconds: some(1.8, 2.3) }) + some(1, 2);
+    M.warm = false;
+    while (M.heal < 1) { M.heal += 1 / 30 / 4.5; if (R() < 0.18) { const p = M.line[R() * 120 | 0]; moonDust(S, M.x + p[0], M.y + p[1], 1); } yield 1 / 30; }
+    M.carve = M.heal = 0; C.look('up');
   }
 
   /* ---------- The hill, and the two of them ----------
      Only sky, except for one low dark line of grass along the bottom, and on it
-     two small people who came to watch. No hill on a phone: the letter lies there. */
+     two small people who came to watch. On a phone it rises behind the letter
+     and is lost in mist further down. */
 
   function makeHill(S) {
-    const g = S.layout.stage, x = lerp(g.x0, g.x1, 0.46), h = S.hill = { x, top: new Float32Array(S.cols), blade: [] }, k = S.size;
+    const g = S.layout.stage, wide = S.wide, k = S.size, x = lerp(g.x0, g.x1, wide ? 0.46 : 0.30), h = S.hill = { x, top: new Float32Array(S.cols), blade: [] };
     for (let c = 0; c < S.cols; c++) {
-      const d = (c + 0.5 - x) / k, rise = 9.5 * Math.exp(-d * d / 2600) + 3.5 * Math.exp(-Math.pow(d - 118, 2) / 1800) + 2.6 * Math.exp(-Math.pow(d + 112, 2) / 2400);
-      h.top[c] = S.H - (5.2 + rise + 0.9 * Noise.noise2(c * 0.035, 7) + 0.35 * Noise.noise2(c * 0.16, 9)) * k;
+      const d = (c + 0.5 - x) / k, rise = wide ? 9.5 * Math.exp(-d * d / 2600) + 3.5 * Math.exp(-Math.pow(d - 118, 2) / 1800) + 2.6 * Math.exp(-Math.pow(d + 112, 2) / 2400) : 8 * Math.exp(-d * d / 1500) + 3 * Math.exp(-Math.pow(d - 118, 2) / 1500);
+      h.top[c] = (wide ? S.H : S.hz) - ((wide ? 5.2 : 3.4) + rise + 0.9 * Noise.noise2(c * 0.035, 7) + 0.35 * Noise.noise2(c * 0.16, 9)) * k;
     }
     h.top.forEach((y, c) => h.blade.push({ t: 0.8 + 2.4 * Math.pow(Noise.hash2(c, 11), 2.2) + 0.9 * Math.max(0, Noise.noise2(c * 0.09, 40)), p: Noise.hash2(c, 23) * 6.3 }));
-    const at = clamp(Math.round(x), 0, S.cols - 1);
-    S.couple = WOL.placeCouple(S, { x, y: (h.top[at] + 0.8) / S.aspect, scale: 22 * k, pose: 'sitting', facing: 'away', outfit: 'summer' });
+    const at = clamp(Math.round(x), 0, S.cols - 1), y = (h.top[at] + 0.8) / S.aspect;
+    if (S.couple) { S.couple.at.x = x; S.couple.at.y = y; return; }
+    S.couple = WOL.placeCouple(S, { x, y, scale: wide ? 22 * k : clamp(S.W * 0.23, 15, 24), pose: 'sitting', facing: 'away', outfit: 'summer' });
     S.lightAge = 9; S.mind = 14 + S.rand() * 20;
   }
 
@@ -1016,11 +1489,13 @@
     S.couple.light({ body: Color.mix(N.earth, N.grass, 0.35), shade: Color.mix(N.earth, [0, 0, 0], 0.25), rim, rimSide: side, rimPower: 0.95 - 0.35 * noon, show: 0.16 + 0.34 * day * smooth(0, 0.5, noon + 0.1) });
   }
 
+  const onTwo = (S, x, y) => !S.show && S.couple.hit(x, y);
+
   function people(S) {
     const C = S.couple, dt = S.dt;
     if ((S.lightAge += dt) > 1.5) { S.lightAge = 0; lightCouple(S); }
     // Now and then one of them moves: a small thing, never on the clock
-    if ((S.mind -= dt) < 0 && !C.busy) {
+    if (!S.show && (S.mind -= dt) < 0 && !C.busy) {
       S.mind = 18 + S.rand() * 40;
       const r = S.rand();
       if (r < 0.30) C.pose('arm-around', { sit: true, look: 'up' });
@@ -1040,8 +1515,9 @@
       for (let r = r0; r < rows; r++) {
         const i = r * cols + c, u = (r + 0.25) * A - y, v = (r + 0.75) * A - y, k = smooth(0, 9 * S.size, u), q = smooth(0, 9 * S.size, v), n = Noise.hash2(c, r);
         const p = 1 + (n - 0.5) * 0.12, a1 = clamp(u / A * 2 + 0.5, 0, 1), a2 = clamp(v / A * 2 + 0.5, 0, 1);
-        fb.halves(i, lerp(r1, r2, k) * p, lerp(g1, g2, k) * p, lerp(b1, b2, k) * p, a1, lerp(r1, r2, q) * p, lerp(g1, g2, q) * p, lerp(b1, b2, q) * p, a2);
-        if (r > r0 && n > 0.25 + k * 0.45) { const s = 1.25 + 0.5 * n; fb.ink(i, TURF[(n * 97 | 0) & 7], lerp(r1, r2, k * 0.8) * s, lerp(g1, g2, k * 0.8) * s, lerp(b1, b2, k * 0.8) * s, 0.58 - 0.34 * k, 0); }
+        const mist = S.wide ? 1 : 1 - 0.8 * smooth(9, 34, u);
+        fb.halves(i, lerp(r1, r2, k) * p, lerp(g1, g2, k) * p, lerp(b1, b2, k) * p, a1 * mist, lerp(r1, r2, q) * p, lerp(g1, g2, q) * p, lerp(b1, b2, q) * p, a2 * mist);
+        if (r > r0 && n > 0.25 + k * 0.45) { const s = 1.25 + 0.5 * n; fb.ink(i, TURF[(n * 97 | 0) & 7], lerp(r1, r2, k * 0.8) * s, lerp(g1, g2, k * 0.8) * s, lerp(b1, b2, k * 0.8) * s, (0.58 - 0.34 * k) * mist, 0); }
       }
       // Blades along the edge bend with the wind, wave after wave
       const b = h.blade[c], w = S.wind.x * 0.9 + 0.55 * Noise.noise2(c * 0.035 - t * 0.55, t * 0.16) + 0.12 * Math.sin(t * 1.7 + b.p), g = w > 0.22 ? BLADE.right : w < -0.22 ? BLADE.left : BLADE.up;
@@ -1057,8 +1533,8 @@
   function setupDay(S) {
     const L = S.layout, g = L.stage, line = () => new Float32Array(S.cols);
     S.wide = L.wide; S.size = S.wide ? clamp(S.W / 275, 0.6, 1.2) : clamp(S.W / 160, 0.5, 0.8);
-    S.hz = S.wide ? S.H * 0.93 : (L.card ? L.card.y0 : S.rows * 0.6) * S.aspect;       // the horizon; on a phone it lies on the letter
-    S.arc = { x0: lerp(g.x0, g.x1, 0.13), x1: lerp(g.x0, g.x1, 0.90), top: S.hz * 0.34, low: S.hz * 0.97 };
+    S.figures = []; S.deck = []; S.show = null; S.dream = 0; S.sunny = { lit: 0, hit: 0 };
+    compose(S);
     S.h = S.hour(); S.turn = 0; S.clouds = null;
     const N = { at: -1, sky: new Float32Array(768), cloud: new Float32Array(768), sun: [0, 0, 0], halo: [0, 0, 0], lit: [0, 0, 0], grass: [0, 0, 0], earth: [0, 0, 0], near: new Float32Array(512), wide: new Float32Array(512) };
     S.now = N;
@@ -1066,22 +1542,33 @@
     S.lineR = line(); S.lineG = line(); S.lineB = line(); S.lineA = line(); S.lineL = line(); S.climb = line();
     S.ray = new Float32Array(RAYS); S.rayRaw = new Float32Array(RAYS); S.beams = new Field(S.cols, S.rows, 4, 2);
     readHour(S, S.h); S.mood.night = S.now.dark;
-    // The place of her star, and of the heart that stands in for it by day
-    const c = Math.round(S.wide ? lerp(g.x0, g.x1, 0.27) : S.cols * 0.30), r = Math.round(S.wide ? S.rows * 0.17 : lerp(g.y0, g.y1, 0.26));
-    S.wish = { c, r, x: c + 0.5, y: (r + 0.5) * S.aspect, lit: 0 };
     S.hush = 0; S.words = null; S.hearts = [];
     S.secret = { wait: S.options.now ? 1.6 : between(S.rand, [150, 360]), last: null, twice: false };
     S.comet = new Crossing({ w: 62 * S.size, margin: 12 * S.size + 2, gap: [1e9, 1e9], first: [1e9, 1e9], speed: [S.cols / 7.5, S.cols / 6], y: S.wide ? [0.08, 0.14] : [0.17, 0.24], climb: 0.07, bob: 0 }, S);
     S.comet.wait = 1e9;                                    // it only comes when the secret calls it; the margin holds its whole halo (12 * size)
     if (N.day) dawn(S);
-    if (S.wide) makeHill(S);
   }
+  /* Who stands where. On a phone everything hangs on the upper edge of the letter,
+     which can still move while the page settles. */
+  function compose(S) {
+    const L = S.layout, g = L.stage, A = S.aspect, k = S.size;
+    S.edge = L.card ? L.card.y0 : 0;
+    S.hz = S.wide ? S.H * 0.93 : (L.card ? L.card.y0 : S.rows * 0.6) * A;       // the horizon; on a phone it lies on the letter
+    makeHill(S);
+    // The sun stands on the hill when it rises and sets, two thirds of it in sight
+    const x0 = Math.max(lerp(g.x0, g.x1, 0.13), g.x0 + 12.5 * k), x1 = Math.min(lerp(g.x0, g.x1, 0.90), g.x1 - 12.5 * k), top = x => S.hill.top[clamp(Math.round(x), 0, S.cols - 1)];
+    S.arc = { x0, x1, top: S.hz * 0.34, low: Math.min(S.hz * 0.97, Math.min(top(x0), top(x1)) - 4 * k) };
+    const c = Math.round(S.wide ? lerp(g.x0, g.x1, 0.27) : S.cols * 0.30), r = Math.round(S.wide ? S.rows * 0.17 : lerp(g.y0, g.y1, 0.26));
+    S.wish = { c, r, x: c + 0.5, y: (r + 0.5) * A, lit: 0 };
+    const m = S.wide ? 14.5 * k : clamp(S.W * 0.115, 7, 13);
+    makeMoon(S, S.wide ? g.x1 - m - 3 : g.x1 - m - 3, S.wide ? m + 7 * k : g.y0 * A + m + 5, m);
+    if (S.now) S.now.at = -1;
+  }
+
   // Everything the day needs is only made when a day begins
   function dawn(S) {
     S.day = new FrameBuffer(S.cols, S.rows, S.atlas).clear(true); S.tile = paintedTile; S.tiling = S.tile ? null : makeTile(S); S.veiled = S.tile ? 1 : 0;
     S.clouds = makeClouds(S); S.clouds.forEach(c => c.form());
-    S.heart = new HeartCloud(S, { x: S.wish.x, y: S.wish.y, w: 19 * S.size, h: 17 * S.size, soft: 1.6, grown: 1, rose: 1 });
-    S.heart.mid = S.heart.th * S.heart.half / 2; S.heart.base = S.heart.th * S.heart.half + 6; S.heart.core = 3 * S.size; S.heart.form();
     S.band = -1;
   }
 
@@ -1114,21 +1601,28 @@
       // If the page slept for hours, the time in between passes in a few seconds
       let gone = S.hour() - S.h; if (gone > 12) gone -= 24; if (gone < -12) gone += 24;
       S.h = (S.h + clamp(gone, -dt * 0.8, dt * 0.8) + 24) % 24;
+      if (!S.wide && !S.show && S.layout.card && S.layout.card.y0 !== S.edge) compose(S);
       readHour(S, S.h); S.mood.night = S.now.dark;
       if (S.now.day) {
         if (!S.clouds) dawn(S);
         for (let c = 0; c < S.cols; c++) { const d = (c + 0.5 - S.now.x) / (105 * S.size); S.climb[c] = Math.exp(-d * d); }
         moveClouds(S);
       }
-      S.wish.lit += ((P.active && onWish(S, P.x, P.y) ? 1 : 0) - S.wish.lit) * damp(5, dt);
-      if (S.couple) people(S);
-      secrets(S);
+      const over = f => (P.active && f(S, P.x, P.y) ? 1 : 0);
+      S.wish.lit += (over(onWish) - S.wish.lit) * damp(5, dt); S.sunny.lit += (over(onSun) - S.sunny.lit) * damp(5, dt); S.sunny.hit = Math.max(0, S.sunny.hit - dt / 2.2);
+      moveMoon(S); direct(S); people(S); secrets(S);
+      moveFigures(S);
+      S.hush = Math.max(S.words ? S.words.k || 0 : 0, S.dream * 0.75);
     },
 
-    hot: onWish,
+    hot: (S, x, y) => onTwo(S, x, y) || onMoon(S, x, y) || onSun(S, x, y) || onWish(S, x, y),
 
     click(S, x, y) {
-      if (onWish(S, x, y)) { S.note(x, y, byDay(S) ? DAY_NOTES : undefined); return; }
+      if (S.show && S.couple.hit(x, y)) return;
+      if (onTwo(S, x, y)) { play(S, stargaze(S)); return; }
+      if (onMoon(S, x, y)) { touchMoon(S); return; }
+      if (onSun(S, x, y)) { S.sunny.hit = 1; S.note(x, y, DAY_NOTES); return; }
+      if (onWish(S, x, y)) { S.note(x, y); return; }
       S.ring = { x, y: y * S.aspect, r: 2, k: 1 };
     },
 
@@ -1136,9 +1630,12 @@
       { name: 'veil', draw: veil },
       { name: 'warmth', draw: warmth, when: S => S.warm > 0.01 || S.ring },
       { name: 'stars', draw: stars },
+      { name: 'moon', draw: moon, when: S => moonShows(S) > 0.01 },
       { name: 'ribbons', draw: ribbons, when: S => S.now.aurora > 0.02 },
       { name: 'wish', draw: wishStar, when: S => S.now.stars > 0.16 },
       { name: 'writing', draw: writing, when: S => S.words && S.words.night },
+      { name: 'figures', draw: figures, when: S => S.figures.length },
+      { name: 'sunny', draw: sunny, when: S => S.now.disc > 0.02 && (S.sunny.lit > 0.01 || S.sunny.hit > 0) },
       { name: 'comet', draw: comet, when: S => S.comet.on || S.hearts.length },
       { name: 'hill', draw: hill, when: S => S.hill }
     ]

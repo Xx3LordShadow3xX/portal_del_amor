@@ -10,7 +10,8 @@
    work, and over seven minutes the light sinks to the deepest gold and returns.
 
    Wind crosses the meadow in waves. The cursor parts the grass. A click on a
-   dandelion blows its seeds away, a click on the giant sunflower opens a note.
+   dandelion blows its seeds away, a click on the giant sunflower opens a note,
+   and a click on the two of them gets them on their feet to fly their kite.
    ======================================== */
 
 (function () {
@@ -48,7 +49,7 @@
     brushClouds(S, all ? S.clouds.h : 2); brushMeadow(S, all ? S.mead.rows : 1);
     if (S.pic && ((S.relight -= S.dt) <= 0 || all)) {
       S.relight = 0.7;
-      S.couple.light({ body: [lerp(0.35, 0.30, g), lerp(0.17, 0.11, g), lerp(0.20, 0.17, g)], shade: [lerp(0.18, 0.14, g), lerp(0.09, 0.06, g), lerp(0.13, 0.12, g)], rim: [lerp(1.1, 1.5, g), lerp(0.96, 1.10, g), lerp(0.66, 0.52, g)], rimPower: 1.4, glow: 0.05 * g, rimSide: sun.x < S.pic.two ? -1 : 1 });
+      S.couple.light({ body: [lerp(0.35, 0.30, g), lerp(0.17, 0.11, g), lerp(0.20, 0.17, g)], shade: [lerp(0.18, 0.14, g), lerp(0.09, 0.06, g), lerp(0.13, 0.12, g)], rim: [lerp(1.1, 1.5, g), lerp(0.96, 1.10, g), lerp(0.66, 0.52, g)], rimPower: 1.4, glow: 0.05 * g, rimSide: sun.x < S.couple.at.x ? -1 : 1 });
     }
   }
 
@@ -313,7 +314,7 @@
   const LEAN = [G('|;!l'), G('|/;,'), G('//|,'), G('/╱/,')], BACK = G('\\╲\\.'), FLOWER = G('·∙•*');
 
   function meadow(fb, t, S) {
-    const M = S.mead, { cols } = fb, C = M.c, stir = S.stir, fg = 1.05 - 0.20 * S.gold, fc = 1.05 - 0.24 * S.gold, fl = 0.22 + 0.16 * S.gold;
+    const M = S.mead, { cols } = fb, C = M.c, stir = S.stir, trod = S.trod > 0 ? S.tread : null, fg = 1.05 - 0.20 * S.gold, fc = 1.05 - 0.24 * S.gold, fl = 0.22 + 0.16 * S.gold;
     for (let r = 0, i = 0, o = S.hz * cols; r < M.rows; r++) {
       const d = (r + 0.5) / M.rows, near = 0.45 + 0.55 * d;
       let w0 = 0, w1 = gust(S, r * 0.9, 21);
@@ -327,6 +328,7 @@
           const dx = c + 0.5 - S.mx, dy = ((S.hz + r + 0.5) * S.aspect - S.my) * 1.7, e = Math.exp(-(dx * dx + dy * dy) / 130) * stir;
           if (e > 0.03) { part = dx > 0 ? 1 : -1; w = lerp(w, 0.95, Math.min(1, e * 1.4)); if (e < 0.25) part = 0; }
         }
+        if (trod && trod[i]) { const e = Math.abs(trod[i]); w = lerp(w, 0.95, Math.min(1, e * 1.3)); if (e > 0.22) part = trod[i] > 0 ? 1 : -1; }
         const k = i * 6, l = 0.80 + 0.42 * w, v = M.v[i];
         fb.back(o, C[k] * l, C[k + 1] * l, C[k + 2] * l);
         fb.lr[o] = C[k + 3] * l; fb.lg[o] = C[k + 4] * l; fb.lb[o] = C[k + 5] * l;
@@ -390,7 +392,10 @@
     // No room for them on this screen: better no picnic than a cut one
     if (st.x1 - st.x0 < wide * 2 + 2 || front / S.aspect > st.y1 - 0.5) return null;
     const c0 = Math.floor(x - 30 * p), r0 = Math.floor((hz + 2 * p) / S.aspect), cols = Math.ceil(60 * p) + 2, rows = Math.ceil((front + 4 * p) / S.aspect) - r0 + 1;
-    const P = { x, p, back: hz + 11.4 * p, front, seat: hz + 18 * p, two: x - 2.6 * p, c0, r0, cols, rows, sub: new SubBuffer(cols, rows, S.atlas), fb: new FrameBuffer(cols, rows, S.atlas), seen: -9 };
+    const P = { x, p, back: hz + 11.4 * p, front, seat: hz + 18 * p, two: x - 2.6 * p, c0, r0, cols, rows, sub: new SubBuffer(cols, rows, S.atlas), fb: new FrameBuffer(cols, rows, S.atlas), keep: new FrameBuffer(cols, rows, S.atlas), seen: -9, own: null };
+    // What the two of them throw their shadow with, and where they are at the moment
+    P.own = { x: P.two, y: P.seat, h: 9 * p, r: 8 * p, w: 7.5 * p, force: 1 };
+    S.foot = { x: P.two, y: P.seat, h: 17 * p, w: 8.6 * p, up: 0 };
     // The cloth, a little askew: back left, back right, front right, front left
     P.inv = unproject([x - 16.5 * p, P.back + 0.7 * p, x + 15 * p, P.back - 0.5 * p, x + 20.5 * p, front - 1.2 * p, x - 21 * p, front + 0.9 * p]);
     return P;
@@ -446,14 +451,14 @@
       const c = CLOTH[(Math.floor(u * 11) & 1) + (Math.floor(v * 7) & 1)];
       const fold = 0.13 * Noise.noise2(u * 4.5 + 2, v * 2.6) + 0.07 * Noise.noise2(u * 11, v * 7 + 4);
       let l = 0.80 + fold + 0.24 * Math.pow(1 - v, 2) + 0.30 * smooth(0.055, 0, v) - 0.16 * smooth(0.95, 1, v);
-      const s = castShade(S, x, y, P.two, P.seat - 0.5 * p, 8.6 * p, run);
+      const s = castShade(S, x, y, P.two, P.seat - 0.5 * p, 8.6 * p, run) * P.own.force;
       l *= 1 - 0.62 * s;
       put(x, y, 0, c[0] * l * (1 - 0.10 * s), c[1] * l * lerp(0.92, 0.76, gold), c[2] * l * (lerp(0.84, 0.66, gold) + 0.18 * s));
     }
     basket(S, put, P.x + 14.2 * p, P.front - 6.6 * p, p);
     for (const [dx, dy] of [[-15.4, -3.4], [-12.6, -2.5]]) glass(put, P.x + dx * p, P.front + dy * p, p, S);
     P.fb.clear(); sub.resolve(P.fb, 0, 0, { ramp: 'standard', fill: 0.94, ink: 1.10, grain: 0.2 });
-    P.seen = gold; P.at = sun.x;
+    P.seen = gold; P.at = sun.x; P.lap = P.own.force;
   }
 
   /* Shadows on the meadow. The sun stands in front of us, so on the picture every
@@ -514,25 +519,403 @@
     else C.pose(next, { sit: true, seconds: 2.4 + R(), look: R() < 0.25 ? 'each' : 'out' });
   }
 
+  /* Back to front: the field behind them, the cloth and its basket, the two, the
+     kite. While they are behind the blanket the basket stands in front of them. */
   function picnic(fb, t, S) {
-    const P = S.pic;
+    const P = S.pic, W = S.show, F = S.foot;
     if (!P) return;
-    if (Math.abs(P.seen - S.gold) > 0.02 || Math.abs(P.at - S.sun.x) > 0.8) paintPicnic(S);
+    if (Math.abs(P.seen - S.gold) > 0.02 || Math.abs(P.at - S.sun.x) > 0.8 || Math.abs(P.lap - P.own.force) > 0.15 || P.lap !== P.own.force && P.own.force % 1 === 0) paintPicnic(S);
+    if (W) { grow(t, S); lay(fb, S.backFb, S.backRow); }
     fb.blit(P.fb, P.c0, P.r0);
+    const behind = W && F.y < P.back + 3 * P.p;
+    if (F.up > 0) standShade(fb, S);
+    if (W) kiteShade(fb, S, W.kite);
+    const bx = P.x + 14.2 * P.p, c0 = Math.floor(bx - 6 * P.p), c1 = Math.ceil(bx + 6 * P.p), r1 = Math.floor((P.front - 6 * P.p) / S.aspect), r0 = Math.max(P.r0, r1 - Math.ceil(12.5 * P.p / S.aspect));
+    if (behind) for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (fb.inside(c, r)) P.keep.copyCell((r - P.r0) * P.cols + c - P.c0, fb, r * fb.cols + c);
     // Bright haze behind them, so the two dark figures stand clear against the field
-    const A = S.aspect, cx = P.two + 2 * P.p, cy = P.seat - 13 * P.p, w = 23 * P.p, h = 14 * P.p, e = 0.10 + 0.20 * S.gold;
-    for (let r = Math.floor((cy - h) / A), r1 = Math.min(fb.rows - 1, (cy + h) / A); r <= r1; r++) for (let c = Math.floor(cx - w); c <= cx + w; c++) {
+    const A = S.aspect, cx = F.x + 2 * P.p, cy = F.y - 13 * P.p, w = 23 * P.p, h = 14 * P.p, e = 0.10 + 0.20 * S.gold;
+    for (let r = Math.floor((cy - h) / A), r1 = Math.min(fb.rows - 1, (cy + h) / A); r <= r1; r++) for (let c = Math.max(0, Math.floor(cx - w)); c <= Math.min(fb.cols - 1, cx + w); c++) {
       const u = (c + 0.5 - cx) / w, v = ((r + 0.5) * A - cy) / h, d = 1 - u * u - v * v;
       if (d > 0) fb.light(r * fb.cols + c, 1, 0.60, 0.20, d * d * e);
     }
+    if (W && W.kite.mode === 'lie') drawKite(fb, S, W.kite, W);
     S.couple.draw(fb);
+    if (!W) return;
+    // They stand in the grass, not on it
+    const onCloth = Math.abs(F.x - P.x) < 21 * P.p && F.y > P.back && F.y < P.front;
+    if (F.up > 0.5 && !onCloth) for (let r = Math.floor(F.y / A) - 1, n = 0; n < 2; r++, n++) for (let c = Math.floor(S.couple.at.x - S.couple.at.scale * 0.5), i = r * fb.cols + c; c < S.couple.at.x + S.couple.at.scale * 0.5; c++, i++) {
+      if (!fb.inside(c, r) || r < S.hz || Noise.hash2(c, r + 40) > (n ? 0.75 : 0.40)) continue;
+      const q = S.skyFb; fb.ink(i, q.gl[i], q.ir[i], q.ig[i], q.ib[i], 0.95, 0);
+      if (n) fb.halves(i, 0, 0, 0, 0, q.lr[i], q.lg[i], q.lb[i], 0.8);
+    }
+    if (behind) for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const j = (r - P.r0) * P.cols + c - P.c0; if (fb.inside(c, r) && (P.fb.cov[j] > 0.5 || P.fb.lov[j] > 0.5)) fb.copyCell(r * fb.cols + c, P.keep, j); }
+    if (W.kite.mode !== 'lie') drawKite(fb, S, W.kite, W);
+  }
+
+  /* ---------- The kite ----------
+
+     A click on the two of them, and they get up and fly a kite. S.show is the lock:
+     while it is there nothing starts them again, and it ends with both of them back
+     on the blanket.
+
+     Where they run: behind the blanket, on the open strip between the picnic and the
+     hills. Everything big in this picture grows right in front of us, so out there it
+     may pass in front of them, never through them. They start to the left, behind the
+     stem of the giant sunflower, while the kite tumbles and climbs in the free sky at
+     the right; then they come back below it and stop where nothing covers them. On a
+     phone the strip is too far away to see them, so there they run in front.
+
+     Depth is counted like on the blanket: 18 is where they sit. The field rises towards
+     the hills, that is why people out there shrink less than on a flat floor. */
+
+  const farSize = d => 0.42 + 0.58 * d / 18;
+
+  function placeRun(S) {
+    const P = S.pic, p = P.p, st = S.layout.stage, room = (st.y1 * S.aspect - S.hzY - 1.2) / p;
+    const run = S.wide ? 9 : Math.min(27.5, room), hug = S.wide ? 11.2 : run - 0.6, sc = 32 * p * farSize(run), left = st.x0 + 0.56 * sc + 1, right = st.x1 - 0.6 * sc;
+    const H = (S.wide ? 15.5 : 9.6 / 0.52) * S.k;                             // half the span of the kite
+    const sky = { x0: st.x0 + H + 3, x1: st.x1 - H - 2, y0: st.y0 * S.aspect + H * 0.75 + 3, y1: S.noon.y - 4 * S.k };
+    return { run, hug, sc, left, right, stop: clamp(P.two - (S.wide ? 2 : 5) * p, left, right), H, sky };
+  }
+
+  function startShow(S) {
+    const R = S.rand, C = S.couple, T = placeRun(S), K = makeKite(S, T), P = S.pic;
+    const W = S.show = { T, kite: K, i: -1, left: 0, leg: null, hx: 0, hy: 0, jx: 0, jy: 0, up: 0, over: 0 }, list = [];
+    const beat = (seconds, go) => list.push([seconds, go]), at = K.at, wind = (v, s) => S.wind.gust(v, s);
+    // An idea: a breath of wind, a look at the sky, a look at each other
+    beat(1.0 + 0.5 * R(), () => { wind(0.5 + 0.2 * R(), 5); C.pose('holding-hands', { sit: true, seconds: 1.1, look: 'up' }); });
+    beat(1.0 + 0.5 * R(), () => C.look('each'));
+    beat(2.35, () => { W.up = 1; C.pose('standing', { seconds: 2.2, look: 'each' }); });
+    beat(1.35, () => C.pose('picking-up', { seconds: 1.25 }));
+    beat(0.35, () => { K.mode = 'hand'; K.grip = 'his-hand'; K.fresh = 1; });
+    beat(0.8, () => { C.pose('holding-lantern', { seconds: 1.3, look: 'down' }); });
+    beat(1.0 + 0.4 * R(), () => { K.grip = 'both'; K.unfold = 1; });
+    beat(0.7 + 0.4 * R(), () => C.look('each'));
+    // Off they go
+    beat(0, () => { C.face('left', 0.8); C.pose('running', { at, seconds: 0.8 }); W.leg = way(S, T.left, T.run, 1.28 + 0.12 * R(), 1); K.mode = 'tumble'; K.age = 0; wind(0.45, 2); S.sound('puff', { x: K.at.x / S.cols, power: 0.6 }); });
+    beat(0.7, () => { C.pose('laughing', { seconds: 0.9 }); });
+    beat(0.9 + 0.5 * R(), () => C.look(at));
+    const back = (x, d, last) => beat(0, () => { C.face('right', 0.7); C.pose('running', { at, seconds: 0.7 }); W.leg = way(S, x, d, 1.24 + 0.14 * R(), last ? 0 : 1); });
+    if (R() < 0.35) {
+      // Some days once is not enough
+      back(lerp(T.stop, T.right, 0.5), T.run, false);
+      beat(0, () => { C.face('left', 0.7); C.pose('running', { at, seconds: 0.7 }); W.leg = way(S, lerp(T.left, T.stop, 0.25 + 0.2 * R()), T.run, 1.2, 1); });
+    }
+    back(T.stop, T.hug, true);
+    // One line, four hands
+    const hold = s => C.pose('flying-kite', { at, seconds: s });
+    beat(2.4 + 0.8 * R(), () => { hold(1.6); K.free = 1; });
+    const sign = R() < 0.5 ? 1 : -1, acts = [
+      () => { beat(2.6 + R(), () => { figure(K, 'loop', sign); }); },
+      () => { beat(0.7, () => { figure(K, 'dive', -sign); K.wave = 1; }); beat(2.6 + 0.6 * R(), () => { C.laugh(1.9); }); },
+      () => { beat(1.6 + R(), () => { figure(K, 'tug', sign); }); }
+    ];
+    if (R() < 0.5) acts.push(acts.shift());
+    acts.forEach(f => f());
+    if (R() < 0.65) {
+      beat(2.0, () => C.pose('kiss', { seconds: 1.9 }));
+      beat(1.9 + 0.8 * R(), () => S.sound('kiss', { x: C.at.x / S.cols }));
+      beat(1.8, () => hold(1.7));
+      beat(2.4 + R(), () => figure(K, 'loop', -sign));
+    } else beat(1.6 + R(), () => C.look('each')), beat(2.2, () => { C.look(at); figure(K, 'loop', -sign); });
+    // Reel it in, fold it, walk home
+    beat(3.1, () => { K.mode = 'home'; K.age = 0; });
+    beat(1.3, () => { C.pose('holding-lantern', { seconds: 1.2, look: 'down' }); });
+    beat(1.0, () => { K.mode = 'hand'; K.grip = 'both'; K.age = 0; });
+    beat(0.9, () => { K.unfold = 0; });
+    beat(0.5 + 0.3 * R(), () => C.look('each'));
+    beat(0, () => { C.face(S.wide ? 'front' : 'away', 0.8); C.pose('walking', { seconds: 0.9 }); K.grip = 'hands'; W.leg = way(S, P.two, 18, 0.62, 0); });
+    beat(1.5, () => { C.face('away', 1.3); C.pose('picking-up', { seconds: 1.4 }); K.grip = 'his-hand'; });
+    beat(0.35, () => { K.mode = 'lie'; });
+    beat(2.7, () => { W.up = 0; C.pose('sitting', { sit: true, seconds: 2.6, look: 'each' }); K.over = 1; });
+    beat(0.8, () => C.look('out'));
+    W.list = list;
+  }
+
+  // A stretch of the way: from where they are to column x at depth d. In heights per second; hop = 1 keeps some speed at the end
+  function way(S, x, d, v, hop) {
+    const C = S.couple, p = S.pic.p, d0 = (C.at.y * S.aspect - S.hzY) / p, s = 32 * p * farSize((d + d0) / 2);
+    return { x0: C.at.x, d0, x1: x, d1: d, u: 0, v: 0, max: v, hop, long: Math.max(0.1, Math.hypot((x - C.at.x) / s, (d - d0) * p / (0.17 * s))), jig: 1 };
+  }
+
+  function walk(S, W) {
+    const g = W.leg, C = S.couple, p = S.pic.p, dt = S.dt, run = C.name === 'running', rest = (1 - g.u) * g.long, before = C.at.x;
+    g.v = Math.min(g.v + (run ? 1.7 : 0.9) * dt, g.max, Math.sqrt(2 * 1.9 * rest) + 0.16 + 0.3 * g.hop);
+    g.u = Math.min(1, g.u + g.v * dt / g.long);
+    // Out into the field first, then along it
+    const e = Math.abs(g.d1 - g.d0) > 4 ? 1 - (1 - g.u) * (1 - g.u) : smooth(0, 1, g.u), d = lerp(g.d0, g.d1, e), sc = 32 * p * farSize(d);
+    C.at.x = lerp(g.x0, g.x1, g.u); C.at.y = (S.hzY + d * p) / S.aspect; C.at.scale = sc;
+    // A foot on the ground stays where it is: the steps count the whole way, also the part that leads into the depth
+    if (Math.abs(C.at.x - before) < 0.002) C.at.x += 0.002 * (g.jig = -g.jig);
+    C.travel(Math.max(0, g.v * dt * (run ? 1.25 : 1.04) - Math.abs(C.at.x - before) / sc));
+    if (g.u >= 1) W.leg = null;
+  }
+
+  function updateShow(S) {
+    const W = S.show, F = S.foot, P = S.pic, C = S.couple, dt = S.dt, p = P.p;
+    if (W) {
+      W.left -= dt;
+      if (W.leg) walk(S, W);
+      while (W.left <= 0 && !W.leg) {
+        if (++W.i >= W.list.length) { S.show = null; S.gap = 9 + 14 * S.rand(); break; }
+        W.left += W.list[W.i][0]; W.list[W.i][1]();
+      }
+      // The birds leave the sky to it
+      if (!S.flock.on) S.flock.wait = Math.max(S.flock.wait, 4);
+    }
+    // Where they stand, for their shadow and for everything that is in front of them or behind
+    const up = W ? W.up : 0;
+    F.up += clamp(up - F.up, -dt / 2, dt / 2);
+    const e = smooth(0, 1, F.up);
+    F.x = lerp(P.two, C.at.x, e); F.y = W ? C.at.y * S.aspect : P.seat; F.h = lerp(17 * p, C.at.scale * 0.95, e); F.w = lerp(8.6 * p, C.at.scale * 0.24, e);
+    P.own.force = 1 - e;
+    // Grass they have run through lies flat and gets up slowly
+    if (F.up > 0 || S.trod > 0) {
+      const T = S.tread, M = S.mead, k = Math.exp(-dt / 1.5);
+      S.trod = F.up > 0 ? 3.5 : S.trod - dt;
+      for (let i = 0; i < T.length; i++) if (T[i]) T[i] = Math.abs(T[i]) < 0.02 ? 0 : T[i] * k;
+      if (W && (W.leg || F.up > 0.9)) press(S, C.at.x, F.y - 0.6, C.at.scale * 0.34, 1);
+      if (W && W.leg && C.name === 'running' && S.rand() < dt * 9) S.motes.spawn({ layer: 'mid', depth: 1, x: C.at.x + (S.rand() - 0.5) * C.at.scale * 0.7, y: C.at.y - S.rand(), vx: (S.rand() - 0.5) * 6, vy: -2 - 3 * S.rand(), a: -0.8, age: 1, life: 4 + 3 * S.rand(), b: 0.4 });
+    }
+    if (W) updateKite(S, W);
+  }
+
+  function press(S, x, y, w, force) {
+    const T = S.tread, { cols } = S, A = S.aspect, r0 = Math.round(y / A - 0.5) - S.hz;
+    for (let r = r0 - 1; r <= r0 + 1; r++) {
+      if (r < 0 || r >= S.mead.rows) continue;
+      for (let c = Math.max(0, Math.floor(x - w)); c <= Math.min(cols - 1, x + w); c++) {
+        const u = (c + 0.5 - x) / w, e = force * (1 - u * u) * (r === r0 ? 1 : 0.55), i = r * cols + c;
+        if (e > Math.abs(T[i])) T[i] = u < 0 ? -e : e;
+      }
+    }
+  }
+
+  /* The kite itself: a swallow. Blue, because the whole sky is orange; a cream breast
+     with a heart on it, which only somebody who looks closely will find; and two long
+     ribbons from its tail. x, y in units, a = how far its nose is turned from upright. */
+  const LINKS = 14;
+
+  function makeKite(S, T) {
+    const R = S.rand, C = S.couple;
+    const K = { mode: 'none', x: C.at.x, y: C.at.y * S.aspect, vx: 0, vy: 0, a: 0, va: 0, open: 0.2, unfold: 0, H: T.H * 0.62, full: T.H, sky: T.sky, at: { x: C.at.x, y: C.at.y - 20 }, grip: 'both', age: 0, ph: R() * 9, seed: R() * 40, free: 0, cx: T.sky.x1 - 3, cy: lerp(T.sky.y0, T.sky.y1, 0.30), slack: 0.2, vs: 0, wave: 0, fig: null, bend: 0.15, over: 0, alpha: 1, fresh: 0, glide: 0 };
+    K.tails = [-1, 1].map(s => { const q = { s, x: new Float32Array(LINKS), y: new Float32Array(LINKS), u: new Float32Array(LINKS), v: new Float32Array(LINKS) }; return q; });
+    return K;
+  }
+  function figure(K, kind, sign) { K.fig = { kind, sign, u: 0, x: K.x, y: K.y, a: K.a }; }
+
+  // From the kite to the picture: u along the wings, v towards the nose, both in half spans
+  function onKite(K, u, v, out) {
+    const c = Math.cos(K.a), s = Math.sin(K.a), U = u * K.H * K.open, V = v * K.H;
+    out[0] = K.x + U * c + V * s; out[1] = K.y + U * s - V * c;
+  }
+  const SPOT = [0, 0];
+
+  function updateKite(S, W) {
+    const K = W.kite, C = S.couple, A = S.aspect, dt = S.dt, k = S.k, t = S.t, B = K.sky, sc = C.at.scale, wind = S.wind.x;
+    // The hand on the line. When it goes from one of them to the other it glides across
+    const h = C.anchor('line'), jump = Math.hypot(h.x + W.jx - W.hx, h.y + W.jy - W.hy);
+    if (W.hx && jump > 2.2) { W.jx = W.hx - h.x; W.jy = W.hy - h.y; }
+    W.jx *= Math.exp(-dt * 5); W.jy *= Math.exp(-dt * 5);
+    W.hx = h.x + W.jx; W.hy = h.y + W.jy;
+    if (K.mode === 'none') return;
+    K.age += dt;
+    K.open += (Math.max(0.2, K.unfold) - K.open) * damp(3.6, dt);
+    // Up there it is nearer to us than in their hands
+    K.H += (K.full * (K.mode === 'fly' ? 1 : K.mode === 'tumble' ? 0.74 : 0.62) - K.H) * damp(K.mode === 'fly' ? 0.9 : 1.8, dt);
+    const ground = C.at.y * A - 1.5 * k;
+    let slack = 0.06, turn = 0, stiff = 40, soft = 9;
+    if (K.mode === 'hand' || K.mode === 'lie') {
+      let gx, gy;
+      if (K.mode === 'lie') { gx = C.at.x; gy = ground - 1; turn = 1.45; if (K.over) K.alpha = Math.max(0, K.alpha - dt / 1.6); }
+      else if (K.grip === 'both') { const a = C.anchor('his-hand'), x = a.x, y = a.y, b = C.anchor('her-hand'); gx = (x + b.x) / 2; gy = (y + b.y) / 2 * A - 0.16 * K.H * K.unfold; }
+      else { const a = C.anchor(K.grip); gx = a.x; gy = a.y * A; turn = K.grip === 'hands' ? 1.35 : 0.5; }
+      if (K.fresh) { K.x = gx; K.y = gy; K.a = turn; K.fresh = 0; for (const q of K.tails) for (let i = 0; i < LINKS; i++) { q.x[i] = q.u[i] = gx; q.y[i] = q.v[i] = gy + i * 0.1; } }
+      const e = damp(K.age < 0.6 && K.grip === 'both' ? 6 : 13, dt); K.vx = (gx - K.x) * e / Math.max(dt, 1e-3); K.vy = (gy - K.y) * e / Math.max(dt, 1e-3); K.x += (gx - K.x) * e; K.y += (gy - K.y) * e;
+      K.glide = 0;
+    } else {
+      let tx, ty, w = 2.6;
+      const g = K.age, far = clamp(K.glide += dt / (K.mode === 'tumble' ? 1 : 2.4), 0, 1);
+      if (K.mode === 'tumble') {
+        // On a short line behind them: hops, turns over, scrapes through the grass
+        const lift = smooth(0, 0.5, g);
+        tx = Math.max(C.at.x + 0.75 * sc, S.pic.two + 5 * k) + 5 * k * Math.sin(g * 2.1); tx = Math.min(tx, B.x1 + 2); ty = ground - K.H * 0.45 - lift * (3 + 15 * Math.abs(Math.sin(g * 2.15 + 0.5))) * k;
+        turn = (1.35 * Math.sin(g * 3.1) + 0.8 * Math.sin(g * 5.3 + 1)) * lift; slack = 0.2; w = 5.5; stiff = 46; soft = 7;
+        if (K.y > ground - K.H * 0.75) press(S, K.x, ground, K.H * 0.6, 0.9);
+        if (g > 1.75 + 0.3 * Math.sin(K.seed)) { K.mode = 'fly'; K.glide = 0; K.wave = 1; S.wind.gust(0.85, 3.5); S.sound('release', { x: K.x / S.cols }); }
+      } else if (K.mode === 'home') {
+        // Hand over hand
+        const e = smooth(0, 2.7, g); tx = lerp(K.x0 === undefined ? K.x0 = K.x : K.x0, C.at.x + 0.66 * sc, e) + 3 * k * Math.sin(g * 3) * (1 - e); ty = lerp(K.y0 === undefined ? K.y0 = K.y : K.y0, C.at.y * A - 0.60 * sc, e); slack = 0.05 + 0.07 * e; w = 4.5; turn = 0.25 * Math.sin(g * 3.4) * (1 - e);
+      } else {
+        const F = K.fig, calm = smooth(0, 1, far);
+        K.ph += dt * (0.62 + 0.35 * Math.abs(wind));
+        // Once they stand still it takes more of the sky
+        const mid = (B.x0 + 2.2 * B.x1) / 3.2, reach = K.free ? Math.min(26 * k, (B.x1 - B.x0) * 0.42) : 5 * k;
+        K.cx += ((K.free ? mid : B.x1 - 5 * k) - K.cx) * damp(0.55, dt); K.reach = (K.reach || 0) + (reach - (K.reach || 0)) * damp(0.5, dt);
+        tx = K.cx + K.reach * Math.sin(K.ph * 1.05 + K.seed) + (wind - 0.4) * 8 * k; ty = K.cy + (8 * Math.sin(K.ph * 1.75 + 1) + 4 * Noise.noise2(t * 0.6, K.seed)) * k * (0.4 + 0.6 * calm) - Math.abs(wind) * 4 * k;
+        w = lerp(1.5, 2.5, calm); slack = 0.075 + 0.045 * Noise.noise2(t * 0.8, 3);
+        const hx = K.x - W.hx, hy = W.hy * A - K.y;
+        turn = Math.atan2(hx, Math.max(10, hy)) * 0.45 + clamp(K.vx * 0.022, -0.7, 0.7) + 0.10 * Math.sin(t * 2.7 + K.seed);
+        if (F) {
+          F.u += dt / (F.kind === 'loop' ? 2.0 : F.kind === 'dive' ? 1.9 : 1.1);
+          const u = F.u, o = F.sign;
+          if (F.kind === 'loop') {
+            // Over the top and round: the nose leads, so it has turned once when it is back
+            const r = 9.5 * k, f = smooth(0, 1, u) * TAU, cx = clamp(F.x - o * r, B.x0 + r * 0.5, B.x1 - r * 0.5), cy = Math.max(F.y, B.y0 + r * 0.8);
+            tx = cx + o * r * Math.cos(f); ty = cy - r * Math.sin(f); turn = -o * f; w = 9; stiff = 190; soft = 25; slack = 0.03 + 0.07 * Math.sin(u * Math.PI);
+          } else if (F.kind === 'dive') { tx += o * 12 * k * Math.sin(u * TAU); ty += 20 * k * Math.pow(Math.sin(u * Math.PI), 2); w = 5.5; turn += o * 1.5 * Math.sin(u * Math.PI) * Math.cos(u * 2.2); slack = 0.13 * Math.sin(u * Math.PI); }
+          else { ty -= 7 * k * Math.sin(u * Math.PI * 3) * (1 - u); w = 7; slack = 0.004; if (!F.done) { F.done = 1; K.wave = 1; } }
+          if (u >= 1) { if (F.kind === 'loop') K.a += o * TAU; K.fig = null; turn = clamp(turn + (F.kind === 'loop' ? o * TAU : 0), -1, 1); }
+        }
+        tx = clamp(tx, B.x0, B.x1); ty = clamp(ty, B.y0, B.y1);
+      }
+      K.vx += ((tx - K.x) * w * w - K.vx * 1.7 * w) * dt; K.vy += ((ty - K.y) * w * w - K.vy * 1.7 * w) * dt;
+      K.x += K.vx * dt; K.y += K.vy * dt;
+      K.x = clamp(K.x, B.x0 - 2, B.x1 + 2); K.y = Math.max(K.y, B.y0 - 2);
+    }
+    K.va += ((turn - K.a) * stiff - K.va * soft) * dt; K.a += K.va * dt;
+    // Cloth gives way to the air: the faster it goes the more its wings bend
+    const air = Math.hypot(K.vx - wind * 20, K.vy) / 60;
+    K.bend += (0.10 + 0.16 * Math.min(1.3, air) + 0.07 * Math.sin(t * 3.1 + K.seed) + 0.05 * Math.sin(t * 7.7) - K.bend) * damp(8, dt);
+    K.vs += ((slack - K.slack) * 60 - K.vs * 7) * dt; K.slack = Math.max(0, K.slack + K.vs * dt); K.wave *= Math.exp(-dt * 0.9);
+    onKite(K, 0, 0.05, SPOT); K.at.x = SPOT[0]; K.at.y = SPOT[1] / A;
+    pullTails(S, K, ground, dt);
+  }
+
+  /* Two ribbons as real ropes: every link remembers where it was, falls, is blown
+     about, and is then pulled back to its length, from the kite outwards. */
+  function pullTails(S, K, ground, dt) {
+    const n = 2, d = dt / n, k = S.k, long = K.H * 0.235 * (0.22 + 0.78 * K.open), t = S.t, blow = S.wind.x;
+    for (const q of K.tails) {
+      onKite(K, q.s * 0.36, -0.92, SPOT);
+      for (let s = 0; s < n; s++) {
+        for (let i = 1; i < LINKS; i++) {
+          const x = q.x[i], y = q.y[i], drag = Math.exp(-2.1 * d), f = i / LINKS, flap = Noise.noise3(x * 0.05 - t * 1.6, y * 0.05, K.seed + q.s * 3 + t * 0.7);
+          q.x[i] += (x - q.u[i]) * drag + (blow * 30 + flap * 75 * (0.4 + f)) * k * d * d; q.y[i] += (y - q.v[i]) * drag + (40 + flap * 34) * k * d * d;
+          q.u[i] = x; q.v[i] = y;
+          if (q.y[i] > ground + 1) { q.y[i] = ground + 1; q.u[i] = lerp(q.u[i], q.x[i], 0.5); }
+        }
+        q.x[0] = SPOT[0]; q.y[0] = SPOT[1];
+        for (let j = 0; j < 5; j++) for (let i = 1; i < LINKS; i++) {
+          const dx = q.x[i] - q.x[i - 1], dy = q.y[i] - q.y[i - 1], l = Math.hypot(dx, dy) || 1e-3, e = (l - long) / l, a = i === 1 ? 0 : 0.42;
+          q.x[i] -= dx * e * (1 - a); q.y[i] -= dy * e * (1 - a); q.x[i - 1] += dx * e * a; q.y[i - 1] += dy * e * a;
+        }
+      }
+    }
+  }
+
+  // The pattern on the cloth at (u, v). Leaves its colour in DYE and returns false outside
+  const DYE = [0, 0, 0];
+  const dye = (r, g, b) => { DYE[0] = r; DYE[1] = g; DYE[2] = b; return true; };
+  function swallow(u, v) {
+    const a = Math.abs(u);
+    // Beak and head
+    if (v > 0.30) {
+      const d = Math.hypot(u / 0.165, (v - 0.44) / 0.18);
+      if (v > 0.58 && a < (0.74 - v) * 0.42) return dye(1.05, 0.72, 0.20);
+      if (d < 1) return v < 0.40 && a < 0.12 ? dye(0.92, 0.26, 0.16) : dye(0.09, 0.17, 0.44);
+    }
+    const body = (u * u) / 0.030 + (v + 0.02) * (v + 0.02) / 0.175;
+    if (body < 1) {
+      if (v > 0.17) return dye(0.92, 0.26, 0.16);
+      // The heart
+      const X = a / 0.115, Y = (v + 0.075) / 0.125;
+      if (Y < 0.85 && Y > -1 && X < (Y > 0 ? Math.sqrt(Math.max(0, 1 - Math.pow(Y / 0.85, 2))) * 0.55 + 0.42 : 0.97 * (1 + Y))) return dye(0.95, 0.12, 0.22);
+      return dye(1.02, 0.90, 0.72);
+    }
+    if (a < 1) {
+      // Long wings, swept back to a point: dark at the edge that cuts the air, a band of light at the other
+      const top = 0.25 + 0.78 * a * (1 - a) - 0.60 * a * a, low = -0.25 + 0.98 * a * (1 - a) - 0.10 * a;
+      if (v < top && v > low) {
+        if (top - v < 0.06 + 0.10 * a) return dye(0.06, 0.11, 0.36);
+        if (a > 0.30 && v - low < 0.055 + 0.02 * a) return dye(1.0, 0.78, 0.34);
+        const f = 1 - a; return dye(0.05 + 0.09 * f, 0.22 + 0.28 * f, 0.62 + 0.20 * f);
+      }
+    }
+    // The fork
+    if (v < -0.26 && v > -0.95) {
+      const s = (-0.26 - v) / 0.69, m = 0.07 + 0.29 * Math.pow(s, 1.25);
+      if (Math.abs(a - m) < 0.105 * (1 - s) + 0.025) return dye(0.07, 0.18 + 0.08 * s, 0.52 + 0.12 * s);
+    }
+    return false;
+  }
+
+  // Its shadow, soft and wide when it is high up, runs over the grass in front of them
+  function kiteShade(fb, S, K) {
+    if (K.mode === 'none' || K.mode === 'lie') return;
+    const A = S.aspect, k = S.k, up = clamp((S.couple.at.y * A - K.y) / (70 * k), 0, 1), x = K.x + (K.x - S.sun.x) * 0.22 * up, y = S.couple.at.y * A + (1 + 9 * up) * k, w = K.H * (0.55 + 0.75 * up) * Math.max(0.25, K.open), h = (2.2 + 1.6 * up) * k, force = lerp(0.50, 0.34, up) * smooth(0.1, 0.4, K.open);
+    for (let r = Math.max(S.hz, Math.floor((y - h * 1.3) / A)); r <= Math.min(fb.rows - 1, (y + h * 1.3) / A); r++) for (let c = Math.max(0, Math.floor(x - w * 1.3)); c <= Math.min(fb.cols - 1, x + w * 1.3); c++) {
+      const u = (c + 0.5 - x) / w, v = ((r + 0.5) * A - y) / h;
+      dusk(fb, r * fb.cols + c, force * smooth(1.6, 0.35, u * u + v * v * (1 + 1.4 * Math.abs(u))));
+    }
+  }
+  // One cell in the shade: the warm part of the light goes first
+  function dusk(fb, i, s) {
+    if (s < 0.01) return;
+    const r = 1 - s, g = 1 - 0.92 * s, b = 1 - 0.68 * s;
+    fb.br[i] *= r; fb.bg[i] *= g; fb.bb[i] *= b; fb.lr[i] *= r; fb.lg[i] *= g; fb.lb[i] *= b; fb.ir[i] *= r; fb.ig[i] *= g; fb.ib[i] *= b;
+  }
+  // The long shadow of the two while they are up and about
+  function standShade(fb, S) {
+    const F = S.foot, A = S.aspect, run = shadowRun(S, F.h, F.y), far = F.y - S.hzY, force = 0.62 * smooth(0, 1, F.up);
+    for (let r = Math.floor(F.y / A); r < Math.min(fb.rows, (S.hzY + far * run) / A); r++) {
+      const y = (r + 0.5) * A, a = (y - S.hzY) / far, c = S.sun.x + (F.x - S.sun.x) * a, w = F.w * a * 1.2 + 1;
+      for (let i = Math.max(0, Math.floor(c - w)); i <= Math.min(fb.cols - 1, c + w); i++) dusk(fb, r * fb.cols + i, force * castShade(S, i + 0.5, y, F.x, F.y - 0.4 * A, F.w, run));
+    }
+  }
+
+  function drawKite(fb, S, K, W) {
+    if (K.mode === 'none' || K.alpha <= 0.01) return;
+    const A = S.aspect, H = K.H, g = S.gold, sun = S.sun, t = S.t, sub = S.sub.clear();
+    if (K.mode !== 'hand' && K.mode !== 'lie') {
+      // The line: a hanging curve from the hand to the breast, and a wave runs down it after a pull
+      onKite(K, 0, 0.08, SPOT);
+      const x0 = W.hx, y0 = W.hy * A, x1 = SPOT[0], y1 = SPOT[1], dx = x1 - x0, dy = y1 - y0, l = Math.hypot(dx, dy) || 1, sag = K.slack * l, n = Math.ceil(l * 2.6), px = -dy / l, py = dx / l;
+      // It hangs through, and the wind blows it into a bow
+      const mx = (x0 + x1) / 2 + sag * (0.7 + 1.5 * S.wind.x) * Math.abs(dy) / l, my = (y0 + y1) / 2 + sag * 2 * (0.25 + 0.75 * Math.abs(dx) / l);
+      for (let i = 0; i <= n; i++) {
+        const s = i / n, q = 1 - s, w = K.wave * 1.6 * S.k * Math.sin(s * 15 + t * 11) * Math.sin(s * Math.PI), x = q * q * x0 + 2 * q * s * mx + s * s * x1 + px * w, y = q * q * y0 + 2 * q * s * my + s * s * y1 + py * w;
+        // Against the sun it glints, elsewhere it is a dark thread
+        const b = Math.exp(-((x - sun.x) * (x - sun.x) + (y - sun.y) * (y - sun.y)) / 420);
+        sub.plot(x, y, 0, lerp(0.30, 0.55, b), lerp(0.15, 0.24, b), lerp(0.22, 0.10, b), 0.85);
+      }
+      sub.resolve(fb, 0, 0, { fill: 0.42, ink: 1.05, ramp: 'standard', grain: 0 });
+      sub.clear();
+    }
+    // The ribbons twist, so they show their full width only here and there
+    for (const q of K.tails) for (let i = 1; i < LINKS; i++) {
+      const c = q.s < 0 ? [0.95, 0.24, 0.26] : [0.16, 0.42, 0.88], n = 6;
+      for (let j = 0; j < n; j++) {
+        const s = i - 1 + j / n, e = j / n, x = lerp(q.x[i - 1], q.x[i], e), y = lerp(q.y[i - 1], q.y[i], e), twist = Math.cos(s * 0.95 - t * 4.2 + q.s), w = (0.25 + 0.75 * Math.abs(twist)) * 0.62 * Math.max(0.7, S.k) * (1 - 0.45 * s / LINKS), v = (twist > 0 ? 1 : 0.70) * (1 - 0.42 * smooth(sun.r + 2, sun.r - 3, Math.hypot(x - sun.x, y - sun.y)));
+        for (let o = -w; o <= w; o += 0.4) { const dx = q.x[i] - q.x[i - 1], dy = q.y[i] - q.y[i - 1], l = Math.hypot(dx, dy) || 1; sub.plot(x - dy / l * o, y + dx / l * o, 0, c[0] * v, c[1] * v * (1 - 0.12 * g), c[2] * v, 1); }
+      }
+    }
+    // The bird. Every sample looks up its place on the cloth, two by two for soft edges
+    const c = Math.cos(K.a), s = Math.sin(K.a), wide = K.open * (0.95 + 0.05 * Math.sin(t * 1.9 + K.seed)), R = H * 1.12, ky = 3 / A, lx = sun.x - K.x, ly = sun.y - K.y, near = Math.exp(-(lx * lx + ly * ly) / (2600 * S.k * S.k));
+    const flat = K.unfold < 0.5 ? smooth(0.6, 0.24, K.open) : 0;                         // folded up it is a small roll of cloth
+    for (let j = Math.floor((K.y - R) * ky); j <= (K.y + R) * ky; j++) for (let i = Math.floor((K.x - R) * 2); i <= (K.x + R) * 2; i++) {
+      let r = 0, gr = 0, b = 0, m = 0;
+      for (let q = 0; q < 4; q++) {
+        const X = (i + (q & 1 ? 0.75 : 0.25)) / 2 - K.x, Y = (j + (q & 2 ? 0.75 : 0.25)) / ky - K.y, u = (X * c + Y * s) / (H * wide), a = Math.abs(u);
+        if (a > 1.02) continue;
+        const ripple = 0.022 * Math.sin(a * 9 - t * 10 + K.seed) * a, v = (X * s - Y * c) / (H * (1 - 0.35 * flat)) + K.bend * a * a * (1 - flat) + ripple - 0.03;
+        if (!swallow(u, v)) continue;
+        // Folds that wander, and sunlight that comes through the thin cloth but not through the ribs
+        const rib = Math.abs(v - 0.16 + 0.30 * a * a) < 0.022 || a < 0.018 ? 0.72 : 1, l = (0.86 + 0.16 * Math.sin(a * 6.5 - t * 3.4 + v * 5) * (0.35 + a) + 0.10 * (u * lx - v * ly) / (Math.hypot(lx, ly) || 1)) * (rib < 1 ? rib : 1 + 0.42 * near), warm = rib < 1 ? 0 : (0.05 + 0.24 * near) * (1 + 0.3 * g);
+        r += DYE[0] * l + warm * 0.9; gr += DYE[1] * l * (1 - 0.08 * g) + warm * 0.55; b += DYE[2] * l * (1 - 0.12 * g) + warm * 0.12; m++;
+      }
+      if (m) sub.plot((i + 0.5) / 2, (j + 0.5) / ky, 1, r / m, gr / m, b / m, m / 4);
+    }
+    // Cloth in front of the sun does not glow like the sun
+    if (sub.x1 >= 0) for (let r = Math.floor(sub.y0 / 3); r <= sub.y1 / 3; r++) for (let q = sub.x0 >> 1; q <= sub.x1 >> 1; q++) { const j = (r * 3 + 1) * sub.w + q * 2; if (fb.inside(q, r) && sub.a[j] + sub.a[j + 1] + sub.a[j - sub.w] + sub.a[j + sub.w + 1] > 1) fb.glow[r * fb.cols + q] *= 0.1; }
+    sub.resolve(fb, 0, 0, { fill: 0.92, ink: 1.10, ramp: 'standard', grain: 0.06, alpha: K.alpha });
   }
 
   // What throws a shadow on the open field: the two of them, their basket, the flowers out there
   function makeCasts(S) {
     const P = S.pic, out = [];
     for (const q of S.plants) if (q.type === 'daisy' && q.y0 < S.hzY + (S.H - S.hzY) * 0.8) out.push({ x: q.x, y: q.y0, h: q.h, r: q.r * 1.1, w: 0.45, force: 0.9 });
-    if (P) out.push({ x: P.two, y: P.seat, h: 9 * P.p, r: 8 * P.p, w: 7.5 * P.p, force: 1 }, { x: P.x + 14.2 * P.p, y: P.front - 6.6 * P.p, h: 5 * P.p, r: 5 * P.p, w: 4.4 * P.p, force: 1 });
+    if (P) out.push(P.own, { x: P.x + 14.2 * P.p, y: P.front - 6.6 * P.p, h: 5 * P.p, r: 5 * P.p, w: 4.4 * P.p, force: 1 });
     S.casts = out;
     for (let c = 0; c < S.cols; c++) S.mead.trees[c] = smooth(-0.15, 0.45, Noise.noise2(c * 0.075, 30) + 0.4 * Noise.noise2(c * 0.21, 8));
   }
@@ -540,10 +923,10 @@
   /* Plants are drawn back to front, so they need no depth test: this writes a
      sample straight into their buffer, several times faster than sub.plot().
      Only the highest row is remembered; everything below it is in use anyway. */
-  function makePut(S) {
-    const { r: R, g: Gr, b: B, a: A, w, h } = S.plantSub, ky = 3 / S.aspect;
+  function makePut(S, sub) {
+    const { r: R, g: Gr, b: B, a: A, w, h } = sub, ky = 3 / S.aspect;
     let top = h;
-    S.put = (x, y, r, g, b, a) => {
+    const put = (x, y, r, g, b, a) => {
       const sx = Math.floor(x * 2), sy = Math.floor(y * ky);
       if (sx < 0 || sy < 0 || sx >= w || sy >= h) return;
       const i = sy * w + sx, had = A[i];
@@ -551,8 +934,9 @@
       else { R[i] += (r - R[i]) * a; Gr[i] += (g - Gr[i]) * a; B[i] += (b - B[i]) * a; A[i] = had + (1 - had) * a; }
       if (sy < top) top = sy;
     };
-    S.wipe = () => { A.fill(0, top * w); top = h; };
-    S.topRow = () => clamp(Math.floor(top / 3), 0, S.rows - 1);
+    put.wipe = () => { A.fill(0, top * w); top = h; };
+    put.topRow = () => clamp(Math.floor(top / 3), 0, S.rows - 1);
+    return put;
   }
 
   /* A sunflower head as a polar picture: two rings of petals and a seed disc.
@@ -614,11 +998,21 @@
   /* Drawn in one frame, turned into characters in the next (while the sky and
      the field rest or work), so no single frame carries all of it. */
   function plants(fb, t, S) {
+    grow(t, S);
+    lay(fb, S.plantFb, S.plantRow);
+  }
+
+  // While they fly their kite, the plants behind them live on a sheet of their own
+  function grow(t, S) {
+    if (S.grown === S.turn) return;
+    S.grown = S.turn;
     if (S.turn & 1 || S.turn < 2) drawPlants(t, S);
-    if (!(S.turn & 1)) settle(S);
-    // Lay them over the scene. Most of these cells are solid, which is a plain copy
-    const p = S.plantFb;
-    for (let i = S.plantRow * fb.cols; i < p.n; i++) {
+    if (!(S.turn & 1)) { S.plantRow = settle(S, S.plantSub, S.plantFb, S.put.topRow()); if (S.show) S.backRow = settle(S, S.backSub, S.backFb, S.putBack.topRow()); }
+  }
+
+  // Lay them over the scene. Most of these cells are solid, which is a plain copy
+  function lay(fb, p, from) {
+    for (let i = from * fb.cols; i < p.n; i++) {
       const a = p.cov[i], b = p.lov[i];
       if (a >= 0.996 && b >= 0.996) {
         fb.br[i] = p.br[i]; fb.bg[i] = p.bg[i]; fb.bb[i] = p.bb[i]; fb.lr[i] = p.lr[i]; fb.lg[i] = p.lg[i]; fb.lb[i] = p.lb[i];
@@ -632,10 +1026,9 @@
 
   /* Samples to characters, the same picture as sub.resolve() but for this one
      case: a fresh buffer, no fog, no glow, so it costs far less. */
-  function settle(S) {
-    const { r: R, g: Gr, b: B, a: A, w, atlas } = S.plantSub, fb = S.plantFb, { cols, rows } = fb, ramp = atlas.ramps.foliage, hash = S.hash, top = S.topRow(), [tr, tg, tb] = S.tint;
+  function settle(S, sub, fb, top) {
+    const { r: R, g: Gr, b: B, a: A, w, atlas } = sub, { cols, rows } = fb, ramp = atlas.ramps.foliage, hash = S.hash, [tr, tg, tb] = S.tint;
     fb.cov.fill(0); fb.lov.fill(0);
-    S.plantRow = top;
     for (let y = top, d = top * cols; y < rows; y++) for (let x = 0, i = y * 3 * w; x < cols; x++, d++, i += 2) {
       // Six samples: two for the upper half, two shared, two for the lower half
       const j = i + w, k = j + w, a0 = A[i], a1 = A[i + 1], a2 = A[j], a3 = A[j + 1], a4 = A[k], a5 = A[k + 1], am = (a2 + a3) * 0.5, ua = a0 + a1 + am, la = a4 + a5 + am, sa = ua + la;
@@ -654,20 +1047,21 @@
       else { const s = 0.65 + 0.35 / Math.max(mx, 0.3); fb.gl[d] = atlas.shape(l0 * s, l1 * s, l2 * s, l3 * s, l4 * s, l5 * s); }
       fb.ir[d] = Math.min(1.2, r * 1.16 * tr + 0.02); fb.ig[d] = Math.min(1.2, g * 1.16 * tg + 0.02); fb.ib[d] = Math.min(1.2, b * 1.16 * tb + 0.02); fb.ia[d] = Math.min(1, sa * 0.28);
     }
+    return top;
   }
 
   function drawPlants(t, S) {
-    S.wipe();
+    S.put.wipe(); S.putBack.wipe();
     const edge = 1 + 0.30 * S.gold;          // the light behind them grows stronger
-    const pic = S.pic, away = pic ? pic.seat - S.hzY : 1, run = pic ? shadowRun(S, 17 * pic.p, pic.seat) : 0;
-    const put = S.put, sun = S.sun, mx = S.mx, my = S.my, stir = S.stir, P = [0, 0];
+    const pic = S.pic, foot = S.foot, away = pic ? foot.y - S.hzY : 1, run = pic ? shadowRun(S, foot.h, foot.y) : 0, line = S.show ? foot.y - 1.2 : -1;
+    const sun = S.sun, mx = S.mx, my = S.my, stir = S.stir, P = [0, 0];
     for (const q of S.plants) {
-      const near = Math.exp(-Math.pow((q.x - sun.x) / 66, 2)) * edge, h = q.h;
+      const near = Math.exp(-Math.pow((q.x - sun.x) / 66, 2)) * edge, h = q.h, put = q.y0 < line ? S.putBack : S.put;
       // The long shadow of the two of them, across the grass and the flowers in front
       let dim = 0;
       if (pic && q.z < 5) {
         const a = (q.y0 - S.hzY) / away;
-        if (a > 1.35 && a < run) { const f = (a - 1) / (run - 1); dim = smooth(1.25, 0.6, Math.abs(q.x - sun.x - (pic.two - sun.x) * a) / (8.6 * pic.p * a * (1 - 0.35 * f))) * smooth(1, 0.4, f) * (0.55 + 0.25 * S.gold); }
+        if (a > 1.35 && a < run) { const f = (a - 1) / (run - 1); dim = smooth(1.25, 0.6, Math.abs(q.x - sun.x - (foot.x - sun.x) * a) / (foot.w * a * (1 - 0.35 * f))) * smooth(1, 0.4, f) * (0.55 + 0.25 * S.gold); }
       }
       let b;
       if (q.type === 'sun') b = q.b;
@@ -1112,10 +1506,12 @@
       S.clouds = paintClouds(S); bakeLand(S); bakeMeadow(S);
       S.skyFb = new FrameBuffer(S.cols, S.rows, S.atlas).clear(true); S.skySub = new SubBuffer(S.cols, S.rows, S.atlas); S.band = -1; S.turn = -1;
       S.plantFb = new FrameBuffer(S.cols, S.rows, S.atlas); S.plantSub = new SubBuffer(S.cols, S.rows, S.atlas); S.plantRow = 0;
+      S.backFb = new FrameBuffer(S.cols, S.rows, S.atlas); S.backSub = new SubBuffer(S.cols, S.rows, S.atlas); S.backRow = S.rows; S.grown = -1;
+      S.tread = new Float32Array(S.cols * (S.rows - S.hz)); S.trod = 0; S.show = null;
       S.hash = new Float32Array(S.cols * S.rows).map((_, i) => Noise.hash2(i % S.cols, (i / S.cols) | 0));
       S.gold = 0; S.pic = placePicnic(S);
       if (S.pic) S.couple = WOL.placeCouple(S, { x: S.pic.two, y: S.pic.seat / S.aspect, scale: 32 * S.pic.p, pose: 'sitting', facing: 'away', outfit: 'summer', lighting: { body: '#5a2a34', shade: '#2e1622', rim: '#ffdf9c', rimSide: 1, rimPower: 1.4, show: 0.35 } });
-      S.head = bakeHead(); makePut(S); S.plants = makePlants(S); makeCasts(S);
+      S.head = bakeHead(); S.put = makePut(S, S.plantSub); S.putBack = makePut(S, S.backSub); S.plants = makePlants(S); makeCasts(S);
       S.motes = makeMotes(S).fill(60); S.seeds = makeSeeds(S); S.let = 3 + 3 * S.rand(); for (let i = 0; i < 4; i++) loose(S, true);
       S.motes.pool.forEach(p => { if (p.on) { p.y = S.rows * (0.25 + S.rand() * 0.7); p.age = S.rand() * 7; } });
       S.flock = makeFlock(S); S.bees = makeBees(S); S.buzz = 1;
@@ -1138,16 +1534,18 @@
         want += dx / (Math.abs(dx) + 4) * e * q.h * 0.24;
         q.v += ((want - q.b) * 11 - q.v * 3.2) * dt; q.b += q.v * dt;
       }
-      if (S.pic) { together(S); S.couple.update(dt); }
+      if (S.pic) { if (!S.show) together(S); updateShow(S); S.couple.update(dt); }
       updatePuffs(S); S.seeds.update(dt);
       if ((S.let -= dt) <= 0) { S.let = 3 + 4.5 * S.rand(); loose(S); }
       updateFlock(S); updateBees(S); S.motes.update(dt);
     },
 
-    hot(S, x, y) { const q = puffAt(S, x, y); return q ? q.left > 0 && !q.leaving && q.grow > 0.5 : overHero(S, x, y); },
+    hot(S, x, y) { const q = puffAt(S, x, y); if (S.pic && !S.show && S.couple.hit(x, y)) return true; return q ? q.left > 0 && !q.leaving && q.grow > 0.5 : overHero(S, x, y); },
 
     click(S, x, y) {
       const q = puffAt(S, x, y);
+      // The two of them: once they are up, they finish what they have begun. What they run behind can still be clicked
+      if (S.pic && S.couple.hit(x, y)) { if (!S.show) { startShow(S); return; } if (!q && !overHero(S, x, y)) return; }
       // A bare head, or one that is just being blown, has nothing left to give
       if (q) { if (q.left > 0 && !q.leaving && q.grow > 0.5) blow(S, q, x, y); return; }
       // The giant sunflower keeps the secret of this meadow

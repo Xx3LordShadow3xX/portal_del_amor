@@ -4,7 +4,8 @@
    A rose garden in the last minutes of sunset. One great rose opens in the
    low sun, framed by an arch of climbing roses. The sun goes down, stars and
    fireflies come out, and after a while the gold returns (one round takes about
-   seven minutes). Now and then two people drift by under a heart-shaped balloon.
+   seven minutes). Two people drift by under a heart-shaped balloon, now this way
+   and now that way. It carries the love note.
 
    The rose is real geometry: 24 petals, each a bent sheet that is rebuilt as
    it opens. One number, S.bloom (0..1), drives all of it.
@@ -998,15 +999,15 @@
     F.sub = new SubBuffer(cols, rows, S.atlas); F.fb = new FrameBuffer(cols, rows, S.atlas);
     F.sub2 = new SubBuffer(Math.ceil(32 * b) + 4, Math.ceil(20 * b / a) + 4, S.atlas); F.fb2 = new FrameBuffer(F.sub2.cols, F.sub2.rows, S.atlas);
     const y = (G.tall ? G.hy + 7 * G.u - 57.6 * b : 38 * b) / S.H;
-    F.way = new Crossing({ w: 62 * b, margin: 14, gap: [60, 120], first: [5, 12], speed: [3, 3.8], y: [y, y + (G.tall ? 0.01 : 0.035)], climb: G.tall ? 0.006 : 0.022, bob: 0.5 }, S);
+    F.way = new Crossing({ w: 62 * b, margin: 14, gap: [16, 36], first: [4, 9], speed: [3, 3.8], y: [y, y + (G.tall ? 0.01 : 0.035)], climb: G.tall ? 0.006 : 0.022, bob: 0.5 }, S);
     F.two = WOL.placeCouple(S, { x: -99, y: 0, scale: TALL * b, pose: 'arm-around', facing: 'front', outfit: 'summer', mirror: S.rand() < 0.5, lighting: { show: 0.2 } });
   }
 
   function flyBalloon(S, dt) {
     const F = S.balloon, way = F.way, G = S.G, R = S.rand, card = S.layout.card, L = S.layout;
     if (!way.on) {
-      // The first one comes from behind the card, so that it opens on the empty sky
-      if (way.wait - dt <= 0 && !way.trips) way.start(1); else way.update(dt);
+      // It is always the same balloon: where it went out of sight, there it comes back
+      if (way.wait - dt <= 0) way.start(way.trips ? -way.dir : R() < 0.5 ? 1 : -1); else way.update(dt);
       if (!way.on) return;
     }
     if (F.trip !== way.trips) {
@@ -1241,15 +1242,29 @@
     }
   }
 
+  // Is this cell on the balloon, its basket or the two in it? Not where the rose hides it
+  function onBalloon(S, x, y) {
+    const F = S.balloon;
+    if (!F.way.on || !S.G.tall && onRose(S, x, y)) return false;
+    const dx = (x - F.x) / F.b, dy = (y * S.aspect - F.y) / F.b;
+    return dx * dx / 600 + (dy + 3) * (dy + 3) / 780 < 1 || Math.abs(dx) < 10 && dy > 20 && dy < 60 || F.two.hit(x, y);
+  }
   // Is this cell on the great rose?
   function onRose(S, x, y) {
     const G = S.G, k = lerp(0.42, 1, S.bloom), dx = x - G.cx - S.lean.a * G.R * 1.1, dy = y * S.aspect - G.cy;
     return dx * dx / (1.0 * k * k) + dy * dy / (0.92 * k * k) < G.R * G.R;
   }
-  const hot = (S, x, y) => onRose(S, x, y);
+  const hot = onBalloon;
 
   function click(S, x, y) {
-    if (onRose(S, x, y)) S.note(x, y);
+    if (onBalloon(S, x, y)) {
+      // They answer with the flame, and look down to whoever is there
+      const F = S.balloon;
+      S.note(x, y);
+      if (F.on <= 0) F.next = 0;
+      if (!F.two.busy) { F.two.look('down'); F.back = 3; F.mood = Math.max(F.mood, 4); }
+      return;
+    }
     release(S, 34, 58);
     S.wind.gust((x < S.G.cx ? 1 : -1) * 0.5, 1.4);
     S.lean.v += (x < S.G.cx ? 1 : -1) * 0.35;

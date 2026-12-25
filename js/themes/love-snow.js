@@ -183,8 +183,28 @@
     // The point under the bench: level where they sit, soft shoulders
     const seatRow = Math.min(Math.round(P.Y(0.945) / S.aspect), wide || !G ? S.rows : G.y1); Q.y = seatRow * S.aspect;
     const lip = Q.y - Q.s * 0.27;
-    P.bank = x => { const y = shoreline(x), q = Math.exp(-Math.pow((x - Q.x - Q.s * 0.1) / (Q.half * 1.5), 4)); return Q.on && y > lip ? lerp(y, lip + noise2(x * 0.11, 3) * 0.7 * k, q) : y; };
+    const point = x => { const y = shoreline(x), q = Math.exp(-Math.pow((x - Q.x - Q.s * 0.1) / (Q.half * 1.5), 4)); return Q.on && y > lip ? lerp(y, lip + noise2(x * 0.11, 3) * 0.7 * k, q) : y; };
+    P.bank = point;
+    P.heart = placeHeart(S, P);
+    // On a phone the card hides all the snow in front, so a tongue of it reaches into the lake for the heart
+    const E = P.heart;
+    if (E && !wide) P.bank = x => { const y = point(x), q = Math.exp(-Math.pow((x - E.x) / (E.w * 0.66), 4)), up = E.y - E.h / 2 - 1.5 + noise2(x * 0.13, 7) * 0.6; return y > up ? lerp(y, up, q) : y; };
     return P;
+  }
+
+  /* The heart in the snow with their letters in it: as large as fits into the
+     snow that stays in sight, below the card or, on a phone, above it. */
+  function placeHeart(S, P) {
+    const c = S.layout.card, G = S.layout.stage, a = S.aspect;
+    if (!P.wide) {
+      const y1 = (G ? G.y1 : S.rows) * a - 0.4, h = Math.min(14, (y1 - P.shore) * 0.52), w = h * 2.5;
+      return P.bench.on && h > 9 ? { x: 5 + w / 2, y: y1 - h / 2, w, h } : null;
+    }
+    const x = c ? (c.x0 + c.x1) / 2 : P.X(-0.2), room = c ? Math.min(x - 2, c.x1 - x + 2) * 2 : 60;
+    let y0 = c ? (c.y1 + 0.7) * a : 0;
+    for (let e = -0.4; e <= 0.4; e += 0.1) y0 = Math.max(y0, P.bank(x + e * Math.min(room, 50)) + 1.2);
+    const y1 = (S.rows - 2.3) * a, h = Math.min(y1 - y0, 25 * Math.max(P.k, 0.9)), w = Math.min(room, h * 1.6 + 13);
+    return h > 9 ? { x, y: y0 + h / 2 + (y1 - y0 - h) * 0.4, w, h } : null;
   }
 
   /* ========================================
@@ -442,8 +462,9 @@
       }
       poly([[4.4, -9.5], [5.5, -9.5], [5.5, 1], [4.4, 1]], '#1c1429');
       // Door
-      poly([[-9.4, -6.6], [-6, -6.6], [-6, 1], [-9.4, 1]], '#1f1526');
-      poly([[-8.9, -6], [-6.5, -6], [-6.5, 1], [-8.9, 1]], '#3a2530');
+      poly([[-10.3, -7.6], [-5, -7.6], [-5, 1], [-10.3, 1]], '#1f1526');
+      poly([[-9.7, -7], [-5.6, -7], [-5.6, 1], [-9.7, 1]], '#4a2c34');
+      for (const x of [-8.35, -6.95]) poly([[x - 0.15, -7], [x + 0.15, -7], [x + 0.15, 1], [x - 0.15, 1]], '#2a1822');
       // Roof: far slope in shadow, near slope, thick snow with a rounded edge
       poly([[-3, -19.4], [8.5, -18.6], [16.8, -8.2], [6.6, -8.4]], '#3f4d8c');
       poly([[-3, -19.4], [8.5, -18.6], [13, -13], [2.1, -13.6]], '#5b6db0');
@@ -456,9 +477,9 @@
       c.fillStyle = '#b9cdf5';
       for (let i = 0; i < 9; i++) { const x = 7 + i * 1.1, l = 0.8 + 1.5 * hash1(i * 7 + 1); poly([[x - 0.35, -7.8], [x + 0.35, -7.8], [x, -7.8 + l]], '#b9cdf5'); }
       // Window frames; the light inside is painted live
-      poly([[-3.6, -7.3], [2.6, -7.3], [2.6, -1.9], [-3.6, -1.9]], '#241624');
+      poly([[-4, -7.7], [3.2, -7.7], [3.2, -1.9], [-4, -1.9]], '#241624');
       poly([[8, -6.6], [11.6, -6.5], [11.6, -2.7], [8, -2.6]], '#150d1c');
-      poly([[-4.1, -1.9], [3.1, -1.9], [3.1, -1.1], [-4.1, -1.1]], '#dfe9ff');
+      poly([[-4.4, -1.9], [3.6, -1.9], [3.6, -1.1], [-4.4, -1.1]], '#dfe9ff');
       poly([[-1.6, -14.6], [-3, -16], [-4.4, -14.6], [-3, -13.2]], '#241624');
       // Snow against the walls, woodpile
       c.fillStyle = '#8b9fdc'; c.beginPath(); c.moveTo(-14, 2); c.quadraticCurveTo(-10, -1.2, -4, 0.7); c.quadraticCurveTo(4, 1.6, 9, -0.6); c.quadraticCurveTo(14, -1.8, 18, 2); c.closePath(); c.fill();
@@ -466,7 +487,8 @@
     }, { fill: 0.9 });
     stamp(B, T.sub, P.cabin.x - ox, P.cabin.y - oy);
     const at = (x, y) => [P.cabin.x + x * s, P.cabin.y + y * s];
-    P.window = { a: at(-3.1, -6.8), b: at(2.1, -2.3), c: at(8.4, -6.2), d: at(11.2, -3), v: at(-3, -14.6) };
+    P.door = { a: at(-9.7, -7), b: at(-5.6, 1), x: P.cabin.x - 7.65 * s, y: P.cabin.y + 1.2 * s };
+    P.window = { a: at(-3.5, -7.2), b: at(2.7, -2.3), c: at(8.4, -6.2), d: at(11.2, -3), v: at(-3, -14.6) };
     P.chimney = at(6.8, -22.4);
   }
 
@@ -628,7 +650,7 @@
     let top = 1e9;
     for (let x = 0; x < S.cols; x += 2) top = Math.min(top, P.bank(x));
     const row0 = Math.max(0, Math.floor(top / S.aspect) - 6), rows = S.rows - row0, B = new SubBuffer(S.cols, rows, S.atlas);
-    const ky = 3 / S.aspect, k = P.k, y0 = row0 * S.aspect, c = [0, 0, 0];
+    const ky = 3 / S.aspect, k = P.k, y0 = row0 * S.aspect, c = [0, 0, 0], H = P.heart;
     const bump = (x, y) => fbm2(x * 0.016 / k, y * 0.034 / k + 20, 3) * 13 + noise2(x * 0.07 / k + 3, y * 0.17 / k) * 0.7;
     for (let sx = 0; sx < B.w; sx++) {
       const x = sx / 2, edge = P.bank(x);
@@ -639,6 +661,7 @@
         const shade = 0.42 * smooth(1.25, 0.3, Math.hypot(tx, ty) + noise2(x * 0.18 / k, y * 0.3 / k) * 0.3);
         let l = 0.66 + dx * 0.52 - dy * 0.24 + 0.26 * smooth(0.2, 0, d) - 0.20 * clamp(d, 0, 1.4) - shade + noise2(x * 0.5, y * 1.1) * 0.05;
         if (!P.wide) l -= 0.3 * smooth(P.h, P.h + 14, y);                                   // behind the card on a phone: calm for the text
+        if (H) { const e = smooth(1.25, 0.7, Math.hypot((x - H.x) / (H.w * 0.5), (y - H.y) / (H.h * 0.5))); if (e > 0) l = lerp(l, 0.86, 0.85 * e); }       // smoothed by hand first
         l = clamp(lerp(l, Math.round(l * 7) / 7, 0.3), 0.12, 1);
         snowTone(l, c);
         put(B, sy * B.w + sx, c[0], c[1], c[2], clamp((y - edge) * ky + 0.5, 0, 1));
@@ -648,6 +671,7 @@
     const stones = [[0.10, 4.2], [0.165, 2.6], [0.47, 3.4], [0.505, 2.2], [0.585, 2.8], [0.955, 4.6], [-0.3, 5]];
     for (const [u, size] of stones) {
       if (P.bench.on && Math.abs(P.X(u) - P.bench.x) < P.bench.half * 1.5 + size * k * 2) continue;       // the two sit here
+      if (H && Math.abs(P.X(u) - H.x) < H.w * 0.5 + size * k * 2 && P.bank(P.X(u)) + size * k * 1.7 > H.y - H.h * 0.5) continue;
       const px = P.X(u), r = size * k * 1.25, py = P.bank(px) + 0.5 * k;
       for (let sy = Math.floor((py - r * 1.3 - y0) * ky); sy <= (py + r - y0) * ky; sy++) for (let sx = Math.floor((px - r * 1.7) * 2); sx <= (px + r * 1.7) * 2; sx++) {
         if (sx < 0 || sy < 0 || sx >= B.w || sy >= B.h) continue;
@@ -661,25 +685,47 @@
         put(B, sy * B.w + sx, lerp(0.09 + 0.36 * l, c[0], sn), lerp(0.08 + 0.36 * l, c[1], sn), lerp(0.2 + 0.46 * l, c[2], sn), clamp(Math.min((1 - d) * 6, foot * r * 2), 0, 1));
       }
     }
-    // Someone has drawn a heart in the snow, below the card
-    if (P.wide) {
-      const hx = P.X(-0.2), hy = P.Y(0.893), size = 0.66 * k;
-      const groove = (r, g, b, a, ox, oy, w) => {
-        for (let q = 0; q < 260; q++) {
-          const e = q / 260 * Math.PI * 2, x = hx + ox + 16 * Math.pow(Math.sin(e), 3) * size, y = hy + oy - (13 * Math.cos(e) - 5 * Math.cos(2 * e) - 2 * Math.cos(3 * e) - Math.cos(4 * e)) * size * 0.46;
-          for (let sy = Math.floor((y - w * 0.8 - y0) * ky); sy <= (y + w * 0.8 - y0) * ky; sy++) for (let sx = Math.floor((x - w) * 2); sx <= (x + w) * 2; sx++) {
-            if (sx < 0 || sy < 0 || sx >= B.w || sy >= B.h) continue;
-            const d = Math.hypot((sx / 2 + 0.25 - x) / w, ((sy + 0.5) / ky + y0 - y) / (w * 0.8)), i = sy * B.w + sx;
-            if (d < 1 && B.a[i] > 0.9) put(B, i, r, g, b, a * (1 - d * d));
-          }
-        }
-      };
-      groove(0.74, 0.86, 1, 0.5, 0.9 * k, 1.1 * k, 1.1 * k);                  // the thrown-up rim, lit by the moon
-      groove(0.15, 0.20, 0.50, 0.5, 0, 0, 0.95 * k);
-    }
+    if (H) writeHeart(B, H, y0, ky);
     const fb = new FrameBuffer(S.cols, rows, S.atlas);
     whole(B).resolve(fb, 0, 0, { ramp: 'snow', fill: 0.9, ink: 1.1, grain: 0.16 });
+    // Fewer characters where something is to be read
+    if (H) for (let r = Math.max(0, Math.floor((H.y - H.h * 0.6) / S.aspect) - row0); r < Math.min(rows, (H.y + H.h * 0.6) / S.aspect - row0); r++) for (let q = Math.max(0, Math.floor(H.x - H.w * 0.6)); q < Math.min(S.cols, H.x + H.w * 0.6); q++) {
+      fb.ia[r * S.cols + q] *= 1 - 0.55 * smooth(1.2, 0.85, Math.hypot((q + 0.5 - H.x) / (H.w * 0.5), ((r + row0 + 0.5) * S.aspect - H.y) / (H.h * 0.5)));
+    }
     return new Slab(loosen(fb), row0);
+  }
+
+  /* J + C in a heart, written with a stick. The heart is one stroke that starts
+     in the dip and runs a little past its own beginning. Furrows are cut into
+     the snow: dark on the side that turns from the moon, with a bright edge
+     thrown up on the other. */
+  function writeHeart(B, H, y0, ky) {
+    const ux = H.w / 33, uy = H.h / 28, X = x => H.x + x * ux, Y = y => H.y - (y + 2.4) * uy, lines = [];
+    const line = (w, pts) => lines.push({ w, p: pts.map(p => [X(p[0]) + noise2(p[0] * 0.5, p[1] * 0.5 + 60) * 0.35, Y(p[1]) + noise2(p[0] * 0.5 + 40, p[1] * 0.5) * 0.3]) });
+    const outer = Math.max(0.74, 0.044 * H.h), inner = Math.max(0.68, 0.044 * H.h), heart = [], C = [];
+    for (let e = 0.05; e < Math.PI * 2 + 0.16; e += 0.09) { const s = Math.sin(e); heart.push([16 * Math.sign(s) * Math.pow(Math.abs(s), 2.4), 13 * Math.cos(e) - 4.1 * Math.cos(2 * e) - 1.7 * Math.cos(3 * e) - 0.8 * Math.cos(4 * e) + (e > 6.1 ? (e - 6.1) * 5 : 0)]); }
+    line(outer, heart);
+    line(inner, [[-10, 5.7], [-5, 6]]);
+    line(inner, [[-6.4, 5.8], [-6.3, 1.4], [-6.4, -2.2], [-7.1, -3.9], [-8.5, -4.5], [-9.9, -3.7], [-10.5, -1.9]]);
+    line(inner * 0.9, [[-2.1, -0.9], [2.1, -0.7]]); line(inner * 0.9, [[0.1, 1.9], [0, -3.5]]);
+    for (let e = 0.78; e < 5.6; e += 0.3) C.push([8.2 + 3.2 * Math.cos(e), 0.6 + 5.2 * Math.sin(e)]);
+    line(inner, C);
+    const depth = (x, y) => {
+      let best = 0;
+      for (const l of lines) for (let i = 1; i < l.p.length; i++) {
+        const [ax, ay] = l.p[i - 1], bx = l.p[i][0] - ax, by = l.p[i][1] - ay, t = clamp(((x - ax) * bx + (y - ay) * by) / (bx * bx + by * by), 0, 1), d = Math.hypot(x - ax - bx * t, y - ay - by * t) / l.w;
+        if (d < 1.25) best = Math.max(best, smooth(1.25, 0.55, d));
+      }
+      return best;
+    };
+    const o = 0.95 * inner;
+    for (let sy = Math.max(0, Math.floor((H.y - H.h * 0.56 - y0) * ky)); sy < Math.min(B.h, (H.y + H.h * 0.6 - y0) * ky); sy++) for (let sx = Math.max(0, Math.floor((H.x - H.w * 0.55) * 2)); sx < Math.min(B.w, (H.x + H.w * 0.56) * 2); sx++) {
+      const x = sx / 2 + 0.25, y = (sy + 0.5) / ky + y0, i = sy * B.w + sx;
+      if (B.a[i] < 0.9) continue;
+      const d = depth(x, y), lit = Math.max(0, depth(x - o, y - o) - d);
+      if (lit > 0.02) put(B, i, 0.86, 0.94, 1, 0.85 * lit);
+      if (d > 0.02) put(B, i, 0.10, 0.13, 0.41, 0.96 * d);
+    }
   }
 
   /* The bench, seen from behind like the two on it, a little from above. It
@@ -749,7 +795,7 @@
 
   const CREST = Array.from('▁▂▃▄▅▆▇█').map(glyph);
   const FLAKE = Array.from('❄✻❅✼❆*').map(glyph), DUST = Array.from('·•∙').map(glyph), BITS = Array.from('*✻•°').map(glyph);
-  const G = {}; for (const ch of "'·.•°*|!:;~-=_❄❅✻✦█─╱╲│▁░") G[ch] = glyph(ch);
+  const G = {}; for (const ch of "'·.•°*|!:;~-=_❄❅✻✦█▀▄─╱╲│▁░") G[ch] = glyph(ch);
 
   function setup(S) {
     const P = S.P = plan(S), k = P.k, R = S.rand;
@@ -798,7 +844,7 @@
     S.santa = { on: false, next: 2.2, dir: 1, runs: 0, gifts: [], arts: null };
     S.giftArt = new Map();
     S.meteor = { on: false, next: 9 + R() * 14 };
-    S.storm = { level: 0, want: 0, left: 0, next: 70 + R() * 80, dir: 1 };
+    S.storm = { level: 0, want: 0, left: 0, next: 130 + R() * 120, dir: 1 };
     S.frost = { card: null };
     S.mood.night = 1;
     setupHearth(S);
@@ -1114,6 +1160,7 @@
       }
     };
     pane(W.a, W.b, 1, 0); pane(W.c, W.d, 0.8, 20);
+    if (S.pair) { drawInside(fb, t, S); drawDoor(fb, S); }
     const vc = Math.floor(W.v[0]), vr = Math.floor(W.v[1] / a);
     if (fb.inside(vc, vr)) fb.ink(vr * fb.cols + vc, G['•'], f, f * 0.72, f * 0.35, 1, 0.9 * f);
     // Light on the snow in front: a warm pool that breathes with the fire and
@@ -1123,6 +1170,45 @@
       if (!fb.inside(c, r)) continue;
       const y = (r + 0.5) * a, dx = (c + 0.5 - lx - 2 * s) / wide, below = y > ly - 1.4 * s, dy = below ? (y - ly) / (6.5 * s) : (ly - y) / (4.2 * s), d = dx * dx + dy * dy;
       if (d < 2) warmth(fb, r * fb.cols + c, Math.min(1, f * (below ? 0.86 : 0.45) * Math.exp(-d * 1.9)));
+    }
+  }
+
+  // The door stands open: a bright gap that widens from the latch, light on the snow before it
+  function drawDoor(fb, S) {
+    const D = S.P.door, k = S.pair.door, a = S.aspect, s = S.P.cabin.s, f = S.fire;
+    if (k < 0.01) return;
+    const x1 = D.b[0], x0 = lerp(x1, D.a[0], k), y0 = D.a[1], y1 = D.b[1];
+    for (let r = Math.floor(y0 / a); r <= Math.floor(y1 / a); r++) for (let c = Math.floor(x0); c < x1; c++) {
+      if (!fb.inside(c, r)) continue;
+      const i = r * fb.cols + c, u = clamp(Math.min(c + 1, x1) - Math.max(c, x0), 0, 1), v = clamp(((r + 0.5) * a - y0) / (y1 - y0), 0, 1), l = f * (1.02 - 0.2 * Math.abs(v - 0.45));
+      const up = (r + 0.25) * a > y0 ? u : 0, low = (r + 0.75) * a < y1 ? u : 0;
+      fb.halves(i, l, l * 0.7, l * 0.31, up, l, l * 0.7, l * 0.31, low);
+      if (up + low > 1) fb.ink(i, G['-'], l, l * 0.78, l * 0.42, 0.9, 0.9 * f);
+    }
+    const lx = (x0 + x1) / 2;
+    for (let r = Math.floor(y1 / a); r < S.P.shoreRow; r++) for (let c = Math.floor(lx - 12 * s); c < lx + 12 * s; c++) {
+      if (!fb.inside(c, r)) continue;
+      const y = Math.max(0, (r + 0.7) * a - y1), d = (c + 0.5 - lx) / ((2.6 + 0.9 * y) * s), e = k * f * Math.exp(-d * d - y / (9 * s));
+      if (e > 0.02) warmth(fb, r * fb.cols + c, Math.min(1, e));
+    }
+  }
+
+  /* Out of the cold: the two behind the lit window, head and shoulders. The
+     window is only a few cells wide, so they are set half cell by half cell and
+     move by whole columns: a step closer, a step apart, heads together. */
+  function drawInside(fb, t, S) {
+    const q = S.pair, W = S.P.window, a = S.aspect, c0 = Math.round(W.a[0]), c1 = Math.round(W.b[0]), r0 = Math.floor(W.a[1] / a), r1 = Math.floor(W.b[1] / a - 0.01), w = c1 - c0, h = (r1 - r0 + 1) * 2;
+    if (q.inside < 0.02) return;
+    const hw = Math.max(1, Math.round(w * 0.28)), hh = Math.max(1, Math.round(h * 0.25)), wide = w > 5 ? 1 : 0, mid = c0 + (w - 1) / 2 + noise2(t * 0.13, 4) * 0.3, gap = hw * (q.near > 0.5 ? 0.5 : 0.85) + 0.2;
+    const [R, Gr, B] = INDOORS, k = clamp(q.inside, 0, 1), man = Math.round(mid - gap - (hw - 1) / 2), she = Math.round(mid + gap - (hw - 1) / 2), top = r0 * 2 + Math.max(1, Math.round(h * 0.3)) + Math.round((1 - k) * 2);
+    // Is there somebody in this half cell? Shoulders begin half a cell lower than the neck
+    const body = (c, v, x, y) => v >= y && (c >= x && c < x + hw || wide && c >= x - 1 && c <= x + hw && v > y + hh);
+    for (let r = r0; r <= r1; r++) for (let c = c0; c < c1; c++) {
+      const up = body(c, r * 2, man, top) || body(c, r * 2, she, top + 1), low = body(c, r * 2 + 1, man, top) || body(c, r * 2 + 1, she, top + 1);
+      if (!up && !low || !fb.inside(c, r)) continue;
+      const i = r * fb.cols + c;
+      fb.halves(i, R, Gr, B, up ? k : 0, R, Gr, B, low ? k : 0);
+      fb.ink(i, G[up && low ? '█' : up ? '▀' : '▄'], R, Gr, B, k, 0); fb.glow[i] *= 1 - 0.5 * k;
     }
   }
 
@@ -1188,7 +1274,7 @@
   // Reads the finished frame above the shore (from), writes the mirror image into fb
   function paintLake(fb, from, t, S) {
     const L = S.lake, P = S.P, { cols } = S, M = P.moon, s0 = P.shoreRow, a = S.aspect, k = P.k, calm = 1 - 0.8 * S.storm.level, c3 = [0, 0, 0];
-    const wx = P.window.a[0] * 0.5 + P.window.b[0] * 0.5, cu = S.curtain;
+    const wx = P.window.a[0] * 0.5 + P.window.b[0] * 0.5, cu = S.curtain, gate = S.pair ? S.pair.door : 0;
     for (let n = 0; n < L.n; n++) {
       const i = L.i[n], c = L.c[n], r = L.r[n], q = L.q[n];
       const rip = noise2(c * 0.05, r * 0.7 + t * 0.35);
@@ -1225,6 +1311,7 @@
       if (y - P.shore < 13 * k) {
         const u = (c + 0.5 - wx - 2 * k) / (14 * k * (0.82 + 0.2 * S.fire)), w = S.fire * Math.exp(-u * u * 1.7 - (y - P.shore) / (5.2 * k)) * (0.25 + 0.5 * sn);
         if (w > 0.02) warmth(fb, i, Math.min(1, w));
+        if (gate > 0.02) { const g = (c + 0.5 - P.door.x) / ((5.5 + (y - P.shore) * 0.5) * k), e = gate * S.fire * Math.exp(-g * g - (y - P.shore) / (6 * k)) * 0.8; if (e > 0.02) warmth(fb, i, Math.min(1, e)); }
       }
     }
   }
@@ -1247,42 +1334,46 @@
     const T = makeSapling(S, Q.s * 1.24, 23), x = Q.x + Q.half + Q.s * 0.24, y = Q.y + 0.4;
     const N = S.sapling = { T, x, y, next: 0, col0: Math.floor(x - T.ax - 5), row0: Math.floor((y - T.ay) / S.aspect) - 1 };
     N.sub = new SubBuffer(T.cols + 10, T.rows + 3, S.atlas); N.fb = new FrameBuffer(T.cols + 10, T.rows + 3, S.atlas);
-    S.couple = WOL.placeCouple(S, { x: Q.x, y: Q.y / S.aspect, scale: Q.s, pose: 'sitting', facing: 'away', outfit: 'winter', seat: Q.s * 0.2, lighting: MOONLIT });
+    S.couple = WOL.placeCouple(S, { x: Q.x, y: Q.y / S.aspect, scale: Q.s, pose: 'sitting', facing: 'away', outfit: 'winter', seat: Q.s * 0.2, lighting: MOONLIT, skates: true });
+    const alone = who => WOL.placeCouple(S, { x: Q.x, y: Q.y / S.aspect, scale: Q.s, pose: 'gliding', only: who, facing: who === 'he' ? 'right' : 'left', outfit: 'winter', lighting: MOONLIT, skates: true });
     const far = 7.4 * P.cabin.s, eye = Q.y - Q.s * (Q.y - P.shore) / (Q.s - far);
     S.pair = {
-      mode: 'bench', eye, slope: Q.s / (Q.y - eye), way: null, at: 0, v: 0, wait: 0,
-      next: S.options.now ? 3 + R() * 2 : 60 + R() * 90, mood: 9 + R() * 14, sound: 0, up: false,
-      trail: Array.from({ length: 420 }, () => ({ born: -99 })), ti: 0, last: 0
+      mode: 'bench', show: null, eye, slope: Q.s / (Q.y - eye), home: [Q.x, Q.y - 0.055 * Q.s], way: null, at: 0, v: 0, clock: 0, todo: [], still: false, sway: 0,
+      next: S.options.now ? 3 + R() * 2 : 150 + R() * 150, mood: 9 + R() * 14, sound: 0, up: false, down: false, upAt: 0, stay: 15,
+      ice: 0, seen: 1, door: 0, gate: 0, inside: 0, near: 0, lamp: { warm: 0, warmAt: { x: P.door.x, y: (P.door.y - 5 * P.cabin.s) / S.aspect }, warmReach: 1.5 },
+      trail: Array.from({ length: 640 }, () => ({ born: -99 })), ti: 0, last: 0,
+      duo: skater(S.couple, 0), he: skater(alone('he'), 0), she: skater(alone('she'), Math.PI), apart: false, act: '', actClock: 0, cue: null, om: 0, omTo: 0, square: false
     };
+    // On the ice: how big they are at the far and at the near end of it, and where it is wide enough
+    const q = S.pair;
+    q.deep = 4 * Q.s; q.far = sizeAt(S, P.shore + (P.wide ? 5.5 : 3.4) * P.k); q.near = Q.s * 0.74;
+    q.cx = S.layout.stage ? (S.layout.stage.x0 + S.layout.stage.x1) / 2 : Q.x;
+    q.order = [q.he, q.she];
+  }
+  // X, Z: place on the ice in body heights (Z = distance); h: where they skate, w: where they face; base: where the figure faces by itself
+  const skater = (c, base) => ({ c, base, X: 0, Z: 1, h: 0, w: 0, v: 0, leg: null, plan: [], step: null, ready: false, sway: 0, last: 0, ice: 1, eye: { x: 0, y: 0 } });
+  const sizeAt = (S, y) => S.pair.slope * (y - S.pair.eye);
+
+  // On a phone a tongue of snow reaches into the lake: they skate round it
+  const offSnow = (S, x, y) => S.P.wide || Math.abs(x - S.P.bench.x) < S.P.bench.half * 1.3 ? y : Math.min(y, S.P.bank(x) - 0.5);
+
+  // Length along the way in body heights, sideways and into the distance, and which part of it is ice
+  function measure(S, pts, open) {
+    const P = S.P, deep = 4 * P.bench.s, ice = p => p.y < P.bank(p.x) - 0.2 && p.y > P.shore + 0.4;
+    for (let i = 1; i < pts.length; i++) { const p = pts[i - 1], n = pts[i]; n.d = p.d + Math.hypot((n.x - p.x) * 2 / (n.s + p.s), deep / n.s - deep / p.s); }
+    let i0 = 0, i1 = pts.length - 1; while (i0 < i1 && !ice(pts[i0])) i0++; while (i1 > i0 && !ice(pts[i1])) i1--;
+    S.pair.way = { pts, i: 0, long: pts[pts.length - 1].d, ice0: pts[i0].d, ice1: open ? 1e9 : pts[i1].d, deep };
+    S.pair.at = 0; S.pair.last = 0;
   }
 
-  // The way of one outing: out over the snow, one or two wide loops, back along the shore
-  function planWay(S) {
-    const P = S.P, Q = P.bench, q = S.pair, R = S.rand, a = S.aspect, G = S.layout.stage, size = y => q.slope * (y - q.eye);
-    const y0 = P.shore + (P.wide ? 9.5 : 5) * P.k, edge = P.bank(Q.x) - 0.5 * a, y1 = edge - 0.2, cy = (y0 + y1) / 2, ry = (y1 - y0) / 2, room = size(cy) * 0.66;
-    const left = Math.max(G ? G.x0 : 0, S.side.x + S.side.T.cols * 0.36) + room, right = Math.min(G ? G.x1 : S.cols, Q.x + Q.s) - room;
-    const loops = R() < 0.45 ? 1 : 2, pts = [], put2 = (x, y) => pts.push({ x, y, s: size(y), d: 0 });
-    const cx = (left + right) / 2, rx = (right - left) / 2, t0 = Math.acos(clamp((Q.x - cx) / rx, -0.8, 0.84)), t1 = -Math.PI * 1.5 + 0.3 - (loops - 1) * Math.PI * 2;
-    // Every loop is a little different: never twice over the same line
-    const vary = Array.from({ length: 5 }, () => [0.86 + 0.14 * R(), 0.8 + 0.2 * R(), (R() - 0.5) * 0.12]);
-    const on = th => {
-      const u = Math.max(0, (t0 - th) / Math.PI), i = Math.min(3, u | 0), e = sstep(u - i), v = vary[i], w = vary[i + 1], kx = lerp(v[0], w[0], e), ky = lerp(v[1], w[1], e), dx = lerp(v[2], w[2], e);
-      return [cx + rx * (Math.cos(th) * kx + dx), cy + ry * Math.sin(th) * ky];
-    };
-    const curveTo = (A, da, B, db) => { for (let i = 0; i < 24; i++) { const t = i / 24, u = 1 - t, b0 = u * u * u, b1 = 3 * u * u * t, b2 = 3 * u * t * t, b3 = t * t * t; put2(A[0] * b0 + (A[0] + da[0]) * b1 + (B[0] - db[0]) * b2 + B[0] * b3, A[1] * b0 + (A[1] + da[1]) * b1 + (B[1] - db[1]) * b2 + B[1] * b3); } };
-    const home = [Q.x, Q.y - 0.055 * Q.s], tangent = th => { const p = on(th + 0.02), n = on(th - 0.02), l = 0.04; return [(n[0] - p[0]) / l, (n[1] - p[1]) / l]; };
-    const A = on(t0), da = tangent(t0), B = on(t1), db = tangent(t1);
-    curveTo(home, [0, (A[1] - home[1]) * 0.55], A, [da[0] * 0.35, da[1] * 0.6]);
-    for (let th = t0; th > t1; th -= 0.045) put2(...on(th));
-    curveTo(B, [db[0] * 0.4, db[1] * 0.4], home, [Q.s * 0.3, 0]);
-    put2(...home);
-    // Length along the way in body heights, sideways and into the distance
-    const deep = 4 * Q.s;
-    for (let i = 1; i < pts.length; i++) { const p = pts[i - 1], n = pts[i]; n.d = p.d + Math.hypot((n.x - p.x) * 2 / (n.s + p.s), deep / n.s - deep / p.s); }
-    // Which part of it is ice
-    const ice = p => p.y < P.bank(p.x) - 0.2;
-    let i0 = 0, i1 = pts.length - 1; while (i0 < i1 && !ice(pts[i0])) i0++; while (i1 > i0 && !ice(pts[i1])) i1--;
-    q.way = { pts, i: 0, long: pts[pts.length - 1].d, ice0: pts[i0].d, ice1: pts[i1].d, deep };
+  // One long bend from where they are to (x, y); (ax, ay) and (bx, by) pull at its ends
+  function planTo(S, x, y, ax, ay, bx, by, open) {
+    const C = S.couple, X = C.at.x, Y = C.at.y * S.aspect, pts = [], n = 90;
+    for (let i = 0; i <= n; i++) {
+      const t = i / n, u = 1 - t, b0 = u * u * u, b1 = 3 * u * u * t, b2 = 3 * u * t * t, b3 = t * t * t, px = X * b0 + ax * b1 + bx * b2 + x * b3, py = offSnow(S, px, Y * b0 + ay * b1 + by * b2 + y * b3);
+      pts.push({ x: px, y: py, s: sizeAt(S, py), d: 0 });
+    }
+    measure(S, pts, open);
   }
 
   const SPOT = { x: 0, y: 0, s: 1 };
@@ -1295,73 +1386,158 @@
     return SPOT;
   }
 
+  /* What they do, one thing at a time (S.pair.mode):
+       bench, rise, way, show, back, sit                  an outing on the ice
+       bench, brace, flee, enter, home, leave, back, sit  a blizzard. From an
+                                                          outing it goes on with brace
+     S.pair.show is the lock: 'skate' or 'storm' from the first move until they
+     sit on their bench again. A click on them does nothing before that; only a
+     blizzard can take over from an outing. */
+  function begin(q, mode, todo) { q.mode = mode; q.clock = 0; q.todo = todo || []; }
+
+  function startSkate(S) {
+    const q = S.pair;
+    q.show = 'skate'; q.up = false; q.act = ''; begin(q, 'rise');
+    S.couple.pose('standing', { seconds: 2.1, look: 'each' });
+  }
+
+  // He notices the wind, pulls her in and turns his back to it, then they get up and go
+  function brace(S, seated, at) {
+    const q = S.pair, C = S.couple, R = S.rand, a = 0.7 + R() * 0.7, b = a + 1.7 + R() * 0.6, c = b + 2.6 + R() * 0.9, e = at === undefined ? 0.15 + R() * 0.2 : at;
+    q.show = 'storm'; q.act = ''; q.sway = 0; q.upAt = 0; q.up = false; q.still = false; q.v = 0; q.stay = 15 + R() * 6;
+    if (at === 0) C.pose('sheltering', { seconds: 1.5 });                                 // at once: they come together out of two halves
+    begin(q, 'brace', seated
+      ? [[a, () => C.pose('arm-around', { sit: true, look: 'up', seconds: 1.5 })], [b, () => C.pose('sheltering', { sit: true, seconds: 1.5 })],
+        [c, () => { q.upAt = q.clock; C.pose('sheltering', { seconds: 2.2 }); }], [c + 2.7 + R() * 0.9, () => flee(S)]]
+      : [[e, () => { if (at !== 0) C.pose('sheltering', { seconds: 1.5 }); }], [e + 3.5 + R() * 1.1, () => flee(S)]]);
+  }
+  function flee(S) {
+    const D = S.P.door, q = S.pair, C = S.couple, R = S.rand, x = C.at.x, y = C.at.y * S.aspect, down = y - D.y, bow = (R() - 0.35) * 0.4 * S.P.bench.s;
+    planTo(S, D.x, D.y, x + (D.x - x) * 0.1 + bow, y - down * 0.4, D.x + bow * 0.4 + 2, D.y + down * 0.3);
+    q.step = ''; q.sound = 1; q.v = 0; begin(q, 'flee');
+  }
+  const door = (S, open) => { S.pair.gate = open; S.sound(open ? 'oar' : 'puff', { x: clamp(S.P.door.x / S.cols, 0, 1), power: 0.3 }); };
+
+  // Along the planned way. pace: how fast on the ice; slow: 0..1, a brake. Returns what is left of it
+  function glide(S, ice, snow, pace, slow) {
+    const C = S.couple, q = S.pair, W = q.way, dt = S.dt, a = S.aspect, R = S.rand;
+    const on = q.at > W.ice0 + 0.1 && q.at < W.ice1 - 0.25, left = W.long - q.at;
+    const want = slow * (on ? pace * (ice === 'skating' ? smooth(-0.2, 2.2, W.ice1 - q.at) : 1) + 0.34 : ice === 'skating' ? 0.62 : 0.9) * Math.min(1, left * 1.3 + 0.12);
+    q.v += (want - q.v) * damp(slow < 0.1 ? 1.5 : 1.15, dt);
+    q.ice += ((on ? 1 : 0) - q.ice) * damp(5, dt);
+    const step = on ? ice : snow;
+    if (!q.still && q.step !== step) { q.step = step; C.pose(step, { look: step === 'skating-close' ? 'down' : 'out' }); }
+    q.at = Math.min(W.long, q.at + q.v * dt);
+    const x0 = C.at.x, s0 = C.at.scale, p = along(W, q.at), px = p.x, ps = p.s;
+    C.at.x = px; C.at.y = p.y / a; C.at.scale = ps;
+    // Feet follow the whole way travelled; the figures only know about x. On snow the steps are short
+    const side = Math.abs(px - x0) / ps, all = Math.hypot(side, W.deep / ps - W.deep / s0);
+    if (!q.still && side > 1e-5) C.travel(Math.min(0.2, (all - side) * (on || snow === 'walking' ? 1 : 2)));
+    // They turn into the bend a moment before it comes
+    const n = along(W, Math.min(W.long, q.at + 0.55)), hx = (n.x - px) / ps, hz = W.deep / n.s - W.deep / ps, l = Math.hypot(hx, hz);
+    if (l > 0.05 && !q.still) {
+      const c = hx / l, d = hz / l, f = C.facing, hold = { right: c, left: -c, away: d, front: -d };
+      let best = f; for (const k in hold) if (hold[k] > hold[best] + (best === f ? 0.16 : 0)) best = k;
+      if (best !== f && (q.turned || 0) < S.t) { C.face(best, 1.5); q.turned = S.t + 1; }
+    }
+    if (on && !q.still) {
+      if (q.at - q.last > 0.09) {
+        q.last = q.at;
+        // Side by side they leave two lines, one behind the other nearly one
+        for (const k of [-1, 1]) { const e = q.trail[q.ti = (q.ti + 1) % q.trail.length]; e.x = px + k * (ice === 'skating' ? 0.21 : 0.1) * ps; e.y = P2Y(C, a); e.born = S.t; e.k = k > 0 ? 1 : 0; e.s = ps; e.h = R(); }
+      }
+      if ((q.sound -= dt) <= 0 && q.v > 0.45) { q.sound = 2.4 + R() * 3.6; S.sound('skate', { x: clamp(px / S.cols, 0, 1) }); }
+    }
+    return left;
+  }
+
   function updatePair(S) {
-    const C = S.couple, q = S.pair, P = S.P, Q = P.bench, dt = S.dt, a = S.aspect, R = S.rand, storm = S.storm.level, W = q.way;
+    const C = S.couple, q = S.pair, P = S.P, Q = P.bench, dt = S.dt, a = S.aspect, R = S.rand, blow = S.storm.want > 0;
     if (!C) return;
-    const rough = S.storm.want > 0 && storm > 0.12 || storm > 0.45;
+    q.clock += dt;
+    while (q.todo.length && q.clock >= q.todo[0][0]) q.todo.shift()[1]();
+    if (blow) {
+      if (q.show !== 'storm') {
+        if (q.mode === 'bench') brace(S, true);
+        else if (q.mode === 'rise' && q.clock > 2.1 || q.mode === 'sit' && !q.down) brace(S, false);
+        else if (q.mode === 'way') { q.sway = 0; if (q.v < 0.22) brace(S, false); }                   // first they come to a stop
+        else if (q.mode === 'show' && !q.apart && q.duo.v < 0.25 && !C.spin) { q.square = true; brace(S, false); }
+      }
+      // It does not end before they have been inside for a while
+      if (q.mode !== 'home') S.storm.left = Math.max(S.storm.left, q.stay);
+    }
+    const lift = e => { C.at.y = lerp(Q.y, q.home[1], e) / a; C.at.scale = lerp(Q.s, sizeAt(S, q.home[1]), e); };
     if (q.mode === 'bench') {
       q.next -= dt; q.mood -= dt;
-      if (rough && !q.cold) { q.cold = true; C.pose('arm-around', { sit: true, seconds: 1.5, look: 'down' }); }       // hold on to each other
-      else if (!rough && q.cold) { q.cold = false; q.mood = 5 + R() * 8; C.look('out'); }
-      if (!q.cold) {
-        // Something flies by: they follow it with their eyes
-        const see = S.santa.on && S.santa.x > S.cols * 0.12 && S.santa.x < S.cols * 0.95 || S.meteor.on;
-        if (see !== q.up) { q.up = see; C.look(see ? 'up' : 'out'); }
-        if (q.next <= 0 && !C.busy && !see && storm < 0.03) { q.mode = 'rise'; q.wait = 0; planWay(S); C.pose('standing', { seconds: 2.1, look: 'each' }); }
-        else if (q.mood <= 0 && !C.busy && !see && q.next > 6) {
-          const r = R();
-          q.mood = 11 + R() * 26;
-          if (r < 0.34) C.pose('sitting'); else if (r < 0.62) C.pose('arm-around', { sit: true }); else if (r < 0.86) C.pose('leaning-together', { sit: true });
-          else C.pose('kiss', { sit: true, then: [1.6 + R() * 1.6, 'sitting'] });
-        }
+      // Something flies by: they follow it with their eyes
+      const see = S.santa.on && S.santa.x > S.cols * 0.12 && S.santa.x < S.cols * 0.95 || S.meteor.on;
+      if (see !== q.up) { q.up = see; C.look(see ? 'up' : 'out'); }
+      if (q.next <= 0 && !C.busy && !see && S.storm.level < 0.03) startSkate(S);
+      else if (q.mood <= 0 && !C.busy && !see && q.next > 6) {
+        const r = R();
+        q.mood = 11 + R() * 26;
+        if (r < 0.34) C.pose('sitting'); else if (r < 0.62) C.pose('arm-around', { sit: true }); else if (r < 0.86) C.pose('leaning-together', { sit: true });
+        else C.pose('kiss', { sit: true, then: [1.6 + R() * 1.6, 'sitting'] });
       }
     } else if (q.mode === 'rise') {
       // Up, and half a step away from the seat
-      q.wait += dt;
-      const e = sstep(q.wait / 2);
-      C.at.y = lerp(Q.y, q.way.pts[0].y, e) / a; C.at.scale = lerp(Q.s, q.way.pts[0].s, e);
-      if (q.wait > 2.5) { q.mode = 'way'; q.at = 0; q.v = 0; q.step = ''; q.halt = false; q.last = 0; q.sound = 1; }
+      lift(sstep(q.clock / 2));
+      if (q.clock > 2.5) wayOut(S);
     } else if (q.mode === 'way') {
-      const ice = q.at > W.ice0 + 0.1 && q.at < W.ice1 - 0.25, left = W.long - q.at;
-      // A blizzard on the lake: they stop and hold each other until it has passed
-      const stop = rough || (q.halt && storm > 0.2);
-      const want = stop ? 0 : (ice ? 0.86 * smooth(-0.2, 2.2, W.ice1 - q.at) + 0.34 : 0.62) * Math.min(1, left * 1.3 + 0.12);
-      q.v += (want - q.v) * damp(stop ? 1.5 : 1.15, dt);
-      if (stop && !q.halt && q.v < 0.28) { q.halt = true; C.pose('arm-around', { look: 'down', seconds: 1.6 }); }
-      if (!stop && q.halt) { q.halt = false; q.step = ''; }
-      const step = ice ? 'skating' : 'walking';
-      if (!q.halt && q.step !== step) { q.step = step; C.pose(step, { look: 'out' }); }
-      q.at = Math.min(W.long, q.at + q.v * dt);
-      const x0 = C.at.x, s0 = C.at.scale, p = along(W, q.at);
-      C.at.x = p.x; C.at.y = p.y / a; C.at.scale = p.s;
-      // Feet follow the whole way travelled; the figures only know about x
-      const side = Math.abs(p.x - x0) / p.s, all = Math.hypot(side, W.deep / p.s - W.deep / s0);
-      if (!q.halt && side > 1e-5) C.phase += (all - side) / (ice ? 1.5 : 0.52);
-      // They turn into the bend a moment before it comes
-      const px = p.x, ps = p.s, n = along(W, Math.min(W.long, q.at + 0.55)), hx = (n.x - px) / ps, hz = W.deep / n.s - W.deep / ps, l = Math.hypot(hx, hz);
-      if (l > 0.05 && !q.halt) {
-        const c = hx / l, d = hz / l, f = C.facing, hold = { right: c, left: -c, away: d, front: -d };
-        let best = f; for (const k in hold) if (hold[k] > hold[best] + (best === f ? 0.16 : 0)) best = k;
-        if (best !== f && (q.turned || 0) < S.t) { C.face(best, 1.5); q.turned = S.t + 1; }
+      const left = glide(S, 'skating', 'walking', 0.9, blow ? 0 : 1);
+      if (!blow && left < 1.5 && !q.loose) { q.loose = true; C.pose('gliding', { seconds: 0.8, look: 'each' }); q.step = 'skating'; }       // their hands let go
+      if (!blow && left < 0.35) partWays(S);
+    } else if (q.mode === 'show') {
+      stepShow(S, blow);
+    } else if (q.mode === 'brace') {
+      if (q.upAt) lift(sstep((q.clock - q.upAt) / 2));
+    } else if (q.mode === 'flee') {
+      q.sway = S.storm.level * (0.03 + 0.055 * noise2(S.t * 0.9, 21));
+      const left = glide(S, 'skating-close', 'skating-close', 1.2, 1);
+      if (left < 2.2 && !q.gate) door(S, 1);
+      if (left < 0.03) { q.sway = 0; begin(q, 'enter', [[1.5 + R() * 0.3, () => door(S, 0)], [2.6, () => begin(q, 'home')]]); }
+    } else if (q.mode === 'enter' || q.mode === 'leave') {
+      // Over the threshold: a step deeper into the room is a step into the light
+      const e = q.mode === 'enter' ? sstep(q.clock / 1.3) : 1 - sstep((q.clock - 2) / 1.2), y = P.door.y - 0.9 * P.cabin.s * e;
+      C.at.y = y / a; C.at.scale = sizeAt(S, P.door.y) * (1 - 0.07 * e);
+      q.seen = q.mode === 'enter' ? smooth(1.25, 0.6, q.clock) : smooth(1.4, 2.1, q.clock);
+      q.ice += (0 - q.ice) * damp(5, dt);
+    } else if (q.mode === 'home') {
+      const over = !blow && S.storm.level < 0.2;
+      q.inside += ((q.clock > 1.2 && !over ? 1 : 0) - q.inside) * damp(1.6, dt);
+      q.near += (smooth(0.05, 0.3, noise2(S.t * 0.16, 31)) - q.near) * damp(1.2, dt);
+      if (over && q.inside < 0.04) {
+        q.inside = 0; C.face('front'); C.pose('arm-around', { seconds: 0, look: 'up' });
+        const b = 3.6 + R() * 0.8;
+        begin(q, 'leave', [[0.7, () => door(S, 1)], [b, () => { C.look('each'); if (R() < 0.6) C.laugh(1.3); }], [b + 1.5 + R() * 0.8, () => {
+          const x = P.door.x, y = P.door.y, [hx, hy] = q.home, down = hy - y, bow = R() * 0.5 * Q.s;
+          planTo(S, hx, hy, x - bow * 0.3, y + down * 0.35, hx - Q.s * 1.15 - bow, hy - Q.s * 0.3);
+          q.step = ''; q.v = 0; q.sound = 2; begin(q, 'back', [[1.3 + R() * 0.5, () => door(S, 0)]]);
+        }]]);
       }
-      if (ice && !q.halt) {
-        if (q.at - q.last > 0.09) {
-          q.last = q.at;
-          // Side by side they leave two lines, one behind the other nearly one
-          for (const k of [-1, 1]) { const e = q.trail[q.ti = (q.ti + 1) % q.trail.length]; e.x = px + k * 0.21 * ps; e.y = P2Y(C, a); e.born = S.t; e.k = k; e.s = ps; e.h = R(); }
-        }
-        if ((q.sound -= dt) <= 0 && q.v > 0.45) { q.sound = 2.4 + R() * 3.6; S.sound('skate', { x: clamp(px / S.cols, 0, 1) }); }
-      }
-      if (left < 0.02) { q.mode = 'sit'; q.wait = 0; C.pose('standing', { seconds: 1 }); C.face('away', 1.7); }
+    } else if (q.mode === 'back') {
+      if (glide(S, 'skating', 'walking', 1.15, 1) < 0.02) settle(S);
     } else if (q.mode === 'sit') {
-      q.wait += dt;
-      if (q.wait > 1.9 && !q.down) { q.down = true; C.pose('sitting', { seconds: 2.2 }); }
-      const e = sstep((q.wait - 1.9) / 2), A = q.way.pts[0];
-      C.at.y = lerp(A.y, Q.y, e) / a; C.at.scale = lerp(A.s, Q.s, e);
-      if (q.wait > 4.2) { q.mode = 'bench'; q.down = false; q.up = false; q.next = S.options.now ? 14 + R() * 8 : 60 + R() * 90; q.mood = 8 + R() * 10; }
+      if (q.clock > 1.9 && !q.down) { q.down = true; C.pose('sitting', { seconds: 2.2 }); }
+      lift(1 - sstep((q.clock - 1.9) / 2));
+      if (q.clock > 4.2) { q.down = q.up = false; q.show = null; q.next = S.options.now ? 14 + R() * 8 : 170 + R() * 190; q.mood = 8 + R() * 10; begin(q, 'bench'); }
     }
-    C.update(dt);
+    q.door += (q.gate - q.door) * damp(4.5, dt);
+    if (!q.apart) C.tilt += (q.sway - C.tilt) * damp(13, dt);
+    if (q.square) {
+      // Out of the last turn he comes to stand on his side again
+      const to = Math.round(C.whirl / TAU) * TAU, d = to - C.whirl;
+      q.om += (d * 7 - q.om * 5.2) * dt; C.whirl += q.om * dt; if (Math.abs(d) < 0.01 && Math.abs(q.om) < 0.05) { C.whirl = q.om = 0; q.square = false; }
+    }
+    if (q.show) {
+      // The lamp in the hall reaches them near the door
+      const glow = c => { const d = Math.hypot(c.at.x - P.door.x, c.at.y * a - P.door.y) / P.cabin.s; q.lamp.warm = smooth(16, 3, d) * (0.35 + 0.65 * q.door) * S.fire; q.lamp.show = 0.5 + 0.38 * smooth(Q.s, Q.s * 0.75, c.at.scale); c.light(q.lamp); };       // small and far away the colours of their coats have to carry them
+      if (q.apart) for (const K of q.order) { glow(K.c); K.c.update(dt); } else glow(C);
+    }
+    if (!q.apart) C.update(dt);
   }
+  // Back at the bench: they turn round, then sit down
+  function settle(S) { const C = S.couple; begin(S.pair, 'sit'); S.pair.sway = 0; S.pair.down = false; C.pose('standing', { seconds: 1 }); C.face('away', 1.7); }
   const P2Y = (C, a) => C.at.y * a - 0.3;                                                 // the blades, just above the ground line
 
   /* A hairline from (x0, y0) to (x1, y1) in cells. Flat parts lie on one of two
@@ -1381,13 +1557,13 @@
 
   // Two fine cuts in the ice that glitter and heal
   function drawIce(fb, t, S) {
-    const q = S.pair, C = S.couple, a = S.aspect, last = [null, null];
+    const q = S.pair, a = S.aspect, last = [null, null, null, null];
     for (let n = 1; n <= q.trail.length; n++) {
-      const e = q.trail[(q.ti + n) % q.trail.length], age = t - e.born, j = e.k > 0 ? 1 : 0, o = last[j];
-      if (age > 15) continue;
+      const e = q.trail[(q.ti + n) % q.trail.length], age = t - e.born, j = e.k, o = last[j];
+      if (age > 20) continue;
       last[j] = e;
-      if (!o || e.born - o.born > 0.8) continue;
-      const v = Math.pow(1 - age / 15, 1.5) * (0.45 + 0.55 * smooth(8, 24, e.s));
+      if (!o || e.born - o.born > 0.8 || Math.abs(e.x - o.x) > 4) continue;
+      const v = Math.pow(1 - age / 20, 1.5) * (0.45 + 0.55 * smooth(8, 24, e.s));
       if (v > 0.04) scratch(fb, o.x, o.y / a, e.x, e.y / a, v * 0.72, 0.25 * v);
     }
     for (const e of q.trail) {
@@ -1396,7 +1572,7 @@
       const tw = noise2(e.h * 900, t * 1.6) * 1.5 + (age < 0.5 ? 0.5 : 0) - 0.25, c = Math.round(e.x), r = Math.floor(e.y / a);
       if (tw > 0.05 && fb.inside(c, r)) fb.ink(r * fb.cols + c, tw > 0.55 && e.s > 15 ? G['✦'] : tw > 0.3 ? G['*'] : G['·'], 0.95, 0.99, 1, Math.min(1, tw * 1.6) * (1 - age / 12), 1.1 * tw);
     }
-    if (q.mode === 'way') C.reflect(fb, { alpha: 0.46 * (1 - 0.6 * S.storm.level), tint: [0.50, 0.60, 0.82], squash: 0.9, fade: 0.75, shift: (c, r) => noise2(c * 0.05, r * 0.7 + t * 0.35) * 1.3 });
+    if (q.show && q.ice > 0.02) for (const C of q.apart ? [q.order[0].c, q.order[1].c] : [S.couple]) C.reflect(fb, { alpha: 0.46 * q.ice * (1 - 0.6 * S.storm.level), tint: [0.50, 0.60, 0.82], squash: 0.9, fade: 0.75, shift: (c, r) => noise2(c * 0.05, r * 0.7 + t * 0.35) * 1.3 });
   }
 
   // The moon throws their shadow and that of the bench towards us
@@ -1413,9 +1589,288 @@
     }
   }
 
-  const HUSH = { fog: HAZE, fogAmount: 0 };
-  function drawContact(fb, S, C, k) {
-    const a = S.aspect, half = C.at.scale * 0.36, x = C.at.x + C.at.scale * 0.05, y = C.at.y * a + 0.3, tall = Math.max(1, C.at.scale * 0.055);
+  /* ---------- Their dance on the ice ----------
+     Hand in hand they skate out, then let go. One of them goes far down the
+     lake, the other stays near; she does her spins, he watches or tries one
+     himself. They look for each other across the ice, race towards each other,
+     he catches her and they whirl, a long hug, a waltz in wide bends, a kiss
+     that still drifts, and home hand in hand. What, where, who and how long is
+     drawn anew every time.
+     Everybody moves in one plane seen in perspective, measured in body
+     heights: X to the side, Z away from us. A way is a list of bends that join
+     without a corner, speed always grows and fades, bends lean inwards. */
+
+  const TAU = Math.PI * 2, wrap = a => a - Math.round(a / TAU) * TAU;
+
+  // A place on the ice: u 0..1 from left to right, d 0 = far .. 1 = near
+  function spot(S, u, d) {
+    const q = S.pair, P = S.P, Q = P.bench, G = S.layout.stage, z = lerp(q.far, q.near, d);
+    let y = q.eye + z / q.slope;
+    const lo = Math.max(G ? G.x0 : 0, S.side.x + S.side.T.cols * 0.36) + z * 0.55, hi = Math.min(G ? G.x1 : S.cols, Q.x + Q.half * lerp(0.35, 0.05, d)) - z * 0.5, x = lerp(lo, hi, u);
+    y = offSnow(S, x, y); const s = sizeAt(S, y);
+    return { X: (x - q.cx) / s, Z: q.deep / s };
+  }
+  // A bend from where K is, the way it glides now, to p, arriving in direction h
+  function leg(K, p, h, v, stop) {
+    const dx = p.X - K.X, dz = p.Z - K.Z, l = Math.hypot(dx, dz) + 1e-4, pts = [], n = 44;
+    if (K.v < 0.12) K.h = Math.atan2(dz, dx) + wrap(K.h - Math.atan2(dz, dx)) * 0.35;
+    if (h === null) h = Math.atan2(dz, dx) + wrap(Math.atan2(dz, dx) - K.h) * 0.4;
+    for (let i = 0, d = 0; i <= n; i++) {
+      const t = i / n, a = t * (1 - t) * (1 - t) * l * 1.15, b = -t * t * (1 - t) * l * 1.15, m = t * t * (3 - 2 * t), X = K.X + dx * m + Math.cos(K.h) * a + Math.cos(h) * b, Z = K.Z + dz * m + Math.sin(K.h) * a + Math.sin(h) * b;
+      if (i) d += Math.hypot(X - pts[i - 1].X, Z - pts[i - 1].Z);
+      pts.push({ X, Z, d });
+    }
+    K.leg = { pts, i: 0, at: 0, long: pts[n].d, v, stop };
+    return K.leg;
+  }
+  function advance(S, K, turnRate) {
+    const dt = S.dt, L = K.leg, X = K.X, Z = K.Z;
+    if (L) {
+      const left = L.long - L.at;
+      if (L.pace) { L.t += dt; const u = Math.min(1, L.t / L.pace), e = u * u * (3 - L.end + (L.end - 2) * u), at = L.long * e; K.v = dt > 0 ? (at - L.at) / dt : K.v; L.at = at; }                        // the race: both arrive together
+      else { K.v += (L.v * (L.stop ? Math.min(1, left * 0.95 + 0.07) : 1) - K.v) * damp(1.25, dt); L.at = Math.min(L.long, L.at + K.v * dt); }
+      while (L.i < L.pts.length - 2 && L.pts[L.i + 1].d < L.at) L.i++;
+      const p = L.pts[L.i], n = L.pts[L.i + 1], e = clamp((L.at - p.d) / (n.d - p.d + 1e-6), 0, 1);
+      K.X = lerp(p.X, n.X, e); K.Z = lerp(p.Z, n.Z, e); K.h = Math.atan2(n.Z - p.Z, n.X - p.X);
+      if (L.long - L.at < 0.03) K.leg = null;
+    } else { K.v *= Math.exp(-dt * 1.5); K.X += Math.cos(K.h) * K.v * dt; K.Z += Math.sin(K.h) * K.v * dt; }
+    const w = K.w; K.w += wrap((K.face === undefined ? K.h : K.face) - K.w) * damp(turnRate || 4.5, dt);
+    // Into the bend with their whole weight
+    const rate = dt > 0 ? wrap(K.w - w) / dt : 0;
+    K.lean = clamp(rate * K.v * Math.sin(K.w) * -0.1, -0.15, 0.15);
+    put3(S, K, K.X - X, K.Z - Z);
+  }
+  // A bend that swings out too far, towards the fir or out of sight, gives way softly
+  function hemmed(S, x, s) {
+    const G = S.layout.stage, lo = Math.max(G ? G.x0 : 0, S.side.x + S.side.T.cols * 0.36) + s * 0.4, hi = (G ? G.x1 : S.cols) - s * 0.6, a = lo - x, b = x - hi;
+    return a > 0 ? lo - a / (1 + a / 3) : b > 0 ? hi + b / (1 + b / 3) : x;
+  }
+  // From the ice to the screen. The figure gets the step in its own direction, so feet and hair follow it
+  function put3(S, K, dX, dZ) {
+    const q = S.pair, c = K.c, s = q.deep / K.Z, x = hemmed(S, q.cx + K.X * s, s), y = offSnow(S, x, q.eye + s / q.slope), z = sizeAt(S, y);
+    c.at.x = x; c.at.y = y / S.aspect; c.at.scale = z;
+    const w = c.whirl, along = dX * Math.cos(w) + dZ * Math.sin(w), all = Math.hypot(dX, dZ);
+    c.lastX = x - along * z; c.travel(Math.max(0, all - Math.abs(along)));
+    K.eye.x = x; K.eye.y = c.at.y - 0.8 * z / S.aspect;
+    if (all > 0 && (K.last += all) > 0.09) {
+      K.last = 0;
+      const mark = (k, ox) => { const e = q.trail[q.ti = (q.ti + 1) % q.trail.length]; e.x = x + ox * z; e.y = P2Y(c, S.aspect); e.born = S.t; e.k = k; e.s = z; e.h = S.rand(); };
+      if (K === q.duo) { const g = c.P.gap * Math.cos(w); mark(0, -g); mark(1, g); } else mark(K === q.he ? 2 : 3, 0);
+    }
+    if (K.v > 0.5 && (q.sound -= S.dt) <= 0) { q.sound = 1.8 + S.rand() * 3; S.sound('skate', { x: clamp(x / S.cols, 0, 1) }); }
+  }
+  // Blades across the ice: a little cloud of shavings flies ahead
+  function shavings(S, K, n) {
+    const c = K.c, z = c.at.scale, d = Math.cos(K.h), y = c.at.y - 0.3;
+    for (let i = 0; i < n; i++) S.bits.spawn({ x: c.at.x + d * z * 0.1, y, vx: (d * (0.5 + S.rand()) + (S.rand() - 0.5) * 0.9) * z * 0.9, vy: -(0.25 + 0.6 * S.rand()) * z * 0.42, life: 0.4 + S.rand() * 0.5 });
+    S.sound('skate', { x: clamp(c.at.x / S.cols, 0, 1) });
+  }
+
+  /* One person passes from one figure to another in the middle of a movement:
+     joints, hair, steps and gaze are taken along, only the frame they are
+     measured in changes. from, to: figures, i: 0 he, 1 she; (ox, oz): the new
+     origin seen from the old one, in heights. */
+  function pass(from, to, i, ox, oz) {
+    const a = from.two[i], b = to.two[i], c0 = Math.cos(from.whirl), n0 = Math.sin(from.whirl), c1 = Math.cos(to.whirl), n1 = Math.sin(to.whirl), r = from.whirl - to.whirl;
+    const move = (A, x, z) => { const X = A[x] * c0 + A[z] * n0 - ox, Z = A[z] * c0 - A[x] * n0 - oz; A[x] = X * c1 - Z * n1; A[z] = Z * c1 + X * n1; };
+    const h0 = a.J[12];
+    b.c.set(a.c); b.J.set(a.J);
+    for (let k = 0; k < b.J.length; k += 3) move(b.J, k, k + 2);
+    move(b.c, 0, 1); move(b.c, 11, 13); move(b.c, 15, 17);                                  // hips and feet
+    b.c[3] += r; b.c[4] += r; b.c[7] += r; b.yaw = a.yaw + r;
+    b.pitch = a.pitch; b.roll = a.roll; b.lookP = a.lookP; b.lookE = a.lookE; b.hem = a.hem; b.hemV = a.hemV; b.wet = true; b.spin = 0; b.late[0] = b.late[1] = 0;
+    for (let k = 0; k < 5; k++) { b.hx[k] = a.hx[k] - h0 + b.J[12]; b.hy[k] = a.hy[k]; b.hu[k] = a.hu[k]; b.hv[k] = a.hv[k]; }
+    to.phase = from.phase; to.t = from.t; to.fit = from.fit; to.mirth = from.mirth; to.calm = from.calm; to.gust = from.gust; to.spin = null; to.tilt = from.tilt; to.speed = 0;
+    to.repaint();
+  }
+
+  // Everything one of them still has to do: [start, how long] with seconds or a question. No two at once
+  function follow(S, K) {
+    if (!K.step) { if (!K.plan.length) { K.ready = true; return; } K.step = K.plan.shift(); K.t = 0; if (K.step[0]) K.step[0](); }
+    K.t += S.dt;
+    const d = K.step[1];
+    if (typeof d === 'number' ? K.t >= d : d(K.t)) K.step = null;
+  }
+  const act = (q, name) => { q.act = name; q.actClock = 0; q.cue = null; };
+
+  function wayOut(S) {
+    const q = S.pair, C = S.couple, R = S.rand, a = S.aspect, p = spot(S, 0.3 + 0.35 * R(), 0.55 + 0.3 * R()), s = q.deep / p.Z, x = q.cx + p.X * s, y = q.eye + s / q.slope, X = C.at.x, Y = C.at.y * a, up = Y - y;
+    const side = R() < 0.6 ? 1 : -1;                                                     // a wide start round one side or the other
+    planTo(S, x, y, X + side * 0.25 * q.near, Y - up * 1.5 - 4, side > 0 ? x + 0.9 * s : x - 0.5 * s, side > 0 ? y - 0.12 * s : y - 0.28 * s, true);
+    q.at = 0; q.v = 0; q.step = ''; q.still = false; q.last = 0; q.sound = 1; q.loose = false; begin(q, 'way');
+  }
+
+  // Hands let go and each skates off alone
+  function partWays(S) {
+    const q = S.pair, C = S.couple, R = S.rand, D = q.duo, W = q.way, p = along(W, W.long - 0.1), x0 = p.x, s0 = p.s, e = along(W, W.long);
+    const Z = K => q.deep / K, h = Math.atan2(Z(e.s) - Z(s0), (e.x - q.cx) / e.s - (x0 - q.cx) / s0);
+    D.X = (C.at.x - q.cx) / C.at.scale; D.Z = Z(C.at.scale);
+    for (const [i, K] of [[0, q.he], [1, q.she]]) {
+      const c = C.two[i].c, ox = c[0] * Math.cos(C.whirl) + c[1] * Math.sin(C.whirl), oz = c[1] * Math.cos(C.whirl) - c[0] * Math.sin(C.whirl);
+      K.X = D.X + ox; K.Z = D.Z - oz; K.h = K.w = h; K.v = q.v; K.leg = null; K.step = null; K.ready = false; K.sway = 0; K.face = undefined; K.last = 0;
+      K.c.whirl = h - K.base; pass(C, K.c, i, ox, oz); put3(S, K, 0, 0); K.c.pose('gliding', { seconds: 0.9 });
+    }
+    q.apart = true; q.duo.v = 0; begin(q, 'show'); act(q, 'apart');
+    choreograph(S, h);
+  }
+
+  /* Who goes far, who stays, and what they do there. Her moves: a long glide on
+     one leg, a fast upright spin, a low one, a turn in passing. */
+  function choreograph(S) {
+    const q = S.pair, R = S.rand, far = R() < 0.5 ? q.he : q.she, left = (q.he.X < q.she.X) === (R() < 0.75), side = u => left ? u : 1 - u, he = q.he, she = q.she;
+    const gone = K => () => !K.leg, turnTo = K => { K.face = undefined; };
+    const go = (K, u, d, v, stop) => () => {
+      turnTo(K); if (K.c.name !== 'gliding') K.c.pose('gliding', { seconds: 0.9 });
+      // Never a way of two steps: then rather to the other side
+      let p = spot(S, clamp(side(u), 0, 1), d); if (Math.hypot(p.X - K.X, p.Z - K.Z) < 1.9) p = spot(S, clamp(side(1 - u), 0, 1), d);
+      leg(K, p, null, v, stop);
+    };
+    const halt = K => () => { if (K.v > 0.3) shavings(S, K, 5 + R() * 4 | 0); K.c.pose('standing', { seconds: 0.9 }); };
+    const spin = (K, how) => how === 'low'
+      ? [[() => K.c.pose('sit-spin', { seconds: 1 }), 0.8], [() => { K.c.twirl(2.4 + R() * 0.7, 3 + (R() * 2 | 0)); S.sound('skate', { x: clamp(K.c.at.x / S.cols, 0, 1) }); }, () => !K.c.spin], [() => K.c.pose('standing', { seconds: 1 }), 0.8],
+        ...(R() < 0.5 ? [[() => K.c.twirl(1.5, 2), () => !K.c.spin]] : [])]
+      : [[() => K.c.pose('standing', { seconds: 0.8 }), 0.7], [() => { K.c.twirl(2.1 + R() * 0.9, 4 + (R() * 2 | 0)); S.sound('skate', { x: clamp(K.c.at.x / S.cols, 0, 1) }); }, () => !K.c.spin], [null, 0.4 + R() * 0.5]];
+    const depth = far === she ? [0.5, 0.22, 0.02] : [0.72, 0.5, 0.78], u = [0.95, 0.12, 0.72 - 0.4 * R()];
+    // Two or three of hers, in any order
+    const all = ['spiral', 'spin', 'low', 'pass'].sort(() => R() - 0.5), n = R() < 0.55 ? 3 : 2, H = [];
+    if (!all.slice(0, n).some(m => m === 'spin' || m === 'low')) all[0] = R() < 0.6 ? 'spin' : 'low';
+    for (let i = 0; i < n; i++) {
+      const m = all[i], d = clamp(depth[i + 3 - n] + (R() - 0.5) * 0.12, 0, 1), at = clamp(u[i] + (R() - 0.5) * 0.16, 0, 1), v = 1.05 + 0.3 * R(), last = i === n - 1;
+      if (m === 'spiral') { const long = 3 + R() * 0.8; H.push([() => { const x = (she.c.at.x - q.cx) / q.near; turnTo(she); she.c.pose('gliding', { seconds: 0.9 }); leg(she, spot(S, x < 0 ? 0.86 + 0.14 * R() : 0.14 * R(), d), null, v + 0.25, last); }, 0.7 + R() * 0.3], [() => she.c.pose('spiral', { seconds: 1.2 }), t => t > long || t > 1.5 && (!she.leg || she.leg.long - she.leg.at < 0.75)], [() => she.c.pose('gliding', { seconds: 1 }), t => t > 0.8 && (!she.leg || !last && she.leg.long - she.leg.at < 0.5)]); }
+      else if (m === 'pass') H.push([go(she, at, d, v, last), 0.8 + R() * 0.5], [() => she.c.twirl(1.5 + R() * 0.3, 2), () => !she.c.spin], [null, gone(she)]);
+      else H.push([go(she, at, d, v, true), () => !she.leg || she.v < 0.3 && she.leg.long - she.leg.at < 0.4], ...spin(she, m));
+    }
+    H.push([halt(she), 0.5]);
+    // Meanwhile he: a bend the other way, a stop with flying ice, and eyes only for her
+    const M = [[go(he, 0.1 + 0.15 * R(), far === he ? 0.45 : 0.8, 1.1 + 0.2 * R(), false), gone(he)]], watch = () => { he.face = Math.atan2(she.Z - he.Z, she.X - he.X); }, eyes = () => { he.c.look(she.eye); };
+    M.push([go(he, 0.5 + 0.35 * R(), far === he ? 0.03 : 0.62 + 0.2 * R(), 1.2, true), () => !he.leg || he.v < 0.35 && he.leg.long - he.leg.at < 0.4], [halt(he), 0.6], [() => { watch(); eyes(); }, 1.2 + R()]);
+    /* As long as she has not finished he finds something to do: he drifts along
+       with her, laughs, and once he tries it too. It does not go quite as well */
+    let last = R() < 0.6 ? '' : 'laugh', tried = false;
+    he.more = () => {
+      const r = R(), what = !tried && last !== 'drift' && r < 0.6 ? 'try' : last === 'drift' ? 'laugh' : 'drift'; last = what;
+      if (what === 'try') { tried = true; return [[() => { he.c.look('out'); he.c.twirl(1.5, 1); }, () => !he.c.spin], [() => { he.slip = S.t; S.sound('skate', { x: clamp(he.c.at.x / S.cols, 0, 1) }); }, 1.3], [() => { eyes(); he.c.laugh(1.8); if (!she.c.spin && she.c.name !== 'spiral') she.c.laugh(1.5); }, 1.8 + R() * 0.6]]; }
+      if (what === 'laugh') return [[() => { watch(); eyes(); he.c.laugh(1 + R()); }, 1.8 + R() * 1.4]];
+      return [[() => { he.face = undefined; const p = spot(S, R(), clamp((far === he ? 0.08 : 0.72) + (R() - 0.5) * 0.3, 0, 1)); he.c.pose('gliding', { seconds: 0.9 }); eyes(); leg(he, p, null, 0.8 + 0.2 * R(), true); }, () => !he.leg || he.v < 0.3 && he.leg.long - he.leg.at < 0.3], [() => { he.c.pose('standing', { seconds: 0.9 }); watch(); }, 0.8 + R()]];
+    };
+    if (R() < 0.7) M.push(...he.more());
+    he.plan = M; she.plan = H;
+  }
+
+  // The race: both ways end in one place at one time, he on his side of it, she on hers
+  function race(S, hurry) {
+    const q = S.pair, A = q.he, B = q.she, R = S.rand, dx = B.X - A.X, dz = B.Z - A.Z, D = Math.hypot(dx, dz), far = A.Z > B.Z ? A : B, k = D < 2.5 ? 0.5 : far === A ? 0.7 + R() * 0.12 : 0.3 - R() * 0.12;
+    const M = { X: A.X + dx * k, Z: A.Z + dz * k }, h = Math.atan2(dz, dx), e = 0.2, pace = clamp(D * 0.76 / (hurry ? 1.75 : 1.3), 2.2, 5), bow = hurry ? 0.1 : (R() - 0.5) * 0.9;
+    for (const [K, dir, sgn] of [[A, h, -1], [B, h + Math.PI, 1]]) {
+      K.plan = []; K.step = null; K.face = undefined; K.slip = 0; K.v = 0.13; K.h = dir + bow;
+      const L = leg(K, { X: M.X + sgn * Math.cos(h) * e, Z: M.Z + sgn * Math.sin(h) * e }, dir, 1, false);
+      L.pace = pace; L.t = 0; L.end = hurry ? 0.5 : 1.5; K.v = 0; K.c.look((K === A ? B : A).eye); K.c.pose('gliding', { seconds: 0.8, look: (K === A ? B : A).eye });
+    }
+    q.meet = M; q.open = pace - 1.5; act(q, hurry ? 'rush' : 'race');
+  }
+
+  // Two figures become one again
+  function join(S) {
+    const q = S.pair, C = S.couple, D = q.duo, A = q.he, B = q.she, h = Math.atan2(B.Z - A.Z, B.X - A.X);
+    D.X = (A.X + B.X) / 2; D.Z = (A.Z + B.Z) / 2; D.h = A.Z > B.Z ? A.h : B.h; D.v = 0.25; D.leg = null; D.last = 0; D.lean = 0;
+    C.face('front'); C.whirl = h;
+    pass(A.c, C, 0, D.X - A.X, -(D.Z - A.Z)); pass(B.c, C, 1, D.X - B.X, -(D.Z - B.Z));
+    q.apart = false; q.om = q.omTo = 0; put3(S, D, 0, 0);
+  }
+
+  function stepShow(S, blow) {
+    const q = S.pair, C = S.couple, R = S.rand, dt = S.dt, D = q.duo, x = clamp(C.at.x / S.cols, 0, 1);
+    q.actClock += dt; q.ice += (1 - q.ice) * damp(5, dt);
+    let at = q.actClock; const cue = (n, t, fn) => { if ((q.cue || 0) === n && at >= t) { q.cue = n + 1; fn(); } };
+    if (q.apart) {
+      const [A, B] = [q.he, q.she];
+      if (blow && q.act !== 'rush') { if (q.act !== 'alarm') { act(q, 'alarm'); at = 0; for (const K of [A, B]) { K.plan = []; K.step = null; K.leg = null; K.slip = 0; } } }
+      if (q.act === 'apart') {
+        follow(S, A); follow(S, B);
+        if (A.ready && !B.ready && (B.plan.length > 1 || B.leg)) { A.ready = false; A.plan = A.more(); }
+        // Whoever is ready first waits and watches the other
+        for (const [K, O] of [[A, B], [B, A]]) if (K.ready && !K.leg) { K.face = Math.atan2(O.Z - K.Z, O.X - K.X); if (K.c.gaze !== 'at') K.c.look(O.eye); }
+        if (A.ready && B.ready && !A.c.spin && !B.c.spin) { act(q, 'gaze'); q.pause = 1.2 + R() * 1.1; }
+      } else if (q.act === 'gaze' || q.act === 'alarm') {
+        // Across the whole ice they look at each other
+        const face = q.act === 'gaze' || !A.c.spin && !B.c.spin;
+        if (face) for (const [K, O] of [[A, B], [B, A]]) { K.face = Math.atan2(O.Z - K.Z, O.X - K.X); if (K.c.gaze !== 'at') K.c.look(O.eye); if (K.c.name !== 'standing') K.c.pose('standing', { seconds: 0.8 }); }
+        if (q.act === 'gaze' ? at > q.pause : face && at > 0.7) race(S, blow);
+      } else {
+        for (const K of [A, B]) if (at > q.open && K.c.name === 'gliding') K.c.pose('reaching', { seconds: 0.8, look: (K === A ? B : A).eye });
+        if (!A.leg && !B.leg || Math.hypot(A.X - B.X, A.Z - B.Z) < 0.46) {
+          shavings(S, A.Z > B.Z ? B : A, 5);
+          for (const K of [A, B]) advance(S, K, 7);
+          join(S);
+          if (blow) { q.square = true; D.v = 0.1; brace(S, false, 0); return; }
+          act(q, 'meet'); q.high = R() < 0.72; q.turn = R() < 0.5 ? 1 : -1; q.hold = 2.6 + R() * 1.2;
+          C.pose(q.high ? 'lifting' : 'hugging', { seconds: q.high ? 0.8 : 0.7 });
+          return;
+        }
+      }
+      for (const K of [A, B]) {
+        // A slip: arms, knees, everything sways, then he stands
+        const t = K.slip ? S.t - K.slip : 9; K.sway = t < 1.8 ? 0.2 * Math.sin(t * 8.2) * smooth(0, 0.25, t) * Math.exp(-1.5 * t) : 0;
+        advance(S, K, q.act === 'race' || q.act === 'rush' ? 7 : 4.5);
+        K.c.whirl += wrap(K.w - K.base - K.c.whirl);
+        K.c.tilt += (K.lean + K.sway - K.c.tilt) * damp(K.sway ? 14 : 5, dt);
+      }
+      q.order.sort((a, b) => b.Z - a.Z);
+      return;
+    }
+    // Together
+    q.sway = D.lean * 0.6;
+    if (blow) { D.leg = null; D.v *= Math.exp(-dt * 1.2); q.omTo = 0; q.sway = 0; }
+    else if (q.act === 'meet') {
+      // Caught: the speed they came with goes into the turn
+      const up = q.high ? 3 : 1.5;
+      q.omTo = q.turn * (at < up ? q.high ? 3.3 : 1.7 : 0.22);
+      cue(0, q.high ? 1.2 : 0.8, () => C.laugh(q.high ? 1.9 : 1.2));
+      cue(1, up, () => { if (q.high) C.pose('hugging', { seconds: 1.1 }); });
+      cue(2, up + 1.1 + q.hold, () => { act(q, 'waltz'); waltz(S); });
+    } else if (q.act === 'waltz') {
+      const L = D.leg, n = q.route.length;
+      q.omTo = C.spin ? q.turn * 0.12 : q.turn * (0.62 + 0.4 * noise2(S.t * 0.35, 50));
+      if (!L || !n && L.long - L.at < 0.4) { if (!n) { act(q, 'kiss'); q.hold = 2.4 + R() * 1.4; C.look('each'); } }
+      if (L && n && L.long - L.at < 0.06 || !L && n) next(S);
+      if (q.twirls.length && at > q.twirls[0] && !C.busy) { q.twirls.shift(); C.twirl(1.8 + R() * 0.3, R() < 0.25 ? 2 : 1); }
+    } else if (q.act === 'kiss') {
+      // It still glides and still turns, slower and slower, until they face home
+      if (!q.cue) { q.cue = 0; const w = C.whirl + q.turn * 0.6, to = q.turn > 0 ? Math.ceil(w / TAU) * TAU : Math.floor(w / TAU) * TAU; q.from = C.whirl; q.to = Math.abs(to - C.whirl) > 4.6 ? Math.round(C.whirl / TAU) * TAU : to; q.spanT = 2.2 + q.hold + 0.9; }
+      cue(0, 0.35, () => { if (!C.spin) C.pose('kiss', { seconds: 1.9 }); else q.cue = 0; });
+      cue(1, 1.9, () => S.sound('kiss', { x }));
+      cue(2, 2.2 + q.hold, () => { C.pose('hugging', { seconds: 1.1 }); });
+      q.om = q.omTo = 0; C.whirl = lerp(q.from, q.to, sstep(at / q.spanT));
+      cue(3, q.spanT + 0.35, () => { C.whirl = 0; homeward(S); });
+      if (q.mode !== 'show') return;
+    }
+    q.om += (q.omTo - q.om) * damp(q.act === 'meet' && at < 1 ? 2.6 : 1.5, dt); C.whirl += q.om * dt;
+    const keep = D.w; advance(S, D); D.lean = clamp(wrap(D.w - keep) / Math.max(dt, 1e-3) * D.v * -Math.sin(D.w) * 0.09, -0.09, 0.09);
+  }
+
+  // Wide drifting bends: places round an oval, the sense of it and the way round differ
+  function waltz(S) {
+    const q = S.pair, R = S.rand, C = S.couple, dir = R() < 0.5 ? 1 : -1, th = R() * TAU, n = (S.P.wide ? 5 : 4) + (R() * 2 | 0);
+    q.route = Array.from({ length: n }, (_, i) => { const a = th + dir * i * (1.25 + 0.3 * R()), k = 0.75 + 0.25 * R(); return spot(S, 0.5 + 0.5 * k * Math.cos(a), clamp(0.62 + 0.38 * k * Math.sin(a), 0, 1)); });
+    q.route.push(spot(S, 0.45 + 0.35 * R(), 0.72 + 0.2 * R()));
+    q.twirls = [2 + R() * 2]; if (R() < 0.8) q.twirls.push(q.twirls[0] + 4.2 + R() * 3);
+    q.duo.h = Math.atan2(q.route[0].Z - q.duo.Z, q.route[0].X - q.duo.X);
+    C.pose('dancing', { seconds: 1.5 }); next(S);
+  }
+  function next(S) {
+    const q = S.pair, D = q.duo, p = q.route.shift(), n = q.route[0];
+    leg(D, p, n ? Math.atan2(n.Z - D.Z, n.X - D.X) : null, 0.92 + 0.25 * S.rand(), false);
+    if (!n) D.leg.v = 0.6;
+  }
+  function homeward(S) {
+    const q = S.pair, C = S.couple, Q = S.P.bench, R = S.rand, x = C.at.x, y = C.at.y * S.aspect, [hx, hy] = q.home, s = C.at.scale, away = Math.min(1, (hy - y) / Q.s);
+    planTo(S, hx, hy, x + (0.3 - R() * 1.2) * s, y - 0.35 * s * R(), hx - Q.s * (0.9 + 0.5 * R()), hy - Q.s * (0.3 + 0.15 * away));
+    q.act = ''; q.step = ''; q.v = q.duo.v; q.sound = 1.5; q.sway = 0; begin(q, 'back');
+  }
+
+  const HUSH = { fog: HAZE, fogAmount: 0, alpha: 1 };
+  function drawContact(fb, S, C, k, wide) {
+    const a = S.aspect, half = C.at.scale * wide, x = C.at.x + C.at.scale * 0.05, y = C.at.y * a + 0.3, tall = Math.max(1, C.at.scale * 0.055);
     for (let r = Math.floor((y - tall) / a); r <= (y + tall) / a; r++) for (let c = Math.floor(x - half); c <= x + half; c++) {
       if (!fb.inside(c, r)) continue;
       const i = r * fb.cols + c, u = (c + 0.5 - x) / half;
@@ -1427,14 +1882,20 @@
   }
 
   function drawPair(fb, t, S) {
-    const A = S.benchArt;
+    const A = S.benchArt, C = S.couple, q = S.pair, Q = S.P.bench;
     drawShade(fb, S);
-    fb.blit(A.seat, A.col, A.row);
-    const C = S.couple, q = S.pair;
-    if (q.mode !== 'bench') drawContact(fb, S, C, (q.mode === 'way' ? 0.9 : 0.6) * (1 - 0.6 * S.storm.level));
-    // Distance and driving snow take some of their colour
-    HUSH.fogAmount = clamp(0.34 * (1 - C.at.scale / S.P.bench.s) + 0.30 * S.storm.level, 0, 0.6);
-    C.draw(fb, HUSH);
+    // On the lake they are beyond the bench, on it they sit between seat and back
+    const beyond = q.apart || C.at.y * S.aspect < q.home[1] - 0.6;
+    if (!beyond) fb.blit(A.seat, A.col, A.row);
+    HUSH.alpha = q.seen;
+    if (q.seen > 0.02) for (const K of q.apart ? q.order : [q.duo]) {
+      const c = K.c;
+      if (q.mode !== 'bench') drawContact(fb, S, c, (0.6 + 0.3 * q.ice) * q.seen * (1 - 0.6 * S.storm.level), q.apart ? 0.2 : 0.36);
+      // Distance and driving snow take some of their colour
+      HUSH.fogAmount = clamp(0.2 * (1 - c.at.scale / Q.s) + 0.26 * S.storm.level, 0, 0.42);
+      c.draw(fb, HUSH);
+    }
+    if (beyond) fb.blit(A.seat, A.col, A.row);
     fb.blit(A.back, A.col, A.row);
     const N = S.sapling;
     if (turn(S, N, 15)) {
@@ -1688,7 +2149,7 @@
     for (let r = Math.max(0, y0); r < Math.min(fb.rows, y0 + T.rows); r++) for (let c = Math.max(0, x0), d = r * fb.cols + c; c < Math.min(fb.cols, x0 + T.cols); c++, d++) fb.glow[d] *= k;
   }
 
-  const SHADE = [0.012, 0.018, 0.06], DUSK = [0.05, 0.075, 0.19], PARCEL = [0.10, 0.14, 0.31];
+  const INDOORS = [0.26, 0.10, 0.05], SHADE = [0.012, 0.018, 0.06], DUSK = [0.05, 0.075, 0.19], PARCEL = [0.10, 0.14, 0.31];
 
   function drawSanta(fb, t, S) {
     const q = S.santa, a = S.aspect;
@@ -1771,12 +2232,14 @@
 
   function startStorm(S, seconds) {
     const q = S.storm;
-    q.want = 1; q.left = seconds || 15 + S.rand() * 13; q.dir = S.rand() < 0.5 ? -1 : 1;
+    // With the two in the scene it lasts until they have been indoors for a while (updatePair), and
+    // blows from his side: his back shields her
+    q.want = 1; q.left = S.couple ? 20 : seconds || 26 + S.rand() * 12; q.dir = !S.couple && S.rand() < 0.5 ? -1 : 1;
   }
   function updateStorm(S) {
     const q = S.storm, dt = S.dt;
-    if (q.want) { q.left -= dt; if (q.left <= 0) { q.want = 0; q.next = 110 + S.rand() * 120; S.wind.gust(0.1 * q.dir, 1); } else S.wind.gust(q.dir * (1.75 + 0.45 * noise2(S.t * 0.4, 6)), 1.5); }
-    else if ((q.next -= dt) <= 0) startStorm(S);
+    if (q.want) { q.left -= dt; if (q.left <= 0) { q.want = 0; q.next = 200 + S.rand() * 170; S.wind.gust(0.1 * q.dir, 1); } else S.wind.gust(q.dir * (1.75 + 0.45 * noise2(S.t * 0.4, 6)), 1.5); }
+    else if ((q.next -= dt) <= 0 && !(S.pair && S.pair.show)) startStorm(S);
     // Builds over about four seconds, dies away more slowly
     q.level += (q.want - q.level) * damp(q.want ? 0.75 : 0.45, dt);
     if (q.level < 0.004 && !q.want) q.level = 0;
@@ -1885,6 +2348,14 @@
   // Both windows and the wall between them, with a little room for the finger
   const atWindow = (S, x, y) => { const W = S.P.window, m = 1.6; return x > W.a[0] - m && x < W.d[0] + m && y * S.aspect > W.a[1] - m * 1.4 && y * S.aspect < W.b[1] + m * 1.4; };
 
+  const onPair = (S, x, y) => {
+    const C = S.couple, q = S.pair, Q = S.P.bench, Y = y * S.aspect;
+    if (!C || q.seen < 0.5) return false;
+    return q.mode === 'bench' ? Math.abs(x - Q.x) < Q.s * 0.42 && Y > Q.y - Q.s * 0.86 && Y < Q.y + 1 : q.apart ? q.he.c.hit(x, y) || q.she.c.hit(x, y) : C.hit(x, y);
+  };
+  // Nothing blows and nobody is on the way home from the last blizzard
+  const calm = S => !S.storm.want && !(S.pair && S.pair.show === 'storm');
+
   WOL.defineTheme('love-snow', {
     accent: '#bfe0ff',
     wind: 'snow',
@@ -1897,6 +2368,10 @@
       const dt = S.dt, st = S.storm;
       // The card can arrive after the scene (loader), so the ledge waits for it
       if (!S.ledge && S.layout.card) { S.ledge = S.acc.cardLedge({ max: 3.8, taper: 12 }); if (S.ledge) for (let i = 0; i < S.ledge.n; i++) S.ledge.h[i] = (0.75 + 0.55 * noise2(i * 0.07, 2)) * S.acc.cap(S.ledge, i) / 3.8; }
+      // The drift at the lower edge stays shallow below the heart
+      const H = S.P.heart, F = S.floor;
+      if (H && S.P.wide) for (let i = Math.max(0, Math.ceil(H.x - H.w * 0.5)); i < Math.min(F.n, H.x + H.w * 0.5); i++) { const u = (i - H.x) / (H.w * 0.5); F.h[i] = Math.min(F.h[i], 1.7 + 7 * u * u); }
+      if (H && !S.P.wide && S.ledge) for (let i = 0; i < S.ledge.n; i++) { const u = (S.ledge.x0 + i - H.x) / (H.w * 0.5); if (u > -1 && u < 1) S.ledge.h[i] = Math.min(S.ledge.h[i], 0.7 + 3 * u * u); }
       updateStorm(S);
       updateHearth(S);
       S.run = (S.run || 0) + st.dir * (20 + 95 * st.level) * dt;                  // distance travelled by the storm
@@ -1905,13 +2380,15 @@
       updateSanta(S); updateMeteor(S); updatePair(S);
     },
 
-    hot: (S, x, y) => atWindow(S, x, y) || atMoon(S, x, y),
+    hot: (S, x, y) => atWindow(S, x, y) || atMoon(S, x, y) && calm(S) || onPair(S, x, y) && !S.pair.show && calm(S),
 
     click(S, x, y) {
       // Someone is home: the lit windows hide a love note
       if (atWindow(S, x, y)) { const W = S.P.window; S.hearth.flare = Math.max(S.hearth.flare, 0.8); S.note((W.a[0] + W.b[0]) / 2, W.a[1] / S.aspect); return; }
       // Secret: touch the moon and the mountain answers
-      if (atMoon(S, x, y)) { startStorm(S, 18); return; }
+      if (atMoon(S, x, y)) { if (calm(S)) startStorm(S, 34); return; }
+      // The two on their bench: they get up and skate, and until they sit again a click on them does nothing
+      if (onPair(S, x, y)) { if (!S.pair.show && calm(S)) startSkate(S); return; }
       for (let i = 0; i < 46; i++) {
         const a = S.rand() * Math.PI * 2, v = 12 + S.rand() * 74;
         S.bits.spawn({ x, y, vx: Math.cos(a) * v, vy: Math.sin(a) * v / S.aspect - 5, life: 0.9 + S.rand() * 1.5 });
@@ -1935,7 +2412,7 @@
       { name: 'mist', draw(fb, t, S) { drawMist(fb, t, S); } },
       { name: 'gifts', draw(fb, t, S) { drawGifts(fb, t, S); } },
       { name: 'lake', draw(fb, t, S) { drawLake(fb, t, S); } },
-      { name: 'ice', draw: drawIce, when: S => S.couple && (S.pair.mode === 'way' || S.t - S.pair.trail[S.pair.ti].born < 15) },
+      { name: 'ice', draw: drawIce, when: S => S.couple && (S.pair.show || S.t - S.pair.trail[S.pair.ti].born < 20) },
       { name: 'snow far', draw(fb, t, S) { S.snow.draw(fb, FAR); } },
       { name: 'storm', draw(fb, t, S) { drawStorm(fb, t, S); }, when: S => S.storm.level > 0.01 },
       { name: 'near', draw(fb, t, S) { drawNear(fb, t, S); } },

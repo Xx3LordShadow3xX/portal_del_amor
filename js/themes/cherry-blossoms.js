@@ -428,21 +428,21 @@
       const puffs = [], add = (x, y, r, lift) => puffs.push([...T(x, y), r * u, lift || 0]);
       const far = G.tall ? 0.74 : 1;       // how far the branches reach in
       const limbs = [
-        [[[-12, -48], [-30, -62], [-56, -70], [-84, -74], [-112, -70], [-136, -60]], 3.2, 0.7],
-        [[[-13, -50], [-20, -70], [-38, -88], [-62, -98]], 2.6, 0.8],
+        [[[-12, -48], [-28, -66], [-54, -81], [-80, -90], [-100, -95], [-118, -91]], 3.2, 0.7],      // held high: the two on the bridge have the sky to themselves
+        [[[-13, -50], [-20, -72], [-38, -93], [-62, -106]], 2.6, 0.8],
         [[[-7, -34], [4, -52], [10, -76], [4, -98]], 2.8, 0.8],
         [[[-6, -36], [-20, -43], [-34, -46], [-47, -42]], 1.7, 0.5]
       ].map(q => [q[0].map(p => T(p[0] * far, p[1])), q[1] * u, q[2] * u]);
       // Behind the branches: soft, darker masses
-      for (const [x, y, r] of [[-20, -84, 17], [-46, -92, 17], [2, -80, 18], [12, -62, 13], [-70, -96, 15], [-34, -70, 13], [-94, -88, 13], [6, -104, 16], [-26, -108, 16]]) add(x * far, y, r, -0.2);
+      for (const [x, y, r] of [[-20, -84, 17], [-46, -97, 17], [2, -80, 18], [12, -62, 13], [-72, -102, 14], [-34, -72, 13], [-97, -97, 11], [6, -104, 16], [-26, -108, 16]]) add(x * far, y, r, -0.2);
       puffs.forEach(p => puff(ctx, R, p[0], p[1], p[2], 520, u, p[3], null, 0));
       const at = limbs.map(l => limb(ctx, l[0], l[1], l[2], R));
       // Twigs with blossoms, thicker towards the ends
-      const twigs = [[0, 0.3, -9, -7], [0, 0.45, -8, 8], [0, 0.62, -10, -8], [0, 0.72, -8, 9], [0, 0.88, -9, 7], [1, 0.5, 8, -8], [1, 0.8, -10, 4], [2, 0.45, 9, -4], [2, 0.7, -11, -4], [3, 0.6, -7, 5]];
+      const twigs = [[0, 0.3, -9, -7], [0, 0.45, -8, 5], [0, 0.62, -10, -8], [0, 0.72, -8, 5], [0, 0.88, -9, 5], [1, 0.5, 8, -8], [1, 0.8, -10, 4], [2, 0.45, 9, -4], [2, 0.7, -11, -4], [3, 0.6, -7, 5]];
       const ends = twigs.map(([i, t, dx, dy]) => { const p = at[i](t), q = [p[0] + dx * u, p[1] + dy * u]; limb(ctx, [p, [(p[0] + q[0]) / 2 + u, (p[1] + q[1]) / 2 - u], q], 0.8 * u, 0.35 * u, R); return q; });
       // In front: the lit clouds, in flat tiers with gaps between them
-      const front = [[-30, -68, 11], [-46, -76, 13], [-62, -74, 10], [-76, -80, 12], [-92, -77, 10], [-106, -76, 10], [-120, -68, 8.5], [-133, -60, 6.5], [-24, -90, 13], [-42, -96, 12], [-60, -101, 12], [-78, -99, 9],
-        [2, -66, 11], [12, -80, 13], [-4, -94, 14], [10, -100, 13], [-18, -106, 13], [-36, -110, 12], [-34, -47, 7], [-46, -42, 6], [-20, -56, 7], [14, -50, 8], [-140, -52, 4.5]];
+      const front = [[-30, -69, 11], [-45, -79, 12], [-61, -86, 10], [-76, -93, 11], [-91, -91, 9.5], [-103, -96, 9], [-114, -90, 7.5], [-121, -92, 4.5], [-24, -91, 13], [-42, -101, 12], [-60, -109, 12], [-79, -108, 8],
+        [2, -66, 11], [12, -80, 13], [-4, -94, 14], [10, -100, 13], [-18, -106, 13], [-36, -110, 12], [-34, -47, 7], [-46, -42, 6], [-20, -56, 7], [14, -50, 8], [-97, -87, 6]];
       front.forEach(([x, y, r], i) => { const p = T(x * far, y); puff(ctx, R, p[0], p[1], r * u, Math.round(r * r * 3.4), u, 0.05 + 0.04 * (i % 3), null, 0); });
       ends.forEach(q => puff(ctx, R, q[0], q[1], (3.4 + R() * 2) * u, 48, u, 0.1, null, 0));
       S.crown = front.map(([x, y, r]) => [...T(x * far, y), r * u]);          // where petals come loose
@@ -509,7 +509,7 @@
       col[n * 3] = c[0] * l + 0.05 * dome; col[n * 3 + 1] = c[1] * l + 0.05 * dome; col[n * 3 + 2] = c[2] * l + 0.05 * dome;
     }
     const y = lerp(G.wl + 14 * G.u, G.end - 8 * G.u, R());
-    return { x: G.x0 + G.w * (0.05 + 0.65 * R()), y, dir: R() * TAU, speed: 8, want: 8, phase: R() * TAU, bend: 0, len, depth: 0.3 + 0.4 * R(), scare: 0, rise: 0, seed, sheet, col, turn: 0, kiss: 0,
+    return { x: G.x0 + G.w * (0.05 + 0.65 * R()), y, dir: R() * TAU, speed: 8, want: 8, phase: R() * TAU, bend: 0, len, depth: 0.3 + 0.4 * R(), scare: 0, rise: 0, seed, sheet, col, turn: 0, kiss: 0, push: 0.5, notice: 1e9, away: 0, awayAt: 1e9, awayDir: 0, gulp: 0, eager: 0.85 + 0.35 * R(), crumb: null, seat: 0, lip: Color.mix(COATS[coat](0.06, 0.2, seed), [1, 0.8, 0.7], 0.45), ox: 0, oy: 0, sx: null, sy: null,
       fin: coat === 'ogon' ? GOLD : coat === 'showa' ? [0.5, 0.42, 0.42] : [1, 0.82, 0.74], tri: Array.from({ length: 5 }, () => new Float32Array(6)), px: new Float32Array(21), py: new Float32Array(21), pa: new Float32Array(21) };
   }
 
@@ -517,65 +517,110 @@
 
   function splash(S, x) { if (S.t - S.splashed > 7) { S.splashed = S.t; S.sound('koi', { x: clamp(x / S.cols, 0, 1) }); } }
 
+  /* A koi is its head and the way the head has gone: every joint of the back
+     follows the one before it, so the body flows through a turn and never slides
+     sideways. How sharply it can turn depends on how fast it swims. */
   function stepKoi(k, S, dt) {
-    const G = S.G, u = G.u, P = S.pointer, py = P.y * S.aspect, t = S.t, scale = lerp(0.62, 1.12, (k.y - G.wl) / (G.end - G.wl)) * u;
-    const hx = Math.cos(k.dir), hy = Math.sin(k.dir), overWater = P.active && py > G.wl + 3 * u && P.x < G.bank(py);
-    let goal = null, cruise = 7.5 + 4 * Noise.noise2(k.seed, t * 0.13), agile = 0.7, depth = 0.42 + 0.3 * Noise.noise2(k.seed + 50, t * 0.09);
-    // Quick movements near them are frightening
-    if (overWater && P.speed > 60) {
+    const G = S.G, u = G.u, P = S.pointer, py = P.y * S.aspect, t = S.t, scale = lerp(0.62, 1.12, (k.y - G.wl) / (G.end - G.wl)) * u, L = scale * k.len, F = S.food;
+    const hx = Math.cos(k.dir), hy = Math.sin(k.dir), overWater = P.active && py > G.wl + 3 * u && P.x < G.bank(py), meal = F.on && t > k.notice;
+    let goal = null, cruise = 7.5 + 4 * Noise.noise2(k.seed, t * 0.13), agile = 0.7, depth = 0.45 + 0.34 * Noise.noise2(k.seed + 50, t * 0.09), rush = 1.1, back = 0, bx = 0, by = 0;
+    // Quick movements near them are frightening, unless there is food
+    if (overWater && P.speed > 60 && !meal) {
       const dx = k.x - P.x, dy = (k.y - py) / FORE, d = Math.hypot(dx, dy);
       if (d < 46 * u && k.scare < 0.4) { k.scare = 1.3 + S.rand() * 0.6; k.flee = Math.atan2(dy, dx) + (S.rand() - 0.5) * 0.7; }
     }
-    if (k.scare > 0) { k.scare -= dt; goal = k.flee; cruise = 52 * smooth(0, 1.1, k.scare) + 10; agile = 5; depth = 0.85; }
-    else {
+    if (k.scare > 0) { k.scare -= dt; goal = k.flee; cruise = 52 * smooth(0, 1.1, k.scare) + 10; agile = 5; depth = 0.85; rush = 6; }
+    else if (meal) {
+      const c = crumbFor(k, S), sx = F.x + Math.cos(k.seat) * 14 * u, sy = F.y + Math.sin(k.seat) * 14 * u * FORE, tx = c ? c.x : sx, ty = c ? c.y : sy;
+      const dx = tx - k.x, dy = (ty - k.y) / FORE, d = Math.hypot(dx, dy), off = Math.abs(wrap(Math.atan2(dy, dx) - k.dir));
+      goal = c || d > 12 * u ? Math.atan2(dy, dx) : Math.atan2((F.y - k.y) / FORE, F.x - k.x);
+      cruise = (c || d > 12 * u ? clamp(d / u, 4, 25) : 0.4) * k.eager * (off > 1 ? 0.55 : 1); agile = 2.6; depth = d < 20 * u ? 0.05 : 0.3; rush = 2.2;
+      // In its place it holds still, and backs up with its side fins when it has gone too far in
+      if (!c && d < 24 * u || c && off > 1.2 && d < 14 * u) { back = 1; bx = sx - k.x; by = sy - k.y; if (c) cruise = 0.4; }
+      if (c && d < 3 * u + 1) eat(k, c, S);
+    } else {
       // A cursor resting on the water, or a fresh ring, is worth a look
       const lure = S.lure.left > 0 ? S.lure : overWater && P.idle > 0.35 ? { x: P.x, y: py } : null;
-      if (lure) {
+      if (t > k.awayAt) { k.awayAt = 1e9; k.away = 3 + 2.5 * S.rand(); }
+      if (k.away > 0) { k.away -= dt; goal = k.awayDir; cruise = 13 * k.eager; agile = 0.9; depth = 0.55; }      // fed, and off again
+      else if (lure) {
         const a = k.seed * 2.4, tx = lure.x + Math.cos(a) * 11 * u, ty = lure.y + Math.sin(a) * 7 * u, dx = tx - k.x, dy = (ty - k.y) / FORE, d = Math.hypot(dx, dy);
         goal = d > 9 * u ? Math.atan2(dy, dx) : Math.atan2((lure.y - k.y) / FORE, lure.x - k.x);
-        cruise = clamp(d / u * 0.75, 1.4, 19); agile = 1.8; depth = d < 16 * u ? 0.08 : 0.3;
+        cruise = clamp(d / u * 0.75, 1.4, 19); agile = 1.8; depth = d < 16 * u ? 0.1 : 0.35;
         k.kiss -= dt;
         if (d < 12 * u && k.kiss < 0) { k.kiss = 2.5 + S.rand() * 4; ring(S, k.x + hx * 2, k.y + hy, 0.5); splash(S, k.x); }
       }
-      // Stay in the pond: look one body length ahead
-      const ax = k.x + hx * k.len * scale * 1.1, ay = k.y + hy * k.len * scale * 1.1 * FORE;
-      if (ax < G.x0 * 0.12 + 4 || ay < G.wl + 9 * u || ay > G.end - 5 * u || ax > G.bank(ay) - 7 * u) {
-        goal = Math.atan2(((G.wl + G.end) / 2 + 6 * u - k.y) / FORE, G.x0 + G.w * 0.4 - k.x); agile = 1.5;
-      }
       // Now and then one comes up for a mouthful of air
-      if (k.rise > 0) { const was = k.rise; k.rise -= dt; depth = 0; cruise = 5; if (was > 0.6 && k.rise <= 0.6) { ring(S, k.x + hx * 2, k.y + hy, 0.7); splash(S, k.x); } }
+      if (k.rise > 0) { const was = k.rise; k.rise -= dt; depth = 0; cruise = 5; if (was > 0.6 && k.rise <= 0.6) { k.gulp = 0.6; ring(S, k.x + hx * 2, k.y + hy, 0.7); splash(S, k.x); } }
       for (const o of S.koi) if (o !== k && goal === null) {      // and out of each other's way
         const dx = k.x - o.x, dy = (k.y - o.y) / FORE;
         if (dx * dx + dy * dy < 300 * u * u) { goal = Math.atan2(dy, dx); agile = 0.6; break; }
       }
     }
-    const turn = goal === null ? Noise.noise2(k.seed + 20, t * 0.21) * 0.6 : clamp(wrap(goal - k.dir) * 1.7, -1, 1) * agile;
-    k.turn += (turn - k.turn) * damp(3.5, dt);
+    // Stay in the pond: look one body length ahead
+    if (!meal) {
+      const ax = k.x + hx * L * 1.1, ay = k.y + hy * L * 1.1 * FORE;
+      if (ax < G.x0 * 0.12 + 4 || ay < G.wl + 11 * u || ay > G.end - 5 * u || ax > G.bank(ay) - 7 * u) {
+        goal = Math.atan2(((G.wl + G.end) / 2 + 6 * u - k.y) / FORE, G.x0 + G.w * 0.4 - k.x); agile = Math.max(agile, 1.5);
+      }
+    }
+    const turn = goal === null ? Noise.noise2(k.seed + 20, t * 0.21) * 0.6 : clamp(wrap(goal - k.dir) * 1.7, -1, 1) * agile, sharp = 0.3 + k.speed * scale / (0.36 * L);
+    k.turn += (clamp(turn, -sharp, sharp) - k.turn) * damp(3.5, dt);
     k.dir = wrap(k.dir + k.turn * dt);
-    k.bend += (clamp(k.turn, -1.6, 1.6) * 0.62 - k.bend) * damp(4, dt);
-    k.speed += (cruise - k.speed) * damp(k.scare > 0 ? 6 : 1.1, dt);
     // Glide and push: the tail drives in bouts, as fish do
-    const bout = 0.75 + 0.35 * Math.sin(t * 0.8 + k.seed);
-    k.phase += (2.6 + k.speed * 0.42) * dt * (k.scare > 0 ? 1.1 : bout);
-    k.x += Math.cos(k.dir) * k.speed * scale * dt; k.y += Math.sin(k.dir) * k.speed * scale * FORE * dt;
-    k.y = clamp(k.y, G.wl + 5 * u, G.end + 4 * u); k.x = Math.min(k.x, G.bank(k.y) - 2 * u);
-    k.depth += (depth - k.depth) * damp(1.3, dt);
-    k.scale = scale * k.len;
+    const bout = smooth(-0.35, 0.45, Noise.noise2(k.seed + 80, t * 0.45));
+    k.push += ((k.speed < cruise - 2 ? 1 : 0.25 + 0.75 * bout) - k.push) * damp(2.5, dt);
+    k.speed += (cruise * (0.72 + 0.42 * k.push) - k.speed) * damp(rush, dt);
+    k.phase += (1.3 + k.speed * 0.36) * (0.6 + 0.5 * k.push) * dt;
+    k.gulp -= dt;
+    let vx = 0, vy = 0;
+    if (back) { const d = Math.hypot(bx, by) + 0.01, v = Math.min(3 * u, d * 0.5); vx += bx / d * v; vy += by / d * v; }
+    // Shoulder to shoulder over the food; the banks give way softly too
+    if (meal) for (const o of S.koi) if (o !== k) {
+      const dx = k.x - o.x, dy = (k.y - o.y) / FORE, d = Math.hypot(dx, dy) + 0.01, near = 13 * u;
+      if (d < near) { vx += dx / d * (near - d) * 0.9; vy += dy / d * (near - d) * 0.55; }
+      if (k.sx && o.sx) {        // and flank to flank
+        const mx = k.sx[9] - o.sx[9], my = k.sy[9] - o.sy[9], m = Math.hypot(mx, my) + 0.01;
+        if (m < near) { vx += mx / m * (near - m) * 0.3; vy += my / m * (near - m) * 0.2; }
+      }
+    }
+    const shove = Math.hypot(vx, vy / FORE), most = 4.5 * u;
+    if (shove > most) { vx *= most / shove; vy *= most / shove; }
+    vx += Math.cos(k.dir) * k.speed * scale; vy += Math.sin(k.dir) * k.speed * scale * FORE;
+    vy += Math.max(0, G.wl + 9 * u - k.y) * 1.6 - Math.max(0, k.y - G.end - u) * 1.6; vx -= Math.max(0, k.x - G.bank(k.y) + 5 * u) * 1.6;
+    k.x += vx * dt; k.y += vy * dt;
+    k.depth += (depth - k.depth) * damp(meal ? 1.8 : 1.1, dt);
+    k.scale = L;
+    follow(k, L / 20);
+  }
+  function follow(k, seg) {
+    if (!k.sx) { k.sx = new Float32Array(21); k.sy = new Float32Array(21); for (let j = 0; j <= 20; j++) { k.sx[j] = k.x - Math.cos(k.dir) * seg * j; k.sy[j] = k.y / FORE - Math.sin(k.dir) * seg * j; } }
+    const { sx, sy } = k; let dir = k.dir;
+    sx[0] = k.x; sy[0] = k.y / FORE;
+    for (let j = 1; j <= 20; j++) {
+      const stiff = j < 6 ? 0.035 : 0.09;          // a skull does not bend
+      dir += clamp(wrap(Math.atan2(sy[j - 1] - sy[j], sx[j - 1] - sx[j]) - dir), -stiff, stiff);
+      sx[j] = sx[j - 1] - Math.cos(dir) * seg; sy[j] = sy[j - 1] - Math.sin(dir) * seg;
+    }
   }
 
   const put = (v, x, y, z, c, l) => { v[0] = x; v[1] = y; v[2] = z; v[3] = c[0] * l; v[4] = c[1] * l; v[5] = c[2] * l; return v; };
 
   function drawKoi(fb, k, S) {
     const sub = S.fishSub, L = k.scale, a = S.aspect, sheet = k.sheet, { px, py, pa, tri } = k;
-    const ox = Math.floor(k.x - Math.cos(k.dir) * L * 0.5) - (sub.cols >> 1), oy = Math.floor((k.y - Math.sin(k.dir) * L * 0.5 * FORE) / a) - (sub.rows >> 1);
-    // Spine, from the nose back. The wave grows towards the tail.
-    const vigour = clamp(0.35 + k.speed * 0.035, 0.35, 1.25);
-    let x = k.x - ox, y = k.y - oy * a;
+    const { sx, sy } = k, ox = Math.floor(sx[10]) - (sub.cols >> 1), oy = Math.floor(sy[10] * FORE / a) - (sub.rows >> 1);
+    // The way it has come, with the swimming stroke on top: a wave that runs back and grows towards the tail
+    const vigour = clamp(0.3 + 0.55 * k.push + k.speed * 0.012, 0.3, 1.3), G = S.G, u = G.u, wet = 0.45 + 0.75 * k.depth;
     for (let j = 0; j <= 20; j++) {
-      const s = j / 20, th = k.dir - k.bend * s * 1.7 + (0.07 + 0.66 * s * s) * vigour * Math.sin(k.phase - s * 4.6);
-      px[j] = x; py[j] = y; pa[j] = th;
-      x -= Math.cos(th) * L / 20; y -= Math.sin(th) * L / 20 * FORE;
+      const s = j / 20, p = Math.max(0, j - 1), q = Math.min(20, j + 1), dx = sx[p] - sx[q], dy = sy[p] - sy[q], l = Math.hypot(dx, dy) || 1, w = (0.006 + 0.012 * Math.abs(s - 0.2) + 0.088 * s * s) * vigour * L * Math.sin(k.phase - s * 4.6);
+      const x = sx[j] - dy / l * w, y = (sy[j] + dx / l * w) * FORE, d = (y - G.wl) / (S.H - G.wl);
+      // Seen through moving water: the same ripples that shake the reflections bend the fish
+      let bent = Noise.noise3(x * 0.03 / u, (y - G.wl) * 0.275 / (0.35 + d) / u, S.t * 0.42) * (0.7 + 3.4 * d) * u * 0.42 * wet;
+      for (const o of S.rings) if (o.on && o.power > 0.8) bent += ripple(o, x, y) * 2.2;
+      px[j] = x + bent - ox; py[j] = y + bent * 0.12 - oy * a;
     }
+    for (let j = 0; j <= 20; j++) { const p = Math.max(0, j - 1), q = Math.min(20, j + 1); pa[j] = Math.atan2((py[p] - py[q]) / FORE, px[p] - px[q]); }
+    k.ox = ox; k.oy = oy;
     const v = sheet.v, half = L * 0.142, [wr, wg, wb] = S.light.water, D = S.light.deep;
     for (let j = 0, n = 0; j <= 20; j++) {
       const w = girth(j / 20) * half, nx = -Math.sin(pa[j]) * w, ny = Math.cos(pa[j]) * w * (FORE + 0.12);
@@ -607,10 +652,178 @@
       const w = girth(0.1) * half * 0.8;
       sub.plot(px[2] - Math.sin(pa[2]) * w * s, py[2] + Math.cos(pa[2]) * w * s * FORE, 3, 0.04, 0.04, 0.06, 1);
     }
-    const o = WET, E = S.light.shallow; o.fog[0] = D[0] + E[0] * 1.5; o.fog[1] = D[1] + E[1]; o.fog[2] = D[2] + E[2] * 0.92; o.fogAmount = 0.02 + 0.42 * k.depth; o.alpha = 1 - 0.25 * k.depth;
+    const o = WET, E = S.light.shallow; o.fog[0] = D[0] + E[0] * 1.5; o.fog[1] = D[1] + E[1]; o.fog[2] = D[2] + E[2] * 0.92; o.fogAmount = 0.03 + 0.46 * k.depth; o.alpha = 1 - 0.24 * k.depth;
     sub.resolve(fb, ox, oy, o);
   }
+
+  /* They are painted on a sheet of their own, which then goes under the surface:
+     the water keeps its marks and part of its reflections on top of them, most
+     where it mirrors the bright sky, least in the shade of the bridge. */
+  function drawShoal(fb, S) {
+    const F = S.fish, { G } = S, a = S.aspect, cols = fb.cols, i0 = G.row * cols, n = fb.n, depth = S.H - G.wl, soft = 0.2 * clamp(G.u * 1.5 - 0.5, 0.3, 1), { cov, lov, br, bg, bb, lr, lg, lb } = F;
+    F.gl.fill(0, i0); F.ia.fill(0, i0); F.glow.fill(0, i0); cov.fill(0, i0); lov.fill(0, i0);
+    for (const k of S.koi) drawKoi(F, k, S);
+    for (let i = i0; i < n; i++) {
+      // Soft at the rim: a little of what is left and right of it
+      const l = i - 1, r = i + 1 < n ? i + 1 : i, a1 = cov[i] * (1 - 2 * soft) + (cov[l] + cov[r]) * soft, a2 = lov[i] * (1 - 2 * soft) + (lov[l] + lov[r]) * soft;
+      if (a1 < 0.02 && a2 < 0.02) continue;
+      const d = ((i / cols | 0) * a - G.wl) / depth, through = lerp(0.7, 0.92, Math.sqrt(clamp(d, 0, 1)));
+      const m1 = fb.br[i] * 0.35 + fb.bg[i] * 0.5 + fb.bb[i] * 0.15, m2 = fb.lr[i] * 0.35 + fb.lg[i] * 0.5 + fb.lb[i] * 0.15, k1 = a1 * through * (1.06 - 0.3 * m1), k2 = a2 * through * (1.06 - 0.3 * m2);
+      const mix = (p, q) => { const w0 = p[i] * (1 / soft - 2), w1 = p[l], w2 = p[r], s = w0 + w1 + w2; return s > 0.001 ? (q[i] * w0 + q[l] * w1 + q[r] * w2) / s : 0; };
+      const R1 = mix(cov, br), G1 = mix(cov, bg), B1 = mix(cov, bb), R2 = mix(lov, lr), G2 = mix(lov, lg), B2 = mix(lov, lb);
+      fb.br[i] += (R1 - fb.br[i]) * k1; fb.bg[i] += (G1 - fb.bg[i]) * k1; fb.bb[i] += (B1 - fb.bb[i]) * k1;
+      fb.lr[i] += (R2 - fb.lr[i]) * k2; fb.lg[i] += (G2 - fb.lg[i]) * k2; fb.lb[i] += (B2 - fb.lb[i]) * k2;
+      const k = (k1 + k2) * 0.5;
+      if (fb.gl[i]) { const w = k * 0.72; fb.ir[i] += ((R1 + R2) * 0.56 - fb.ir[i]) * w; fb.ig[i] += ((G1 + G2) * 0.56 - fb.ig[i]) * w; fb.ib[i] += ((B1 + B2) * 0.56 - fb.ib[i]) * w; }
+      else if (F.gl[i]) fb.ink(i, F.gl[i], F.ir[i], F.ig[i], F.ib[i], F.ia[i] * k * 0.55, 0);
+    }
+  }
   const WET = { ramp: 'petal', fill: 0.98, ink: 1.1, grain: 0.05, alpha: 1, fog: [0.1, 0.37, 0.38], fogAmount: 0, glow: 0.05 };
+
+  /* ---------- Feeding them ----------
+     A click on the two: they turn to the water, his arm around her, and throw
+     crumbs. The koi hear the first ones fall, come one after the other, eat, and
+     drift apart when nothing is left. S.show holds the scene; while it is there
+     another click changes nothing. */
+
+  function startMeal(S) {
+    const { G, food: F, layout: { stage: st } } = S, u = G.u, R = S.rand, C = S.couple;
+    S.show = { step: 0, wait: 0.35 + 0.4 * R(), left: 7 + (R() * 3 | 0), n: 0, who: R() < 0.5 ? 'he' : 'she', glances: 0, seen: 0, down: 0, since: 0 };
+    F.eaten = 0; F.on = true; F.called = false; F.sound = 0;
+    if (G.knoll) { F.x = G.x0 + 0.56 * G.w; F.y = lerp(G.wl, G.end, 0.5); }
+    else { F.x = Math.min(C.at.x + 2 * u, st.x1 - 18 * u); F.y = G.wl + 33 * u; }
+    for (const k of S.koi) { k.notice = 1e9; k.away = 0; k.awayAt = 1e9; }
+    S.watching = false;
+    C.look('each');
+  }
+
+  function stepMeal(S, dt) {
+    const W = S.show, C = S.couple, F = S.food, R = S.rand, sit = !!S.G.knoll;
+    if (W.down > 0 && (W.down -= dt) <= 0) C.look('down');           // back to the fish after a glance
+    if ((W.wait -= dt) > 0) return;
+    if (W.step === 0) {
+      let seconds = 1.7 + 0.4 * R();
+      if (!sit && C.facing !== 'front') { C.face('front'); seconds = 2.5; }
+      S.toWater = !sit; C.pose('feeding', { sit, seconds, look: 'down' });
+      W.step = 1; W.wait = seconds + 0.25 + 0.5 * R();
+    } else if (W.step === 1) {
+      // A laugh or a look at each other, once there is something to laugh about
+      if (W.glances < 3 && W.n > 2 && F.eaten > W.seen + 2 && R() < 0.5) {
+        W.glances++; W.seen = F.eaten + 2; W.down = 1.1 + 0.9 * R(); W.wait = W.down + 0.3 + 0.5 * R();
+        C.look('each'); if (R() < 0.6) C.laugh(W.down + 0.3);
+        return;
+      }
+      const who = W.who;
+      C.toss(who, (x, y) => scatter(S, x, y));
+      if (R() < 0.75) W.who = who === 'he' ? 'she' : 'he';
+      W.n++; W.wait = 1.15 + 1.35 * R() * R() + (R() < 0.2 ? 0.9 : 0);
+      if (W.n >= W.left) W.step = 2;
+    } else if (W.step === 2) {
+      // The hands are empty; they watch until the last crumb is gone
+      W.since += dt;
+      if (F.crumbs.some(c => c.on) && W.since < 11) return;
+      W.step = 3; W.wait = 0.7 + 0.8 * R();
+    } else if (W.step === 3) {
+      let n = 0;
+      for (const k of S.koi.slice().sort(() => R() - 0.5)) { k.awayAt = S.t + 0.2 + n++ * (0.5 + 0.7 * R()); k.awayDir = Math.atan2((k.y - F.y) / FORE, k.x - F.x) + (R() - 0.5) * 1.4; k.notice = 1e9; }
+      F.on = false;
+      C.look('each'); if (R() < 0.7) C.laugh(1.2 + R());
+      W.step = 4; W.wait = 1.6 + R();
+    } else if (W.step === 4) { C.look('down'); W.step = 5; W.wait = 1.6 + 1.4 * R(); }
+    else if (W.step === 5) {
+      if (sit) C.pose('sitting', { look: 'out' });
+      else {
+        const lamps = S.afloat.some(q => q.x > S.G.x0) || S.cycle.p > 0.4 && S.cycle.p < 0.74;
+        if (!lamps) { C.face('away'); S.toWater = false; }
+        C.pose('holding-hands', { look: 'out', seconds: 2.6 });
+      }
+      W.step = 6; W.wait = 0.4;
+    } else if (!C.busy) { S.show = null; S.nextPose = 9 + 14 * R(); }
+  }
+
+  // One handful: from the hand in an arc to the water
+  function scatter(S, x, y) {
+    const { G, food: F, rand: R } = S, u = G.u, cx = F.x + (R() - 0.5) * 16 * u, cy = F.y + (R() - 0.5) * 8 * u;
+    for (let n = 3 + (R() * 3 | 0); n > 0; n--) {
+      const c = F.crumbs.find(q => !q.on);
+      if (!c) return;
+      const T = 0.95 + 0.4 * R(), y0 = y * S.aspect, ty = cy + (R() - 0.5) * 9 * u, tx = cx + (R() - 0.5) * 17 * u;
+      c.on = 1; c.x = x + (R() - 0.5) * 1.5; c.y = y0; c.t = 0; c.T = T; c.g = (G.knoll ? 60 : 105) * u; c.vx = (tx - c.x) / T; c.vy = (ty - y0) / T - c.g * T / 2; c.ty = ty; c.by = null; c.seed = R() * 90; c.big = R() < 0.55; c.life = 9 + 5 * R();
+    }
+  }
+
+  function stepCrumbs(S, dt) {
+    const F = S.food, u = S.G.u;
+    for (const c of F.crumbs) {
+      if (!c.on) continue;
+      c.t += dt;
+      if (c.on === 1) {
+        c.vy += c.g * dt; c.x += c.vx * dt; c.y += c.vy * dt;
+        if (c.t >= c.T) {
+          c.on = 2; c.t = 0; c.y = c.ty; c.vx *= 0.06; c.vy = 0; ring(S, c.x, c.y, 0.3 + 0.12 * S.rand());
+          if (!F.called) {          // the nearest hears it first, the others see it move
+            F.called = true;
+            S.koi.slice().sort((p, q) => Math.hypot(p.x - F.x, (p.y - F.y) / FORE) - Math.hypot(q.x - F.x, (q.y - F.y) / FORE)).forEach((k, n) => { k.notice = S.t + 0.35 + n * 0.75 + S.rand() * 0.7; });
+            // Everyone gets a place around the food, on the side it comes from
+            const side = k => Math.atan2((k.y - F.y) / FORE, k.x - F.x), list = S.koi.slice().sort((p, q) => side(p) - side(q)), n = list.length;
+            let sum = 0; list.forEach((k, i) => { sum += side(k) - i / n * TAU; });
+            list.forEach((k, i) => { k.seat = sum / n + (i + 0.3 * (S.rand() - 0.5)) / n * TAU; });
+          }
+        }
+      } else {
+        c.vx += (Noise.noise2(c.seed, S.t * 0.3) * 1.6 * u + S.wind.x * 3 - c.vx) * damp(1.4, dt); c.vy += (Noise.noise2(c.seed + 30, S.t * 0.3) * 0.6 * u - c.vy) * damp(1.4, dt);
+        c.x += c.vx * dt; c.y += c.vy * dt;
+        if (c.t > c.life) c.on = 0;
+      }
+    }
+  }
+  // The nearest crumb that nobody else is about to take
+  function crumbFor(k, S) {
+    const F = S.food; let best = null, least = 1e9;
+    for (const c of F.crumbs) {
+      if (c.on !== 2) continue;
+      const o = c.by, away = Math.hypot(c.x - F.x - Math.cos(k.seat) * 14 * S.G.u, (c.y - F.y) / FORE - Math.sin(k.seat) * 14 * S.G.u) * 0.7, d = away + Math.hypot(c.x - k.x, (c.y - k.y) / FORE) * (c === k.crumb ? 0.7 : 1) + (o && o !== k && o.crumb === c ? 16 * S.G.u : 0) + Math.abs(wrap(Math.atan2((c.y - k.y) / FORE, c.x - k.x) - k.dir)) * 5 * S.G.u;
+      if (d < least) { least = d; best = c; }
+    }
+    k.crumb = best; if (best) best.by = k;
+    return best;
+  }
+  function eat(k, c, S) {
+    if (k.gulp > 0.12 || k.depth > 0.3) return;
+    c.on = 0; k.crumb = null; k.gulp = 0.6; S.food.eaten++;
+    ring(S, k.x, k.y, 0.55 + 0.2 * S.rand());
+    if (S.t > S.food.sound) { S.food.sound = S.t + 1 + 2.2 * S.rand(); S.sound('koi', { x: clamp(k.x / S.cols, 0, 1) }); }
+  }
+
+  const BREAD = [1, 0.8, 0.5], PELLET = Array.from('•●').map(glyph);
+  function crumb(fb, c, S, a) {
+    const [r, g, b] = S.light.near, i = Math.floor(c.y / S.aspect) * fb.cols + Math.floor(c.x), low = (c.y / S.aspect) % 1 >= 0.5 ? 1 : 0;
+    if (!fb.inside(Math.floor(c.x), Math.floor(c.y / S.aspect))) return;
+    const R = BREAD[0] * lerp(r, 1, 0.45), Gr = BREAD[1] * lerp(g, 0.9, 0.45), B = BREAD[2] * lerp(b, 0.8, 0.45);
+    fb.halves(i, R * 0.86, Gr * 0.78, B * 0.62, low ? 0 : a, R * 0.86, Gr * 0.78, B * 0.62, low ? a : 0);
+    fb.ink(i, PELLET[c.big ? 1 : 0], R, Gr, B, a, 0.12);
+  }
+  const drawThrown = (fb, t, S) => { for (const c of S.food.crumbs) if (c.on === 1) crumb(fb, c, S, 1); };
+
+  // What lies on the water, and the mouths that come up for it
+  function drawMeal(fb, S) {
+    for (const c of S.food.crumbs) if (c.on === 2) crumb(fb, c, S, 0.95 * smooth(c.life, c.life - 1.5, c.t));
+    const sub = S.mini, a = S.aspect, [wr, wg, wb] = S.light.water;
+    for (const k of S.koi) {
+      if (k.gulp <= 0) continue;
+      const e = Math.sin(clamp(k.gulp / 0.6, 0, 1) * Math.PI), w = k.scale * 0.062 * (0.6 + 0.4 * e), ux = Math.cos(k.dir), uy = Math.sin(k.dir) * FORE, x = k.px[0] + k.ox + ux * w * 0.4, y = k.py[0] + k.oy * a + uy * w * 0.4 - e * 0.5;
+      const ox = Math.floor(x) - 8, oy = Math.floor(y / a) - 4, cx = x - ox, cy = y - oy * a;
+      sub.clear();
+      for (let sy = 0; sy < sub.h; sy++) for (let sx = 0; sx < sub.w; sx++) {
+        const X = ((sx + 0.5) / 2 - cx) / w, Y = ((sy + 0.5) / 3 * a - cy) / (w * 0.8), d = X * X + Y * Y;
+        if (d > 1.15) continue;
+        const l = d < 0.3 * e ? 0.16 : 0.92 - 0.2 * Y;           // lips around the dark
+        sub.plot((sx + 0.5) / 2, (sy + 0.5) / 3 * a, 0, k.lip[0] * l * wr, k.lip[1] * l * wg, k.lip[2] * l * wb, 1, 0);
+      }
+      MOUTH.alpha = smooth(0, 0.5, e); sub.resolve(fb, ox, oy, MOUTH);
+    }
+  }
+  const MOUTH = { ramp: 'petal', fill: 0.98, ink: 1.06, grain: 0, alpha: 1 };
 
   /* ---------- Rings on the water ---------- */
 
@@ -798,6 +1011,10 @@
       for (const o of S.lanterns) if (o !== q && o.on) {                  // room for each other
         const dx = q.x - o.x, dy = (q.y - o.y) * a / FORE, d = Math.sqrt(dx * dx + dy * dy) + 0.01, near = 30 * k;
         if (d < near) { const f = (1 - d / near) * 9 * dt; q.vx += dx / d * f; q.vy += dy / d * f * 0.45 / a; }
+      }
+      if (S.food.on) {                                                    // the koi at their meal keep a place free
+        const dx = q.x - S.food.x, dy = (y - S.food.y) / FORE, d = Math.hypot(dx, dy) + 0.01, near = 34 * u;
+        if (d < near) { const f = (1 - d / near) * 11 * u * dt; q.vx += dx / d * f; q.vy += dy / d * f * 0.5 / a; }
       }
       const room = TALL * 0.5 * k * q.size;
       if (edge < room) {                                                  // it touches the bank
@@ -1001,6 +1218,7 @@
   function stepThem(S, dt) {
     const C = S.couple, B = S.birds, R = S.rand;
     lightThem(S, dt);
+    if (S.show) { stepMeal(S, dt); C.update(dt); return; }
     // The cranes are worth a look
     const near = B.on && B.k > 0.16 && B.k < 0.8;
     if (near !== S.watching) { S.watching = near; C.look(near ? 'up' : 'out'); S.nextPose = Math.max(S.nextPose, 5); }
@@ -1077,6 +1295,7 @@
     S.birds = cranes(S); S.birds.since = 0; S.birdSub = new SubBuffer(Math.ceil(40 * u) + 8, Math.ceil(40 * u / a) + 5, S.atlas); S.birdV = Array.from({ length: 4 }, () => new Float32Array(6));
 
     const long = 44;
+    S.fish = new FrameBuffer(S.cols, S.rows, S.atlas); S.food = { on: false, x: 0, y: 0, eaten: 0, crumbs: Array.from({ length: 60 }, () => ({ on: 0 })) }; S.show = null;
     S.finTint = [1, 1, 1]; S.splashed = -9; S.nextRise = 9 + 20 * S.rand();
     S.fishSub = new SubBuffer(Math.ceil(long * 1.25 * 1.55 * u) + 6, Math.ceil(long * 1.25 * 1.3 * u / a) + 5, S.atlas);
     S.koi = [['kohaku', 44], ['ogon', 36], ['sanke', 41], ['hi', 33], ['showa', 38], ['kohaku', 31]].slice(0, G.tall ? 4 : 6).map((q, i) => makeKoi(S, i, q[0], q[1]));
@@ -1114,8 +1333,9 @@
       if (q.age > 0.3 && q.k < 0.02) q.on = false;
     }
     if ((S.nextRise -= dt) <= 0) { S.nextRise = 16 + 34 * S.rand(); S.koi[S.rand() * S.koi.length | 0].rise = 2.6; }
+    stepCrumbs(S, dt);
     for (const k of S.koi) stepKoi(k, S, dt);
-    S.koi.sort((p, q) => q.depth - p.depth);
+    S.koi.sort((p, q) => q.depth - p.depth + (q.seed - p.seed) * 0.005);      // side by side at one depth, the same one stays on top
     stepLanterns(S, dt);
     S.petals.update(dt);
     const trips = S.birds.trips;
@@ -1127,6 +1347,7 @@
   function click(S, x, y) {
     const G = S.G, Y = y * S.aspect, R = S.rand;
     if (onTorii(S, x, y)) { S.note(G.torii, (G.wl - 18 * G.u) / S.aspect); return; }
+    if (S.couple.hit(x, y)) { if (!S.show) startMeal(S); return; }
     if (Y > G.wl && x < G.bank(Y)) {
       ring(S, x, Y, 1.1); S.lure = { x, y: Y, left: 5 };
       return;
@@ -1237,14 +1458,18 @@
     S.airLayer.next((r0, r1) => paintAir(S.world, t, S, r0, r1));
     S.waterLayer.next((r0, r1) => paintWater(S.world, t, S, r0, r1));
     fb.copyFrom(S.world);
-    // The bridge's feet stand in the water
+  }
+  // The bridge's feet stand in the water, and the koi pass behind them
+  function drawLegs(fb, S) {
     const { G } = S, b = S.far.bridge, B = S.light.bridge, last = Math.min(fb.rows, Math.ceil((G.wl + 8 * G.u) / S.aspect));
     for (let r = G.row; r < last; r++) for (let c = Math.max(0, Math.floor(G.bridge - G.half - 4)); c < Math.min(fb.cols, G.bridge + G.half + 5); c++) over(fb, b, r * fb.cols + c, B[0], B[1], B[2]);
   }
 
   function drawPond(fb, t, S) {
-    for (const k of S.koi) drawKoi(fb, k, S);
+    drawShoal(fb, S);
+    drawLegs(fb, S);
     drawRings(fb, S);
+    drawMeal(fb, S);
     // The sun glitters where the water faces it
     const G = S.G, a = S.aspect, L = S.light, shine = clamp(L.v[GLOW], 0, 1), [sr, sg, sb] = L.sun;
     for (let n = 0; n < 34 && shine > 0.03; n++) {
@@ -1317,16 +1542,17 @@
     trail: {
       glyphs: '✿❀•·', colors: ['#ffffff', '#ffd9e6', '#ff9dbb', '#f47fa6', '#ffeaf1'].map(Color.hex), life: [0.8, 1.7], rate: 0.3, gravity: 2.4, drift: 12, spread: 2.2, glow: 0.35
     },
-    setup, update, click, hot: onTorii,
+    setup, update, click, hot: (S, x, y) => onTorii(S, x, y) || !S.show && S.couple.hit(x, y),
     layers: [
       { name: 'world', draw: drawWorld },
       { name: 'pond', draw: drawPond },
-      { name: 'couple', draw: drawThem, when: S => !S.G.knoll },
       { name: 'cranes', draw: drawCranes, when: S => S.birds.on },
       { name: 'far petals', draw: drawFalling([0]) },
       { name: 'near', draw: drawNear },
+      { name: 'petals', draw: drawFalling([1, 2]) },            // behind the two: nothing covers them
+      { name: 'couple', draw: drawThem, when: S => !S.G.knoll },
+      { name: 'crumbs', draw: drawThrown, when: S => S.food.on },
       { name: 'couple in front', draw: drawThem, when: S => S.G.knoll },
-      { name: 'petals', draw: drawFalling([1, 2]) },
       { name: 'veil', draw: drawVeil }
     ]
   });

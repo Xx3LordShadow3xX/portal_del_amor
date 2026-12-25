@@ -6,6 +6,8 @@
      ?scene=love-snow   start in that weather and skip the loader
      ?2d                use the plain canvas instead of WebGL
      ?time=21.5         pretend it is half past nine at night (Clear Sky)
+     ?moon=0.5          start with this moon, 0 new, 0.5 full (Clear Sky)
+     ?shapes=cat,heart  what they see in the sky (Clear Sky)
      ?phase=0.5         hold a day-to-dusk cycle at this point, 0 to 1
      ?now               let the rare things happen right away (add ?scene=...)
    ======================================== */
@@ -14,7 +16,7 @@
   const $ = id => document.getElementById(id);
   const query = new URLSearchParams(location.search);
 
-  ['time', 'phase', 'now'].forEach(k => { if (query.has(k)) Weather.options[k] = query.get(k) || '1'; });
+  ['time', 'phase', 'now', 'moon', 'shapes'].forEach(k => { if (query.has(k)) Weather.options[k] = query.get(k) || '1'; });
 
   // The player comes first and depends on nothing else on the page
   MusicPlayer.init({

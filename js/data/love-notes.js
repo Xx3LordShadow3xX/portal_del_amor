@@ -54,7 +54,7 @@ const LOVE_NOTES = {
     `Te amo con toda mi alma, mi cati hermosa. <3`,
   ],
 
-  // ROSE PETALS: the giant rose
+  // ROSE PETALS: the heart balloon with the two of us
   'rose-petals': [
     `Me quiere, no me quiere, me quiere!!! <3`,
     `Aunque las rosas no sean tus favoritas, su florecer siempre me recordará a ti. <3`,
@@ -89,9 +89,9 @@ const LOVE_NOTES = {
     `Y a cada estrella fugaz que veo, le agradezco por haberme concedido el deseo de conocerte. <3`,
   ],
 
-  // CLEAR SKY BY DAY: the pink heart cloud. This weather follows the real clock,
-  // so nothing about stars or the moon here. While the list is empty, the cloud
-  // is only a cloud and cannot be clicked
+  // CLEAR SKY BY DAY: the sun. This weather follows the real clock,
+  // so nothing about stars or the moon here. While the list is empty, the sun
+  // is only the sun and cannot be clicked
   'clear-sky-day': [
     `Hasta las nubes toman forma de corazón cuando pienso en ti. <3`,
     `No importa la hora que sea, siempre estoy pensando en ti. <3`,

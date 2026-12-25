@@ -29,6 +29,9 @@
                             not grow by itself with at.scale
      hang      false        legs dangle below the seat (cliff, pier). Happens by
                             itself when the seat is higher than a knee
+     only      'he' | 'she'  one of them alone; x is then the middle of that person, and
+                            `facing` is where they skate. To part a pair: two of these at
+                            pair.at.x -/+ pair.P.gap * scale, and do not draw the pair
      lighting  { body, shade, rim, rimSide, rimPower, warm, glow, ... } see light()
 
    POSES   S.couple.pose(name, { seconds, look, sit, then })  returns the seconds it takes
@@ -42,9 +45,28 @@
      'release'           face to face, arms and faces up, letting go
      'walking'           hand in hand. Steps follow at.x; standing still they walk in place
      'skating'           hand in hand, long glides. Follows at.x in the same way
-     sit: true  does any of them (not walking or skating) without getting up:
+     'pointing'          his arm around her, one of them points at `at`
+     'laughing'          half turned to each other, shaking with laughter
+     'feeding'           hugging, looking down, food in the free hands. Throw it with toss()
+     'sheltering'        he wraps himself around her, she hides in his chest. He is on the
+                         left (mirror: right), so let the wind come from his side
+     'flying-kite'       he hugs her from behind, both hold the line that goes to `at`
+     'picking-up'        he bends down to the ground between them, she watches
+     'running'           hand in hand, the free hand of the one behind holds a line up to `at`
+     'skating-close'     like skating, but wrapped around each other
+     'hugging'           a long, close hug, her arms around his neck
+     'lifting'           the same, but he lifts her off the ground. Lovely with whirl
+     'dancing'           waltz hold, small steps. Move at.x and turn whirl slowly
+     'gliding'           on skates, arms out for balance   } made for one person alone
+     'reaching'          on skates, arms open towards the other } (see only)
+     'spiral'            a long glide on one leg, the other stretched out behind (alone)
+     'sit-spin'          low on one leg, the other ahead. Spin it with twirl() (alone)
+     sit: true  does any of them (not walking, running or skating) without getting up:
                 pose('arm-around', { sit: true }), pose('kiss', { sit: true })
-     look       'up' | 'each' | 'out' | 'down'. Also on its own: S.couple.look('up')
+     look       'up' | 'each' | 'out' | 'down' | 'at'. Also on its own: S.couple.look('up')
+     at         { x, y } in cells: what they point at, look at with 'at', or hold the line of.
+                Kept by reference: move x, y and eyes and arm follow. S.couple.look({ x, y }) too
+     who        'he' | 'she' | 'both' for 'pointing'. By default the one nearer to it
      then       what follows when the pose is reached: a pose name, a function, or
                 a list to play in order, with pauses in seconds:
                 pose('holding-lantern', { look: 'each', then: [1.5, 'kiss', 2.2,
@@ -53,6 +75,15 @@
      S.couple.busy       true while a transition or a list is running
      S.couple.name       the pose they are in or going to
      S.couple.face('left', seconds)   turn the whole pair
+     S.couple.whirl = radians         turns the whole pair like a turntable, any time
+     S.couple.twirl(seconds, turns)   she spins under his raised hand ('dancing'), or
+                whoever is alone spins on the spot. Ends as it began
+     S.couple.skates = true           blades under the shoes in every pose
+     S.couple.laugh(seconds)          a fit of laughter on top of any pose
+     S.couple.toss('he' | 'she', (x, y) => ...)   one throw, in 'feeding'. The function is
+                called when the hand opens, with its place in cells
+     S.couple.travel(heights)         steps for a way that at.x does not show (into the depth)
+     S.couple.repaint()               paint them anew in this frame
 
    HOLD    S.couple.hold('umbrella', { tilt, size })   leans into the wind by itself unless
                  tilt is given. size 1 = 1.4 heights wide. S.couple.prop.tilt can be set any time (null = the wind again).
@@ -81,6 +112,7 @@
 
    WHERE   S.couple.anchor(name) -> { x, y } in cells:
              'hands' 'heads' 'top' 'his-hand' 'her-hand' 'his-head' 'her-head' 'feet'
+             'line' (the hand with the kite line), 'point' (the pointing hand),
              'lantern' (its centre), 'umbrella' (top of the dome, plus w = half width and
              h = height of the dome in cells, tilt)
            The object is reused by the next call with the same name.
@@ -123,7 +155,7 @@
   const PEL = 0, WST = 3, CHE = 6, NEK = 9, HED = 12, SH = 15, EL = 21, HA = 27, HJ = 33, KN = 39, AN = 45, JN = 51;
 
   // What a hand can do
-  const SIDE = 0, MEET = 1, HANDLE = 2, LANTERN = 3, SHOULDER = 4, WAIST = 5, BACK = 6, NECK = 7, CHEST = 8, UP = 9, OUT = 10, LAP = 11, ARM = 12;
+  const SIDE = 0, MEET = 1, HANDLE = 2, LANTERN = 3, SHOULDER = 4, WAIST = 5, BACK = 6, NECK = 7, CHEST = 8, UP = 9, OUT = 10, LAP = 11, ARM = 12, TOSS = 13, POINT = 14, MOUTH = 15, LINE = 16, HAIRS = 17, HALO = 18, WALTZ = 19, OPEN = 20, WING = 21;
 
   /* gap: half the distance between them. turn: 0 as they face, 1 towards each
      other. lean, roll: sideways, positive towards the other one. fwd: forward.
@@ -138,7 +170,22 @@
     'release': { gap: 0.185, turn: 0.86, lean: [0, 0], fwd: [-0.05, -0.05], roll: [0, 0], arms: [UP, UP, UP, UP], look: 'up', seconds: 1.3 },
     'sitting': { gap: 0.116, turn: 0.1, lean: [0.03, 0.13], fwd: [0.03, 0.05], roll: [0.14, 0.42], arms: [MEET, LAP, MEET, LAP], look: 'out', seconds: 2, sit: true },
     'walking': { gap: 0.19, turn: 0, lean: [0, 0], fwd: [0.05, 0.05], roll: [0, 0.02], arms: [MEET, SIDE, MEET, SIDE], look: 'out', seconds: 1.2, gait: 1 },
-    'skating': { gap: 0.23, turn: 0, lean: [0, 0], fwd: [0.27, 0.22], roll: [0, 0], arms: [MEET, OUT, MEET, OUT], look: 'out', seconds: 1.4, gait: 2 }
+    'skating': { gap: 0.23, turn: 0, lean: [0, 0], fwd: [0.27, 0.22], roll: [0, 0], arms: [MEET, OUT, MEET, OUT], look: 'out', seconds: 1.4, gait: 2 },
+    'pointing': { gap: 0.128, turn: 0.08, lean: [0.03, 0.07], fwd: [0, 0], roll: [0.06, 0.16], arms: [SHOULDER, SIDE, WAIST, SIDE], look: 'at', seconds: 1.1 },
+    'laughing': { gap: 0.13, turn: 0.62, lean: [0, 0], fwd: [0.02, 0.05], roll: [0, 0], arms: [WAIST, SIDE, CHEST, MOUTH], look: 'each', seconds: 1.1, mirth: 1 },
+    'feeding': { gap: 0.118, turn: 0.1, lean: [0.03, 0.09], fwd: [0.11, 0.13], roll: [0.12, 0.3], arms: [SHOULDER, TOSS, WAIST, TOSS], look: 'down', seconds: 1.5 },
+    'sheltering': { gap: 0.1, turn: 0.95, lean: [0, 0], fwd: [0.1, 0.02], roll: [0, 0], arms: [BACK, HAIRS, WAIST, CHEST], look: 'down', seconds: 1.2, hip: [1, 0.93] },
+    'flying-kite': { gap: 0.082, turn: 0, lean: [0, 0], fwd: [-0.03, -0.05], roll: [0, 0], arms: [WAIST, LINE, LINE, LINE], look: 'at', seconds: 1.4, close: 1 },
+    'picking-up': { gap: 0.24, turn: 0.86, lean: [0, 0], fwd: [1.0, 0.16], roll: [0, 0], arms: [LANTERN, LANTERN, SIDE, LAP], look: 'down', seconds: 1.3, hip: [0.8, 1] },
+    'running': { gap: 0.23, turn: 0, lean: [0, 0], fwd: [0.2, 0.17], roll: [0, 0], arms: [MEET, SIDE, MEET, SIDE], look: 'out', seconds: 0.9, gait: 3 },
+    'skating-close': { gap: 0.1, close: 1, turn: 0, lean: [0.02, 0.1], fwd: [0.26, 0.28], roll: [0.1, 0.34], arms: [SHOULDER, ARM, WAIST, ARM], look: 'down', seconds: 1.3, gait: 2 },
+    'hugging': { gap: 0.086, turn: 0.95, lean: [0, 0], fwd: [0.06, 0.05], roll: [0, 0], arms: [WAIST, BACK, NECK, NECK], look: 'hug', seconds: 1.2 },
+    'lifting': { gap: 0.082, turn: 0.95, lean: [0, 0], fwd: [-0.07, 0.1], roll: [0, 0], arms: [WAIST, WAIST, NECK, NECK], look: 'hug', seconds: 0.9, hip: [1, 1.3] },
+    'dancing': { gap: 0.135, turn: 0.93, lean: [0, 0], fwd: [0, -0.04], roll: [0, 0], arms: [WAIST, WALTZ, CHEST, WALTZ], look: 'each', seconds: 1.3, gait: 4 },
+    'gliding': { gap: 0.23, turn: 0, lean: [0, 0], fwd: [0.24, 0.2], roll: [0, 0], arms: [OUT, OUT, OUT, OUT], look: 'out', seconds: 1, gait: 2 },
+    'reaching': { gap: 0.23, turn: 0, lean: [0, 0], fwd: [0.2, 0.17], roll: [0, 0], arms: [OPEN, OPEN, OPEN, OPEN], look: 'out', seconds: 0.8, gait: 2 },
+    'spiral': { gap: 0.23, turn: 0, lean: [0, 0], fwd: [1.12, 1.18], roll: [0, 0], arms: [WING, WING, WING, WING], look: 'up', seconds: 1.3 },
+    'sit-spin': { gap: 0.23, turn: 0, lean: [0, 0], fwd: [0.62, 0.55], roll: [0, 0], arms: [OPEN, OPEN, OPEN, OPEN], look: 'out', seconds: 0.9, hip: [0.52, 0.52] }
   };
 
   // Clothes. hem: how far the skirt or coat reaches down the leg (1 = knee, 2 = ankle)
@@ -476,11 +523,11 @@
       // Hair: four links that trail behind the head. Skirt: one
       this.hx = new Float32Array(5); this.hy = new Float32Array(5); this.hu = new Float32Array(5); this.hv = new Float32Array(5);
       this.hem = 0; this.hemV = 0; this.wet = false;
-      this.seed = she ? 40 : 7;
+      this.seed = she ? 40 : 7; this.spin = 0; this.was = [SIDE, SIDE]; this.late = [0, 0]; this.from3 = new Float32Array(6);
     }
   }
 
-  const T3 = new Float32Array(3);
+  const T3 = new Float32Array(3), V3 = new Float32Array(2), STRIDE = [0, 0.52, 1.5, 1.25, 1.4], PACE = [0, 0.85, 0.42, 1.45, 0.42], TOSS_TIME = 1.25;
   function mouth(q) {
     const J = q.J, r = HR * q.h, f = Math.sin(q.yaw), p = q.pitch, c = Math.cos(p), s = Math.sin(p);
     T3[0] = J[HED] + f * (0.92 * c + 0.4 * s) * r; T3[1] = J[HED + 1] + (0.92 * s - 0.4 * c) * r;
@@ -506,6 +553,8 @@
       // Little things that happen now and then
       this.glance = [0, 0]; this.glanceTo = [0, 0]; this.nextGlance = 3 + S.rand() * 5; this.endGlance = 0;
       this.turned = this.turnFrom = 0; this.press = this.pressFrom = 0; this.calm = 1; this.nestle = 0; this.nestleTo = 0; this.nextNestle = 6 + S.rand() * 8; this.gust = 0;
+      this.only = o.only === 'he' ? 0 : o.only === 'she' ? 1 : -1; this.whirl = 0; this.spin = null; this.skates = !!o.skates; this.keep = [new Float32Array(JN), new Float32Array(JN)];
+      this.target = null; this.who = null; this.lookAt = 0; this.pointer = [false, false]; this.mirth = 0; this.mirthTo = 0; this.fit = 0; this.throws = [null, null]; this.flick = 0; this.fresh = 0;
       this.marks = {}; this.age = 0; this.dt = 0;
       this.ink = null; this.px = 0; this.py = 0; this.ix = 0; this.iy = 0;
       this.K = new Float32Array(20); this.ORD = new Uint8Array(20);
@@ -529,7 +578,9 @@
       this.sits = !P.gait && !!(P.sit || o.sit);
       this.freeze();
       this.name = name; this.P = P; this.gait = P.gait || 0;
-      this.look(o.look || P.look);
+      if (o.at) this.target = o.at;
+      this.who = o.who || null;
+      this.look(o.look || (P.look === 'at' && !this.target ? 'up' : P.look));
       this.aim();
       this.seconds = o.seconds || (P.seconds + (was !== this.sits && was !== undefined ? 0.7 : 0));
       this.p = snap ? 1 : 0;
@@ -539,9 +590,31 @@
       return snap ? 0 : this.seconds;
     }
     look(name) {
+      if (typeof name === 'object') { this.target = name; name = 'at'; }
       this.gaze = name;
-      this.lookPitch = name === 'up' ? 0.62 : name === 'down' ? -0.42 : 0; this.lookEach = name === 'each' ? 1 : 0;
+      this.lookPitch = name === 'up' ? 0.62 : name === 'down' ? -0.42 : name === 'hug' ? -0.12 : 0; this.lookEach = name === 'each' ? 1 : 0;
       return this;
+    }
+    twirl(seconds, turns) { if (!this.spin) this.spin = { t: 0, s: seconds || 1.6, n: Math.round(turns || 1) }; return this; }
+    laugh(seconds) { this.fit = seconds || 2; return this; }
+    travel(heights) { this.phase += Math.abs(heights) / (STRIDE[this.gait] || 1); return this; }
+    repaint() { this.dirty = true; return this; }
+    toss(who, fn) {
+      const k = who === 'she' || who === 1 ? 1 : 0;
+      if (this.throws[k]) return false;
+      this.throws[k] = { t: 0, fn, open: false };
+      return true;
+    }
+    // Where the target is, seen from a point of theirs: heights, in the frame of the pair
+    towards(x, y, z) {
+      const T = this.target, at = this.at, c = Math.cos(this.tilt), s = Math.sin(this.tilt);
+      if (!T) { V3[0] = 0; V3[1] = 1; return 1; }
+      const X0 = (T.x - at.x) / at.scale, Y0 = (at.y - T.y) * this.S.aspect / at.scale;
+      let tx = X0 * c - Y0 * s; const ty = X0 * s + Y0 * c;
+      if (this.mirror) tx = -tx;
+      const dx = tx - x, dy = ty - (y - z * CAM), d = Math.max(0.001, Math.hypot(dx, dy));
+      V3[0] = dx / d; V3[1] = dy / d;
+      return d;
     }
     face(facing, seconds) {
       if (facing === this.facing) return 0;
@@ -576,8 +649,9 @@
           if (over) { gap = 0.178; fwd = k ? 0.2 : 0.27; }
           else if (sit) { gap = 0.118; fwd = 0.08; }
         }
-        if (flank && turn < 0.5) gap = Math.max(gap, 0.13);
-        c[X] = s * gap; c[Z] = flank && turn < 0.5 ? s * 0.05 : 0;
+        if (flank && turn < 0.5 && !P.close) gap = Math.max(gap, 0.13);
+        if (this.only >= 0) gap = 0;
+        c[X] = s * gap; c[Z] = this.only >= 0 ? 0 : flank && turn < 0.5 ? s * (P.close ? 0.02 : 0.05) : 0;
         // Sideways lean and roll are towards the other one
         c[LS] = -s * P.lean[k] * (flank ? 0.4 : 1); c[HRL] = -s * P.roll[k] * (flank ? 0.4 : 1);
         c[LF] = fwd; c[NF] = 0;
@@ -591,13 +665,23 @@
           c[HP] = k ? 0.3 : -0.26; c[NF] = over ? 0.03 : 0.012; c[HRL] = 0;
           if (k && !sit) c[LF] = fwd;
         }
-        c[HIP] = sit ? this.seat / this.at.scale + 0.05 : STAND * h;
+        c[HIP] = sit ? this.seat / this.at.scale + 0.05 : STAND * h * (P.hip ? P.hip[k] : 1);
+        if (this.name === 'hugging' || this.name === 'lifting') { c[HP] = k ? -0.05 : -0.12; c[NF] = 0.02; }
+        if (this.name === 'sheltering') { c[HP] = k ? 0 : 0.06; c[HRL] = 0; c[NF] = k ? 0.02 : 0.03; }
         if (sit && over) c[LF] = fwd * 0.8;
         this.feet(q, c, P);
         const A = P.arms, inner = behind ? (k ? 0 : 1) : (k ? 1 : 0);
         q.kind[inner] = A[k * 2]; q.kind[1 - inner] = A[k * 2 + 1];
         if (P.turn > 0.5) { const nearArm = k ? 0 : 1; q.kind[nearArm] = A[k * 2]; q.kind[1 - nearArm] = A[k * 2 + 1]; }
         q.near = P.turn > 0.5 ? (k ? 0 : 1) : inner;
+        this.pointer[k] = false;
+        if (this.name === 'pointing' && this.target) {
+          this.towards(0, 0.8, 0);
+          const right = V3[0] > 0 ? 1 : -1, who = this.who;
+          if (who ? who === 'both' || (who === 'she') === q.she : right === s) { this.pointer[k] = true; q.kind[right === s || who === 'both' ? 1 - inner : inner] = POINT; }
+        }
+        // The line of the kite: in the free hand of whoever is behind
+        if (this.name === 'running' && this.target && (F === 'left' ? q.she : !q.she)) q.kind[1 - inner] = LINE;
       }
       this.grip(behind, over);
     }
@@ -605,6 +689,7 @@
     // What they hold changes what the hands do
     grip(behind, over) {
       const pr = this.prop, he = this.two[0], she = this.two[1], H = this.handTo, back = this.base === PI ? -1 : 1;
+      if (this.name === 'picking-up') { H[0] = 0.03; H[1] = 0.17; H[2] = 0.02; return; }      // what lies on the ground
       if (!pr) { H[0] = 0; H[1] = 0.62; H[2] = 0; return; }
       if (pr.name === 'umbrella') {
         const kiss = this.name === 'kiss', in0 = behind ? 1 : 0;
@@ -646,6 +731,10 @@
           // She rises on her toes, one heel in the air
           if (k) { if (near) { fw = -0.15; up = 0.17; toe = 1.25; } else { fw = 0; up = 0.074; toe = 0.6; } }
           else { fw = near ? -0.03 : 0.03; }
+        } else if (this.name === 'spiral') { if (near) { fw = -0.4; up = 0.66; toe = 1.3; out = 0.03; } else { fw = 0; out = 0.01; }
+        } else if (this.name === 'sit-spin') { if (near) { fw = 0.36; up = 0.12; toe = -0.5; out = 0.03; } else { fw = 0.02; out = 0.01; }
+        } else if (this.name === 'lifting' && k) { fw = near ? -0.2 : -0.13; up = c[HIP] - (near ? 0.3 : 0.37) * h; toe = 1.1; out = 0.03;
+        } else if (this.name === 'hugging' && k) { up = 0.055; toe = 0.4;
         } else if (this.name === 'release' && k) { up = 0.062; toe = 0.45; }
         c[f] = c[X] + (fz * s * out + fx * fw) * h; c[f + 1] = up; c[f + 2] = c[Z] + (-fx * s * out + fz * fw) * h; c[f + 3] = toe;
       }
@@ -653,8 +742,8 @@
 
     // Steps and glides: feet are placed anew in every frame
     stepping(q) {
-      const c = q.to, h = q.h, fx = Math.sin(c[PY]), fz = Math.cos(c[PY]), skate = this.gait === 2, k = q.she ? 1 : 0;
-      const phi = this.phase + (k ? 0.04 : 0);
+      const c = q.to, h = q.h, fx = Math.sin(c[PY]), fz = Math.cos(c[PY]), skate = this.gait === 2, run = this.gait === 3, waltz = this.gait === 4, k = q.she ? 1 : 0;
+      const phi = this.phase + (k ? run ? 0.13 : 0.04 : 0);
       for (let a = 0; a < 2; a++) {
         const s = a ? -1 : 1, f = a ? FB : FA;
         let u = phi + a * 0.5; u -= Math.floor(u);
@@ -664,12 +753,18 @@
           if (u < 0.34) { const e = smooth(0, 0.34, u); fw = 0.05 - 0.3 * e; out = 0.03 + 0.09 * e; up = ANKLE + 0.055 * smooth(0.45, 1, e); toe = 0.7 * e; }
           else if (u < 0.62) { const e = smooth(0.34, 0.62, u); fw = -0.25 + 0.31 * e; out = 0.12 - 0.09 * e; up = ANKLE + 0.055 * (1 - e) + 0.03 * Math.sin(e * PI); toe = 0.7 * (1 - e); }
           else fw = 0.06 - 0.01 * (u - 0.62) / 0.38;
+        } else if (run) {
+          // Lands under the body, pushes off behind; the heel comes up high on the way back
+          if (u < 0.36) { const e = u / 0.36; fw = 0.13 - 0.36 * e; toe = e > 0.55 ? (e - 0.55) * 2 : 0; up = ANKLE + (e > 0.55 ? (e - 0.55) * 0.12 : 0); }
+          else { const e = (u - 0.36) / 0.64; fw = -0.23 + 0.36 * smooth(0.05, 0.92, e); up = ANKLE + 0.054 * (1 - e) + 0.17 * Math.sin(Math.min(1, e * 1.25) * PI) * (k ? 0.85 : 1); toe = 1.15 * (1 - smooth(0.2, 0.85, e)); }
         } else if (u < 0.6) { const e = u / 0.6; fw = 0.15 - 0.3 * e; toe = e > 0.75 ? (e - 0.75) * 2.6 : e < 0.12 ? -0.25 : 0; up = ANKLE + (e > 0.75 ? (e - 0.75) * 0.1 : 0); }
         else { const e = (u - 0.6) / 0.4; fw = -0.15 + 0.3 * smooth(0, 1, e); up = ANKLE + 0.06 * Math.sin(e * PI); toe = 0.65 * (1 - e) - 0.25 * e; }
+        if (waltz) { const e = Math.sin((phi + a * 0.5) * TAU); fw = 0.035 * e * (k ? -1 : 1); out = 0.042; up = ANKLE + 0.022 * Math.max(0, e); toe = 0.35 * Math.max(0, e); }
         c[f] = c[X] + (fz * s * out + fx * fw) * h; c[f + 1] = up; c[f + 2] = c[Z] + (-fx * s * out + fz * fw) * h; c[f + 3] = toe;
       }
       const b = Math.cos(phi * TAU * 2);
-      c[HIP] = skate ? (0.455 + 0.014 * b) * h : (STAND - 0.012 + 0.009 * b) * h;
+      if (waltz) { c[HIP] = (STAND - 0.008 + 0.006 * b) * h; c[LS] = 0.05 * Math.sin(phi * TAU); return; }
+      c[HIP] = run ? (0.492 - 0.022 * Math.cos((phi - 0.12) * TAU * 2)) * h : skate ? (0.455 + 0.014 * b) * h : (STAND - 0.012 + 0.009 * b) * h;
       if (skate) c[LS] = 0.045 * Math.sin(phi * TAU);
     }
 
@@ -686,7 +781,7 @@
       this.gust += (smooth(0.55, 1.15, Math.abs(wind)) - this.gust) * damp(1.8, dt);
 
       if (this.gait) {
-        const along = Math.abs(go), per = this.gait === 2 ? 1.5 : 0.52, own = this.gait === 2 ? 0.42 : 0.85;
+        const along = Math.abs(go), per = STRIDE[this.gait], own = PACE[this.gait];
         this.phase += along > 1e-5 ? along / per : own * dt;
         for (const q of this.two) this.stepping(q);
       }
@@ -708,8 +803,22 @@
       if (this.nextNestle <= 0) { this.nestleTo = this.nestleTo ? 0 : 0.5 + S.rand() * 0.5; this.nextNestle = this.nestleTo ? 2.5 + S.rand() * 4 : 6 + S.rand() * 12; }
       this.nestle += (this.nestleTo - this.nestle) * damp(1.3, dt);
 
+      const W = this.spin, wild = this.only === 0 ? 0 : 1;
+      if (W) { W.t += dt / W.s; if (W.t >= 1) this.spin = null; }
+      for (let i = 0; i < 2; i++) this.two[i].spin = this.spin && i === wild ? ease(W.t) * TAU * W.n : 0;
+      this.halo = this.spin ? Math.min(1, W.t * 5, (1 - W.t) * 5) : 0;
+      this.lookAt += ((this.gaze === 'at' && this.target ? 1 : 0) - this.lookAt) * damp(2.6, dt);
+      if (this.fit > 0) this.fit -= dt;
+      this.mirth += ((this.fit > 0 || this.P.mirth ? 1 : 0) - this.mirth) * damp(3, dt);
+      for (let i = 0; i < 2; i++) {
+        const w = this.throws[i];
+        if (!w) continue;
+        w.t += dt / TOSS_TIME;
+        if (w.t > 0.52 && !w.open) { w.open = true; if (w.fn) { const q = this.two[i], a = q.kind[0] === TOSS ? 0 : 1; this.place(q.J[HA + a * 3], q.J[HA + a * 3 + 1], q.J[HA + a * 3 + 2], SPOT); w.fn(SPOT.x, SPOT.y); } }
+        if (w.t >= 1) this.throws[i] = null;
+      }
       this.turned = this.turnFrom + (this.P.turn - this.turnFrom) * ease(this.p);
-      this.calm += ((this.gait ? 0 : 1) - this.calm) * damp(4, dt);
+      this.calm += ((this.gait && this.gait !== 4 ? 0 : 1) - this.calm) * damp(4, dt);
       for (let i = 0; i < 2; i++) {
         this.glance[i] += (this.glanceTo[i] - this.glance[i]) * damp(3.2, dt);
         const q = this.two[i];
@@ -727,10 +836,11 @@
         this.lean += (want - this.lean) * damp(2.4, dt);
       } else if (pr) this.lean += ((this.speed * -0.2 + Math.sin(this.t * 1.7) * 0.03 + wind * 0.08) - this.lean) * damp(3, dt);
       for (let i = 0; i < 2; i++) this.limbs(this.two[i], this.two[1 - i]);
+      this.wasSpin = !!this.spin;
       for (const q of this.two) this.cloth(q, dt, go, wind);
 
       this.next -= dt;
-      const moving = this.p < 1 || this.gait || Math.abs(this.speed) > 0.01 || Math.abs(this.tilt - this.paintTilt) > 0.01 || Math.abs(wind) > 0.45;
+      const moving = this.p < 1 || this.gait || Math.abs(this.speed) > 0.01 || Math.abs(this.tilt - this.paintTilt) > 0.01 || Math.abs(wind) > 0.45 || this.mirth > 0.05 || this.spin || Math.abs(this.whirl - this.paintWhirl) > 0.02 || this.throws[0] || this.throws[1] || (this.lookAt > 0.05 && this.target);
       if (this.next <= 0 || !this.ink) { this.next = moving ? 1 / 24 : 1 / 13; this.dirty = true; }
     }
 
@@ -764,10 +874,10 @@
       }
       // Alive at rest: weight goes from one leg to the other, the chest breathes
       const seated = q.seat = smooth(0.42, 0.28, c[HIP] / h), side = 1 - this.turned, sway = Noise.noise2(t * 0.16, q.seed) * (0.011 - 0.007 * seated) * this.calm, breath = Math.sin(t * (k ? 1.9 : 1.65) + q.seed);
-      const close = (this.nestle * 0.4 + this.gust * 0.9) * side * this.calm, inw = -q.side;
+      const close = this.only >= 0 ? 0 : (this.nestle * 0.4 + this.gust * 0.9) * side * this.calm, inw = -q.side;
       const cx = c[X] + sway + inw * close * 0.012, lf = c[LF] + 0.012 * Noise.noise2(t * 0.21, q.seed + 5), ls = c[LS] + inw * close * 0.05 + sway * 0.9 - clamp(this.breeze || 0, -1.4, 1.4) * 0.022;
-      const cy = c[CY], fx = Math.sin(cy), fz = Math.cos(cy);
-      q.fx = fx; q.fz = fz; q.gx = Math.sin(c[PY]); q.gz = Math.cos(c[PY]);
+      const spun = q.spin || 0, cy = c[CY] + spun, fx = Math.sin(cy), fz = Math.cos(cy);
+      q.fx = fx; q.fz = fz; q.gx = Math.sin(c[PY] + spun); q.gz = Math.cos(c[PY] + spun);
       J[PEL] = cx; J[PEL + 1] = c[HIP] - sink; J[PEL + 2] = c[Z];
       let ux = Math.sin(lf) * fx + Math.sin(ls), uz = Math.sin(lf) * fz, uy = Math.cos(lf) * Math.cos(ls);
       const n = 1 / Math.sqrt(ux * ux + uy * uy + uz * uz); ux *= n; uy *= n; uz *= n;
@@ -775,14 +885,26 @@
       J[CHE] = cx + ux * sp; J[CHE + 1] = J[PEL + 1] + uy * sp + breath * 0.0028; J[CHE + 2] = c[Z] + uz * sp;
       J[WST] = cx + ux * sp * 0.42 - fx * slouch; J[WST + 1] = J[PEL + 1] + uy * sp * 0.42; J[WST + 2] = c[Z] + uz * sp * 0.42 - fz * slouch;
       // Head: looks where the pose looks, or at the other one
-      const each = clamp(q.lookE + this.glance[k] * side, 0, 1), toward = near(c[HY], inw * HALF);
+      const each = this.only >= 0 ? 0 : clamp(q.lookE + this.glance[k] * side, 0, 1), toward = near(c[HY], inw * HALF);
       // The head never spins faster than a head can
-      let turn = c[HY] + (toward - c[HY]) * each * (0.72 + 0.28 * this.turned) - q.yaw;
+      let turn = c[HY] + spun + (toward - c[HY]) * (spun ? 0 : each) * (0.72 + 0.28 * this.turned) - q.yaw;
       turn -= Math.round(turn / TAU) * TAU;
-      q.yaw += this.dt > 0 && q.wet ? clamp(turn, -6.5 * this.dt, 6.5 * this.dt) : turn;
+      q.yaw += this.dt > 0 && q.wet ? clamp(turn, -(spun ? 14 : 6.5) * this.dt, (spun ? 14 : 6.5) * this.dt) : turn;
       const other = (k ? 0.12 : -0.12) * each * side;
       q.pitch = c[HP] + q.lookP + other + 0.03 * Noise.noise2(t * 0.3, q.seed + 9);
       q.roll = c[HRL] + inw * close * 0.1 + 0.03 * Noise.noise2(t * 0.24, q.seed + 13);
+      if (this.lookAt > 0.002 && this.target) {
+        // Head up or down to it, and turned as far as it stands to one side
+        this.towards(J[CHE], J[CHE + 1] + 0.12, J[CHE + 2]);
+        const w = this.lookAt * (1 - 0.75 * each), out = near(c[HY], V3[0] > 0 ? HALF : -HALF);
+        q.yaw += (out - q.yaw) * w * 0.8 * smooth(0.05, 0.75, Math.abs(V3[0]));
+        q.pitch += (clamp(Math.asin(clamp(V3[1], -1, 1)) * 0.62, -0.5, 0.7) - q.pitch) * w;
+      }
+      if (this.mirth > 0.01) {
+        // Laughter comes in fits: shoulders jump, heads go back, now and then one folds over
+        const f = this.mirth * smooth(-0.35, 0.5, Math.sin(t * 1.9 + k * 0.9)), j = Math.sin(t * 25 + k * 1.3) * f;
+        J[CHE + 1] += 0.012 * j; J[CHE] -= fx * 0.02 * f; q.pitch += (0.26 + 0.05 * j) * f - 0.1 * this.mirth * (1 - f); q.roll += inw * -0.12 * f + 0.05 * j;
+      }
       const gx = Math.sin(q.yaw), gz = Math.cos(q.yaw), nf = c[NF] * h;
       J[NEK] = J[CHE] + ux * 0.034 * h + fx * nf * 0.5; J[NEK + 1] = J[CHE + 1] + uy * 0.034 * h; J[NEK + 2] = J[CHE + 2] + uz * 0.034 * h + fz * nf * 0.5;
       const hl = 0.082 * h, pt = q.pitch * 0.5;
@@ -816,6 +938,7 @@
           const lap = this.sits, m = this.two;
           x = (m[0].J[CHE] + m[1].J[CHE]) / 2 + 0.006; z = (m[0].J[CHE + 2] + m[1].J[CHE + 2]) / 2;
           y = lap ? J[PEL + 1] + 0.07 : 0.49; if (lap) { x += fx * 0.14; z += fz * 0.14; } else { z += fz * 0.02; if (this.gait === 2) { y = 0.55; } }
+          if (this.gait === 3) { y = 0.56 + 0.02 * Math.sin(this.phase * TAU * 2); }
           if (this.gait === 1) x += Math.sin(this.phase * TAU) * 0.03 * fx;
           break;
         }
@@ -833,6 +956,26 @@
         case ARM: x = (J[CHE] + K[CHE]) / 2; y = J[CHE + 1] - 0.14; z = J[CHE + 2] + fz * 0.1; break;
         case UP: { const w = this.prop && this.prop.name === 'lantern' ? this.prop.size * 0.42 : 0.06; x = q.side * (w + 0.012 * a); y = (this.prop ? 1.06 - w * 0.55 : 1.035) + 0.02 * (a ? 1 : 0) + (this.sits ? this.two[0].to[HIP] - STAND : 0); z = a === (q.she ? 0 : 1) ? 0.03 : -0.03; break; }
         case OUT: { const w = Math.sin(this.phase * TAU + (q.she ? 0.4 : 0)) * 0.07; x += lx * 0.13 * h - fx * (0.13 - w) * h; y -= (0.2 + 0.02 * a) * h; z += lz * 0.13 * h - fz * (0.13 - w) * h; break; }
+        case WING: x += lx * 0.25 * h - fx * 0.12 * h; y += 0.03 * h + 0.012 * Math.sin(this.t * 1.7 + a); z += lz * 0.25 * h - fz * 0.12 * h; break;
+        case OPEN: x += fx * 0.24 * h + lx * 0.09 * h; y -= 0.015 * h; z += fz * 0.24 * h + lz * 0.09 * h; break;
+        case WALTZ: { const m = this.two; x = (m[0].J[CHE] + m[1].J[CHE]) / 2; y = m[0].J[CHE + 1] - 0.005 + 0.01 * Math.sin(this.phase * TAU); z = (m[0].J[CHE + 2] + m[1].J[CHE + 2]) / 2 + 0.24; break; }
+        case HALO: { const m = this.two[1].J, e = this.halo; x = lerp(x + lx * 0.12, m[HED] + (this.only >= 0 ? s * 0.02 : 0), e); y = lerp(y - 0.1, m[HED + 1] + 0.155, e); z = lerp(z + 0.05, m[HED + 2], e); if (this.only === 0) { x = J[HED] + s * 0.02; y = J[HED + 1] + 0.15; z = J[HED + 2]; } break; }
+        case HAIRS: x = K[HED] - o.fx * HR * 1.05; y = K[HED + 1] - 0.035; z = K[HED + 2] + 0.05; break;
+        case MOUTH: x = J[HED] + Math.sin(q.yaw) * HR * 0.95; y = J[HED + 1] - 0.058; z = J[HED + 2] + Math.cos(q.yaw) * HR + 0.03; break;
+        case POINT: { const b = Noise.noise2(this.t * 1.1, q.seed + 50) * 0.05, l = (UPPER + FORE) * h * 0.97; this.towards(x, y, z); const vx = V3[0] - V3[1] * b, vy = V3[1] + V3[0] * b; x += vx * l; y += vy * l; z += fz * 0.02; break; }
+        case LINE: {
+          // Both hands on the line, one above the other. While running it is held up behind
+          const g = Math.sin(this.t * 1.6) * 0.012 + Noise.noise2(this.t * 0.9, 77) * 0.02, l = this.gait === 3 ? 0.3 * h : 0.2 + (q.she ? 0.045 * a : -0.03), two = this.two;
+          if (this.gait === 3) this.towards(x, y, z); else { this.towards(0, 0.75, 0); x = (two[0].J[CHE] + two[1].J[CHE]) / 2; y = two[1].J[CHE + 1] - 0.05; z = two[1].J[CHE + 2] + 0.05; }
+          x += V3[0] * (l + g) + (this.gait === 3 ? 0 : fx * 0.09); y += Math.max(-0.1, V3[1]) * (l + g);
+          break;
+        }
+        case TOSS: {
+          const w = this.throws[q.she ? 1 : 0], u = w ? w.t : 0, back = smooth(0, 0.3, u) * (1 - smooth(0.3, 0.52, u)), out = smooth(0.3, 0.55, u) * (1 - smooth(0.66, 1, u));
+          const rx = J[CHE] + fx * 0.12 + lx * 0.055, ry = J[PEL + 1] + 0.135, rz = J[CHE + 2] + fz * 0.12 + lz * 0.055;
+          x = rx + lx * (0.24 * out + 0.03 * back) + fx * (0.13 * out - 0.05 * back); y = ry + 0.075 * back + 0.02 * out + 0.05 * Math.sin(PI * clamp((u - 0.3) / 0.3, 0, 1)); z = rz + lz * (0.24 * out + 0.03 * back) + fz * (0.13 * out - 0.05 * back);
+          break;
+        }
         case LAP: {
           const up = this.sits ? J[PEL + 1] + 0.065 : J[PEL + 1];
           if (this.sits && this.seat < 0.1 * this.at.scale && !q.she) { x += lx * 0.05 - fx * 0.12; y = J[PEL + 1] - 0.03; z += lz * 0.05 - fz * 0.12; }     // leans on it
@@ -840,8 +983,8 @@
           break;
         }
         default: {
-          const w = this.gait === 1 ? Math.sin(this.phase * TAU + (a ? 0 : PI)) * 0.12 : 0.012;
-          x += lx * 0.018 * h + fx * (w + 0.012); y -= (0.318 - Math.abs(w) * 0.12) * h; z += lz * 0.018 * h + fz * (w + 0.012);
+          const run = this.gait === 3, w = run ? 0.04 + Math.sin(this.phase * TAU + (a ? 0 : PI)) * 0.19 : this.gait === 1 ? Math.sin(this.phase * TAU + (a ? 0 : PI)) * 0.12 : 0.012;
+          x += lx * 0.018 * h + fx * (w + 0.012); y -= (run ? 0.2 - Math.max(0, w) * 0.5 : 0.318 - Math.abs(w) * 0.12) * h; z += lz * 0.018 * h + fz * (w + 0.012);
         }
       }
       T3[0] = x; T3[1] = y; T3[2] = z;
@@ -850,9 +993,12 @@
     limbs(q, o) {
       const J = q.J, h = q.h, fx = q.fx, fz = q.fz, p = this.p;
       for (let a = 0; a < 2; a++) {
-        const s = a ? -1 : 1, lx = fz * s, lz = -fx * s, k = q.kind[a], glued = p < 1 && q.stuck[a] && (k === LANTERN || k === UP) && this.prop;
+        const s = a ? -1 : 1, lx = fz * s, lz = -fx * s, k = this.spin ? this.only >= 0 ? this.name === 'sit-spin' ? OPEN : HALO : q.kind[a] === WALTZ ? HALO : q.she ? SIDE : q.kind[a] === WAIST ? SIDE : q.kind[a] : q.kind[a], glued = p < 1 && q.stuck[a] && (k === LANTERN || k === UP) && this.prop;
         this.reach(q, o, a, glued ? LANTERN : k);
         let x = T3[0], y = T3[1], z = T3[2];
+        // Into a twirl and out of it the hands travel, they do not jump
+        if (k !== q.was[a]) { q.was[a] = k; if (this.spin || q.late[a] > 0) q.late[a] = 1; else q.late[a] = this.wasSpin ? 1 : 0; q.from3[a * 3] = J[HA + a * 3] - J[CHE]; q.from3[a * 3 + 1] = J[HA + a * 3 + 1] - J[CHE + 1]; q.from3[a * 3 + 2] = J[HA + a * 3 + 2] - J[CHE + 2]; }
+        if (q.late[a] > 0) { q.late[a] = Math.max(0, q.late[a] - this.dt / 0.4); const e = ease(1 - q.late[a]), i = a * 3; x = lerp(J[CHE] + q.from3[i], x, e); y = lerp(J[CHE + 1] + q.from3[i + 1], y, e); z = lerp(J[CHE + 2] + q.from3[i + 2], z, e); }
         if (p < 1 && !glued) {
           const e = ease((p - HAND[0]) / (HAND[1] - HAND[0])), i = a * 3;
           const ax = J[CHE] + q.hold[i] * fx + q.hold[i + 2] * fz, ay = J[CHE + 1] + q.hold[i + 1], az = J[CHE + 2] + q.hold[i] * fz - q.hold[i + 2] * fx;
@@ -861,16 +1007,16 @@
           x = ax + (x - ax) * e + fx * out; y = ay + (y - ay) * e; z = az + (z - az) * e + fz * out;
         }
         // Elbows hang down and a little out; behind the other one's back they point back
-        const wrap = k === SHOULDER || k === WAIST || k === BACK, up = k === UP ? 0.35 : k === NECK ? 0.1 : 0;
+        const wrap = k === SHOULDER || k === WAIST || k === BACK || k === HAIRS, up = k === UP ? 0.35 : k === NECK ? 0.1 : 0;
         const back = wrap ? 0.5 : k === UP ? -0.6 : k === HANDLE ? -0.15 : 0.35;
         const px = lx * 0.4 - fx * back, py = k === SHOULDER ? -0.1 : -1 + up * 2, pz = lz * 0.4 - fz * back;
         bend(J, SH + a * 3, EL + a * 3, HA + a * 3, UPPER * h, FORE * h, x, y, z, px, py, pz, q.elbow, a * 3, q.wet && this.dt > 0 ? damp(9, this.dt) : 1);
       }
-      const c = q.c, swing = this.sits && (this.hang || this.seat > 0.27 * this.at.scale) ? 0.035 : 0;
+      const c = q.c, spun = q.spin || 0, cs = Math.cos(spun), sn = Math.sin(spun), swing = this.sits && (this.hang || this.seat > 0.27 * this.at.scale) ? 0.035 : 0;
       for (let a = 0; a < 2; a++) {
         const s = a ? -1 : 1, f = a ? FB : FA, w = swing * Math.sin(this.t * (1.25 + 0.2 * a) + q.seed + a * 1.7);
         const sx = J[PEL] - c[X];
-        bend(J, HJ + a * 3, KN + a * 3, AN + a * 3, THIGH * h, SHIN * h, c[f] + q.gx * w + sx * (this.sits ? 0.6 : 0), c[f + 1] + Math.abs(w) * 0.2, c[f + 2] + q.gz * w,
+        bend(J, HJ + a * 3, KN + a * 3, AN + a * 3, THIGH * h, SHIN * h, (spun ? c[X] + (c[f] - c[X]) * cs + (c[f + 2] - c[Z]) * sn : c[f]) + q.gx * w + sx * (this.sits ? 0.6 : 0), c[f + 1] + Math.abs(w) * 0.2, (spun ? c[Z] - (c[f] - c[X]) * sn + (c[f + 2] - c[Z]) * cs : c[f + 2]) + q.gz * w,
           q.gx + q.gz * s * 0.12, 0.25, q.gz - q.gx * s * 0.12);
       }
     }
@@ -915,12 +1061,27 @@
     room() {
       const S = this.S, sc = this.at.scale, um = this.prop && this.prop.name === 'umbrella';
       const hang = this.hang || this.seat > 0.27 * sc;
-      const cols = Math.ceil(sc * (um ? 1.95 : 1.24)) + 4, up = Math.ceil(sc * ((um ? 1.72 : 1.24) + (this.seat / sc) * 0.6) / S.aspect) + 2, down = Math.ceil(sc * (hang ? 0.34 : 0.1) / S.aspect) + 2;
+      const wide = this.name === 'pointing' || this.name === 'running' || this.name === 'feeding' || this.name === 'dancing' || this.name === 'gliding' || this.name === 'reaching' || this.name === 'spiral' || this.name === 'sit-spin' || (this.ink && this.far), cols = Math.ceil(sc * (um ? 1.95 : wide ? 1.55 : 1.24)) + 4, up = Math.ceil(sc * ((um ? 1.72 : 1.34) + (this.seat / sc) * 0.6) / S.aspect) + 2, down = Math.ceil(sc * (hang ? 0.34 : 0.1) / S.aspect) + 2;
       if (!this.ink || cols > this.ink.cols || up > this.up || down > this.down || um !== this.um) {
         const g = this.ink && um === this.um ? 1.15 : 1;
-        this.up = Math.ceil(up * g); this.down = Math.ceil(down * g); this.um = um;
+        this.far = !um && wide; this.up = Math.ceil(up * g); this.down = Math.ceil(down * g); this.um = um;
         this.ink = new Ink(Math.ceil(cols * g), this.up + this.down, S.atlas);
       }
+    }
+
+    revolve() {
+      const c = Math.cos(this.whirl), n = Math.sin(this.whirl);
+      for (let k = 0; k < 2; k++) {
+        const q = this.two[k], J = q.J, back = this.keep[k], h0 = J[HED];
+        back.set(J); q.old = [q.fx, q.fz, q.gx, q.gz, q.yaw]; q.hairs = q.hx.slice();
+        for (let i = 0; i < JN; i += 3) { const x = J[i], z = J[i + 2]; J[i] = x * c + z * n; J[i + 2] = z * c - x * n; }
+        const fx = q.fx, fz = q.fz, gx = q.gx, gz = q.gz;
+        q.fx = fx * c + fz * n; q.fz = fz * c - fx * n; q.gx = gx * c + gz * n; q.gz = gz * c - gx * n; q.yaw += this.whirl;
+        for (let i = 0; i < 5; i++) q.hx[i] = J[HED] + (q.hairs[i] - h0) * Math.max(-1, Math.min(1, c)) - (1 - Math.abs(c)) * 0.02 * i * q.fx;
+      }
+    }
+    unwind() {
+      for (let k = 0; k < 2; k++) { const q = this.two[k]; q.J.set(this.keep[k]); [q.fx, q.fz, q.gx, q.gz, q.yaw] = q.old; q.hx.set(q.hairs); }
     }
 
     paint() {
@@ -950,7 +1111,11 @@
         else this.dot(0, this.two[0].J[CHE + 1] - 0.1, 0.1);
         ink.wx = this.sx; ink.wy = this.sy; ink.wr = sc * 2 * L.warmReach; ink.wc.set(L.warmColor);
       }
+      this.paintWhirl = this.whirl;
+      const turned = this.whirl % TAU !== 0;
+      if (turned) this.revolve();
       this.scene(ink);
+      if (turned) this.unwind();
       ink.edge(L.rim, L.rimPower, side);
       ink.resolve(L.glow);
       this.dirty = false;
@@ -963,10 +1128,11 @@
       let n = 0;
       const put = (code, z) => { let i = n++; while (i > 0 && K[i - 1] > z) { K[i] = K[i - 1]; O[i] = O[i - 1]; i--; } K[i] = z; O[i] = code; };
       for (let i = 0; i < 2; i++) {
+        if (this.only >= 0 && i !== this.only) continue;
         const q = two[i], J = q.J;
         put(i, J[PEL + 2] + (q.she ? 0.004 : 0));
         for (let a = 0; a < 2; a++) {
-          const s = SH + a * 3, e = EL + a * 3, h = HA + a * 3, code = 2 + i * 6 + a * 3, k = q.kind[a], over = k === SHOULDER || k === WAIST;
+          const s = SH + a * 3, e = EL + a * 3, h = HA + a * 3, code = 2 + i * 6 + a * 3, k = q.kind[a], over = k === SHOULDER || k === WAIST || k === HAIRS;
           const flank = Math.abs(q.fx) > 0.6;
           put(code, (J[s + 2] + J[e + 2]) / 2 + (flank ? 0 : 0.03)); put(code + 1, (J[e + 2] + J[h + 2]) / 2 + (flank ? 0.002 : over ? 0.01 : 0.03));
           put(code + 2, J[h + 2] + (over ? 0.12 : 0.035));
@@ -1063,7 +1229,7 @@
       const hx = x - fx * 0.022 * h * cs, hy = y - 0.014 + 0.02 * sn, tx = x + fx * l * cs, ty = y - 0.017 - l * sn, tz = z + fz * l * cs;
       this.st_(0, hx, hy, z, 0.017 * h); this.st_(1, tx, ty, tz, 0.013 * h);
       ink.fill(loft(2, 0, 1), W.shoe, 0.9 * tone, who, ly);
-      if (this.gait === 2) {
+      if (this.gait === 2 || this.skates) {
         this.st_(0, x - fx * 0.05 * h * cs, ty - 0.012 + 0.05 * sn, z, 0.004, 0.42); this.st_(1, x + fx * 0.1 * h * cs, ty - 0.012, tz, 0.004, 0.42);
         ink.fill(loft(2, 3, 1), STEEL, 1.5, who, ly);
       }
@@ -1155,6 +1321,7 @@
     /* ---------- What they hold ---------- */
 
     hold(name, o) {
+      this.dirty = true;                                     // never a frame between the old hands and the new thing
       if (!name) { this.prop = null; if (this.P) { this.freeze(); this.aim(); this.p = Math.min(this.p, 0.999); if (this.age > 0) { this.seconds = Math.max(0.5, this.seconds * 0.5); this.p = 0; } } return this; }
       const old = this.prop && this.prop.name === name ? this.prop : null;
       if (name === 'umbrella') {
@@ -1259,9 +1426,19 @@
       }
     }
 
+    // From the frame of the pair to cells
+    place(x, y, z, out) {
+      if (this.whirl) { const c = Math.cos(this.whirl), n = Math.sin(this.whirl), X0 = x; x = X0 * c + z * n; z = z * c - X0 * n; }
+      if (this.mirror) x = -x;
+      const Y = y - z * CAM, c = Math.cos(this.tilt), s = Math.sin(this.tilt);
+      out.x = this.at.x + (x * c + Y * s) * this.at.scale; out.y = this.at.y - (Y * c - x * s) * this.at.scale / this.S.aspect;
+      return out;
+    }
+
     anchor(name) {
       const out = this.marks[name] || (this.marks[name] = { x: 0, y: 0 }), A = this.two[0].J, B = this.two[1].J;
       let x, y, z = 0;
+      if (this.only >= 0 && (name === 'heads' || name === 'top')) { const q = this.two[this.only].J; return this.place(q[HED], q[HED + 1] + (name === 'top' ? HR * 1.2 : 0), q[HED + 2], out); }
       const h0 = HA + this.two[0].near * 3, h1 = HA + this.two[1].near * 3;
       switch (name) {
         case 'heads': x = (A[HED] + B[HED]) / 2; y = (A[HED + 1] + B[HED + 1]) / 2; break;
@@ -1270,15 +1447,16 @@
         case 'his-hand': x = A[h0]; y = A[h0 + 1]; z = A[h0 + 2]; break;
         case 'her-hand': x = B[h1]; y = B[h1 + 1]; z = B[h1 + 2]; break;
         case 'lantern': x = this.hand[0]; y = this.hand[1]; z = this.hand[2]; break;
+        case 'line': case 'point': {
+          const k = name === 'line' ? LINE : POINT, q = this.two[1].kind.includes(k) ? this.two[1] : this.two[0], i = HA + (q.kind[0] === k && (q.kind[1] !== k || q.J[HA + 1] > q.J[HA + 4]) ? 0 : 3);
+          x = q.J[i]; y = q.J[i + 1]; z = q.J[i + 2]; break;
+        }
         case 'feet': x = 0; y = 0; break;
         case 'top': x = (A[HED] + B[HED]) / 2; y = Math.max(A[HED + 1], B[HED + 1]) + HR * 1.2; break;
         case 'umbrella': { const g = this.prop && this.prop.size || 1, d = 16.4 / 17 * g, l = this.lean; x = this.hand[0] + Math.sin(l) * d; y = this.hand[1] + Math.cos(l) * d; z = this.hand[2]; out.w = 11.5 / 17 * g * this.at.scale; out.h = 8 / 17 * g * this.at.scale / this.S.aspect; out.tilt = l; break; }
         default: x = (A[h0] + B[h1]) / 2; y = (A[h0 + 1] + B[h1 + 1]) / 2; z = (A[h0 + 2] + B[h1 + 2]) / 2;
       }
-      if (this.mirror) x = -x;
-      const Y = y - z * CAM, c = Math.cos(this.tilt), s = Math.sin(this.tilt);
-      out.x = this.at.x + (x * c + Y * s) * this.at.scale; out.y = this.at.y - (Y * c - x * s) * this.at.scale / this.S.aspect;
-      return out;
+      return this.place(x, y, z, out);
     }
 
     hit(x, y) {
@@ -1294,7 +1472,7 @@
     }
   }
 
-  const TINT = [0.6, 0.6, 0.66], EYE = [0.1, 0.05, 0.06];
+  const SPOT = { x: 0, y: 0 }, TINT = [0.6, 0.6, 0.66], EYE = [0.1, 0.05, 0.06];
   const MANE = [1, 1.04, 0.98, 0.78, 0.4];
   // A face from brow to chin: height, and how far each point stands out in profile
   const FV = [0.62, 0.34, 0.14, -0.08, -0.2, -0.32, -0.42, -0.52, -0.64, -0.8, -0.98];

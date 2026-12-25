@@ -317,10 +317,12 @@ svg text { fill: currentColor; stroke: none; font: 700 7.6px var(--typed); text-
   visibility: hidden;
   touch-action: none;
 }
-.sound-level::-webkit-slider-runnable-track { height: 100%; background: none; }
-.sound-level::-moz-range-track { height: 100%; background: none; }
-.sound-level::-webkit-slider-thumb { -webkit-appearance: none; width: 4px; height: 30px; margin-top: 14px; border-radius: 2px; background: var(--paper); box-shadow: 0 0 8px rgba(20, 4, 24, .6); }
-.sound-level::-moz-range-thumb { width: 4px; height: 30px; border: 0; border-radius: 2px; background: var(--paper); box-shadow: 0 0 8px rgba(20, 4, 24, .6); }
+/* A straight line, bright as far as the volume goes, and a round handle */
+.sound-level { --handle: 14px; --line: linear-gradient(to right, var(--paper) calc(var(--handle) / 2 + (100% - var(--handle)) * var(--at, .6)), rgba(255, 246, 241, .32) 0); }
+.sound-level::-webkit-slider-runnable-track { height: 3px; border-radius: 2px; background: var(--line); }
+.sound-level::-moz-range-track { height: 3px; border-radius: 2px; background: var(--line); }
+.sound-level::-webkit-slider-thumb { -webkit-appearance: none; width: var(--handle); height: var(--handle); margin-top: -5.5px; border-radius: 50%; background: var(--paper); box-shadow: 0 1px 6px rgba(20, 4, 24, .55); }
+.sound-level::-moz-range-thumb { width: var(--handle); height: var(--handle); border: 0; border-radius: 50%; background: var(--paper); box-shadow: 0 1px 6px rgba(20, 4, 24, .55); }
 .sound-level:focus-visible { outline-offset: -8px; border-radius: 20px; }
 
 /* ---------- Hidden love notes (texts: js/data/love-notes.js) ---------- */
@@ -375,7 +377,6 @@ svg text { fill: currentColor; stroke: none; font: 700 7.6px var(--typed); text-
   .weather-view { width: 62px; }
   .weather-menu { top: 80px; bottom: auto; width: min(324px, calc(100vw - 32px)); }
   .sound { top: 16px; bottom: auto; width: 54px; height: 54px; }
-  .sound-level::-webkit-slider-thumb { margin-top: 12px; }
 }
 
 /* Narrow windows: the weather button gives its name away, so the sound fits beside it */

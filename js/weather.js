@@ -180,7 +180,7 @@ const Weather = (function () {
   function draw(dt) {
     const S = W.scene.S, fb = W.renderer.clear();
     W.scene.run(fb, S.t);
-    for (const o of W.overlays) o.draw(fb, S.t, S);
+    for (const o of W.overlays) if (o.draw) o.draw(fb, S.t, S);
     if (S.trail) S.trail.draw(fb);
     if (mix < 1) dissolve(fb, mix = Math.min(1, mix + dt / SWITCH_SECONDS));
     else before = null;

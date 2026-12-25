@@ -8,13 +8,13 @@ No framework, no build step, no server: open `index.html` in a browser.
 
 | Weather | What is in it | Try |
 |---|---|---|
-| Heart Rain | A giant heart beating behind storm clouds, lightning that draws hearts, two people under an umbrella | Click the two of them |
-| Love Snow | A moonlit canyon with a lit cabin, northern lights, Santa, a couple on a bench who get up to skate | Click the moon |
-| Rose Petals | A rose blooms under a flowered arch while the sunset turns to night and a heart-shaped balloon drifts by | Click for petals |
-| Cherry Blossoms | A red bridge over a koi pond, from pale morning to a night of floating lanterns | Rest the cursor on the water |
-| Starry Romance | Two glowing jellyfish over a quiet lake, a boat with a lantern | Click the boat. Connect the stars |
-| Sunny Bliss | A picnic among sunflowers and bees, in light that sinks to gold and comes back | Click a dandelion |
-| Clear Sky | Ribbons of light that follow the real time of day. The calm one, and the first one you see | Come back at another hour |
+| Lluvia de Corazones (Heart Rain) | A giant heart beating behind storm clouds, lightning that draws hearts, two people under an umbrella | Click the two of them |
+| Nieve de Amor (Love Snow) | A moonlit canyon with a lit cabin, northern lights, Santa, a couple on a bench by the ice | Click the two of them. Click the moon |
+| Pétalos de Rosa (Rose Petals) | A rose blooms under a flowered arch while the sunset turns to night and a heart-shaped balloon drifts by | Click the balloon. Click for petals |
+| Cerezos en Flor (Cherry Blossoms) | A red bridge over a koi pond, from pale morning to a night of floating lanterns | Click the two of them. Rest the cursor on the water |
+| Noche Estrellada (Starry Romance) | Two glowing jellyfish over a quiet lake, a boat with a lantern | Click the boat. Connect the stars |
+| Día Soleado (Sunny Bliss) | A picnic among sunflowers and bees, in light that sinks to gold and comes back | Click the two of them. Click a dandelion |
+| Cielo Despejado (Clear Sky) | Ribbons of light that follow the real time of day. The calm one, and the first one you see | Click the two of them. By night, click the moon until it is full, and then once more |
 
 ## How it is put together
 
@@ -64,7 +64,7 @@ Scenes own no timers, listeners or page elements. Everything lives on `S`, which
 - **Change the words:** the card is in `index.html`, the hidden notes are in `js/data/love-notes.js`. Both are public once the site is.
 - **Add a weather:** a new file in `js/themes/`, a script tag and a menu button in `index.html`.
 
-For testing, `index.html?scene=love-snow` opens straight into a weather and `?2d` forces the plain canvas. `?phase=0.6` holds the evening of Rose Petals, Cherry Blossoms and Sunny Bliss at one moment, `?time=21` sets the hour of Clear Sky, and `?now` makes rare events come soon.
+For testing, `index.html?scene=love-snow` opens straight into a weather and `?2d` forces the plain canvas. `?phase=0.6` holds the evening of Rose Petals, Cherry Blossoms and Sunny Bliss at one moment, `?time=21` sets the hour of Clear Sky, `?moon=0.5` its moon (0 new, 0.5 full), `?shapes=cat,heart` what the two of them see in its sky, and `?now` makes rare events come soon.
 
 ## Credits
 

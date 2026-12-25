@@ -99,7 +99,7 @@ const WeatherMenu = (function () {
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       if (!fb.inside(c0 + c, r0 + r)) continue;
       const u = (c + 0.5) / cols, end = (r === 0 || r === rows - 1) ? 1.6 : 0;      // round corners
-      const m = (clear ? smooth(clear - 0.04, clear + 0.2, u) : 1) * (cols - c > end ? 1 : 0) * (clear || c >= end ? 1 : 0);
+      const m = (clear ? smooth(clear - 0.02, clear + 0.14, u) : 1) * (cols - c > end ? 1 : 0) * (clear || c >= end ? 1 : 0);
       if (m <= 0.01) continue;
       // Letting characters drop out one by one looks better here than fading all of them
       const h = hash2(c0 + c, r0 + r + 50);
@@ -114,7 +114,7 @@ const WeatherMenu = (function () {
   function spotOf(element, keepRows) {
     const q = element.getBoundingClientRect(), R = Weather.renderer;
     const [x0, y0] = R.toCells(q.left, q.top), [x1, y1] = R.toCells(q.right, q.bottom);
-    return { c0: Math.round(x0), r0: Math.round(y0), cols: Math.round(x1 - x0), rows: keepRows, clear: Math.max(0.5, 174 / q.width) };
+    return { c0: Math.round(x0), r0: Math.round(y0), cols: Math.round(x1 - x0), rows: keepRows, clear: Math.max(0.5, 194 / q.width) };
   }
 
   /* ---------- The menu ---------- */

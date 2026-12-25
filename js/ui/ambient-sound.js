@@ -23,7 +23,7 @@
    ======================================== */
 
 const AmbientSound = (function () {
-  const { Noise, clamp, lerp, smooth, glyph, FRONT } = WOL;
+  const { Noise, clamp, lerp, smooth } = WOL;
   const R = Math.random, between = (a, b) => a + (b - a) * R(), pick = list => list[R() * list.length | 0];
 
   const FADE = 1.4;            // seconds, the same as the picture's dissolve
@@ -707,11 +707,10 @@ const AmbientSound = (function () {
 
   /* ---------- The control ----------
      A round piece of glass beside the weather button. Pointing at it (or
-     reaching it with the keyboard, or a tap) draws out a small tide: its lit
-     part is the volume. A click on the icon silences it. */
+     reaching it with the keyboard, or a tap) draws out a line with
+     a handle: the volume. A click on the icon silences it. */
 
-  let el = {}, slide = 0, box = null, boxAge = 9, pane = null, hover = false, focus = false, held = 0, away = 9, press = null, shown = -1;
-  const TIDE = Array.from('.·-:~=+xo%').map(glyph), CREST = Array.from('_.-~=').map(glyph);
+  let el = {}, slide = 0, boxAge = 9, pane = null, hover = false, focus = false, held = 0, away = 9, press = null, shown = -1;
 
   function show() {
     const off = muted || level === 0, state = off ? 'off' : studio ? 'on' : 'waiting';
@@ -758,25 +757,7 @@ const AmbientSound = (function () {
       el.level.style.opacity = smooth(0.35, 1, v);
       if (v === 0) el.level.style.visibility = '';
     }
-    unfold.last = v; boxAge = 0; box = v > 0 ? el.level.getBoundingClientRect() : null;
-  }
-
-  function tide(fb, t) {
-    const v = smooth(0.35, 1, Shell.value('sound')) * Shell.buttonOpacity();
-    if (!box || v < 0.02) return;
-    const { renderer } = Weather, [x0, y0] = renderer.toCells(box.left, box.top), [x1, y1] = renderer.toCells(box.right, box.bottom);
-    const c0 = Math.ceil(x0 + 2.5), cols = Math.floor(x1 - 1) - c0, rows = Math.max(3, Math.round((y1 - y0) * 0.68)), r0 = Math.round((y0 + y1) / 2 - rows / 2);
-    const at = muted ? 0 : level, C = Shell.accent, awake = running() && at > 0 ? 1 : 0.35;
-    for (let c = 0; c < cols; c++) {
-      const u = (c + 0.5) / cols, lit = u <= at;
-      const top = rows * (1 - clamp(0.16 + 0.68 * u + (0.5 * Math.sin(c * 0.55 - t * 2.1) + Noise.noise2(c * 0.17 - t * 0.7, t * 0.3)) * 0.11 * awake, 0.1, 1));
-      for (let r = Math.floor(top); r < rows; r++) {
-        if (!fb.inside(c0 + c, r0 + r)) continue;
-        const d = r + 1 - top, h = Noise.hash2(c - (t * 5 | 0), r), g = d < 1 ? CREST[d * 5 | 0] : TIDE[clamp((1 - (d / rows) * 0.4 + (h - 0.5) * 0.35) * 10 | 0, 0, 9)], w = d < 1 ? 0.75 : 0.25 + h * 0.15;
-        if (lit) fb.ink((r0 + r) * fb.cols + c0 + c, g, C[0] + (1 - C[0]) * w, C[1] + (1 - C[1]) * w, C[2] + (1 - C[2]) * w, v, w * 0.4, FRONT);
-        else fb.ink((r0 + r) * fb.cols + c0 + c, g, 0.8, 0.76, 0.82, v * 0.3, 0, FRONT);
-      }
-    }
+    unfold.last = v; boxAge = 0;
   }
 
   A.init = function (elements) {
@@ -815,8 +796,7 @@ const AmbientSound = (function () {
     Shell.pane(pane, [-0.05, -0.06, -0.02], 0.26);
     Weather.sound = (name, o) => { if (running() && studio.ready && audible()) studio.event(name, o); };
     Weather.overlays.push({
-      update(S) { unfold(S); play(S); },
-      draw(fb, t) { tide(fb, t); }
+      update(S) { unfold(S); play(S); }
     });
   };
 

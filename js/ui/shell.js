@@ -14,7 +14,8 @@ const Shell = (function () {
   const mixer = (a, b, t) => a.map((v, i) => v + (b[i] - v) * t);
 
   const Sh = {
-    idleAfter: 25       // seconds without input, while music plays, before stepping back
+    idleAfter: 9,       // seconds without input, while music plays, before stepping back
+    paneOpacity: 0.74   // the card's glass lets some of the scene through; its words stay solid
   };
 
   let el = {};
@@ -233,7 +234,7 @@ const Shell = (function () {
 
   // Everything that needs the canvas
   Sh.attach = function () {
-    pane({ el: el.card, radius: 26, card: true, alpha: Sh.cardOpacity }, null, 0.34);
+    pane({ el: el.card, radius: 26, card: true, alpha: () => Sh.cardOpacity() * Sh.paneOpacity }, null, 0.34);
     pane({ el: el.weatherBtn, name: 'button', radius: 29, alpha: Sh.buttonOpacity }, [-0.05, -0.06, -0.02], 0.26);
     pane({ el: el.menu, name: 'menu', radius: 24, alpha: Sh.menuOpacity }, [-0.09, -0.11, -0.055], 0.2);     // dark, so its windows glow
     Weather.onChange((id, t) => {

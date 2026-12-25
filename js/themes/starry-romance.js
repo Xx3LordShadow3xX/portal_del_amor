@@ -544,7 +544,7 @@
        it ends with a click on its last star, on the hills, the water or the
        boat, or by itself after a while without clicks */
 
-  const REACH = 5, DEPTH = 0.8, PATIENCE = 16, MAX_FIGURES = 14;
+  const REACH = 5, DEPTH = 0.8, PATIENCE = 5, MAX_FIGURES = 14;
   let learned = false;                      // she has drawn her first line: the caption never comes back
 
   const inSky = (S, x, y) => { const c = clamp(Math.floor(x), 0, S.cols - 1); return y / S.aspect < S.shoreTop[c] - 0.5; };
@@ -593,7 +593,7 @@
     }
     const last = F.stars[F.stars.length - 1];
     if (last && (s === last || Math.hypot(x - F.tapX, y - F.tapY) < 1.6)) { endFigure(S); return true; }
-    F.tapX = x; F.tapY = y;
+    F.tapX = x; F.tapY = y; S.still = 0;
     if (!s) s = bornStar(S, x, y);
     anchorStar(S, s, s.x, s.y);
     s.links++; s.flash = Math.max(s.flash, 1.1); F.stars.push(s); F.idle = 0;
@@ -608,20 +608,22 @@
     if (!F) return;
     S.open = null; F.open = false;
     // One star alone is no figure: it just goes back to sleep
-    F.life = F.lines.length ? 40 + S.rand() * 20 : 0.2;
+    F.life = F.lines.length ? Infinity : 0.2;           // it stays for as long as she keeps drawing
     if (F.lines.length) for (const s of F.stars) s.flash = Math.max(s.flash, 0.9);
   }
 
   function updateFigures(S) {
     const dt = S.dt;
     S.drawing += ((S.open ? 1 : 0) - S.drawing) * damp(S.open ? 5 : 1.2, dt);
-    if (S.open && (S.open.idle += dt) > PATIENCE) endFigure(S);
+    if (S.open) S.open.idle += dt;
+    // Nothing new for a while: all of them go out, one shortly after the other
+    if (S.figures.length && (S.still += dt) > PATIENCE) { endFigure(S); S.figures.forEach((F, i) => { F.life = Math.min(F.life, i * 0.35); }); }
     for (const F of S.figures) {
       for (const l of F.lines) if (l.k < 1) {
         l.k = Math.min(1, l.k + dt / (0.32 + Math.hypot(l.a.x - l.b.x, l.a.y - l.b.y) / 85));
         if (l.k >= 1) { l.b.flash = Math.max(l.b.flash, 1.2); learned = true; }
       }
-      if (!F.open && (F.life -= dt) < 0) F.fade -= dt / (F.lines.length ? 11 : 1);
+      if (!F.open && (F.life -= dt) < 0) F.fade -= dt / (F.lines.length ? 4.5 : 1);
     }
     if (S.figures.length && S.figures[0].fade <= 0 || S.figures.some(F => F.fade <= 0)) {
       S.figures = S.figures.filter(F => { if (F.fade > 0) return true; F.stars.forEach(s => { s.links--; }); return false; });
@@ -671,7 +673,7 @@
     const F = S.open, P = S.pointer;
     if (!F) return;
     // The chosen star waits inside a small ring of light, and a faint thread already looks for the next one
-    const s = F.stars[F.stars.length - 1], grow = smooth(0, 0.35, F.idle), rad = 3.7 + 0.2 * Math.sin(S.t * 2.3) + 2.5 * (1 - grow), left = smooth(PATIENCE, PATIENCE - 4, F.idle);
+    const s = F.stars[F.stars.length - 1], grow = smooth(0, 0.35, F.idle), rad = 3.7 + 0.2 * Math.sin(S.t * 2.3) + 2.5 * (1 - grow), left = smooth(PATIENCE, PATIENCE - 2.5, F.idle);
     for (let i = 0; i < 48; i++) {
       const a = i / 48 * TAU, e = 0.8 * grow * left * (0.8 + 0.3 * Math.sin(a * 2 + S.t * 1.7));
       L.dot(s.x + Math.cos(a) * rad, s.y + Math.sin(a) * rad, e, e * 0.84, e * 0.72);
@@ -880,7 +882,9 @@
     const C = S.couple, x = S.boat.x / S.cols, side = S.rand() < 0.5 ? 1 : -1;
     const W = S.show = { t: 0, lamp: null, left: false, seated: false, sitAt: 0, flown: 0, kicks: [[0.7, 0.085 * side, 0.9], [1.9, -0.11 * side, -1.6], [2.7, 0.05 * side, 0]] };
     C.pose('standing', { seconds: 3, look: 'each', then: [0.3,
-      () => C.hold('lantern', { size: 0.2, lit: 1.05, halo: 0.42 }), ['holding-lantern', { seconds: 2.2, look: 'down' }], 2 + S.rand() * 0.6,
+      // It lies in the boat. He picks it up, and it is dark until both have their hands on it
+      ['picking-up', { seconds: 1.6 }], () => C.hold('lantern', { size: 0.2, lit: 0, halo: 0.42 }), 0.35, ['holding-lantern', { seconds: 2.2, look: 'down' }], 0.35,
+      () => { W.lighting = 0.001; S.sound('star', { x, step: 1 }); }, 2.6 + S.rand() * 0.6,
       () => C.look('each'), 1.1, ['kiss', { seconds: 2.3 }],
       () => S.sound('kiss', { x }), 2.7 + S.rand() * 0.5, ['holding-lantern', { seconds: 1.7, look: 'each' }], 0.3,
       ['release', { seconds: 2.3, look: 'up' }], 0.35,
@@ -901,9 +905,11 @@
     const N = W && W.lamp;
     // The lamp on the pole steps back while the other one has the stage
     const away = N ? smooth(1.6, 3.4, (N.y0 - N.y) / sc) : 0, pole = W && !(N && away > 0.02) ? 0.3 : W ? 0.3 + 0.7 * away : 1;
-    B.pole += (pole - B.pole) * damp(1.1, dt); B.mid += ((held ? 1 : N ? 1 / (1 + Math.pow((N.y0 - N.y) / sc * 1.3, 2)) : 0) - B.mid) * damp(2.5, dt);
+    B.pole += (pole - B.pole) * damp(1.1, dt); B.mid += ((held ? Math.min(1, C.prop.lit) : N ? 1 / (1 + Math.pow((N.y0 - N.y) / sc * 1.3, 2)) : 0) - B.mid) * damp(2.5, dt);
+    // The wick catches: a small flame that nearly dies, then the paper fills with light
+    if (held && W && W.lighting) { const q = W.lighting += dt; C.prop.lit = 1.05 * (0.34 * smooth(0, 0.25, q) * (1 - 0.6 * smooth(0.3, 0.55, q)) + 0.864 * smooth(0.55, 1.9, q)); }
     LAMP_AT.x = B.lamp.x; LAMP_AT.y = B.lamp.y; LIT.warm = 0.95 * B.pole; LIT.warmReach = 1.7;
-    if (held) LIT.warmReach = 0.95;
+    if (held && C.prop.lit > 0.3) LIT.warmReach = 0.95;
     else if (N) {
       // Its light on their faces fades as it climbs, until the pole lamp is the stronger one again
       const far = (N.y0 - N.y) / sc, w = 1.02 * N.lit / (1 + far * far * 1.1);
@@ -1101,7 +1107,7 @@
       S.fx = S.layout.focus.x; S.coupleY = tall * (wide ? 0.36 : 0.35);
       S.poleX = S.W * 0.55; S.poleY = S.H * 1.3; S.parX = S.parY = 0; S.turnC = 1; S.turnS = 0;
       S.mood.night = 1;
-      S.figures = []; S.open = null; S.drawing = 0; S.hint = 0;
+      S.figures = []; S.open = null; S.still = 0; S.drawing = 0; S.hint = 0;
       S.tmp = [0, 0]; S.form = 0; S.gather = false; S.ring = null; S.danceFrom = 0;
       S.skyTex = paintSky(S); makeStars(S); bakeShore(S);
       S.skyFb = new FrameBuffer(S.cols, S.rows, S.atlas).clear(true); S.band = -1;
