@@ -5,7 +5,7 @@
    changes it only through the functions here; nobody else touches storage.
 
    LISTEN   GameState.on('hearts', fn) -> a function that stops listening
-            topics: hearts, owned, placed, looks, runner, found, settings
+            topics: hearts, owned, placed, doors, looks, runner, found, settings
             fn(details). '*' hears everything; { all: true } after an import
    HEARTS   GameState.hearts
             GameState.earn(n, { why, x, y })        x, y: px on the screen, for the little animation
@@ -27,6 +27,9 @@
             GameState.isPlaced(id)     somewhere in one of her rooms
             GameState.styles(room) -> [style | null, x3]     { name, placed, covers }
             GameState.setStyle(n, style | null, room)
+   DOORS    GameState.lock(room) -> { need, has, open, built, secret }     secret: its name is still covered
+            GameState.fill(n, room) -> how many hearts went from her into the lock. They stay in it
+            GameState.letter(id) -> 'new' | 'read' | null        GameState.readLetter(id)
    LOOKS    GameState.look(who, context) -> { slot: itemId } what she chose, or null
             GameState.setLook(who, context, slots | null)     null = back to the original
             GameState.sameLook(who) / GameState.setSameLook(who, true|false)
@@ -245,6 +248,26 @@ const GameState = (function () {
   G.styles = room => copy(roomOf(room).styles);
   G.setStyle = function (n, style, room) { if (!(n >= 0 && n < STYLES)) return; roomOf(room).styles[n] = tidyStyle(copy(style)); changed('placed', { room: room || HOME, style: n }); };
 
+  /* ---------- Doors, locks and letters ---------- */
+
+  const dataOf = name => { const [h, r] = (name || HOME).split('/'); return typeof HOUSES !== 'undefined' && HOUSES[h] && HOUSES[h].rooms[r] || null; };
+  const priceOf = name => { const [h, r] = (name || HOME).split('/'), l = E.rooms && E.rooms[h]; return whole(l && l[r], 0, RICH, 0); };
+  G.lock = function (room) {
+    const R = dataOf(room), q = roomOf(room), need = priceOf(room), open = q.open || !need;
+    return { need, has: Math.min(q.lock, need), open, built: !!(R && R.w), secret: !!(R && R.secret) && !open };
+  };
+  G.fill = function (n, room) {
+    const L = G.lock(room), q = roomOf(room);
+    n = Math.min(whole(n, 0, RICH, 0), L.need - L.has, D.hearts);
+    if (L.open || !L.built || n <= 0) return 0;
+    D.hearts -= n; q.lock = L.has + n;                 // both in one step: no heart is ever between the two
+    if (q.lock >= L.need) q.open = true;
+    save(); tell('hearts', { change: -n, why: 'lock' }); tell('doors', { room: room || HOME, opened: q.open });
+    return n;
+  };
+  G.letter = id => D.letters[id] || null;
+  G.readLetter = id => { if (D.letters[id] === 'new') { D.letters[id] = 'read'; changed('doors', { letter: id }); } };
+
   // Presents of the house: each one is given a single time, whatever happens afterwards
   function grants() {
     const list = typeof STARTERS === 'undefined' ? {} : STARTERS;
@@ -309,7 +332,7 @@ const GameState = (function () {
   G.setting = (name, or) => D.settings[name] === undefined ? or : copy(D.settings[name]);
   G.set = function (name, value) { D.settings[name] = copy(value); changed('settings', { name }); };
 
-  const everything = () => { grants(); for (const t of ['hearts', 'owned', 'placed', 'looks', 'runner', 'found', 'settings']) for (const fn of ears[t] || []) { try { fn({ all: true }, t); } catch (e) { console.error(e); } } (ears['*'] || []).forEach(fn => fn({ all: true }, '*')); };
+  const everything = () => { grants(); for (const t of ['hearts', 'owned', 'placed', 'doors', 'looks', 'runner', 'found', 'settings']) for (const fn of ears[t] || []) { try { fn({ all: true }, t); } catch (e) { console.error(e); } } (ears['*'] || []).forEach(fn => fn({ all: true }, '*')); };
   G.exportCode = () => SaveFile.pack(D);
   const inside = text => {
     const d = SaveFile.unpack(text);

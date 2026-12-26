@@ -702,6 +702,8 @@
         const A = P.arms, inner = behind ? (k ? 0 : 1) : (k ? 1 : 0);
         q.kind[inner] = A[k * 2]; q.kind[1 - inner] = A[k * 2 + 1];
         if (P.turn > 0.5) { const nearArm = k ? 0 : 1; q.kind[nearArm] = A[k * 2]; q.kind[1 - nearArm] = A[k * 2 + 1]; }
+        // Alone there is no other hand to hold
+        if (this.only >= 0 && (this.name === 'walking' || this.name === 'sitting')) for (let i = 0; i < 2; i++) if (q.kind[i] === MEET) q.kind[i] = sit ? LAP : SIDE;
         q.near = P.turn > 0.5 ? (k ? 0 : 1) : inner;
         this.pointer[k] = false;
         if (this.name === 'pointing' && this.target) {
