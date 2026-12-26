@@ -1,0 +1,14 @@
+/* ========================================
+   GOOD NIGHT (js/ui/good-night.js)
+   Two lines in the dark, and the windows of the map that went out.
+   ======================================== */
+
+.good-night { position: fixed; inset: auto 0 clamp(30px, 8vh, 74px); display: grid; justify-items: center; gap: 6px; padding-inline: 16px; opacity: 0; color: #ffeedd; text-align: center; text-shadow: 0 2px 12px rgba(8, 4, 26, .95), 0 0 3px rgba(8, 4, 26, .9); pointer-events: none; transition: opacity 1.8s ease-out; }
+.good-night.on { opacity: 1; }
+.good-night p { margin: 0; font: 400 clamp(25px, 3.6vw, 40px)/1.2 var(--hand); }
+.good-night small { font-size: 15px; opacity: .82; transition: opacity 2s ease-out; }
+.good-night.soft { opacity: .62; }
+
+.house-room.asleep canvas { filter: brightness(.2) saturate(.55); transition: filter .9s ease-out; }
+.house-room.asleep span { opacity: .5; transition: opacity .9s ease-out; }
+.house-room.asleep::before { box-shadow: none; }

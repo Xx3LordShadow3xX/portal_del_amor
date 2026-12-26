@@ -148,9 +148,28 @@ const HOUSES = {
           { id: 'music-stand', key: 'h5', surface: 'floor', layer: 'floor', x: -168, y: 96 },
           { id: 'rug-amber', key: 'h6', surface: 'floor', layer: 'rug', x: -20, y: 240 }
         ] },
-      cine: { name: 'Cine', carving: 'dots', secret: true },
-      spa: { name: 'Spa', carving: 'spiral', secret: true, private: true },
-      sauna: { name: 'Sauna', carving: 'waves', secret: true, private: true }
+      cine: { name: 'Cine', carving: 'dots', secret: true, w: 620, d: 420, eave: 276, ridge: 276, own: { back: 'paper-night', left: 'paper-night', right: 'paper-night', floor: 'floor-carpet', trim: 'trim-gold' }, lamps: [-238, 238], home: [
+          { id: 'screen-cinema', key: 'h1', surface: 'back', layer: 'wall', x: 0, y: 66 },
+          { id: 'sofa-cinema', key: 'h2', surface: 'floor', layer: 'floor', x: -10, y: 262 },
+          { id: 'projector', key: 'h3', surface: 'floor', layer: 'floor', x: 186, y: 372 },
+          { id: 'popcorn-cart', key: 'h4', surface: 'floor', layer: 'floor', x: -236, y: 120 },
+          { id: 'poster-moon', key: 'h5', surface: 'back', layer: 'wall', x: -234, y: 160 },
+          { id: 'poster-boat', key: 'h6', surface: 'back', layer: 'wall', x: 234, y: 130 }
+        ] },
+      spa: { name: 'Spa', carving: 'spiral', secret: true, w: 640, d: 420, eave: 276, ridge: 276, window: { x: 0, half: 164, y0: 112, y1: 250 }, own: { back: 'paper-scallop', left: 'paper-scallop', right: 'paper-scallop', floor: 'floor-tile', trim: 'trim-gold' }, lamps: [-240, 240], home: [
+          { id: 'hot-tub', key: 'h1', surface: 'floor', layer: 'floor', x: 6, y: 150 },
+          { id: 'screen-bamboo', key: 'h2', surface: 'floor', layer: 'floor', x: 226, y: 92 },
+          { id: 'palm-spa', key: 'h3', surface: 'floor', layer: 'floor', x: -258, y: 60 },
+          { id: 'candles-spa', key: 'h4', surface: 'floor', layer: 'floor', x: -174, y: 176 },
+          { id: 'candles-spa', key: 'h5', surface: 'floor', layer: 'floor', x: 184, y: 190 },
+          { id: 'towel-stack', key: 'h6', surface: 'floor', layer: 'floor', x: -204, y: 104 }
+        ] },
+      sauna: { name: 'Sauna', carving: 'waves', secret: true, w: 430, d: 300, eave: 236, ridge: 236, lamps: [-84], home: [
+          { id: 'sauna-bench', key: 'h1', surface: 'floor', layer: 'floor', x: -84, y: 48 },
+          { id: 'sauna-stove', key: 'h2', surface: 'floor', layer: 'floor', x: 70, y: 56 },
+          { id: 'sauna-door', key: 'h3', surface: 'floor', layer: 'floor', x: 158, y: 14 },
+          { id: 'bucket-ladle', key: 'h4', surface: 'floor', layer: 'floor', x: 30, y: 98 }
+        ] }
     }
   }
 };

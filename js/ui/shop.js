@@ -27,7 +27,7 @@
   const forWhom = it => (it.who === 'pets' || PETS.includes(it.who)) ? 'pets' : it.who;
   const inTab = (it, id) => isWear(it) ? forWhom(it) === id || it.who === 'both' && (id === 'her' || id === 'him') : it.category === id;
   // What everybody has from the start and cannot get twice is not on the shelves
-  const goods = id => Catalog.all(it => inTab(it, id) && Number.isFinite(it.price) && !it.gift && !(isWear(it) && it.free));
+  const goods = id => Catalog.all(it => inTab(it, id) && Number.isFinite(it.price) && !it.gift && !(it.secret && !GameState.lock(it.secret).open) && !(isWear(it) && it.free));
   const price = n => n + ' ' + HEART;
 
   /* ---------- Pictures ---------- */

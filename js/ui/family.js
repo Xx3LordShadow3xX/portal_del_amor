@@ -41,7 +41,8 @@ const Family = (function () {
     for (const u of ALL) {
       const b = button('family-face', '', () => pick(u)); b.dataset.unit = u; const c = make('canvas'); c.setAttribute('aria-hidden', 'true'); b.append(c, make('span', '', name(u)), make('small')); b.setAttribute('aria-pressed', 'false'); el.row.append(b); portraits.set(u, { b, c, mini: null, where: b.lastChild });
     }
-    el.come = button('pill main', '¡Ven aquí!', () => act('come')); el.go = button('pill', 'Ve a…', () => act('go')); el.free = button('pill', 'A lo suyo', () => act('free')); el.what.append(el.say, el.come, el.go, el.free); el.tray.append(el.row, el.what);
+    el.come = button('pill main', '¡Ven aquí!', () => act('come')); el.go = button('pill', 'Ve a…', () => act('go')); el.free = button('pill', 'A lo suyo', () => act('free')); el.night = button('pill family-night', 'Buenas noches', () => { F.toggle(false); GoodNight.start(); }); el.night.title = 'Apagar la casa y mandar a todos a dormir';
+    el.night.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.6 14.4A8 8 0 0 1 9.6 4.4a8 8 0 1 0 10 10Z"/></svg>'); el.what.append(el.say, el.come, el.go, el.free, el.night); el.tray.append(el.row, el.what);
     document.body.append(el.tray, el.tag, el.menu); el.tray.inert = el.tag.inert = el.menu.inert = true;
     Shell.pane({ el: el.tray, name: 'family', radius: 24, alpha: () => seen.tray * (1 - Shell.value('panel')) }, [-0.06, -0.08, -0.035], 0.2);
   }

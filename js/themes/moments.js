@@ -39,7 +39,7 @@
   /* ---------- Beginning, middle and end ---------- */
 
   const kit = () => { const K = WOL.RoomKit; if (!K.full) { Object.assign(K, tools); K.full = true; } return K; };
-  M.kit = kit;
+  M.kit = kit; M.coloursOf = (A, who) => coloursOf(A, who);
   M.begin = function (S, u, first) {
     const d = defs[u.act]; u.m = null; if (!d) return;
     const m = u.m = { act: u.act, d, t: 0, fast: !!first || !!S.tiny, fly: [], cast: null, seed: S.rand() * 99, hide: 0, gone: 0 }, K = kit();
@@ -82,6 +82,7 @@
       if (solo) p.A = A0; else {
         p.X += (who === 'he' ? -1 : 1) * 0.13 * 175;
         p.A = WOL.placeCouple(S, { only: who, x: S.cols / 2, y: S.rows / 2, scale: 175 * S.P.s(p.Z), pose: sits ? 'sitting' : 'standing', sit: sits, facing: A0.facing, context: 'default', lighting: { rimSide: -1, rimPower: 0.5, show: 0.86 } });
+        const own = A0.house === 'robe' && A0.own && A0.own[who === 'he' ? 'him' : 'her']; if (own) { p.A.dress({ [who === 'he' ? 'him' : 'her']: own }); p.A.house = 'robe'; }     // still in bathrobes
         K.stand(S, p.A, p.X, p.Z, 0); if (sits) p.A.seat = (seat || 0) * p.A.at.scale / 175;
       }
       m[who] = p; return p;
@@ -94,7 +95,7 @@
       A.travel(Math.hypot((x - p.X) * 0.35, z - p.Z) / 175); p.X = x; p.Z = z;
       if (w.t >= w.long) { p.way = null; A.pose('standing', { seconds: 0.4 }); if (w.then) w.then(p); }
     } else if (l) {
-      l.t = Math.min(l.long, l.t + dt); const e = ease(l.t / l.long);
+      l.t = Math.min(l.long, l.t + dt); const e = ease(l.long ? l.t / l.long : 1);
       p.X = lerp(l.x0, l.x, e); p.Z = lerp(l.z0, l.z, e); p.h = lerp(l.h0, l.h, e); if (l.lie !== undefined) p.lieAt = lerp(l.lie0, l.lie, e);
       if (l.t >= l.long) { p.slide = null; if (l.then) l.then(p); }
     }
@@ -107,15 +108,15 @@
 
   const tools = {
     GL: G, hex: H,
-    go(m, p, x, z, then) {
+    go(m, p, x, z, then, fast) {
       if (m.fast) { p.X = x; p.Z = z; p.way = null; if (then) then(p); return; }
       const d = Math.hypot(x - p.X, z - p.Z); if (d < 5) { if (then) then(p); return; }
-      p.way = { x0: p.X, z0: p.Z, x, z, t: 0, long: d / 62 + 0.25, then }; p.seat = null; p.h = 0;
-      p.A.pose('walking', { seconds: 0.35 }); p.A.face(Math.abs(x - p.X) > Math.abs(z - p.Z) * 0.8 ? x > p.X ? 'right' : 'left' : z > p.Z ? 'front' : 'away', 0.4);
+      p.way = { x0: p.X, z0: p.Z, x, z, t: 0, long: d / (62 * (fast || 1)) + 0.25, then }; p.seat = null; p.h = 0;
+      p.A.pose(fast > 1.4 ? 'running' : 'walking', { seconds: 0.35 }); p.A.face(Math.abs(x - p.X) > Math.abs(z - p.Z) * 0.8 ? x > p.X ? 'right' : 'left' : z > p.Z ? 'front' : 'away', 0.4);
     },
     slide(m, p, to, long, then) { const o = Object.assign({ x: p.X, z: p.Z, h: p.h }, to); if (m.fast) { p.X = o.x; p.Z = o.z; p.h = o.h; if (o.lie !== undefined) p.lieAt = o.lie; if (then) then(p); return; } p.slide = Object.assign({ x0: p.X, z0: p.Z, h0: p.h, lie0: p.lieAt, t: 0, long, then }, o); },
     sit(m, p, o, then) {
-      const A = p.A; p.seat = o.seat || 0; p.rise = [p.X, p.Z]; if (o.facing) A.face(o.facing, m.fast ? 0 : 0.5);
+      const A = p.A; p.seat = o.seat || 0; A.seat = p.seat * A.at.scale / 175; p.rise = [p.X, p.Z]; if (o.facing) A.face(o.facing, m.fast ? 0 : 0.5);
       if (!A.sits || o.pose) A.pose(o.pose || 'sitting', { sit: true, seconds: m.fast ? 0 : 1.1, look: o.look });
       this.slide(m, p, { x: o.x === undefined ? p.X : o.x, z: o.z === undefined ? p.Z : o.z }, 1, then);
     },
@@ -217,9 +218,11 @@
         if (m.long < 4 && m.cast.length > 1) { if (!m.kissed && m.long > 1.6) { m.kissed = true; const h = m.he.A.anchor('heads'); K.love(S, h.x + 2, h.y - 2, 5); S.sound('kiss', { x: K.across(S, m.T.x, m.T.z) }); } return; }
         K.sleepy(S, m.cast[S.rand() * m.cast.length | 0], m, dt); K.every(m, 'breath', dt, 3.6, 4.4, () => S.sound('sleep', { x: K.across(S, m.T.x, m.T.z) }));
         // Everybody climbs in, one after the other
+        const B = m.B, T = m.T, key = T.key, spots = { luna: { key: key + '-head', x: B.at(m.cast.length > 1 ? 40 : 36), h: 92, pose: 'loaf' }, pup: { key: key + '-feet', x: B.at(184), h: 80 }, cat: { key: key + '-knees', x: B.at(134), h: 84 } }, climb = k => K.perch(S, k, Object.assign({ z: B.z + 1, order: T.z + 6, base: T.z + 34 }, spots[k]));
+        // "Buenas noches": these two, and then nobody moves any more
+        if (S.hush) { for (const [k, at] of [['luna', 0.4], ['pup', 2.2]]) if (m.long > at && !m['in_' + k] && climb(k)) m['in_' + k] = 1; return; }
         K.every(m, 'pile', dt, 4, 9, () => {
-          const B = m.B, T = m.T, key = T.key, spots = { luna: { key: key + '-head', x: B.at(m.cast.length > 1 ? 40 : 36), h: 92, pose: 'loaf' }, pup: { key: key + '-feet', x: B.at(184), h: 80 }, cat: { key: key + '-knees', x: B.at(134), h: 84 } }, k = ['luna', 'pup', 'cat'][m.n = ((m.n || 0) + 1) % 3], o = spots[k];
-          if (!K.perch(S, k, Object.assign({ z: B.z + 1, order: T.z + 6, base: T.z + 34 }, o))) K.gather(S, ['dog', 'saga'], [[B.at(170), T.z + 58, 'left'], [B.at(60), T.z + 62, 'right']], { pose: 'sleeping', long: 60 });
+          if (!climb(['luna', 'pup', 'cat'][m.n = ((m.n || 0) + 1) % 3])) K.gather(S, ['dog', 'saga'], [[B.at(170), T.z + 58, 'left'], [B.at(60), T.z + 62, 'right']], { pose: 'sleeping', long: 60 });
         });
       },
       front(K, fb, S, u, m, p) {

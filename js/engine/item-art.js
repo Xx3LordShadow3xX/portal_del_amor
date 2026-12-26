@@ -1048,5 +1048,6 @@
   sticker('photos', '#e6a08a', c => { box(c, 13, 22, 34, 23, 4, '#5b5563', 1.1); box(c, 21, 16, 14, 8, 2, '#5b5563'); ball(c, 30, 33, 9.5, 9.5, '#fff2de', 0.6); ball(c, 30, 33, 6.4, 6.4, '#4f77b4', 1.2); oval(c, 42, 26.5, 2.4, 2.2, '#ffd45e'); });
 
   A.heart = heart;                                 // (c, x, y, size, '#hex'), for little celebrations
+  A.brush = { tone, fade, grad, round, box, flat, ball, oval, shape, line, bend, heart, star, leaf, flower, halo, flame, steam, legs, frame, pot, lampshade };      // for js/engine/item-art-more.js
   WOL.ItemArt = A;
 })(window);

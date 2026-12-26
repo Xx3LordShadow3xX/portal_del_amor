@@ -51,6 +51,9 @@ const ACTIVITIES = {
   vanity: { name: 'Arreglarse en el tocador', doing: ['', 'arreglándose', 'arreglándose, y él de ayudante'], at: ['vanity'], who: ['she', 'two'], like: 1.9, last: [22, 34], glyph: '✧' },
   study: { name: 'Sentarse a escribir', doing: ['escribiendo algo importante', 'escribiendo algo bonito', ''], at: ['desk'], who: 'one', like: 1.8, last: [24, 40], hours: { from: 9, to: 19, more: 1.4 }, glyph: '≡' },
   paint: { name: 'Pintar', doing: ['pintando un cuadro', 'pintando un cuadro', ''], at: ['easel'], who: 'one', like: 2, last: [30, 44], hours: { from: 9, to: 19, more: 1.3 }, glyph: '✿' },
+  cinema: { name: 'Ver una película', doing: ['viendo una película', 'viendo una película', 'viendo una película'], at: ['cinema'], who: 'any', like: 2.6, last: [44, 64], hours: { from: 18, to: 1, more: 1.6 }, storm: 1.4, glyph: '▀' },
+  spa: { name: 'Meter los pies en la tina', doing: ['con los pies en la tina', 'con los pies en la tina', 'en pleno spa'], at: ['spa'], who: 'any', like: 2.4, last: [36, 52], glyph: 'o' },
+  sauna: { name: 'Entrar al sauna', doing: ['en el sauna', 'en el sauna', 'en el sauna'], at: ['sauna'], who: 'any', like: 2.4, last: [44, 56], storm: 1.4, glyph: '~' },
   pet: { name: 'Hacer cariñitos', doing: ['haciendo cariñitos', 'haciendo cariñitos', 'haciendo cariñitos'], at: ['pet'], who: 'any', like: 1.5, last: [10, 20], glyph: '♥' },
   stand: { name: 'Quedarse ahí', doing: ['pensando', 'pensando', 'juntitos'], at: ['floor'], who: 'any', like: 0.35, last: [6, 12], glyph: '•' }
 };

@@ -30,7 +30,7 @@
   let apart = false, units = ['two'].concat(PETS);
   const HOP = 4.5;                                   // seconds through one room nobody looks at
   // How gladly somebody stays in a kind of room. Landings are only passed through
-  const LIKE = { sala: 4, dormitorio: 2.4, cocina: 2.4, bano: 0.8, pasillo: 0.35, altillo: 0.35, sotano: 0.3 };
+  const LIKE = { sala: 4, dormitorio: 2.4, cocina: 2.4, bano: 0.8, pasillo: 0.35, altillo: 0.35, sotano: 0.3, vestidor: 1, estudio: 1.6, musica: 2, cine: 1.6, spa: 1.2, sauna: 0.8 };
 
   const H = { get units() { return units; }, get apart() { return apart; } };
   for (const u of units.concat(['he', 'she'])) all[u] = { room: 'nieve/sala', left: 60 + R() * 120, goal: null };
@@ -62,7 +62,9 @@
   }
   const stay = q => { q.left = (LIKE[q.room.split('/')[1]] || 1) < 0.5 ? 6 + R() * 10 : apart && !isPet(Object.keys(all).find(k => all[k] === q)) ? 22 + R() * 30 : 50 + R() * 110; };
   H.split = function () { if (apart) return; apart = true; units = ['he', 'she'].concat(PETS); for (const u of ['he', 'she']) { all[u].room = all.two.room; all[u].goal = null; stay(all[u]); } all.two.room = ''; all.two.goal = null; };
-  H.join = function (room) { if (!apart) return; apart = false; if (sent.he && sent.she) sent.two = sent.he; delete sent.he; delete sent.she; H.tray = room ? H.tray : null; units = ['two'].concat(PETS); all.two.room = room || all.he.room; all.two.goal = null; all.he.room = all.she.room = ''; stay(all.two); };
+  H.join = function (room) { if (!apart) return; apart = false; const s = H.sent('he') ? sent.he : H.sent('she') ? sent.she : null; if (s) sent.two = s; delete sent.he; delete sent.she; H.tray = room ? H.tray : null; units = ['two'].concat(PETS); all.two.room = room || all.he.room; all.two.goal = null; all.he.room = all.she.room = ''; stay(all.two);
+    // One of them was called, and met the other on the way: then both come
+    if (s && s.room !== all.two.room) { all.two.goal = s.room; all.two.left = 1; } };
 
   H.where = u => all[u].room;
   H.inside = room => units.filter(u => all[u].room === room);

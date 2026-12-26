@@ -122,6 +122,10 @@ const HouseMap = (function () {
   const far = (t, h) => { const p = place(t.name); return Math.hypot(p.x + p.w / 2 - h.x - h.w / 2, (p.y - h.y) * 2); };
   M.title = t => { title.textContent = t || HOUSES[house].name; };
   M.close = function () { M.isOpen = false; };
+  // The light in that window goes out, until everybody wakes up (js/ui/good-night.js)
+  M.dim = name => { const t = tiles.get(name); if (t) t.el.classList.add('asleep'); };
+  M.wake = () => { for (const t of tiles.values()) t.el.classList.remove('asleep'); };
+  M.across = name => { const p = place(name); return Math.min(1, (p.x + p.w / 2) / HOUSES[house].map.wide); };
   M.dive = function (name) {
     const t = tiles.get(name), a = t.el.getBoundingClientRect(), b = body.getBoundingClientRect(); M.isOpen = false;
     body.style.transformOrigin = (a.left + a.width / 2 - b.left) + 'px ' + (a.top + a.height / 2 - b.top) + 'px'; body.style.transform = 'translate(' + (innerWidth / 2 - a.left - a.width / 2) + 'px,' + (innerHeight / 2 - a.top - a.height / 2) + 'px) scale(' + Math.min(4.4, innerWidth / a.width).toFixed(2) + ')';

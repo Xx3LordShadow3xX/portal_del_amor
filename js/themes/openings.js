@@ -65,4 +65,30 @@
       if (q.sat) [[0.1, [52, 53, 55]], [1.1, [60, 61]], [1.7, [64, 67, 71]]].forEach(([s, notes], i) => { if (t > q.sat + s) once('plin' + i, 0, () => { notes.forEach((n, k) => S.sound('piano', { x, n, wait: k * 0.05, power: 0.8 })); const p = K.at(S, T.x + 22, 118, T.z); K.notes(S, p.x, p.y, 3); if (i === 0) K.say(S, 'luna', '¡plin!', 1.7); }); });
     }
   };
+
+  // The curtain opens, the projector flickers, and the first picture is for her
+  O.of.cine = {
+    long: 8.6, start(q) { const { S } = q; WOL.Stage['screen-cinema'] = 0; q.T = thing(S, 'screen-cinema'); if (q.T) delete S.off[q.T.key]; for (const T of S.things) if (T.it.id === 'house-lamp') dark(q, T); },
+    tick(q, once) {
+      const { S, K, t } = q, x = 0.5; WOL.Stage['screen-cinema'] = t < 1 ? 0 : t < 3 ? 0.449 * over(t, 1, 3) : 0.45 + 0.55 * over(t, 3.1, 5.6);
+      once('open', 1, () => S.sound('cloth', { x })); once('open2', 1.7, () => S.sound('cloth', { x })); for (let i = 0; i < 4; i++) once('whir' + i, 3.1 + i * 1.4, () => S.sound('whir', { x: 0.7 }));
+      once('for you', 4.6, () => { S.sound('win', { x }); const T = q.T; if (T) for (let i = 0; i < 5; i++) { const p = K.at(S, T.x + (i - 2) * 56, T.h + 40, T.z + 4); K.love(S, p.x, p.y, 5); } });
+    }
+  };
+  // The room is one white cloud. When it lifts, they are standing there in robes, laughing
+  O.of.spa = {
+    long: 7, guest: 'two',
+    start(q) { const { S, K } = q, C = S.couple; if (S.two.gone) return; S.two.left = Math.max(S.two.left, 9); q.C = C; C.dress({ him: { outer: 'home-robe-him', shoes: 'home-slippers' }, her: { outer: 'home-robe-her', shoes: 'home-slippers' } }); C.house = 'robe'; },
+    tick(q, once) { const { S, t } = q; once('steam', 0.1, () => S.sound('hiss', { x: 0.5 })); once('laugh', 2.6, () => { if (q.C) { q.C.laugh(3); const h = q.C.anchor('heads'); q.K.love(S, h.x, h.y - 2, 8); } S.sound('giggle', { x: 0.5, she: true }); }); once('laugh2', 3.6, () => S.sound('giggle', { x: 0.5 })); once('blub', 4.6, () => S.sound('bubble', { x: 0.5, low: true })); },
+    draw(fb, q) { const { S, K, t } = q, a = 1 - ease(over(t, 0.9, 4.4)); if (a < 0.01) return; const n = WOL.Noise.noise2; for (let y = 0; y < fb.rows; y++) for (let x = 0; x < fb.cols; x++) { const v = 0.5 + 0.5 * n(x * 0.04 + t * 0.2, y * 0.1 - t * 0.3), k = Math.min(0.97, a * a * 0.75 + a * v * 0.75), i = y * fb.cols + x; if (k > 0.01) { fb.back(i, 0.86 - 0.12 * v, 0.93 - 0.08 * v, 0.97, k); fb.ia[i] *= 1 - k * 0.9; } } }
+  };
+  // Hot on this side, and then the back door has a word to say
+  O.of.sauna = {
+    long: 6.4, start(q) { q.V = thing(q.S, 'sauna-stove'); q.D = thing(q.S, 'sauna-door'); WOL.Stage['sauna-door'] = 0; dark(q, q.V); },
+    tick(q, once) {
+      const { S, K, t } = q, W = WOL.Wonders; WOL.Stage['sauna-door'] = Math.sin(over(t, 3.3, 5.6) * Math.PI) * 0.9;
+      once('fire', 0.8, () => { bright(q, q.V); K.refresh(S); S.sound('match', { x: xOf(q, q.V) }); }); once('hiss', 1.5, () => { if (q.V) W.use(S, q.V, 'steam', xOf(q, q.V)); });
+      once('gust', 3.4, () => { if (q.D) { W.snow(S, q.D, 46); S.sound('door', { x: xOf(q, q.D) }); S.sound('pane', { x: xOf(q, q.D) }); } }); once('gust2', 4.2, () => { if (q.D) W.snow(S, q.D, 26); });
+    }
+  };
 })(typeof window !== 'undefined' ? window : globalThis);
