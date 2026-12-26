@@ -258,11 +258,14 @@ const GameState = (function () {
 
   const dataOf = name => { const [h, r] = (name || HOME).split('/'); return typeof HOUSES !== 'undefined' && HOUSES[h] && HOUSES[h].rooms[r] || null; };
   const priceOf = name => { const [h, r] = (name || HOME).split('/'), l = E.rooms && E.rooms[h]; return whole(l && l[r], 0, RICH, 0); };
+  const twin = name => { const R = dataOf(name); return R && R.twin || name; };
   G.lock = function (room) {
+    room = twin(room);
     const R = dataOf(room), q = roomOf(room), need = priceOf(room), open = q.open || !need;
     return { need, has: Math.min(q.lock, need), open, built: !!(R && R.w), secret: !!(R && R.secret) && !open };
   };
   G.fill = function (n, room) {
+    room = twin(room);
     const L = G.lock(room), q = roomOf(room);
     n = Math.min(whole(n, 0, RICH, 0), L.need - L.has, D.hearts);
     if (L.open || !L.built || n <= 0) return 0;

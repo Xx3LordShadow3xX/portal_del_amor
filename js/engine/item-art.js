@@ -33,6 +33,7 @@
   // Parts of the house itself: drawn like things, but nobody owns them. sig: what makes one picture differ from the next
   const parts = {}, itemFor = id => parts[id] || Catalog.get(id);
   A.part = (id, it, draw) => { parts[id] = it; arts[id] = draw; };
+  A.art = id => arts[id];
   A.has = id => !!arts[id] || !!(Catalog.get(id) || {}).trail || !!(Catalog.get(id) || {}).glow;
 
   function render(painter, id, item, cols, rows, k, x0, y0, o) {

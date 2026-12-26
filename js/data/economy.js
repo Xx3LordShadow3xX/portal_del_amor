@@ -46,7 +46,8 @@ const ECONOMY = {
   /* How many hearts fill the lock of each door. 0: never locked. What she has put
      in stays in. A room that is not named here has no lock */
   rooms: {
-    nieve: { cocina: 90, bano: 150, dormitorio: 0, vestidor: 220, estudio: 250, musica: 300, cine: 450, spa: 600, sauna: 350 }
+    nieve: { cocina: 90, bano: 150, dormitorio: 0, vestidor: 220, estudio: 250, musica: 300, cine: 450, spa: 600, sauna: 350 },
+    sol: { cocina: 90, dormitorio: 120, bano: 150, jardin: 200, taller: 250, invernadero: 250, arbol: 350, piscina: 400, verano: 450 }
   },
 
   /* need: how many of `count` she has. Counters are kept by GameState.add(name).

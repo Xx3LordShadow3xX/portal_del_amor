@@ -171,6 +171,145 @@ const HOUSES = {
           { id: 'bucket-ladle', key: 'h4', surface: 'floor', layer: 'floor', x: 30, y: 98 }
         ] }
     }
+  },
+
+  /* The second house, in the meadow. look 'sun': another light, and other walls
+     (js/themes/sunny-house.js). What only its rooms have:
+       open     no roof: { floor: 'grass' | 'deck' | 'tile' | 'stone', back, left, right, paths? }
+                what stands around it: { kind: 'fence' | 'hedge' | 'rail' | 'house', h }
+       glass    true: walls and roof of glass      wood   true: boards instead of plaster
+       pool     { x0, x1, z0, z1 } water in the ground
+       hour     it is always this time of the day there
+       twin     the same lock as this room: who opens one has both */
+  sol: {
+    name: 'Casa del Sol', start: 'sala', look: 'sun',
+    floors: [
+      ['bano', 'dormitorio', 'terraza', 'taller', 'vestidor'],
+      ['cocina', 'sala', 'jardin', 'arbol'],
+      ['invernadero', 'piscina', 'verano']
+    ],
+    map: { wide: 1290, chimney: 300, ground: 2, at: {
+      bano: [30, 176], dormitorio: [212, 208], terraza: [426, 270], taller: [702, 204], vestidor: [912, 216],
+      cocina: [212, 208], sala: [426, 300], jardin: [742, 290], arbol: [1086, 176],
+      invernadero: [330, 196], piscina: [560, 330], verano: [924, 290] } },
+    doors: [
+      { a: ['sala', 'left', 214], b: ['cocina', 'right', 236] },
+      { a: ['sala', 'right', 214], b: ['jardin', 'left', 214] },
+      { a: ['sala', 'back', 270], b: ['terraza', 'back', 262], stairs: 'up' },
+      { a: ['terraza', 'left', 92], b: ['dormitorio', 'right', 262] },
+      { a: ['terraza', 'left', 244], b: ['bano', 'left', 214] },
+      { a: ['terraza', 'right', 92], b: ['taller', 'left', 262] },
+      { a: ['terraza', 'right', 244], b: ['vestidor', 'right', 262] },
+      { a: ['jardin', 'back', 372], b: ['invernadero', 'left', 250] },
+      { a: ['jardin', 'right', 268], b: ['piscina', 'left', 268] },
+      { a: ['jardin', 'back', -292], b: ['arbol', 'left', 210] },
+      { a: ['piscina', 'back', 312], b: ['verano', 'left', 250] }
+    ],
+    rooms: {
+      sala: { name: 'Sala', w: 720, d: 320, eave: 300, ridge: 300, window: { x: -4, half: 178, y0: 40, y1: 252 }, door: { x: -288, half: 48, high: 204 }, lamps: [-232, 214], home: [
+          { id: 'curtains-linen', key: 'h1', surface: 'back', layer: 'window', x: 0, y: 0 },
+          { id: 'rug-jute', key: 'h2', surface: 'floor', layer: 'rug', x: 10, y: 196 },
+          { id: 'sofa-linen', key: 'h3', surface: 'floor', layer: 'floor', x: 52, y: 122 },
+          { id: 'table-cane', key: 'h4', surface: 'floor', layer: 'floor', x: 214, y: 150 },
+          { id: 'vase-lemon', key: 'h5', surface: 'floor', layer: 'on', x: -10, y: 0, host: 'h4' },
+          { id: 'palm-basket', key: 'h6', surface: 'floor', layer: 'floor', x: -196, y: 60 },
+          { id: 'lamp-rattan', key: 'h7', surface: 'floor', layer: 'floor', x: -116, y: 104 },
+          { id: 'frame-sea', key: 'h8', surface: 'left', layer: 'wall', x: 130, y: 120 }
+        ] },
+      terraza: { name: 'Terraza', w: 700, d: 330, eave: 300, ridge: 300, open: { floor: 'tile', back: { kind: 'rail', h: 98 }, left: { kind: 'house', h: 252 }, right: { kind: 'house', h: 252 } }, home: [
+          { id: 'bench-terrace', key: 'h1', surface: 'floor', layer: 'floor', x: -30, y: 70 },
+          { id: 'pot-geranium', key: 'h2', surface: 'floor', layer: 'floor', x: -160, y: 34 },
+          { id: 'pot-geranium', key: 'h3', surface: 'floor', layer: 'floor', x: 96, y: 34 },
+          { id: 'olive-pot', key: 'h4', surface: 'floor', layer: 'floor', x: -250, y: 40 },
+          { id: 'string-bulbs', key: 'h5', surface: 'ceiling', layer: 'ceiling', x: 0, y: 0 }
+        ] },
+      cocina: { name: 'Cocina', carving: 'spoon', w: 520, d: 340, eave: 260, ridge: 260, window: { x: 44, half: 92, y0: 116, y1: 222 }, own: { trim: 'trim-white' }, lamps: [-70, 150], home: [
+          { id: 'counter-sun', key: 'h1', surface: 'floor', layer: 'floor', x: 44, y: 44 },
+          { id: 'stove-sun', key: 'h2', surface: 'floor', layer: 'floor', x: -82, y: 46 },
+          { id: 'fridge-sun', key: 'h3', surface: 'floor', layer: 'floor', x: -180, y: 44 },
+          { id: 'table-sun', key: 'h4', surface: 'floor', layer: 'floor', x: 30, y: 200 },
+          { id: 'chair-sun', key: 'h5', surface: 'floor', layer: 'floor', x: -62, y: 194 },
+          { id: 'chair-sun', key: 'h6', surface: 'floor', layer: 'floor', x: 122, y: 194, flip: true },
+          { id: 'basket-fruit', key: 'h7', surface: 'floor', layer: 'on', x: 18, y: 0, host: 'h4' }
+        ] },
+      dormitorio: { name: 'Habitación', carving: 'moon', w: 520, d: 400, eave: 260, ridge: 260, window: { x: -140, half: 92, y0: 22, y1: 224 }, own: { floor: 'floor-white' }, lamps: [70], home: [
+          { id: 'curtains-linen', key: 'h1', surface: 'back', layer: 'window', x: 0, y: 0 },
+          { id: 'bed-sun', key: 'h2', surface: 'floor', layer: 'floor', x: 62, y: 76 },
+          { id: 'nightstand-sun', key: 'h3', surface: 'floor', layer: 'floor', x: 208, y: 64 },
+          { id: 'pot-geranium', key: 'h4', surface: 'floor', layer: 'floor', x: -232, y: 40 }
+        ] },
+      bano: { name: 'Baño', carving: 'drop', private: true, w: 440, d: 320, eave: 260, ridge: 260, window: { x: 150, half: 44, y0: 132, y1: 220 }, own: { trim: 'trim-white' }, lamps: [0], home: [
+          { id: 'shower-sun', key: 'h1', surface: 'floor', layer: 'floor', x: -148, y: 46 },
+          { id: 'sink-sun', key: 'h2', surface: 'floor', layer: 'floor', x: 0, y: 44 },
+          { id: 'mirror-wide', key: 'h3', surface: 'back', layer: 'wall', x: 0, y: 116 },
+          { id: 'tub-sun', key: 'h4', surface: 'floor', layer: 'floor', x: 112, y: 128 },
+          { id: 'towel-rail', key: 'h5', surface: 'right', layer: 'wall', x: 210, y: 96 }
+        ] },
+      vestidor: { name: 'Closet', carving: 'hanger', twin: 'nieve/vestidor', w: 720, d: 360, eave: 260, ridge: 260, window: { x: 14, half: 60, y0: 196, y1: 236 }, own: { floor: 'floor-white' }, lamps: [-206, 172], home: [
+          { id: 'rail-hers', key: 'h1', surface: 'floor', layer: 'floor', x: -258, y: 42 },
+          { id: 'vanity', key: 'h2', surface: 'floor', layer: 'floor', x: -98, y: 42 },
+          { id: 'mirror-tall', key: 'h3', surface: 'floor', layer: 'floor', x: 14, y: 42 },
+          { id: 'rail-his', key: 'h4', surface: 'floor', layer: 'floor', x: 136, y: 42 },
+          { id: 'fitting-booth', key: 'h5', surface: 'floor', layer: 'floor', x: 278, y: 56 },
+          { id: 'hat-shelf', key: 'h6', surface: 'back', layer: 'wall', x: -206, y: 206 },
+          { id: 'shoe-shelf', key: 'h7', surface: 'floor', layer: 'floor', x: -286, y: 188 }
+        ] },
+      taller: { name: 'Taller de arte', carving: 'brush', w: 520, d: 380, eave: 280, ridge: 280, window: { x: 0, half: 190, y0: 78, y1: 250 }, own: { floor: 'floor-honey' }, lamps: [-120, 120], home: [
+          { id: 'table-art', key: 'h1', surface: 'floor', layer: 'floor', x: -96, y: 52 },
+          { id: 'easel', key: 'h2', surface: 'floor', layer: 'floor', x: 110, y: 130 },
+          { id: 'canvases', key: 'h3', surface: 'floor', layer: 'floor', x: 212, y: 40 },
+          { id: 'paint-rack', key: 'h4', surface: 'right', layer: 'wall', x: 150, y: 130 },
+          { id: 'rug-paint', key: 'h5', surface: 'floor', layer: 'rug', x: 70, y: 216 }
+        ] },
+      jardin: { name: 'Jardín', carving: 'leaf', w: 900, d: 520, eave: 330, ridge: 330, open: { floor: 'grass', back: { kind: 'fence', h: 128 }, left: { kind: 'house', h: 262, win: [420] }, right: { kind: 'hedge', h: 150, bloom: 0.1 }, paths: [[-430, -354, 176, 250]] }, home: [
+          { id: 'tree-shade', key: 'h1', surface: 'floor', layer: 'floor', x: -86, y: 86 },
+          { id: 'hammock', key: 'h2', surface: 'floor', layer: 'floor', x: 110, y: 196 },
+          { id: 'grill', key: 'h3', surface: 'floor', layer: 'floor', x: 308, y: 170 },
+          { id: 'flowerbed', key: 'h4', surface: 'floor', layer: 'floor', x: 30, y: 40 },
+          { id: 'flowerbed', key: 'h5', surface: 'floor', layer: 'floor', x: 188, y: 40 },
+          { id: 'flowerbed', key: 'h6', surface: 'floor', layer: 'floor', x: -356, y: 60 },
+          { id: 'watering-can', key: 'h7', surface: 'floor', layer: 'floor', x: -60, y: 250 },
+          { id: 'parasol', key: 'h8', surface: 'floor', layer: 'floor', x: 392, y: 300 },
+          { id: 'string-bulbs', key: 'h9', surface: 'ceiling', layer: 'ceiling', x: 160, y: 0 }
+        ] },
+      piscina: { name: 'Piscina', carving: 'waves', w: 800, d: 500, eave: 330, ridge: 330, open: { floor: 'stone', back: { kind: 'hedge', h: 142, bloom: 0.14 }, left: { kind: 'fence', h: 128 }, right: { kind: 'hedge', h: 150, bloom: 0.06 } }, pool: { x0: -236, x1: 250, z0: 168, z1: 380 }, home: [
+          { id: 'lounger', key: 'h1', surface: 'floor', layer: 'floor', x: -120, y: 88 },
+          { id: 'lounger', key: 'h2', surface: 'floor', layer: 'floor', x: 92, y: 88 },
+          { id: 'parasol', key: 'h3', surface: 'floor', layer: 'floor', x: -14, y: 62 },
+          { id: 'float-bed', key: 'h4', surface: 'floor', layer: 'floor', x: -90, y: 300 },
+          { id: 'float-flamingo', key: 'h5', surface: 'floor', layer: 'floor', x: 138, y: 248 },
+          { id: 'towel-pool', key: 'h6', surface: 'floor', layer: 'floor', x: 208, y: 90 },
+          { id: 'pot-geranium', key: 'h7', surface: 'floor', layer: 'floor', x: -322, y: 60 }
+        ] },
+      invernadero: { name: 'Invernadero', carving: 'leaf', glass: true, w: 480, d: 360, eave: 300, ridge: 300, home: [
+          { id: 'bench-potting', key: 'h1', surface: 'floor', layer: 'floor', x: -96, y: 48 },
+          { id: 'shelf-plants', key: 'h2', surface: 'floor', layer: 'floor', x: 90, y: 40 },
+          { id: 'chair-rattan', key: 'h3', surface: 'floor', layer: 'floor', x: 178, y: 150 },
+          { id: 'lemon-pot', key: 'h4', surface: 'floor', layer: 'floor', x: -196, y: 130 },
+          { id: 'watering-can', key: 'h5', surface: 'floor', layer: 'floor', x: 12, y: 96 },
+          { id: 'basket-fern', key: 'h6', surface: 'ceiling', layer: 'ceiling', x: -30, y: 0 },
+          { id: 'basket-fern', key: 'h7', surface: 'ceiling', layer: 'ceiling', x: 160, y: 0 }
+        ] },
+      verano: { name: 'Cine de verano', carving: 'dots', secret: true, hour: 19.7, w: 700, d: 500, eave: 330, ridge: 330, open: { floor: 'grass', back: { kind: 'hedge', h: 150, bloom: 0.05 }, left: { kind: 'hedge', h: 150, bloom: 0.05 }, right: { kind: 'fence', h: 128, wood: true } }, home: [
+          { id: 'screen-sheet', key: 'h1', surface: 'floor', layer: 'floor', x: -10, y: 56 },
+          { id: 'sofa-summer', key: 'h2', surface: 'floor', layer: 'floor', x: -20, y: 330 },
+          { id: 'projector-sun', key: 'h3', surface: 'floor', layer: 'floor', x: 206, y: 440 },
+          { id: 'popcorn-cart', key: 'h4', surface: 'floor', layer: 'floor', x: -262, y: 150 },
+          { id: 'string-bulbs', key: 'h5', surface: 'ceiling', layer: 'ceiling', x: -160, y: 0 },
+          { id: 'string-bulbs', key: 'h6', surface: 'ceiling', layer: 'ceiling', x: 170, y: 0 },
+          { id: 'lantern-garden', key: 'h7', surface: 'floor', layer: 'floor', x: -216, y: 60 },
+          { id: 'lantern-garden', key: 'h8', surface: 'floor', layer: 'floor', x: 214, y: 70 },
+          { id: 'lantern-garden', key: 'h9', surface: 'floor', layer: 'floor', x: -296, y: 360 }
+        ] },
+      arbol: { name: 'Casa del árbol', carving: 'tree', secret: true, wood: true, view: 'leaves', w: 390, d: 300, eave: 200, ridge: 262, window: { x: 20, half: 124, y0: 72, y1: 196 }, home: [
+          { id: 'bench-nook', key: 'h1', surface: 'floor', layer: 'floor', x: 20, y: 44 },
+          { id: 'rug-quilt', key: 'h2', surface: 'floor', layer: 'rug', x: 0, y: 176 },
+          { id: 'rope-ladder', key: 'h3', surface: 'floor', layer: 'floor', x: -138, y: 136 },
+          { id: 'lantern-tree', key: 'h4', surface: 'ceiling', layer: 'ceiling', x: -96, y: 0 },
+          { id: 'birdhouse', key: 'h5', surface: 'left', layer: 'wall', x: 120, y: 110 },
+          { id: 'sign-heart', key: 'h6', surface: 'right', layer: 'wall', x: 150, y: 120 }
+        ] }
+    }
   }
 };
 

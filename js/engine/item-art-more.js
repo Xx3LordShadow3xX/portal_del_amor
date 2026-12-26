@@ -32,6 +32,15 @@
     }
   ];
   const FILM = { x: 26, y: 20, w: 268, h: 148 };
+  /* A film in the space F of a screen. first: 0..1 the very first picture it shows. n: which one comes first */
+  A.film = function (c, F, t, first, n) {
+    c.save(); c.beginPath(); c.rect(F.x, F.y, F.w, F.h); c.clip(); c.translate(F.x, F.y);
+    if (first === undefined) FILMS[(Math.floor(t / 26) + (n || 0)) % 3](c, F.w, F.h, t); else {
+      const blink = first < 0.4 && Math.floor(first * 40) % 3 === 0; c.fillStyle = blink ? '#39364a' : grad(c, 0, 0, 0, F.h, '#fff6e4', '#ffe0d2'); c.fillRect(0, 0, F.w, F.h);
+      if (first > 0.4) { c.globalAlpha = Math.min(1, (first - 0.4) * 5); c.fillStyle = '#8a2446'; c.font = '700 54px ui-monospace, Consolas, monospace'; c.textAlign = 'center'; c.fillText('Para ti', F.w / 2, F.h * 0.5); heart(c, F.w / 2, F.h * 0.74, 17, '#e8386e'); c.globalAlpha = 1; }
+    }
+    c.fillStyle = 'rgba(255,244,220,' + (0.05 + 0.04 * Math.sin(t * 23)) + ')'; c.fillRect(0, 0, F.w, F.h); c.restore();
+  };
   A.define('screen-cinema', (c, w, h, o) => {
     const p = o.stage, on = o.on, t = o.t || 0, open = p === undefined ? on ? 1 : 0 : Math.min(1, p / 0.45), e = open * open * (3 - 2 * open), F = FILM, V = '#a02a48';
     box(c, 16, 12, w - 32, h - 24, 3, '#2a1c28', 0.8); flat(c, F.x, F.y, F.w, F.h, on ? '#d8dcee' : '#8d8a9c');

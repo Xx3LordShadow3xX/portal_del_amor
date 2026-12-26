@@ -40,7 +40,7 @@
   /* ---------- The room, in centimetres ---------- */
 
   const EYE = 300, WALL = 24, AWAY = 1e5;
-  let HALF, DEEP, EAVE, RIDGE, PITCH, FIRE, WINDOW, DOOR, BEAM, HOME, HOUSE, FLAMES, GX, GZ, ROOMQ, DOORS = [], FACE = 'nieve/sala';
+  let HALF, DEEP, EAVE, RIDGE, PITCH, FIRE, WINDOW, DOOR, BEAM, HOME, HOUSE, FLAMES, GX, GZ, ROOMQ, DOORS = [], FACE = 'nieve/sala', SUN = false, OPEN = null, GLASS = false, POOL = null;
   const roofAt = x => RIDGE - Math.abs(x) * PITCH;
 
   /* What a room does not have is there all the same, far away and tiny: so
@@ -50,6 +50,10 @@
     door: { x: AWAY, half: 1, high: 1, none: true }, beam: { z: 100, y0: AWAY, y1: AWAY + 1, none: true } };
   function useRoom(name) {
     const [h, r] = name.split('/'), R = HOUSES[h].rooms[r]; FACE = name; ROOMQ = R; DOORS = WOL.Doors.of(name);
+    // The sunny house: other hours, other ground. open: no roof, what stands around it instead. pool: water in the ground
+    SUN = HOUSES[h].look === 'sun'; OPEN = R.open || null; GLASS = !!R.glass; POOL = R.pool || null;
+    // Around every gate in a fence or a hedge grows an arch
+    if (OPEN) { OPEN = Object.assign({}, OPEN); for (const s of ['back', 'left', 'right']) OPEN[s] = Object.assign({}, OPEN[s], { gates: OPEN[s].kind === 'house' ? [] : DOORS.filter(d => d.wall === s).map(d => d.at + (s === 'back' ? R.w / 2 : 0)) }); }
     HALF = R.w / 2; DEEP = R.d; EAVE = R.eave; RIDGE = R.ridge; PITCH = (RIDGE - EAVE) / HALF;
     FIRE = R.fire || NONE.fire; WINDOW = R.window || NONE.window; DOOR = R.door || NONE.door; BEAM = R.beam || NONE.beam; HOME = R.home || [];
     // The mantelpiece and the window sill belong to the house and carry small things too
@@ -62,7 +66,7 @@
   }
 
   // Kinds of surface. Below ROOM nothing is lit by the room: 0 = open sky
-  const SKY = 0, PANE = 1, LAND = 2, ROOM = 3, BACK = 3, FLOOR = 4, SIDE = 5, CEIL = 6, CUT = 7, STONE = 8, MANTEL = 9, BOX = 10, SLAB = 11, DOORK = 12, FRAME = 13, BEAMK = 14, THING = 15, POST = 16;
+  const SKY = 0, PANE = 1, LAND = 2, ROOM = 3, BACK = 3, FLOOR = 4, SIDE = 5, CEIL = 6, CUT = 7, STONE = 8, MANTEL = 9, BOX = 10, SLAB = 11, DOORK = 12, FRAME = 13, BEAMK = 14, THING = 15, POST = 16, WATER = 17;
 
   /* ---------- Where things are on the screen ----------
      Units are cells wide. s = units per cm at a depth z. */
@@ -81,7 +85,7 @@
     camera(P, [0, EYE, D], [1, 0, 0], [0, 0, -1], 231 * k);
     P.at = (x, h, z) => ({ X: P.X(x, z), Y: P.Y(h, z), s: P.s(z) });
     P.surf = surf;
-    P.pane = [P.Y(WINDOW.y1, 0), P.Y(WINDOW.y0, 0), P.X(WINDOW.x + 26, 0), P.Y(196, 0)]; P.ground = P.Y(-10, DEEP);
+    P.pane = [P.Y(WINDOW.y1, 0), P.Y(WINDOW.y0, 0), P.X(WINDOW.x + 26, 0), P.Y(196, 0)]; P.ground = OPEN || GLASS ? P.hor + 4 * k : P.Y(-10, DEEP);
     return P;
   }
 
@@ -142,7 +146,29 @@
   const is = (kind, x, h, z, nx, ny, nz) => { Q.kind = kind; Q.x = x; Q.h = h; Q.z = z; Q.nx = nx; Q.ny = ny; Q.nz = nz; Q.u = 0; Q.along = undefined; };
   const arch = (d, half, high) => { const top = high - half * 0.42; return h => h < top || Math.pow(d / half, 2) + Math.pow((h - top) / (half * 0.42), 2) < 1; };
 
+  /* Under the open sky: a floor that goes on to the front, and around it a fence, a
+     hedge or the wall of the house, each as high as it is. Over them the land */
+  const highOf = side => OPEN[side].h, skyward = () => (Q.kind = SKY, Q);
+  function surfOpen(P, X, Y) {
+    const dx = X - P.cx, s0 = P.s0, x0 = dx / s0, h0 = EYE - (Y - P.hor) / s0, side = dx < 0 ? 'left' : 'right';
+    if (Math.abs(x0) <= HALF && h0 >= 0) { if (WOL.Sunny.stands(OPEN.back, x0 + HALF, h0)) return is(BACK, x0, h0, 0, 0, 0, 1), Q; return skyward(); }
+    if (Y > P.hor + 1e-6) { const z = P.zOf(Y), x = dx / P.s(z); if (Math.abs(x) <= HALF && z >= 0) return groundAt(x, z, P); }
+    const sw = Math.abs(dx) / HALF, hw = EYE - (Y - P.hor) / sw;
+    if (sw > s0 && hw >= 0 && WOL.Sunny.stands(OPEN[side], P.D - 231 * P.k / sw, hw)) return is(SIDE, dx < 0 ? -HALF : HALF, hw, P.D - 231 * P.k / sw, dx < 0 ? 1 : -1, 0, 0.12), Q;
+    return skyward();
+  }
+  // The floor, or the water in it: that lies a little lower, so at the far edge the tiles of its wall can be seen
+  const DIP = 13;
+  function groundAt(x, z, P) {
+    if (!POOL || x < POOL.x0 || x > POOL.x1 || z < POOL.z0 || z > POOL.z1) return is(FLOOR, x, 0, z, 0, 1, 0), Q;
+    const O = P.O, k = O ? (O[1] + DIP) / O[1] : 1, xx = O ? O[0] + (x - O[0]) * k : x, zz = O ? O[2] + (z - O[2]) * k : z;
+    if (P.view !== 'floor' && zz < POOL.z0) return is(SLAB, x, -DIP * (z - POOL.z0) / Math.max(1, z - zz), z, 0, 0.3, 1), Q.u = 7, Q;
+    return is(WATER, clamp(xx, POOL.x0, POOL.x1), 0, clamp(zz, POOL.z0, POOL.z1), 0, 1, 0), Q;
+  }
+  const paned = (a, h, w) => { const v = a / w - Math.floor(a / w), e = Math.min(v, 1 - v) * w, g = h / 74 - Math.floor(h / 74), i = Math.min(g, 1 - g) * 74; return e > 3 && i > 3 && h > 34; };      // a pane of the glass house, or its frame
+
   function surf(P, X, Y) {
+    if (OPEN) return surfOpen(P, X, Y);
     const dx = X - P.cx, s1 = P.s1, x1 = dx / s1, h1 = EYE - (Y - P.hor) / s1, r1 = roofAt(x1);
     // The cut through walls, roof and ground, right at the front
     if (h1 < 0 || Math.abs(x1) > HALF || h1 > r1) {
@@ -150,7 +176,7 @@
       if (h1 < -26 + 10 * fbm2(X * 0.03, 2.2, 3) - Math.max(0, ax - HALF - WALL) * 0.02) return is(LAND, x1, h1, DEEP, 0, 1, 0.4), Q.u = 1, Q;
       const eaves = HALF + WALL + 26;
       if (over > 0 && ax < eaves) {
-        const snow = 25 + 9 * noise2(x1 * 0.012, 4) + 4 * noise2(x1 * 0.05, 8), edge = smooth(eaves, eaves - 16, ax);
+        const snow = SUN ? 24 : 25 + 9 * noise2(x1 * 0.012, 4) + 4 * noise2(x1 * 0.05, 8), edge = smooth(eaves, eaves - 16, ax);
         if (over < 15) return is(CUT, x1, over, DEEP, 0, -1, 0.5), Q.u = 1, Q;
         if (over < 15 + snow * edge) return is(LAND, x1, (over - 15) / (snow * edge + 0.01), DEEP, x1 > 0 ? 0.5 : -0.5, 1, 0.2), Q.u = 2, Q;
         return Q.kind = SKY, Q;
@@ -191,6 +217,7 @@
         if (Math.abs(dxd) < DOOR.half && h0 < DOOR.high) return is(DOORK, dxd, h0, 3, 0, 0, 1), Q;
         return is(FRAME, x0, h0, 6, 0, 0, 1), Q;
       }
+      if (GLASS && paned(x0 + HALF, h0, HALF / 3)) return Q.kind = PANE, Q.x = x0, Q.h = h0, Q;
       return is(BACK, x0, h0, 0, 0, 0, 1), Q;
     }
     if (Y > P.hor + EYE * s0 - 1e-6) {
@@ -198,8 +225,10 @@
       if (Math.abs(x) <= HALF) return Math.abs(x - FIRE.x) < FIRE.half + 12 && z < FIRE.z + 40 ? is(SLAB, x, 0, z, 0, 1, 0) : is(FLOOR, x, 0, z, 0, 1, 0), Q;
     }
     const sw = Math.abs(dx) / HALF, hw = EYE - (Y - P.hor) / sw;
+    if (GLASS && sw > s0) { const z = P.D - 231 * P.k / sw; if (hw < EAVE && paned(z, hw, 92)) return Q.kind = PANE, Q.x = dx < 0 ? -HALF : HALF, Q.h = hw, Q; }
     if (sw > s0 && hw < EAVE) return is(SIDE, dx < 0 ? -HALF : HALF, hw, P.D - 231 * P.k / sw, dx < 0 ? 1 : -1, 0, 0.12), Q;
     const s = clamp(sc, s0, s1);
+    if (GLASS) { const x = dx / s, z = P.D - 231 * P.k / s, v = (x + HALF) / (HALF / 3), a = Math.abs(v - Math.round(v)) * HALF / 3, b = Math.abs(z / 92 - Math.round(z / 92)) * 92; if (a > 3.5 && b > 5) return Q.kind = PANE, Q.x = x, Q.h = EAVE, Q; }
     return is(CEIL, dx / s, EYE - (Y - P.hor) / s, P.D - 231 * P.k / s, dx < 0 ? 0.46 : -0.46, -0.9, 0.2), Q;
   }
 
@@ -210,7 +239,7 @@
     const out = [], cut = view === 'floor' ? EAVE : 1e4, add = (kind, x0, x1, h0, h1, z0, z1) => out.push({ kind, a: [x0, h0, z0], b: [x1, Math.min(h1, cut), z1] });
     if (!FIRE.none) { add(STONE, FIRE.x - FIRE.half, FIRE.x + FIRE.half, 0, FIRE.mantel - 5, 0, FIRE.z); add(MANTEL, FIRE.x - FIRE.over, FIRE.x + FIRE.over, FIRE.mantel - 11, FIRE.mantel, 0, FIRE.z + 12); add(STONE, FIRE.x - 61, FIRE.x + 61, FIRE.mantel, roofAt(FIRE.x) + 40, 0, FIRE.z - 10); }
     if (!BEAM.none && view === 'back') { add(BEAMK, -HALF, HALF, BEAM.y0, BEAM.y1, BEAM.z - 10, BEAM.z); add(BEAMK, -9, 9, BEAM.y1, RIDGE, BEAM.z - 9, BEAM.z - 2); }
-    if (view !== 'floor') for (const s of view === 'back' ? [-1, 1] : [SIDES[view]]) add(POST, s < 0 ? -HALF - WALL : HALF, s < 0 ? -HALF : HALF + WALL, -24, EAVE + 8, DEEP, DEEP + 17);
+    if (view !== 'floor' && !OPEN) for (const s of view === 'back' ? [-1, 1] : [SIDES[view]]) add(POST, s < 0 ? -HALF - WALL : HALF, s < 0 ? -HALF : HALF + WALL, -24, EAVE + 8, DEEP, DEEP + 17);
     return out;
   }
   function wallAt(x, h) {                              // a point of the back wall: window, door, or the wall itself
@@ -222,6 +251,7 @@
       return is(FRAME, x, h, 5, 0, 0, 1), Q;
     }
     if (Math.abs(dd) < DOOR.half + 8 && h < DOOR.high + 8) return Math.abs(dd) < DOOR.half && h < DOOR.high ? is(DOORK, dd, h, 3, 0, 0, 1) : is(FRAME, x, h, 6, 0, 0, 1), Q;
+    if (GLASS && paned(x + HALF, h, HALF / 3)) return Q.kind = PANE, Q.x = x, Q.h = h, Q;
     return is(BACK, x, h, 0, 0, 0, 1), Q;
   }
   function trace(P, X, Y) {
@@ -230,13 +260,13 @@
     const plane = (k, name, ok) => { if (k > 0 && k < t && ok(...p(k))) { t = k; what = name; } };
     // From the side the back wall goes on towards us, to the edge of the picture
     const from = SIDES[P.view] || 0;
-    if (d[2] < 0) plane(-O[2] / d[2], 'back', (x, h) => (from ? x * from <= HALF : Math.abs(x) <= HALF) && h >= 0 && h <= (above || Math.abs(x) > HALF ? EAVE : roofAt(x)));
-    if (d[0]) plane((Math.sign(d[0]) * HALF - O[0]) / d[0], 'side', (x, h, z) => z >= 0 && z <= DEEP && h >= 0 && h <= EAVE);
+    if (d[2] < 0) plane(-O[2] / d[2], 'back', (x, h) => (from ? x * from <= HALF : Math.abs(x) <= HALF) && h >= 0 && h <= (OPEN ? WOL.Sunny.stands(OPEN.back, x + HALF, h) ? 1e4 : -1 : above || Math.abs(x) > HALF ? EAVE : roofAt(x)));
+    if (d[0]) plane((Math.sign(d[0]) * HALF - O[0]) / d[0], 'side', (x, h, z) => z >= 0 && z <= DEEP && h >= 0 && (OPEN ? WOL.Sunny.stands(OPEN[x < 0 ? 'left' : 'right'], z, h) : h <= EAVE));
     if (d[1] < 0) {
       plane(-O[1] / d[1], 'floor', (x, h, z) => Math.abs(x) <= HALF && z >= 0 && z <= DEEP);
-      if (above) plane((EAVE - O[1]) / d[1], 'cut', (x, h, z) => Math.abs(x) <= HALF + WALL && z >= -WALL && z <= DEEP && (Math.abs(x) > HALF || z < 0));
+      if (above && !OPEN) plane((EAVE - O[1]) / d[1], 'cut', (x, h, z) => Math.abs(x) <= HALF + WALL && z >= -WALL && z <= DEEP && (Math.abs(x) > HALF || z < 0));
     }
-    if (!above) for (const s of [-1, 1]) { const q = d[1] + s * PITCH * d[0]; if (q > 0) plane((RIDGE - s * PITCH * O[0] - O[1]) / q, 'roof', (x, h, z) => x * s >= 0 && Math.abs(x) <= HALF && z >= 0 && z <= DEEP); }
+    if (!above && !OPEN) for (const s of [-1, 1]) { const q = d[1] + s * PITCH * d[0]; if (q > 0) plane((RIDGE - s * PITCH * O[0] - O[1]) / q, 'roof', (x, h, z) => x * s >= 0 && Math.abs(x) <= HALF && z >= 0 && z <= DEEP); }
     for (const b of P.boxes) {
       let lo = 0, hi = 1e9, ax = -1;
       for (let i = 0; i < 3 && lo < hi; i++) {
@@ -247,12 +277,14 @@
       if (ax >= 0 && lo < hi && lo < t + 1e-3 && (b.kind !== BEAMK || O[1] + d[1] * lo < roofAt(O[0] + d[0] * lo))) { t = lo; what = 'box'; box = b; axis = ax; }
     }
     if (!what) {
-      if (d[1] < 0) { const k = (-24 - O[1]) / d[1]; if (k < 60000) { const q = p(k); return is(LAND, q[0], q[1], DEEP, 0, 1, 0.4), Q.u = 1, Q; } }
+      if (OPEN && !above) return skyward(); if (d[1] < 0) { const k = (-24 - O[1]) / d[1]; if (k < 60000) { const q = p(k); return is(LAND, q[0], q[1], DEEP, 0, 1, 0.4), Q.u = 1, Q; } }
       return Q.kind = SKY, Q;
     }
     const [x, h, z] = p(t);
     if (what === 'back') return wallAt(x, h);
+    if (what === 'side' && GLASS && paned(z, h, 92)) return Q.kind = PANE, Q.x = x, Q.h = h, Q;
     if (what === 'side') return is(SIDE, x < 0 ? -HALF : HALF, h, z, x < 0 ? 1 : -1, 0, 0.12), Q;
+    if (what === 'floor' && POOL) return groundAt(x, z, P);
     if (what === 'floor') return Math.abs(x - FIRE.x) < FIRE.half + 12 && z < FIRE.z + 40 ? is(SLAB, x, 0, z, 0, 1, 0) : is(FLOOR, x, 0, z, 0, 1, 0), Q;
     if (what === 'cut') return is(CUT, x, z, DEEP, 0, 1, 0), Q.u = 4, Q;
     if (what === 'roof') return is(CEIL, x, h, z, x < 0 ? 0.46 : -0.46, -0.9, 0.2), Q;
@@ -304,6 +336,7 @@
 
   function paint(q, X, Y) {
     const { h, z, u } = q, x = q.along === undefined ? q.x : q.along;
+    if (SUN && WOL.Sunny.paint(q, x, X, Y, C, { open: OPEN, pool: POOL, glass: GLASS, HALF, DEEP, EAVE, RIDGE, WALL, DIP, roofAt, WINDOW, DOOR, wood: !!ROOMQ.wood, skin: SKIN })) return;
     switch (q.kind) {
       case BACK: case SIDE: {
         if (dress(q.kind, x, h, q.kind === BACK ? x + HALF : z)) break;
@@ -402,6 +435,7 @@
     const cols = P.cols, T = S.painter(cols, P.rows), ground = P.Y(-22, DEEP), W = WINDOW;
     const wx0 = P.X(W.x - W.half, 0), wx1 = P.X(W.x + W.half, 0), wy0 = P.Y(W.y1, 0), wy1 = P.Y(W.y0, 0), ww = wx1 - wx0, wh = wy1 - wy0;
     if (P.view === 'floor') { T.paint(() => {}); return T.sub; }
+    if (SUN) { WOL.Sunny.land(T, P, { open: OPEN || GLASS, view: ROOMQ.view, HALF, DEEP, WALL, WINDOW, ground, hor: P.hor }); return T.sub; }
     if (P.view === 'left' || P.view === 'right') {
       // Beside the open front stand a few firs
       const side = P.view === 'left' ? -1 : 1, x0 = P.at(side * HALF, 0, DEEP + 20).X;
@@ -495,7 +529,7 @@
       if (T.side) { T.z = clamp(+e.x || 0, 0, DEEP); T.x = T.side * (HALF - (it.surface ? 17 : 3)); }
       else { T.z = it.surface ? 9 : 4; if (inBreast(T.x, T.h, it)) T.z = FIRE.z; }
     }
-    else if (e.layer === 'ceiling') { T.z = BEAM.z + 2; T.h = Math.min(BEAM.y0 + 7, roofAt(Math.abs(T.x)) - 2) - it.h; }
+    else if (e.layer === 'ceiling') { T.z = OPEN ? 34 : BEAM.z + 2; T.h = Math.min(OPEN ? 272 : BEAM.y0 + 7, roofAt(Math.abs(T.x)) - 2) - it.h; }
     else if (e.layer === 'window') {
       const o = it.hole || { x: it.w * 0.2, y: it.h * 0.12, w: it.w * 0.6, h: it.h * 0.7 };
       T.grow = WINDOW.half * 2 / o.w; T.x = WINDOW.x + (it.w / 2 - o.x - o.w / 2) * T.grow; T.h = WINDOW.y1 - (it.h - o.y) * T.grow; T.z = 7;
@@ -736,7 +770,25 @@
   /* The moon comes in through the window and lies on the floor as a slanted
      picture of it, bars and all */
   const FALL = 0.86, SLIDE = -0.42;
+  /* Under the open sky the sun reaches everything it can see: it stands high on the left,
+     a little behind the fence, so shadows fall to the right and towards the front */
+  const SUNX = 0.62, SUNH = 1.15;
+  function daylight(x, h, z, nx, ny, nz, kind, walls) {
+    const flat = ny > 0.9, thing = kind === THING;
+    let v = flat ? 1 : kind === BACK ? 0.62 : kind === SIDE ? nx < 0 ? 0.95 : 0.42 : clamp(0.62 - nx * 0.4 + ny * 0.25, 0.25, 1);
+    if (GLASS) v *= 0.8 + 0.12 * noise2(x * 0.03 + h * 0.02, z * 0.03);
+    if (OPEN && flat) v *= 0.5 + 0.5 * smooth(-26, 26, z * SUNH - highOf('back') * 0.34 + 12 * noise2(x * 0.03, 5));
+    if (OPEN && flat) v *= 0.55 + 0.45 * smooth(-22, 22, (x + HALF) * SUNH / SUNX - highOf('left') * 0.62 + 10 * noise2(z * 0.03, 8));
+    if (flat || h < 60) for (const w of walls) {
+      const d = z - w.z; if (d <= 2 || thing && w.T.it && Math.abs(d) < 4) continue;
+      const X = x - d * SUNX, Hh = h + d * SUNH; if (Hh > w.h + 6 || X < w.x0 - 12 || X > w.x1 + 12) continue;
+      const soft = 4 + d * 0.06, leafy = w.T.it.leafy ? 0.5 + 0.5 * smooth(-0.1, 0.3, noise2(X * 0.09, Hh * 0.09)) : 1;
+      v *= 1 - 0.62 * leafy * smooth(-soft, soft, Math.min(X - w.x0, w.x1 - X)) * smooth(w.h + 6, w.h - 10, Hh);
+    }
+    return v;
+  }
   function beam(x, h, z) {
+    if (OPEN || GLASS) return 0.8;
     const X = x - SLIDE * z - WINDOW.x, Hh = h + FALL * z, m = (WINDOW.y0 + WINDOW.y1) / 2 + 12;
     if (Math.abs(X) > WINDOW.half + 6 || Hh < WINDOW.y0 - 6 || Hh > WINDOW.y1 + 6) return 0;
     const soft = 3 + z * 0.02, bar = smooth(1.5, 2.5 + soft, Math.min(Math.abs(X), Math.abs(Hh - m)));
@@ -766,6 +818,7 @@
       if (kind < LAND) continue;
       const x = M.x[i], h = M.h[i], z = M.z[i], nx = M.nx[i], ny = M.ny[i], nz = M.nz[i], flat = kind === FLOOR || kind === SLAB || kind === THING && ny === 1;
       let sr = 0, sg = 0, sb = 0, cr = 0, cg = 0, cb = 0;
+      if (kind === WATER || kind === LAND && SUN) { L.w[i] = L.f1[i] = L.f2[i] = L.sr[i] = L.sg[i] = L.sb[i] = L.cr[i] = L.cg[i] = L.cb[i] = 0; L.a[i] = 1; continue; }
       if (kind === LAND) {
         // Only the glow of the open room falls on the snow
         L.w[i] = 0; L.a[i] = 1; L.f1[i] = L.f2[i] = nz > 0.3 ? 0.42 * Math.exp(-Math.pow((x - FIRE.x * 0.4) / 260, 2)) * smooth(-70, -20, h) : 0; L.sr[i] = L.sg[i] = L.sb[i] = L.cr[i] = L.cg[i] = L.cb[i] = 0; continue;
@@ -799,12 +852,15 @@
       const near = Math.exp(-(Math.pow((x - WINDOW.x) / 170, 2) + Math.pow((h - 120) / 190, 2) + Math.pow(z / 260, 2)));
       L.w[i] = beam(x, h, z) * (flat ? kind === THING ? 0.6 : 1 : kind === THING ? 0.14 : 0.4) + 0.13 * near;
 
+      if (OPEN || GLASS) L.w[i] = daylight(x, h, z, nx, ny, nz, kind, walls);
       // Corners are darker, and so is the floor under everything that stands on it
       let ao = kind === BOX ? 0.3 : 1;
+      if (OPEN) { ao = kind === BACK || kind === SIDE ? 0.72 + 0.28 * smooth(0, 40, h) : kind === FLOOR ? (0.74 + 0.26 * smooth(0, 34, z)) * (0.8 + 0.2 * smooth(0, 40, HALF - Math.abs(x))) : 1; } else
       if (kind === BACK) ao = (0.62 + 0.38 * smooth(0, 46, h)) * (0.7 + 0.3 * smooth(0, 60, HALF - Math.abs(x))) * (0.72 + 0.28 * smooth(0, 60, roofAt(x) - h));
       else if (kind === FLOOR) ao = (0.6 + 0.4 * smooth(0, 60, z)) * (0.7 + 0.3 * smooth(0, 60, HALF - Math.abs(x)));
       else if (kind === SIDE) ao = 0.62 + 0.38 * smooth(0, 120, z) * smooth(0, 40, h);
       else if (kind === CEIL) ao = 0.66;
+      if (SUN && !OPEN) ao = lerp(ao, 1, 0.6);
       let under = 1;
       if (flat) for (const T of feet) {
         const w = T.it.w * 0.5, d = Math.pow((x - T.x) / (w * 1.04), 4) + Math.pow((z - T.z + 5) / (T.it.h < 45 ? 13 : 21), 2);
@@ -830,7 +886,7 @@
   // The light at one place, for whoever walks around there
   function lightAt(S, x, h, z, out) {
     const N = S.now, e = [0, 0, 0];
-    for (const q of S.lamps) { const v = arrives(q, x, h, z, 0, 0.1, 0.4, 0.6) * (q.alive ? N.candle : 1); e[0] += v * q.c[0]; e[1] += v * q.c[1]; e[2] += v * q.c[2]; }
+    for (const q of S.lamps) { const v = arrives(q, x, h, z, 0, 0.1, 0.4, 0.6) * (q.alive ? N.candle : 1) * (N.lamps === undefined ? 1 : N.lamps); e[0] += v * q.c[0]; e[1] += v * q.c[1]; e[2] += v * q.c[2]; }
     const f = (hearth(FLAMES[0], x, h, z, 0, 0.1, 0.35) * N.f1 + hearth(FLAMES[1], x, h, z, 0, 0.1, 0.35) * N.f2), w = beam(x, h, z) * 0.6 + 0.08;
     out[0] = e[0] + f * N.fire[0] + w * N.moon[0] + N.air[0]; out[1] = e[1] + f * N.fire[1] + w * N.moon[1] + N.air[1]; out[2] = e[2] + f * N.fire[2] + w * N.moon[2] + N.air[2];
     return out;
@@ -845,12 +901,17 @@
     day: { sky: ['#5f8fd0', '#8fb6e4', '#c3daf2', '#eef4fb'], land: [0.98, 1.0, 1.06], moon: [1.05, 1.0, 0.9], air: [0.38, 0.35, 0.36], dark: 0 },
     dusk: { sky: ['#1f2160', '#5b4390', '#c96f8e', '#ffb07a'], land: [0.8, 0.62, 0.84], moon: [0.95, 0.5, 0.5], air: [0.25, 0.19, 0.28], dark: 0.6 }
   };
+  // The hours over the meadow: a longer day, and before the evening everything turns to gold
+  const HOURS_SUN = [[0, 'sunNight'], [5, 'sunNight'], [6.4, 'sunDawn'], [8.2, 'sunDay'], [16, 'sunDay'], [17.8, 'sunGold'], [18.8, 'sunGold'], [19.9, 'sunDusk'], [21, 'sunNight'], [24, 'sunNight']];
+  Object.assign(MOODS, WOL.Sunny.moods);
   for (const k in MOODS) MOODS[k].ramp = Color.ramp(MOODS[k].sky);
 
   function hours(S) {
-    const h = S.hour(); let i = 0;
-    while (i < HOURS.length - 2 && h >= HOURS[i + 1][0]) i++;
-    const A = MOODS[HOURS[i][1]], B = MOODS[HOURS[i + 1][1]], t = smooth(HOURS[i][0], HOURS[i + 1][0], h), N = S.now;
+    const h = ROOMQ.hour === undefined ? S.hour() : ROOMQ.hour, L = SUN ? HOURS_SUN : HOURS; let i = 0;
+    while (i < L.length - 2 && h >= L[i + 1][0]) i++;
+    const A = MOODS[L[i][1]], B = MOODS[L[i + 1][1]], t = smooth(L[i][0], L[i + 1][0], h), N = S.now;
+    if (SUN && !OPEN && !GLASS) N.air = N.air.map((v, k) => v * lerp(1.95, 1, N.dark) * (ROOMQ.wood ? 0.8 : 1) + (1 - N.dark) * ([0.15, 0.10, 0.02][k] + (B.gold || A.gold ? lerp(A.gold || 0, B.gold || 0, t) : 0) * [0.20, 0.09, -0.02][k]));
+    N.gold = lerp(A.gold || 0, B.gold || 0, t); N.lamps = SUN ? 0.3 + 0.7 * smooth(0, 0.6, lerp(A.dark, B.dark, t)) : 1;
     N.dark = lerp(A.dark, B.dark, t); N.land = mix3(A.land, B.land, t); N.moon = mix3(A.moon, B.moon, t); N.air = mix3(A.air, B.air, t);
     for (let k = 0; k < 768; k++) S.skyLut[k] = lerp(A.ramp.lut[k], B.ramp.lut[k], t);
     S.mood.night = N.dark;
@@ -875,7 +936,7 @@
   // Neutral picture x light = the room as we see it
   function relight(S) {
     const { alb, lit: B, L, em, P, own } = S, Q0 = S.shell.M, trial = S.trial, paste = S.paste, N = S.now, M = S.M.kind, c0 = S.cam, c1 = Math.min(P.cols, S.cam + S.cols + 1), wash = N.wash;
-    const fr = N.fire[0], fg = N.fire[1], fb = N.fire[2], mr = N.moon[0], mg = N.moon[1], mb = N.moon[2], ar = N.air[0], ag = N.air[1], ab = N.air[2], f1 = N.f1, f2 = N.f2, cd = N.candle, ld = N.land, warm = 0.5 * N.dark;
+    const fr = N.fire[0], fg = N.fire[1], fb = N.fire[2], mr = N.moon[0], mg = N.moon[1], mb = N.moon[2], ar = N.air[0], ag = N.air[1], ab = N.air[2], f1 = N.f1, f2 = N.f2, cd = N.candle, ld = N.land, warm = 0.5 * N.dark, lk = N.lamps === undefined ? 1 : N.lamps;
     for (let r = 0; r < P.rows; r++) for (let i = r * P.cols + c0, e = r * P.cols + c1; i < e; i++) {
       const k = M[i]; let A = alb;
       if (paste && !own[i] && isPart(paste.part, k, Q0.x[i], Q0.h[i]) && !unrolled(paste, Q0, i)) A = paste.old;
@@ -885,7 +946,7 @@
       if (k === LAND) { x = ld[0] + f * fr * warm; y = ld[1] + f * fg * warm; z = ld[2] + f * fb * warm; }
       else {
         const w = L.w[i], a = L.a[i], c = L.cr[i];
-        x = (L.sr[i] + c * cd + f * fr + w * mr + a * ar) * wash; y = (L.sg[i] + L.cg[i] * cd + f * fg + w * mg + a * ag) * wash; z = (L.sb[i] + L.cb[i] * cd + f * fb + w * mb + a * ab) * wash;
+        x = ((L.sr[i] + c * cd) * lk + f * fr + w * mr + a * ar) * wash; y = ((L.sg[i] + L.cg[i] * cd) * lk + f * fg + w * mg + a * ag) * wash; z = ((L.sb[i] + L.cb[i] * cd) * lk + f * fb + w * mb + a * ab) * wash;
       }
       const g = em[i];
       if (g > 0) { x += (1.02 - x) * g; y += (0.93 - y) * g; z += (0.82 - z) * g; }
@@ -914,6 +975,7 @@
   }
 
   function paintSky(S, t) {
+    if (SUN) { WOL.Sunny.sky(S, t, { open: OPEN || GLASS || S.outer, PANE, LAND }); if (S.frost && (S.view === 'room' || S.view === 'back') && !WINDOW.none) drawFrost(S, S.sky); return; }
     const { P, cols, rows, sky: fb, M } = S, N = S.now, k = P.k, a = P.a, Y0 = -8 * k, Y1 = P.ground, wy0 = P.pane[0], wy1 = P.pane[1], LUT = S.skyLut, AL = AURORA.lut;
     const glow = N.dark * N.dark * (1 - 0.6 * S.storm), swell = 1 + 0.35 * S.music.level + 1.1 * S.wish;
     fb.gl.fill(0); fb.ia.fill(0); fb.glow.fill(0);
@@ -965,6 +1027,7 @@
   }
 
   function drawFlakes(fb, S) {
+    if (SUN) return;
     const { P, M, cam } = S, dt = S.dt, wind = S.wind.x, N = S.now, l = 0.7 + 0.3 * (1 - N.dark), storm = S.storm;
     for (const f of S.flakes) {
       const v = lerp(3.5, 9, f.d) * (1 + 0.7 * storm);
@@ -1066,7 +1129,7 @@
       }
     };
     const f = P.at(FIRE.x, 38, FIRE.z); if (!FIRE.none) halo(f.X, f.Y, 96 * f.s, F, 0.1 * N.power);
-    for (const q of S.lamps) if (q.power > 0.3 && (q.T.show === 'front' || q.T.show === 'bent' || q.T.show === 'top')) { const p = P.at(q.x, q.h, q.z); halo(p.X, p.Y, (22 + q.reach * 0.13) * p.s, q.c, 0.15 * q.power * (q.alive ? N.candle : 1)); }
+    for (const q of S.lamps) if (q.power > 0.3 && (q.T.show === 'front' || q.T.show === 'bent' || q.T.show === 'top')) { const p = P.at(q.x, q.h, q.z); halo(p.X, p.Y, (22 + q.reach * 0.13) * p.s, q.c, 0.15 * q.power * (q.alive ? N.candle : 1) * (N.lamps === undefined ? 1 : N.lamps)); }
   }
 
   /* ---------- Actors: drawn live, and hidden behind what stands before them ---------- */
@@ -1078,7 +1141,7 @@
     for (let r = y0; r <= y1; r++) for (let c = x0; c <= x1; c++) {
       const j = r * P.cols + c + cam, n = own[j];
       if (M.kind[j] < ROOM || M.kind[j] === CEIL) continue;
-      const front = n ? order(S.things[n - 1]) > z : M.z[j] > z + 2 && M.kind[j] !== FLOOR && M.kind[j] !== SLAB && M.kind[j] !== SIDE;
+      const front = n ? order(S.things[n - 1]) > z : M.z[j] > z + 2 && M.kind[j] !== FLOOR && M.kind[j] !== SLAB && M.kind[j] !== WATER && M.kind[j] !== SIDE;
       if (front && !(key && n && S.things[n - 1].key === key)) fb.copyCell(r * fb.cols + c, B, j);
     }
   }
@@ -1086,7 +1149,8 @@
   // A soft shadow on the floor, longer on the side away from the fire
   function footShadow(fb, S, x, z, w, k) {
     const P = S.P, s = P.s(z), X = P.X(x, z) - S.cam, Y = P.Y(0, z), dx = x - FIRE.x, dz = z - FIRE.z, l = Math.hypot(dx, dz) + 1, far = FIRE.none ? 0 : 70 * S.now.power;
-    const ex = dx / l * far * s, ey = Math.max(0, dz / l) * far * 0.36 * s;
+    let ex = dx / l * far * s, ey = Math.max(0, dz / l) * far * 0.36 * s;
+    if (OPEN || GLASS) { const f = (46 + 70 * (S.now.gold || 0)) * (1 - S.now.dark) + 4; ex = f * SUNX * s; ey = f * 0.42 * s; k *= 0.55 + 0.45 * (1 - S.now.dark); }
     for (let r = Math.floor((Y - 3 * s * 10) / P.a); r <= (Y + ey + 12 * s) / P.a; r++) for (let c = Math.floor(X - w * s - Math.abs(ex)); c <= X + w * s + Math.abs(ex); c++) {
       if (!fb.inside(c, r)) continue;
       const j = r * P.cols + c + S.cam, kind = S.M.kind[j];
@@ -1124,7 +1188,7 @@
     const m = new Uint8Array(GX * GZ), living = me ? others(S, me) : [];
     for (let j = 0; j < GZ; j++) for (let i = 0; i < GX; i++) {
       const x = cellX(i), z = cellZ(j);
-      let shut = Math.abs(x - FIRE.x) < FIRE.half + 14 && z < FIRE.z + 40;
+      let shut = Math.abs(x - FIRE.x) < FIRE.half + 14 && z < FIRE.z + 40 || !!POOL && x > POOL.x0 - 16 && x < POOL.x1 + 16 && z > POOL.z0 - 8 && z < POOL.z1 + 14;
       for (const T of S.things) if (T.layer === 'floor' && T.it.h > 14 && Math.abs(x - T.x) < T.it.w * 0.47 + wide && z > T.z - Math.min(46, 12 + T.it.w * 0.2) - 6 && z < T.z + 13) { shut = true; break; }
       for (const q of living) if (Math.pow((x - q.x) / (q.r + wide * 0.8 + 5), 2) + Math.pow((z - q.z) / (q.r * 0.4 + 16), 2) < 1) shut = true;
       m[j * GX + i] = shut ? 1 : 0;

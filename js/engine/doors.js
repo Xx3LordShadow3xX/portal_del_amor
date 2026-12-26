@@ -36,7 +36,7 @@
       const side = q.a[0] === r ? 'a' : q.b[0] === r ? 'b' : null; if (!side) return;
       const me = q[side], to = q[side === 'a' ? 'b' : 'a'], R = house.rooms[to[0]], turn = { up: 'down', down: 'up' };
       // The lock is on the side of the landing; from inside a room its door is simply a door
-      out.push({ key: 'door' + n, to: h + '/' + to[0], wall: me[1], at: me[2], there: { wall: to[1], at: to[2] }, stairs: q.stairs ? side === 'a' ? q.stairs : turn[q.stairs] : '', name: R.name, carving: side === 'a' ? R.carving : '', front: side === 'a' });
+      out.push({ key: 'door' + n, to: h + '/' + to[0], wall: me[1], at: me[2], there: { wall: to[1], at: to[2] }, stairs: q.stairs ? side === 'a' ? q.stairs : turn[q.stairs] : '', name: R.name, look: house.look || '', carving: side === 'a' ? R.carving : '', front: side === 'a' });
     });
     return out;
   };
@@ -58,6 +58,9 @@
   /* The signs cut into the doors, in a square of about 36 cm around (0, 0).
      Those of the covered doors are only a hint */
   const CARVINGS = {
+    leaf(c) { c.beginPath(); c.moveTo(-14, 15); c.bezierCurveTo(-18, -8, -4, -17, 16, -16); c.bezierCurveTo(17, 4, 6, 17, -14, 15); c.moveTo(-17, 18); c.lineTo(7, -7); c.stroke(); },
+    brush(c) { c.beginPath(); c.moveTo(15, -16); c.lineTo(-2, 3); c.stroke(); c.beginPath(); c.moveTo(-1, 0); c.bezierCurveTo(-10, 2, -8, 13, -17, 16); c.bezierCurveTo(-4, 20, 6, 12, 3, 4); c.closePath(); c.fill(); },
+    tree(c) { c.beginPath(); c.arc(0, -6, 11, 0, TAU); c.moveTo(0, 0); c.lineTo(0, 18); c.moveTo(0, 7); c.lineTo(7, 1); c.stroke(); },
     spoon(c) { c.beginPath(); c.ellipse(-9, -9, 5, 7, 0, 0, TAU); c.moveTo(-9, -2); c.lineTo(-9, 17); c.stroke(); c.beginPath(); c.moveTo(9, 17); c.lineTo(9, 3); for (const w of [3, 7]) { c.moveTo(9, 3); c.bezierCurveTo(9 - w, -3, 9 - w, -13, 9, -16); c.bezierCurveTo(9 + w, -13, 9 + w, -3, 9, 3); } c.stroke(); },
     drop(c) { c.beginPath(); c.moveTo(0, -17); c.bezierCurveTo(6, -6, 12, 0, 12, 7); c.arc(0, 7, 12, 0, Math.PI); c.bezierCurveTo(-12, 0, -6, -6, 0, -17); c.stroke(); },
     moon(c) { c.beginPath(); c.arc(0, 0, 15, 0.6, 5.0); c.bezierCurveTo(-7, -8, -4, 8, 12.4, 8.5); c.stroke(); c.fillRect(8, -10, 5, 5); },
@@ -69,10 +72,10 @@
     waves(c) { for (const x of [-11, 0, 11]) { c.beginPath(); c.moveTo(x, 16); c.bezierCurveTo(x - 9, 6, x + 9, -5, x, -16); c.stroke(); } }
   };
 
-  function boards(c, x, y, w, h) {
-    const g = c.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, '#6f9690'); g.addColorStop(1, '#4d746f'); c.fillStyle = g; c.fillRect(x, y, w, h);
+  function boards(c, x, y, w, h, sun) {
+    const g = c.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, sun ? '#5fb4c6' : '#6f9690'); g.addColorStop(1, sun ? '#3a8ca6' : '#4d746f'); c.fillStyle = g; c.fillRect(x, y, w, h);
     for (let i = 1; i < 5; i++) box(c, x + w * i / 5 - 1.4, y, 2.8, h, 'rgba(24,44,46,.5)');
-    for (const v of [0.1, 0.86]) { box(c, x + 3, y + h * v, w - 6, 11, '#416460'); box(c, x + 3, y + h * v, w - 6, 3, '#86aea6'); }
+    for (const v of [0.1, 0.86]) { box(c, x + 3, y + h * v, w - 6, 11, sun ? '#2f7a94' : '#416460'); box(c, x + 3, y + h * v, w - 6, 3, sun ? '#9fdce6' : '#86aea6'); }
   }
 
   function lock(c, q) {
@@ -129,14 +132,15 @@
   D.draw = function (c, w, h, o) {
     const door = o.door, q = o.state, L = LEAF;
     // Frame
-    box(c, L.x - 11, L.y - 9, L.w + 22, H - L.y + 9, '#8a5f40'); box(c, L.x - 11, L.y - 9, L.w + 22, 4, '#e6bd8e'); box(c, L.x - 11, L.y - 9, 5, H, '#d9b083'); box(c, L.x + L.w + 6, L.y - 9, 5, H, '#6d482f');
+    const sun = door.look === 'sun', F = sun ? ['#e9dfcf', '#ffffff', '#fbf5ea', '#c2b49e'] : ['#8a5f40', '#e6bd8e', '#d9b083', '#6d482f'];
+    box(c, L.x - 11, L.y - 9, L.w + 22, H - L.y + 9, F[0]); box(c, L.x - 11, L.y - 9, L.w + 22, 4, F[1]); box(c, L.x - 11, L.y - 9, 5, H, F[2]); box(c, L.x + L.w + 6, L.y - 9, 5, H, F[3]);
     if (door.stairs) stairs(c, door.stairs);
     else {
       // What one sees behind it: a warm room
       const g = c.createLinearGradient(0, L.y, 0, L.y + L.h); g.addColorStop(0, '#c98a4e'); g.addColorStop(0.6, '#ffd08a'); g.addColorStop(1, '#a8693c'); c.fillStyle = g; c.fillRect(L.x, L.y, L.w, L.h);
       const wide = Math.max(0.12, Math.cos(q.open * 1.42));
       c.save(); c.translate(L.x, 0); c.transform(wide, 0, 0, 1, 0, 0); c.translate(-L.x, 0);
-      boards(c, L.x, L.y, L.w, L.h);
+      boards(c, L.x, L.y, L.w, L.h, sun);
       if (door.carving && CARVINGS[door.carving]) {
         for (const [d, col] of [[1.6, '#a9cfc6'], [0, '#243c3e']]) { c.save(); c.translate(62 + d, 74 + d); c.scale(1.12, 1.12); c.strokeStyle = c.fillStyle = col; c.lineWidth = 4.4; CARVINGS[door.carving](c); c.restore(); }
       }
