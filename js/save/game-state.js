@@ -239,11 +239,17 @@ const GameState = (function () {
   };
   G.arrange = function (o, room) { const q = roomOf(room); q.placed = copy(o.placed); q.covers = papers(o.covers); placedNow(); changed('placed', { room: room || HOME, cover: true }); awards(); };
   G.resetRoom = room => { const q = roomOf(room); q.placed = null; q.covers = {}; changed('placed', { room: room || HOME, reset: true, cover: true }); };
-  G.spare = (id, room) => { let n = G.count_(id); for (const [name, q] of everyRoom()) if (name !== (room || HOME) && q.placed) for (const p of q.placed) if (p.id === id) n--; return Math.max(0, n); };
+  // Where she never changed anything, the things of the first day are standing: they are taken too
+  const standing = () => {
+    const out = everyRoom().filter(([, q]) => q.placed), seen = new Set(out.map(o => o[0]));
+    if (typeof HOUSES !== 'undefined') for (const h in HOUSES) for (const r in HOUSES[h].rooms) if (!seen.has(h + '/' + r) && HOUSES[h].rooms[r].home) out.push([h + '/' + r, { placed: HOUSES[h].rooms[r].home }]);
+    return out;
+  };
+  G.spare = (id, room) => { let n = G.count_(id); for (const [name, q] of standing()) if (name !== (room || HOME)) for (const p of q.placed) if (p.id === id) n--; return Math.max(0, n); };
   G.isPlaced = id => everyRoom().some(([name, q]) => {
     if (q.placed) return q.placed.some(p => p.id === id);
     const [h, r] = name.split('/'), R = typeof HOUSES !== 'undefined' && HOUSES[h] && HOUSES[h].rooms[r];
-    return !!R && R.home.some(p => p.id === id);
+    return !!R && !!R.home && R.home.some(p => p.id === id);
   });
   G.styles = room => copy(roomOf(room).styles);
   G.setStyle = function (n, style, room) { if (!(n >= 0 && n < STYLES)) return; roomOf(room).styles[n] = tidyStyle(copy(style)); changed('placed', { room: room || HOME, style: n }); };

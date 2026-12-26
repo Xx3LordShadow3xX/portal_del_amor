@@ -92,9 +92,26 @@ const HOUSES = {
       altillo: { name: 'Altillo', w: 610, d: 250, eave: 226, ridge: 300, lamps: [-100, 100], home: [] },
       sotano: { name: 'Sótano', w: 610, d: 250, eave: 226, ridge: 226, lamps: [-100, 100], home: [] },
 
-      cocina: { name: 'Cocina', carving: 'spoon', w: 500, d: 340, eave: 240, ridge: 240, window: { x: 40, half: 62, y0: 112, y1: 212 }, own: { back: 'paper-sun', left: 'paper-sun', right: 'paper-sun', floor: 'floor-checker', trim: 'trim-white' }, lamps: [-60], home: [] },
-      bano: { name: 'Baño', carving: 'drop', w: 440, d: 320, eave: 240, ridge: 240, window: { x: 150, half: 36, y0: 138, y1: 208 }, own: { back: 'paper-mint', left: 'paper-mint', right: 'paper-mint', floor: 'floor-hex', trim: 'trim-white' }, lamps: [0], home: [] },
-      dormitorio: { name: 'Dormitorio', carving: 'moon', w: 520, d: 380, eave: 240, ridge: 300, window: { x: -150, half: 66, y0: 84, y1: 208 }, own: { back: 'paper-floral', left: 'paper-floral', right: 'paper-floral', floor: 'floor-honey' }, lamps: [60], home: [] },
+      cocina: { name: 'Cocina', carving: 'spoon', w: 500, d: 340, eave: 240, ridge: 240, window: { x: 40, half: 62, y0: 112, y1: 212 }, own: { back: 'paper-sun', left: 'paper-sun', right: 'paper-sun', floor: 'floor-checker', trim: 'trim-white' }, lamps: [-60], home: [
+          { id: 'counter-sink', key: 'h1', surface: 'floor', layer: 'floor', x: 38, y: 44 },
+          { id: 'stove-cream', key: 'h2', surface: 'floor', layer: 'floor', x: -84, y: 46 },
+          { id: 'fridge-mint', key: 'h3', surface: 'floor', layer: 'floor', x: -180, y: 44 },
+          { id: 'table-dining', key: 'h4', surface: 'floor', layer: 'floor', x: 40, y: 196 },
+          { id: 'chair-wood', key: 'h5', surface: 'floor', layer: 'floor', x: -52, y: 190 },
+          { id: 'chair-wood', key: 'h6', surface: 'floor', layer: 'floor', x: 132, y: 190, flip: true }
+        ] },
+      bano: { name: 'Baño', carving: 'drop', w: 440, d: 320, eave: 240, ridge: 240, window: { x: 150, half: 36, y0: 138, y1: 208 }, own: { back: 'paper-mint', left: 'paper-mint', right: 'paper-mint', floor: 'floor-hex', trim: 'trim-white' }, lamps: [0], home: [
+          { id: 'shower-cabin', key: 'h1', surface: 'floor', layer: 'floor', x: -148, y: 46 },
+          { id: 'sink-double', key: 'h2', surface: 'floor', layer: 'floor', x: 0, y: 44 },
+          { id: 'mirror-wide', key: 'h3', surface: 'back', layer: 'wall', x: 0, y: 116 },
+          { id: 'tub-screen', key: 'h4', surface: 'floor', layer: 'floor', x: 112, y: 128 },
+          { id: 'towel-rail', key: 'h5', surface: 'right', layer: 'wall', x: 210, y: 96 }
+        ] },
+      dormitorio: { name: 'Dormitorio', carving: 'moon', w: 520, d: 380, eave: 240, ridge: 300, window: { x: -150, half: 66, y0: 84, y1: 208 }, own: { back: 'paper-floral', left: 'paper-floral', right: 'paper-floral', floor: 'floor-honey' }, lamps: [60], home: [
+          { id: 'bed-quilt', key: 'h1', surface: 'floor', layer: 'floor', x: 28, y: 72 },
+          { id: 'nightstand', key: 'h2', surface: 'floor', layer: 'floor', x: 172, y: 62 },
+          { id: 'lamp-bedside', key: 'h3', surface: 'floor', layer: 'on', host: 'h2', x: 0, y: 0 }
+        ] },
       vestidor: { name: 'Vestidor', carving: 'hanger' },
       estudio: { name: 'Estudio', carving: 'quill' },
       musica: { name: 'Sala de música', carving: 'notes' },
