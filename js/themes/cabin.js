@@ -1537,6 +1537,96 @@
     const w = A.at.scale * 0.6; cover(fb, S, Math.floor(A.at.x - w), Math.floor(A.at.y - A.at.scale / a * 1.2), Math.ceil(A.at.x + w), Math.ceil(A.at.y + 2), A.Z + 3);
   }
 
+  /* ---------- A door opens for the first time ----------
+     Each of these plays once. js/ui/cabin.js starts them and goes in afterwards.
+       'letter'   an envelope comes down
+       'gift'     the door opens by itself, and the little dog is the first one in
+       'lock'     the full lock springs open; what follows depends on the room */
+
+  const GLOW = { cocina: [1, 0.78, 0.36], bano: [0.62, 0.86, 0.9], dormitorio: [1, 0.68, 0.36] };
+  function play(S, kind, key) {
+    const door = key ? DOORS.find(d => d.key === key) : null; if (kind !== 'letter' && !door) return false;
+    S.show = { kind, door, room: door ? door.to.split('/')[1] : '', t: 0, said: {}, long: kind === 'letter' ? 2.3 : kind === 'gift' ? 4.6 : 6 };
+    if (kind === 'lock') { door.keep = true; if (HOUSES[FACE.split('/')[0]].rooms[S.show.room].secret) door.reveal = 0.01; }
+    return true;
+  }
+  // The middle of a door on the screen, h cm above the floor
+  const atDoor = (S, d, h) => { const s = SIDES[d.wall], P = S.P, x = s ? s * (HALF - 4) : d.at, z = s ? d.at : 4; return { x: P.X(x, z) - S.cam, y: P.Y(h, z) / P.a, s: P.s(z) }; };
+  // Steam: soft and round, it swells and drifts into the room
+  function cloud(S, d, h, life, r, wait) {
+    const p = atDoor(S, d, h), R = S.rand, dir = SIDES[d.wall] ? -SIDES[d.wall] : (R() - 0.5) * 2, q = S.show; (q.clouds || (q.clouds = [])).push({ x: p.x + (R() - 0.5) * 60 * p.s, y: p.y, vx: dir * (3 + R() * 7), vy: -0.5 - R() * 0.9, r: r * p.s, t: -(wait || 0), life, s: R() * 90 });
+  }
+  function drawClouds(fb, S, c, a) {
+    const list = S.show.clouds; if (!list) return; const A = S.P.a;
+    for (const q of list) {
+      if ((q.t += S.dt) < 0) continue; const u = q.t / q.life; if (u >= 1) continue;
+      q.x += q.vx * S.dt * (1 - u * 0.6); q.y += q.vy * S.dt; const r = q.r * (0.5 + 0.75 * Math.sqrt(u)), k = a * Math.min(1, u * 5) * (1 - u);
+      for (let y = Math.max(0, Math.floor(q.y - r / A)); y <= Math.min(fb.rows - 1, q.y + r / A); y++) for (let x = Math.max(0, Math.floor(q.x - r)); x <= Math.min(fb.cols - 1, q.x + r); x++) {
+        const dx = (x + 0.5 - q.x) / r, dy = (y + 0.5 - q.y) * A / r, n = 1 - dx * dx - dy * dy + 0.35 * noise2(x * 0.16 + q.s, y * 0.34 - q.t * 0.8); if (n <= 0) continue;
+        const i = y * fb.cols + x, m = Math.min(0.85, n * k); fb.back(i, c[0], c[1], c[2], m); fb.ia[i] *= 1 - m * 0.8;
+      }
+    }
+    S.show.clouds = list.filter(q => q.t < q.life);
+  }
+  function updateShow(S) {
+    const q = S.show; if (!q || q.done) return;
+    const R = S.rand, t = q.t += S.dt, d = q.door, once = (name, at, fn) => { if (t >= at && !q.said[name]) { q.said[name] = 1; fn(); } }, px = d ? clamp(atDoor(S, d, 90).x / S.cols, 0, 1) : 0.5;
+    const puff = (n, h, o) => { for (let i = 0; i < n; i++) { const p = atDoor(S, d, h + R() * 60); mote(S, Object.assign({ x: p.x + (R() - 0.5) * 78 * p.s, y: p.y }, o())); } };
+    if (q.kind === 'letter') once('fall', 0, () => S.sound('paper', { x: 0.5 }));
+    if (q.kind === 'lock') {
+      once('rattle', 0.15, () => S.sound('switch', { x: px }));
+      once('burst', 0.95, () => {
+        d.keep = false; S.sound('shake', { x: px });
+        for (let i = 0; i < 40; i++) { const p = atDoor(S, d, 88), a = R() * TAU, v = 5 + R() * 17; mote(S, { x: p.x, y: p.y, vx: Math.cos(a) * v, vy: Math.sin(a) * v * 0.5 - 2, life: 0.9 + R() * 1.1, g: [G['♥'], G['✦'], G['*'], G['·']][R() * 4 | 0], c: R() < 0.6 ? [1, 0.82, 0.42] : PINKS[R() * 6 | 0], glow: 0.9, sway: 2 }); }
+      });
+      if (d.reveal) d.reveal = t > 2.6 ? 0 : clamp((t - 1.1) / 1.3, 0.01, 0.99);
+    }
+    const from = q.kind === 'gift' ? 0.7 : d && d.reveal !== undefined && q.kind === 'lock' && q.said.burst && HOUSES[FACE.split('/')[0]].rooms[q.room].secret ? 2.4 : 1.35;
+    if (d && t > from) d.hold = 1;
+    if (q.room === 'dormitorio') once('run', 1.35, () => { const o = S.pets.find(o => o.kind === 'pup'); if (o) { WOL.Household.call('pup', d.to, 0); S.sound('bark', { x: across(S, o.A.X, o.A.Z), power: 0.6 }); const to = wayOut(S, 'pup'); if (to && o.mode !== 'through') { to.low = false; o.to = to; o.eager = true; walk(S, o); } } });
+    if (q.room === 'cocina') {
+      once('push', 1.7, () => { for (const o of S.pets.filter(o => o.mode === 'stay' || o.mode === 'walk').sort((a, b) => Math.abs(a.A.X - doorway(d).front[0]) - Math.abs(b.A.X - doorway(d).front[0])).slice(0, 3)) { WOL.Household.call(o.kind, d.to, 0); const to = wayOut(S, o.kind); if (!to) continue; to.low = false; o.to = to; o.eager = true; o.box = 1 + R() * 0.2; walk(S, o); } });
+      once('kettle', 1.9, () => S.sound('kettle', { x: px }));
+      if (t > 1.9 && t < 5 && (q.steam = (q.steam || 0) - S.dt) <= 0) { q.steam = 0.07; if (R() < 0.6) cloud(S, d, R() < 0.5 ? 150 : 60 + R() * 80, 1.5 + R() * 1.4, 26 + R() * 20); puff(1, 120, () => ({ vx: (d.wall === 'left' ? 1 : -1) * (1 + R() * 3), vy: -1.4 - R() * 1.6, life: 1.8 + R() * 1.4, g: [G['~'], G['°'], G['∙'], G['○']][R() * 4 | 0], c: STEAM, glow: 0.16, sway: 3 })); }
+      for (let i = 0; i < 3; i++) once('cake' + i, 2.7 + i * 0.8, () => { const p = atDoor(S, d, 120), dir = d.wall === 'left' ? 1 : -1; mote(S, { x: p.x + dir * 3, y: p.y, vx: dir * 3.2, vy: -1.1, life: 3, g: G['o'], c: [1, 0.74, 0.34], glow: 0.7, sway: 2 }); mote(S, { x: p.x + dir * 3, y: p.y - 1.2, vx: dir * 3.2, vy: -1.3, life: 2.6, g: G['~'], c: STEAM, glow: 0.3, sway: 2 }); });
+    }
+    if (q.room === 'bano') {
+      once('puff', 1.55, () => { S.sound('pane', { x: px }); for (let i = 0; i < 20; i++) cloud(S, d, 20 + R() * 130, 1.6 + R() * 2.2, 30 + R() * 26, R() * 0.7); puff(48, 30, () => ({ vx: (R() - 0.5) * 16, vy: -0.5 - R() * 3, life: 1.6 + R() * 2, wait: R() * 0.8, g: [G['○'], G['°'], G['~'], G['∙']][R() * 4 | 0], c: [0.93, 0.98, 1], glow: 0.2, sway: 4 })); });
+      once('duck', 2.6, () => S.sound('duck', { x: px })); once('duck2', 4.1, () => S.sound('duck', { x: px }));
+    }
+    if (t >= q.long) q.done = true;
+  }
+  const ENVELOPE = (c, w, h) => {
+    c.fillStyle = '#c98f6b'; c.fillRect(2, 5, w - 4, h - 6); c.fillStyle = '#fff3e2'; c.fillRect(0, 3, w - 3, h - 7); c.fillStyle = '#f0d9bd'; c.beginPath(); c.moveTo(0, h - 4); c.lineTo(w * 0.4, h * 0.5); c.lineTo(w * 0.6, h * 0.5); c.lineTo(w - 3, h - 4); c.fill();
+    c.fillStyle = '#ffe9cf'; c.beginPath(); c.moveTo(0, 3); c.lineTo(w - 3, 3); c.lineTo(w / 2 - 1.5, h * 0.62); c.fill(); c.strokeStyle = '#d3a582'; c.lineWidth = 2.4; c.stroke();
+    const x = w / 2 - 1.5, y = h * 0.56, r = 9; c.fillStyle = '#d8315e'; c.beginPath(); c.moveTo(x, y + r); c.bezierCurveTo(x - r * 1.7, y - r * 0.1, x - r * 0.9, y - r * 1.2, x, y - r * 0.35); c.bezierCurveTo(x + r * 0.9, y - r * 1.2, x + r * 1.7, y - r * 0.1, x, y + r); c.fill();
+  };
+  const DUCK = (c, w, h) => {
+    c.fillStyle = '#ffc62e'; c.beginPath(); c.moveTo(w * 0.04, h * 0.5); c.quadraticCurveTo(w * 0.2, h * 0.62, w * 0.42, h * 0.56); c.lineTo(w * 0.84, h * 0.58); c.quadraticCurveTo(w * 0.9, h * 0.98, w * 0.5, h * 0.98); c.quadraticCurveTo(w * 0.1, h * 0.98, w * 0.04, h * 0.5); c.fill();
+    c.fillStyle = '#ffd752'; c.beginPath(); c.arc(w * 0.66, h * 0.33, w * 0.2, 0, 7); c.fill(); c.fillStyle = '#ffe68a'; c.beginPath(); c.ellipse(w * 0.4, h * 0.72, w * 0.17, h * 0.12, -0.2, 0, 7); c.fill();
+    c.fillStyle = '#f2762c'; c.beginPath(); c.moveTo(w * 0.82, h * 0.28); c.lineTo(w * 1, h * 0.36); c.lineTo(w * 0.82, h * 0.43); c.fill(); c.fillStyle = '#2b1610'; c.beginPath(); c.arc(w * 0.71, h * 0.27, 2.6, 0, 7); c.fill();
+  };
+  function drawShow(fb, S) {
+    const q = S.show; if (!q) return; const P = S.P, t = q.t;
+    const shine = (X, Y, r, c, k) => { for (let y = Math.max(0, Math.floor(Y - r / P.a)); y <= Math.min(fb.rows - 1, Y + r / P.a); y++) for (let x = Math.max(0, Math.floor(X - r)); x <= Math.min(fb.cols - 1, X + r); x++) { const dx = x + 0.5 - X, dy = (y + 0.5 - Y) * P.a, d = (dx * dx + dy * dy) / (r * r); if (d < 1) fb.light(y * fb.cols + x, c[0], c[1], c[2], (1 - d) * (1 - d) * k); } };
+    if (q.kind === 'letter') {
+      const e = 1 - Math.pow(1 - Math.min(1, t / 1.9), 3), s = P.s(DEEP * 0.7), k = s * 1.25, x = S.cols / 2 + Math.sin(t * 2.6) * 9 * (1 - e), y = lerp(-6, S.rows * 0.4, e), b = prop(S, 'envelope', ENVELOPE, 70, 46, k), one = [1, 1, 1];
+      shine(x, y, 46 * s * (0.6 + 0.6 * e), [1, 0.76, 0.5], 0.5 * e); blitLit(fb, b, x - b.cols / 2, y - b.rows / 2 + Math.sin(t * 2) * 0.5, one, 1); return;
+    }
+    const d = q.door, p = atDoor(S, d, 80), c = GLOW[q.room] || [1, 0.74, 0.42], open = WOL.Doors.swing(d.key), pop = q.kind === 'lock' ? Math.exp(-Math.pow((t - 1) / 0.28, 2)) : 0, end = smooth(q.long, q.long - 0.8, t);
+    if (q.kind === 'lock' && t < 1) shine(p.x, p.y, 40 * p.s, [1, 0.8, 0.4], 0.5 * t * (0.8 + 0.2 * Math.sin(t * 40)));
+    if (pop > 0.02) shine(p.x, p.y, 150 * p.s, [1, 0.84, 0.5], 0.8 * pop);
+    // What is behind the door shines onto the floor before it
+    if (open > 0.02) { const s = SIDES[d.wall], X = P.X(s ? s * (HALF - 90) : d.at, s ? d.at + 10 : 110) - S.cam, Y = P.Y(0, s ? d.at + 10 : 110) / P.a; shine(p.x, p.y, 135 * p.s, c, 0.36 * open * end); shine(X, Y, 120 * p.s, c, (q.room === 'cocina' ? 0.16 : 0.3) * open * end); }
+    drawClouds(fb, S, q.room === 'bano' ? [0.9, 0.95, 0.98] : [1, 0.93, 0.84], 0.5);
+    if (q.room === 'bano' && t > 2.1) {
+      // Out it comes on its own little wave, has a look around, and goes back
+      const u = clamp((t - 2.1) / 3.6, 0, 1), go = Math.sin(u * Math.PI), z = lerp(8, 128, go), X = d.at + Math.sin(u * 5) * 26 * go, s = P.s(z), k = s * 1.15, b = prop(S, 'duck' + (u > 0.5 ? 'b' : ''), u > 0.5 ? (c, w, h) => { c.translate(w, 0); c.scale(-1, 1); DUCK(c, w, h); } : DUCK, 44, 40, k), x = P.X(X, z) - S.cam, y = P.Y(0, z) / P.a, up = Math.sin(t * 4.2) * 0.45, a = smooth(0, 0.12, u) * smooth(1, 0.9, u), W = 62 * s;
+      for (let r = 0; r < 3; r++) for (let i = -W; i <= W; i++) { const X1 = Math.round(x + i), e = 1 - Math.pow(i / W, 2), w = Math.sin(i * 0.42 + t * 5 + r * 1.9), Y1 = Math.round(y - 0.2 + r * 0.75 + w * 0.85 * e); if (e < 0.05 || !fb.inside(X1, Y1)) continue; const j = Y1 * fb.cols + X1; fb.back(j, 0.3, 0.62, 0.84, 0.55 * a * Math.min(1, e * 2.4)); if ((Math.round(i) + r) % 2 === 0) fb.ink(j, w > 0.45 ? G['~'] : G['-'], 0.86, 0.97, 1, a * e, 0.15); }
+      blitLit(fb, b, x - b.cols / 2, y - b.rows + 1 + up, [1.05, 1, 0.94], a);
+    }
+  }
+
   /* ---------- What they have with them ---------- */
 
   const BLANKET = (c, w, h) => {
@@ -1731,7 +1821,7 @@
         if (A.low && was < 0.3 && u >= 0.3) { WOL.Doors.push(d.key); S.sound('hop', { x: across(S, A.X, 60), power: 0.5 }); }
         if (u >= 1) {
           o.u = 0; if (o.mode === 'through') { o.gone = true; WOL.Household.move(o.kind, d.to); continue; }
-          seenAgain(A); const on = WOL.Household.goal(o.kind) && wayOut(S, o.kind), list = placesOfPets(S, o); o.to = on || (list.length && R() < 0.8 ? choose(S, list.map(p => [p, p.like])) : stroll(S, o)); walk(S, o);
+          seenAgain(A); const on = WOL.Household.goal(o.kind) && wayOut(S, o.kind), list = placesOfPets(S, o); const bed = o.first && list.find(p => S.byKey.get(p.key) && /^bed/.test(S.byKey.get(p.key).it.id)); o.first = false; o.to = bed || on || (list.length && R() < 0.8 ? choose(S, list.map(p => [p, p.like])) : stroll(S, o)); walk(S, o);
         }
       }
       if ((o.shine -= dt) <= 0) { o.shine = 1 / 12; shineOn(S, A, A.X, A.Z, o.h + 18); }
@@ -1740,19 +1830,24 @@
     if (S.pets.some(o => o.gone)) S.pets = S.pets.filter(o => !o.gone);
   }
   function walk(S, o) {
-    const A = o.A, t = o.to, z = clamp(t.base, 60, DEEP - 6), wide = girth(o) * 0.5, pts = wayTo(S, A.X, A.Z, t.x, z, wide, o) || wayTo(S, A.X, A.Z, t.x, z, 4) || [[A.X, A.Z], [t.x, z]], quick = t.key === 'romp' || (isCat(o.kind) ? S.rand() < 0.15 : S.rand() < (o.kind === 'pup' ? 0.6 : 0.45));
+    const A = o.A, t = o.to, z = clamp(t.base, 60, DEEP - 6), wide = girth(o) * 0.5, pts = wayTo(S, A.X, A.Z, t.x, z, wide, o) || wayTo(S, A.X, A.Z, t.x, z, 4) || [[A.X, A.Z], [t.x, z]], quick = t.key === 'romp' || o.eager || (isCat(o.kind) ? S.rand() < 0.15 : S.rand() < (o.kind === 'pup' ? 0.6 : 0.45));
     o.spot = null; o.air = null; o.way = journey(pts, quick ? (o.kind === 'pup' ? 92 : 105) : BIG(o.kind) ? 62 : o.kind === 'pup' ? 50 : 48); o.mode = 'walk'; o.headed = ''; A.pose(quick ? 'trotting' : 'walking', { seconds: 0.3 });
   }
   function arrive(S, o) {
     const p = o.spot = o.to, A = o.A, R = S.rand; o.air = null;
     o.held = 0; o.round = false; if (p.look) A.face(p.look, 0.3);
-    o.mode = 'stay'; o.clock = 0; o.left = p.brief ? 6 + R() * 10 : 40 + R() * 70; o.next = 4 + R() * 8; put(S, o, p.x, p.z, p.h);
+    o.eager = false; o.box = 0; o.mode = 'stay'; o.clock = 0; o.left = p.brief ? 6 + R() * 10 : 40 + R() * 70; o.next = 4 + R() * 8; put(S, o, p.x, p.z, p.h);
     A.pose(p.pose === 'sleeping' ? 'sitting' : p.pose, p.pose === 'sleeping' ? { then: [1.5 + R() * 2, 'lying', 2 + R() * 3, 'sleeping'] } : {});
   }
   const depthOf = o => o.air || o.spot && o.mode !== 'down' && o.spot.order || o.A.Z;
 
   function drawPet(fb, S, o) {
     const A = o.A, P = S.P, z = depthOf(o);
+    if (o.box && (o.mode === 'walk' || o.mode === 'through')) {
+      // It pushes a box along with its nose
+      const side = A.facing === 'left' ? -1 : A.facing === 'right' ? 1 : 0, zb = side ? A.Z - 2 : Math.max(A.Z - 18, 2), s = P.s(Math.max(zb, 0)), b = WOL.ItemArt.sprite(S, 'cat-box', s * 1.05 * o.box, {}), xb = P.X(A.X + side * (girth(o) + 30), zb) - S.cam, c = lightAt(S, A.X, 24, zb, LC);
+      if (b && !(A.veil < 0.5) && Math.abs(A.X + side * (girth(o) + 30)) < HALF + 10) blitLit(fb, b.fb, xb - b.fb.cols / 2, P.Y(0, Math.max(zb, 0)) / P.a - b.fb.rows + 1, c.map(v => clamp(v, 0.72, 1.15)), 1);
+    }
     if (o.h < 3 && !A.beyond) footShadow(fb, S, A.X, A.Z, { dog: 34, saga: 34, pup: 24, luna: 25 }[o.kind] || 22, 0.42);
     A.draw(fb, A.veil < 1 ? { alpha: A.veil } : undefined);
     const w = A.width || 14, h = A.height || 6;
@@ -2247,9 +2342,9 @@
     const near = H.units.filter(u => H.where(u) !== name).sort(() => S.rand() - 0.5); S.late = null;
     near.slice(0, 2 + S.rand() * 2 | 0).forEach((u, i) => H.call(u, name, 2 + i * 3 + S.rand() * 3));
     S.off = offOf(); S.entries = wanted(); furnish(S, true); S.cast = []; S.pets = [];
-    S.map = null; S.solo = []; setupTwo(S); setupPets(S);
+    S.map = S.show = null; S.solo = []; setupTwo(S); setupPets(S);
     // They were just coming through that door
-    for (const [u, from, to] of late) if (to === name && DOORS.some(d => d.to === from)) { if (u === 'two') S.two.gone = true; S.solo = S.solo.filter(o => o.who !== u); S.pets = S.pets.filter(o => o.kind !== u); comeIn(S, u, from); }
+    for (const [u, from, to] of late) if (to === name && DOORS.some(d => d.to === from)) { if (u === 'two') S.two.gone = true; S.solo = S.solo.filter(o => o.who !== u); S.pets = S.pets.filter(o => o.kind !== u); comeIn(S, u, from); const o = S.pets.find(o => o.kind === u); if (o && u === guest) o.first = o.eager = true; }
     S.film = { from: old, t: 0, dx: 0, dy: 0 };
     return true;
   }
@@ -2304,6 +2399,9 @@
       get map() { return !!S.map; },
       set map(on) { const from = S.leaf || S.film && S.film.from; if (on === !!S.map || !from) return; S.film = { from, t: 0, dx: 0, dy: 0 }; S.leaf = null; S.map = on ? {} : null; S.motes = []; S.relit = -1; S.skyNext = 0; },
       visit: (name, guest) => visit(S, name, guest),
+      play: (kind, key) => play(S, kind, key),
+      get playing() { return S.show ? S.show.done ? 'done' : S.show.kind : ''; },
+      stop() { if (S.show && S.show.door) { S.show.door.keep = false; S.show.door.reveal = 0; } S.show = null; },
       doors: () => DOORS,
       doorBox: key => { const T = S.things.find(T => T.key === key), q = T && T.box; return q ? { x: q.left - S.cam, y: q.top, w: q.wide, h: q.tall } : null; },
       get view() { return S.view; },
@@ -2411,7 +2509,7 @@
     updateView(S); updateTune(S);
     if (S.paste) { S.paste.u += dt / 0.7; S.relit = -1; if (S.paste.u > 1.15) S.paste = null; }
     // While she looks at a wall the others have a rest: nobody would see them
-    if (S.view === 'room') { updateTwo(S); updateSolo(S); updatePets(S); updateDoors(S); }
+    if (S.view === 'room') { updateShow(S); updateTwo(S); updateSolo(S); updatePets(S); updateDoors(S); }
     WOL.Household.tick(dt, FACE, (unit, from) => { if (S.view === 'room') comeIn(S, unit, from); else S.late = (S.late || []).concat([[unit, from]]); });
     if (S.late && S.view === 'room') { const l = S.late; S.late = null; for (const [u, from] of l) comeIn(S, u, from); }
   }
@@ -2470,7 +2568,7 @@
       { name: 'room', draw(fb, t, S) { (S.map ? drawOutside : drawRoom)(fb, t, S); } },
       { name: 'fire', draw: drawFire, when: S => !S.map && (S.view === 'room' || S.view === 'back') },
       { name: 'folk', draw: drawFolk, when: S => !S.map && S.view === 'room' },
-      { name: 'air', when: S => !S.map, draw(fb, t, S) { const flat = S.view === 'room' || S.view === 'back'; if (flat) drawSparks(fb, S); drawHalos(fb, S); if (S.glow && flat) drawGlow(fb, S); drawMotes(fb, S); } },
+      { name: 'air', when: S => !S.map, draw(fb, t, S) { const flat = S.view === 'room' || S.view === 'back'; if (flat) drawSparks(fb, S); drawHalos(fb, S); if (S.glow && flat) drawGlow(fb, S); if (S.show && S.view === 'room') drawShow(fb, S); drawMotes(fb, S); } },
       { name: 'hand', draw(fb, t, S) { if (!S.last || S.last.n !== fb.n) S.last = new FrameBuffer(fb.cols, fb.rows, S.atlas); S.last.copyFrom(fb); drawPicked(fb, S); drawGhost(fb, S); }, when: S => S.still },
       { name: 'turn', draw(fb, t, S) { drawTurn(fb, S); }, when: S => !!S.film },
       { name: 'leaf', draw(fb, t, S) { if (!S.leaf || S.leaf.n !== fb.n) S.leaf = new FrameBuffer(fb.cols, fb.rows, S.atlas); S.leaf.copyFrom(fb); }, when: S => S.view === 'room' && !S.still && !S.film }

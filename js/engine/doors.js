@@ -42,7 +42,7 @@
   };
   D.state = function (door) {
     if (door.stairs) return { open: 1, fill: 1, locked: false, covered: false, soon: false, busy: false, flap: false, swung: 0 };
-    const L = GameState.lock(door.to), locked = door.front && (!L.open || !L.built);
+    const L = GameState.lock(door.to), locked = door.front && (!L.open || !L.built || !!door.keep);          // keep: full, and about to spring open
     return { open: D.swing(door.key), fill: L.need ? L.has / L.need : 1, locked, covered: door.front && L.secret, soon: !L.built, busy: door.front && WOL.Household.busy(door.to), flap: !locked && WOL.Household.flap(), swung: D.flapAt(door.key) };
   };
 

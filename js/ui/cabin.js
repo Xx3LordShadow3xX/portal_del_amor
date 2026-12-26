@@ -63,14 +63,14 @@ const Cabin = (function () {
      An open one leads on. A closed one shows its lock, and takes hearts */
 
   const asks = { door: null, seen: 0, later: null, wait: 0 };
-  C.go = function (name, following) {
-    const R = room(); if (!R || film || C.decorating || !R.visit(name, following ? hers.unit : null)) return false;
+  C.go = function (name, following, guest) {
+    const R = room(); if (!R || film || C.decorating || !R.visit(name, following ? hers.unit : guest || null)) return false;
     if (!following) hers.on = false;
     if (mapOn) { mapOn = false; HouseMap.close(); keys(); }
     shut(); el.views.querySelector('[data-view="room"]').lastChild.textContent = R.name; return true;
   };
   C.knock = function (door) {
-    if (film || C.decorating) return;
+    if (film || C.decorating || tour.step) return;
     const q = WOL.Doors.state(door), S = Weather.scene.S; S.sound('door', { x: 0.5 });
     if (!q.locked) { C.go(door.to); return; }
     asks.door = door; lockCard(true); placeCard();
@@ -82,7 +82,7 @@ const Cabin = (function () {
   let mapOn = false;
   function keys() { el.deco.hidden = mapOn; el.map_.lastChild.textContent = mapOn ? 'Volver' : 'Mapa'; el.map_.setAttribute('aria-pressed', mapOn); }
   C.map = function (on) {
-    const R = room(); if (!R || film || C.decorating || on === mapOn) return;
+    const R = room(); if (!R || film || C.decorating || on === mapOn || tour.step) return;
     shut(); R.map = on; if (R.map !== on) return;
     mapOn = on; keys(); sound('paper', 0.5);
     if (on) { HouseMap.open(R, choose_); focusSoon = null; aimAt = byKey ? R.room : ''; byKey = false; } else { HouseMap.close(); el.map_.focus({ preventScroll: true }); }
@@ -106,7 +106,7 @@ const Cabin = (function () {
   const hers = { unit: null, on: false, left: 0 }, THEM = { two: 'los dos', he: 'él', she: 'ella' };
   const callThem = u => THEM[u] || CHARACTERS[u].name;
   function watch(dt) {
-    const R = room(); if (!R || C.decorating || film || mapOn) { want.follow = 0; return; }
+    const R = room(); if (!R || C.decorating || film || mapOn || tour.step) { want.follow = 0; return; }
     const H = WOL.Household, t = R.touched, out = R.leaver;
     if (hers.on) {
       let u = hers.unit; if (!H.where(u)) u = hers.unit = u === 'two' ? 'he' : 'two';                // they parted, or found each other again
@@ -131,7 +131,33 @@ const Cabin = (function () {
   function give(n) {
     const d = asks.door; if (!d || !GameState.fill(n, d.to)) return;
     sound('cup', 0.5);
-    if (GameState.lock(d.to).open) { shut(); sound('shake', 0.5); el.deco.focus({ preventScroll: true }); } else lockCard();
+    if (GameState.lock(d.to).open) { shut(); tour.step = 'lock'; tour.door = d; if (still.matches || !room().play('lock', d.key)) skip(); } else lockCard();
+  }
+
+  /* ---------- First times ----------
+     His letter comes with the bedroom; then its door opens by itself. And every
+     lock that gets full opens with a small scene. A click, Enter or Escape skips it */
+
+  const tour = { step: '', door: null, wait: 0, soon: 2.2 };
+  function guide(dt) {
+    const R = room(); if (!R || film || C.decorating || Panels.current) return;
+    if (!tour.step) { if (GameState.letter('dormitorio') === 'new' && !mapOn && !asks.door && R.room === 'nieve/sala' && Shell.holder() === 'cabin' && (tour.soon -= dt) <= 0) { tour.step = 'letter'; hers.on = false; if (still.matches || !R.play('letter')) skip(); } return; }
+    if (tour.step === 'read') { if (!LoveNotes.open) up(); }
+    else if (tour.step === 'walk') { if ((tour.wait -= dt) <= 0) { const d = R.doors().find(d => d.to === 'nieve/dormitorio'); tour.step = 'gift'; tour.door = d; if (!d || !R.play('gift', d.key)) skip(); } }
+    else if (R.playing === 'done') skip();
+  }
+  // On to what comes next
+  function skip() {
+    const R = room(), step = tour.step, S = Weather.scene.S; if (!R) { tour.step = ''; return; }
+    R.stop();
+    if (step === 'letter') { tour.step = 'read'; if (!LoveNotes.show(S.cols / 2, S.rows * 0.4, S, 'letter:dormitorio')) up(); }
+    else if (step === 'walk' || step === 'gift') { tour.step = ''; C.go('nieve/dormitorio', false, 'pup'); }
+    else if (step === 'lock') { const to = tour.door.to; tour.step = ''; C.go(to, false, WOL.Household.inside(to).find(u => u !== 'he' && u !== 'she') || null); }
+  }
+  // The letter is read: upstairs
+  function up() {
+    GameState.readLetter('dormitorio'); if (still.matches) { tour.step = 'gift'; skip(); return; }
+    WOL.Household.move('pup', 'nieve/altillo'); C.go('nieve/altillo'); tour.step = 'walk'; tour.wait = 1.2;
   }
   // It stands beside its door, on the side where there is room
   function placeCard() {
@@ -153,7 +179,7 @@ const Cabin = (function () {
   function gone() {
     if (!C.inside) return;
     if (C.decorating) C.decorate(false);
-    C.inside = false; carry = press = null; shut(); mapOn = false; HouseMap.close(); keys(); hers.on = false; hers.left = 0;
+    C.inside = false; carry = press = null; shut(); tour.step = ''; tour.soon = 2.2; mapOn = false; HouseMap.close(); keys(); hers.on = false; hers.left = 0;
     document.body.classList.remove('in-cabin');
     listen(false);
   }
@@ -321,7 +347,7 @@ const Cabin = (function () {
 
   function show(dt) {
     const mine = C.inside && !film && Shell.holder() === 'cabin' && Weather.current === 'cabin', panel = 1 - Shell.value('panel');
-    want.bar = mine && !C.decorating ? 1 : 0; want.tray = want.views = mine && C.decorating ? 1 : 0; want.shelf = want.tray && open && !carry && !asking ? 1 : 0;
+    want.bar = mine && !C.decorating && !tour.step ? 1 : 0; want.tray = want.views = mine && C.decorating ? 1 : 0; want.shelf = want.tray && open && !carry && !asking ? 1 : 0;
     want.lock = mine && asks.door && !C.decorating ? 1 : 0; want.map = mine && mapOn ? 1 : 0; if (!mine) want.follow = 0;
     for (const k in seen) {
       const v = seen[k];
@@ -647,6 +673,7 @@ const Cabin = (function () {
     pointercancel(e) { if (press && press.pointer === e.pointerId) { press = null; cancel(); const R = room(); if (R) R.drag(0, true); } },
     keydown(e) {
       if (Panels.current || Shell.holder() !== 'cabin' || e.altKey || film) return;
+      if (tour.step) { if (tour.step !== 'read' && (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); skip(); } return; }
       const letter = e.key.length === 1 ? e.key.toLowerCase() : '';
       if (e.target.matches && e.target.matches('input')) { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.target.blur(); el.style.focus({ preventScroll: true }); } return; }
       if (C.decorating && !asking && (letter === 'z' || letter === 'y' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); if (e.shiftKey || letter === 'y') travel(future, past); else travel(past, future); return; }
@@ -702,7 +729,7 @@ const Cabin = (function () {
       if (!C.inside && !film && !held && !seen.bar && !seen.tray) return;
       steps(S.dt);
       if (held && !film && !C.inside && Shell.holder() === 'cabin') letGo();
-      watch(S.dt); show(S.dt); if (C.inside && !film) HouseMap.tick(S.dt); if (aimAt && !el.map.inert) { HouseMap.focus(aimAt); aimAt = ''; }
+      guide(S.dt); watch(S.dt); show(S.dt); if (C.inside && !film) HouseMap.tick(S.dt); if (aimAt && !el.map.inert) { HouseMap.focus(aimAt); aimAt = ''; }
       if (asks.later && (asks.wait -= S.dt) <= 0) { const d = asks.later; asks.later = null; C.knock(d); }
       if (focusSoon && !focusSoon.closest('[inert]')) { if (document.activeElement === document.body || !document.activeElement || document.activeElement.closest('[inert]')) focusSoon.focus({ preventScroll: true }); focusSoon = null; }
       if (!C.decorating) return;
@@ -716,6 +743,7 @@ const Cabin = (function () {
     draw(fb, t, S) { if (film) project(fb, S); },
     click() {
       if (film) { if (film.kind === 'in') film.t = Math.max(film.t, film.long); else if (film.kind === 'back') film.t = film.long; return true; }
+      if (tour.step) { if (tour.step !== 'read') skip(); return true; }
       return C.decorating || C.inside && !!room() && room().slim;
     },
     hot: (S, x, y) => C.decorating && !!room() && (!!carry || !!room().at(x, y))
@@ -809,11 +837,13 @@ const Cabin = (function () {
       switch(bed, at, x) { knock(bed, at, x, 0.05, 1.9, 5200); knock(bed, at + 0.045, x, 0.03, 2.3, 5600); },
       cup(bed, at, x) { const P = bed.voice({ x, g: 0.03, wet: 0.7 }); P.to = P.out; pluck(P, at, 1890, 0.6, 0.7, 0.6); pluck(P, at + 0.13, 2240, 0.35, 0.6, 0.5); P.until(at + 1.6); },
       shake(bed, at, x) { const P = bed.voice({ x, g: 0.022, wet: 1.1 }); P.to = P.out; [24, 31, 28, 36, 33].forEach((n, i) => pluck(P, at + i * between(0.09, 0.16), semi(n), 0.6, 1.5, 0.4)); P.until(at + 3); },
+      kettle(bed, at, x) { const P = bed.voice({ x, g: 0.016, wet: 0.8, cut: 5200 }), g = P.gain(0, P.out), o = P.osc('sine', 1480, g, at), v = P.osc('sine', 5.6, P.gain(16, o.frequency), at), T = 2.7; o.frequency.setValueAtTime(1480, at); o.frequency.linearRampToValueAtTime(2320, at + 1.1); o.frequency.linearRampToValueAtTime(2360, at + 2.1); o.frequency.linearRampToValueAtTime(1700, at + T); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1, at + 1); g.gain.linearRampToValueAtTime(0.8, at + 2.1); g.gain.linearRampToValueAtTime(0, at + T); P.noise(P.filter('bandpass', 2600, 0.8, P.gain(0.35, g)), at); P.until(at + T + 0.05); void v; },
+      duck(bed, at, x) { for (const [t, f] of [[0, 1], [0.17, 1.14]]) { const P = bed.voice({ x, g: 0.03, wet: 0.4, cut: 2800 }), g = P.gain(0, P.out), o = P.osc('triangle', 620 * f, g, at + t); o.frequency.setValueAtTime(620 * f, at + t); o.frequency.linearRampToValueAtTime(900 * f, at + t + 0.05); o.frequency.linearRampToValueAtTime(560 * f, at + t + 0.13); g.gain.setValueAtTime(0, at + t); g.gain.linearRampToValueAtTime(1, at + t + 0.02); g.gain.linearRampToValueAtTime(0, at + t + 0.14); P.until(at + t + 0.2); } },
       hop(bed, at, x) { knock(bed, at + 0.42, x, 0.07, 0.8, 1800); knock(bed, at + 0.88, x, 0.035, 0.9, 1800); },
       pane(bed, at, x) { rush(bed, at, x, 0.06, 420, 780, 2.6); knock(bed, at + 0.35, x, 0.02, 1.4, 2600); },
       door(bed, at, x) { bed.sample('creak', at, { x, g: 0.09, speed: 0.85, wet: 0.4, cut: 1800 }); knock(bed, at + 0.45, x, 0.1, 0.45, 1200); }
     });
-    Object.assign(A.LOUD, { stoke: 6.5, place: 2.4, paper: 2.4, lift: 2.4, switch: 2.4, cup: 2.2, shake: 2.2, hop: 2.4, pane: 3, door: 2.4 });
+    Object.assign(A.LOUD, { kettle: 2.4, duck: 2.2, stoke: 6.5, place: 2.4, paper: 2.4, lift: 2.4, switch: 2.4, cup: 2.2, shake: 2.2, hop: 2.4, pane: 3, door: 2.4 });
     Object.assign(A.APART, { stoke: 0.5, place: 0.08, pane: 1.5, hop: 0.5, shake: 0.4 });
   }
 
