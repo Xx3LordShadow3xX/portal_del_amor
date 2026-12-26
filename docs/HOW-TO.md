@@ -36,4 +36,8 @@ Three small files work together:
 
 To add one: write the line in `ACTIVITIES`, give a piece of furniture the matching `does`, and, if it deserves something to look at, add `M.define('name', { begin, tick, back, front, end })`. The sounds are in `js/ui/house-sounds.js`.
 
+Music they play, or that the piano teaches: `js/data/tunes.js`. Only very old music that belongs to everybody; the notes are written as text (`C4:1 E4 G4:2`), and `learn: true` puts a tune on the keys of the piano (`js/ui/piano.js`).
+
+What happens the first time a room is opened: `js/themes/openings.js`.
+
 Two rules that never change: whoever changes clothes is behind steam, a screen or a blanket the whole time, and nothing they do ever costs hearts or takes anything away.

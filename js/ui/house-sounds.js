@@ -12,6 +12,7 @@
   // One struck tone, one breath of noise, one tap. Everything below is made of these
   function ring(P, at, f, g, long, bright) { for (const [n, v, d] of [[1, 1, 1], [2.002, 0.4 * bright, 0.5], [3.01, 0.2 * bright, 0.3]]) { const a = P.gain(0, P.out); a.gain.setValueAtTime(0, at); a.gain.linearRampToValueAtTime(g * v, at + 0.006); a.gain.setTargetAtTime(0, at + 0.006, long * d / 4); P.osc('sine', f * n, a, at); } }
   function air(bed, at, x, g, from, to, T, q, wet) { const P = bed.voice({ x, g, wet: wet === undefined ? 0.3 : wet }), v = P.gain(0, P.out), f = P.filter('bandpass', from, q || 0.6, v); f.frequency.setValueAtTime(from, at); f.frequency.exponentialRampToValueAtTime(to, at + T); v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(1, at + T * 0.25); v.gain.linearRampToValueAtTime(0, at + T); P.noise(f, at); P.until(at + T + 0.05); }
+  const clampTo = (v, a, b) => v < a ? a : v > b ? b : v;
   const tap = (bed, at, x, g, speed, cut) => bed.sample('tap', at, { x, g, speed, wet: 0.3, cut });
   const tones = (bed, at, x, g, list, o) => { const P = bed.voice({ x, g, wet: o && o.wet || 0.6 }); let end = 0; for (const [t, n, long] of list) { ring(P, at + t, hz(n), 0.6, long || 1.2, o && o.bright || 0.5); end = Math.max(end, t + (long || 1.2)); } P.until(at + end + 0.3); };
   // Something like a voice, without words: a buzz through two openings of a mouth
@@ -46,6 +47,15 @@
     piece(bed, at, x) { tap(bed, at, x, 0.055, 1.5, 3600); if (R() < 0.4) for (let i = 0; i < 4; i++) tap(bed, at + 0.3 + i * 0.07, x, 0.03, 1.8 + 0.2 * R(), 4200); },
     win(bed, at, x) { tones(bed, at, x, 0.03, [[0, 12], [0.13, 16], [0.26, 19], [0.42, 24, 2]]); },
     telly(bed, at, x) { const P = bed.voice({ x, g: 0.012, wet: 0.15, cut: 1500 }), line = LINES[R() * 4 | 0]; line.forEach((n, i) => ring(P, at + i * 0.24, hz(n + 5), 0.6, 0.7, 0.8)); P.until(at + 2); for (let i = 0; i < 4; i++) mouth(bed, at + 1.1 + i * between(0.16, 0.24), x, { g: 0.007, long: 0.15, f: [between(120, 210), between(110, 190)], a: [500, between(350, 700)], b: [1300, 1500] }); },
+    // Music. n: 60 = the C in the middle. wait: so much later, exactly
+    piano(bed, at, x, o) {
+      at += o.wait || 0; const f = 440 * Math.pow(2, (o.n - 69) / 12), g = 0.05 * (o.power || 1), long = clampTo(3.4 - (o.n - 40) * 0.035, 0.9, 3.4), P = bed.voice({ x, g, wet: 0.6, cut: 5200 }), low = P.filter('lowpass', Math.min(5200, f * 7), 0.4, P.out); low.frequency.setValueAtTime(Math.min(5600, f * 8), at); low.frequency.exponentialRampToValueAtTime(Math.max(300, f * 2.4), at + long * 0.6);
+      for (const [k, v, t] of [[1, 1, 1], [2.001, 0.5, 0.7], [3.004, 0.24, 0.5], [4.01, 0.12, 0.36], [5.02, 0.05, 0.25]]) for (const d of k < 3 ? [-0.0007, 0.0008] : [0]) { const e = P.gain(0, low); e.gain.setValueAtTime(0, at); e.gain.linearRampToValueAtTime(v * (k < 3 ? 0.55 : 1), at + 0.004); e.gain.setTargetAtTime(0, at + 0.004, long * t / 3.2); P.osc('sine', f * k * (1 + d), e, at); }
+      const n = P.gain(0, P.out), b = P.filter('bandpass', 1900, 0.8, n); n.gain.setValueAtTime(0.12, at); n.gain.exponentialRampToValueAtTime(0.0008, at + 0.035); P.noise(b, at); P.until(at + long + 0.5);
+    },
+    string(bed, at, x, o) { at += o.wait || 0; const P = bed.voice({ x, g: 0.042 * (o.power || 1), wet: 0.5, cut: 4200 }), f = 440 * Math.pow(2, (o.n - 69) / 12); ring(P, at, f, 0.75, clampTo(3.2 - (o.n - 40) * 0.03, 1, 3.2), 1.1); P.until(at + 3); },
+    sing(bed, at, x, o) { at += o.wait || 0; let f = 440 * Math.pow(2, (o.n - 69) / 12); if (!o.she) f /= 2; mouth(bed, at, x, { g: 0.02, long: Math.max(0.3, o.long || 0.5), f: [f * 0.985, f, f * 1.002, f], a: [480, 560], b: [980, 1120] }); },
+    pen(bed, at, x) { for (let i = 0; i < 5; i++) air(bed, at + i * 0.13 + R() * 0.05, x, 0.011, 3300, 4300, between(0.06, 0.12), 1.2, 0.1); },
     // Voices without words
     hey(bed, at, x, o) { const s = o.she ? 1.62 : 1; mouth(bed, at, x, { g: o.soft ? 0.032 : 0.055, long: o.soft ? 0.3 : 0.42, f: o.soft ? [150 * s, 172 * s, 138 * s] : [158 * s, 214 * s, 196 * s], a: [o.soft ? 380 : 430, 560], b: [o.soft ? 900 : 2100, o.soft ? 1200 : 1850] }); },
     hum(bed, at, x, o) { const s = o.she ? 12 : 0, l = LINES[R() * 4 | 0]; let t = at; for (const n of l) { const f = hz(n + s - 3), d = between(0.34, 0.5); mouth(bed, t, x, { g: 0.018, long: d * 1.1, f: [f * 0.985, f, f], a: [260, 280], b: [900, 940] }); t += d; } },
@@ -57,6 +67,6 @@
     bell(bed, at, x) { const P = bed.voice({ x, g: 0.034, wet: 1 }); for (let i = 0; i < 7; i++) ring(P, at + i * 0.11, i % 2 ? 1760 : 1568, 0.45, 0.9, 0.9); P.until(at + 2.4); },
     whistle(bed, at, x) { const P = bed.voice({ x, g: 0.026, wet: 0.7 }); for (const [t, a, b, d] of [[0, 1500, 2300, 0.2], [0.27, 1700, 2700, 0.16], [0.43, 2700, 1500, 0.24]]) { const g = P.gain(0, P.out), s = P.osc('sine', a, g, at + t); s.frequency.setValueAtTime(a, at + t); s.frequency.exponentialRampToValueAtTime(b, at + t + d); g.gain.setValueAtTime(0, at + t); g.gain.linearRampToValueAtTime(1, at + t + 0.03); g.gain.linearRampToValueAtTime(0, at + t + d); } P.until(at + 0.9); }
   });
-  Object.assign(A.LOUD, { sizzle: 3, flip: 2.4, pour: 2.4, munch: 2.6, fork: 2.2, clink: 2, match: 2.4, fridge: 2.4, water: 2.6, steam: 2.4, bubble: 2.4, splash: 2.4, brush: 2.4, sleep: 2.6, cloth: 2.4, page: 2.6, piece: 2.6, win: 2, telly: 2.6, hey: 2.6, hum: 2.4, giggle: 2.4, yawn: 2.4, cough: 2.4, clap: 2.4, bell: 1.8, whistle: 1.8 });
-  Object.assign(A.APART, { sizzle: 1.1, water: 1.1, sleep: 3, telly: 2, hum: 2, hey: 0.3 });
+  Object.assign(A.LOUD, { piano: 2.4, string: 2.4, sing: 2.2, pen: 2.6, sizzle: 3, flip: 2.4, pour: 2.4, munch: 2.6, fork: 2.2, clink: 2, match: 2.4, fridge: 2.4, water: 2.6, steam: 2.4, bubble: 2.4, splash: 2.4, brush: 2.4, sleep: 2.6, cloth: 2.4, page: 2.6, piece: 2.6, win: 2, telly: 2.6, hey: 2.6, hum: 2.4, giggle: 2.4, yawn: 2.4, cough: 2.4, clap: 2.4, bell: 1.8, whistle: 1.8 });
+  Object.assign(A.APART, { piano: 1e-6, string: 1e-6, sing: 1e-6, pen: 1, sizzle: 1.1, water: 1.1, sleep: 3, telly: 2, hum: 2, hey: 0.3 });
 })();

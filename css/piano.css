@@ -1,0 +1,38 @@
+/* ========================================
+   PIANO (js/ui/piano.js)
+   A strip of seventeen keys over the row at the bottom, so that the piano and
+   whoever listens stay in sight. The key that comes next takes the colour of
+   the scene.
+   ======================================== */
+
+.piano { position: fixed; left: 50%; bottom: calc(clamp(14px, 4.4vh, 40px) + 62px + env(safe-area-inset-bottom, 0px)); width: min(690px, calc(100vw - 24px)); padding: 13px 16px 16px; border-radius: 26px; transform: translateX(-50%); opacity: 0; visibility: hidden; text-shadow: 0 1px 6px rgba(20, 4, 24, .6); }
+.piano-top { display: flex; align-items: center; gap: 8px; }
+.piano-tunes { display: flex; flex: 1; gap: 5px; margin: -4px 0; padding: 4px; overflow-x: auto; scrollbar-width: none; }
+.piano-tunes .chip { flex: none; padding: .38em .95em .44em; font-size: 13.5px; text-shadow: inherit; }
+.piano-tunes .chip[aria-pressed="true"] { text-shadow: none; }
+.piano-hear { flex: none; padding: .38em 1.1em .44em; font-size: 13.5px; }
+.piano-hear[hidden] { display: none; }
+.piano-shut { flex: none; width: 34px; height: 34px; border-radius: 17px; display: grid; place-items: center; }
+.piano-shut:hover, .piano-shut:focus-visible { background: rgba(255, 246, 241, .17); }
+.piano-shut svg { width: 20px; }
+.piano-line { margin: 8px 2px 7px; font-size: 14.5px; line-height: 1.4; min-height: 1.4em; }
+.piano-way { height: 4px; margin-bottom: 9px; border-radius: 2px; background: rgba(20, 4, 24, .4); overflow: hidden; }
+.piano-way i { display: block; height: 100%; background: var(--accent); transform: scaleX(0); transform-origin: left; transition: transform .2s ease-out; }
+
+.piano-keys { --w: calc(100% / var(--n)); position: relative; display: flex; height: clamp(104px, 17vh, 148px); padding-top: 5px; border-radius: 4px; background: #3a1624; box-shadow: inset 0 5px 0 #7c2f3f; touch-action: none; user-select: none; -webkit-user-select: none; }
+.piano-keys button { position: relative; flex: 1; margin: 0 1px; border-radius: 0 0 7px 7px; background: linear-gradient(#efe0d6, var(--paper) 30%); box-shadow: inset 0 -8px 0 #d9c0b6; color: #6d4657; text-shadow: none; }
+.piano-keys span { position: absolute; left: 0; right: 0; bottom: 14px; font: 700 13px/1 var(--typed); text-align: center; pointer-events: none; }
+.piano-keys .dark { position: absolute; z-index: 1; top: 5px; left: calc(var(--w) * var(--at)); width: calc(var(--w) * .62); height: 60%; margin: 0; flex: none; transform: translateX(-50%); border-radius: 0 0 5px 5px; background: linear-gradient(#1c0a18, #38182e); box-shadow: inset 0 -7px 0 #150611, inset 3px 0 0 rgba(255, 220, 230, .1), 0 3px 5px rgba(20, 4, 24, .45); color: #e8c6d2; }
+.piano-keys .dark span { bottom: 13px; font-size: 12px; }
+.piano-keys button:focus-visible { outline: 3px solid var(--accent); outline-offset: -3px; }
+.piano-keys .after::after { content: ""; position: absolute; left: 50%; bottom: 36px; width: 8px; height: 8px; margin-left: -4px; background: var(--accent); opacity: .5; }
+.piano-keys .next { background: var(--accent); color: var(--accent-ink); box-shadow: inset 0 -8px 0 rgba(42, 11, 34, .26); animation: piano-next 1.5s ease-in-out infinite; }
+.piano-keys .down { box-shadow: inset 0 -3px 0 #d9c0b6, inset 0 6px 9px rgba(60, 14, 44, .3); background: linear-gradient(var(--accent-light), var(--paper) 75%); animation: none; }
+.piano-keys .down span { transform: translateY(3px); }
+.piano-keys .dark.down { box-shadow: inset 0 -2px 0 #150611; background: linear-gradient(var(--accent), #5c2748 80%); }
+@keyframes piano-next { 50% { filter: brightness(1.16); } }
+@media (prefers-reduced-motion: reduce) { .piano-keys .next { animation: none; } }
+
+.at-piano .cabin-follow { display: none; }
+@media (max-width: 760px) { .piano { padding: 11px 10px 12px; } .piano-keys span { font-size: 11px; } .piano { bottom: calc(clamp(14px, 4.4vh, 40px) + 122px + env(safe-area-inset-bottom, 0px)); } }
+.no-stage .piano { display: none; }

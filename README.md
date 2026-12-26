@@ -41,9 +41,9 @@ js/
   engine/   noise, color, ascii-renderer, raster, physics, composer, interactive, couple, looks,
             companions, rainbow, mini, item-art, covers, doors, household
   weather.js    the stage: one canvas, one loop, one scene at a time
-  themes/   one file per weather, the inside of the cabin, and what they do there (moments.js)
+  themes/   one file per weather, the inside of the cabin, what they do there (moments.js) and the first time a door opens (openings.js)
   ui/       shell, loader, weather-menu, music-visualizer, song-pulse, heart-burst, ambient-sound, love-notes,
-            music-panel, dock, panels, shop, wardrobe, progress, rewards, cabin, house-map, family, house-sounds, photo-mode
+            music-panel, piano, dock, panels, shop, wardrobe, progress, rewards, cabin, house-map, family, house-sounds, photo-mode
   game/     the runner
   save/     storage (versions, export, import) and game-state (hearts, things, outfits, records)
   data/     love-notes, letters, characters, outfits, items, rooms, economy, gifts

@@ -8,7 +8,7 @@
                js/data/items.js (`does`), the rooms add some of their own:
                  'sofa' 'chair' 'bed' 'hearth' 'window' 'floor' 'dance'
      needs     a thing that has to be in the same room (`gives` in js/data/items.js)
-     who       'two' together | 'one' alone | 'any' | 'pet'
+     who       a list of units, or 'two' together | 'one' alone | 'any' | 'pet'
      like      how often, next to the others. 1 is ordinary
      last      [seconds, seconds] it takes
      hours     { from, to, more }   between these hours of the day `more` times as often
@@ -44,6 +44,13 @@ const ACTIVITIES = {
   freshen: { name: 'Lavarse los dientes', doing: ['lavándose los dientes', 'lavándose los dientes', 'lavándose los dientes'], at: ['basin'], who: 'any', like: 1.2, last: [12, 20], hours: { from: 6, to: 10, more: 1.8 }, glyph: '~' },
   shower: { name: 'Bañarse', doing: ['en la regadera', 'en la regadera', ''], at: ['shower'], who: 'one', like: 1.8, last: [20, 32], hours: { from: 6, to: 10, more: 2 }, glyph: "'" },
   bath: { name: 'Darse un baño de burbujas', doing: ['en la tina', 'en la tina', ''], at: ['bath'], who: 'one', like: 1.4, last: [26, 42], hours: { from: 19, to: 23, more: 1.8 }, glyph: 'o' },
+  piano: { name: 'Tocar el piano', doing: ['tocando el piano', 'tocando el piano', 'tocando a cuatro manos'], at: ['piano'], who: 'any', like: 2.4, last: [30, 40], hours: { from: 17, to: 23, more: 1.3 }, glyph: '♪' },
+  guitar: { name: 'Tocar la guitarra', doing: ['tocando la guitarra', 'tocando la guitarra', 'cantándose bajito'], at: ['sofa', 'chair', 'hearth'], needs: 'guitar', who: 'any', like: 1.6, last: [30, 38], hours: { from: 18, to: 24, more: 1.5 }, glyph: '♫' },
+  tryon: { name: 'Probarse ropa', doing: ['probándose ropa', 'probándose ropa', ''], at: ['booth'], who: 'one', like: 2, last: [26, 34], glyph: '✦' },
+  mirror: { name: 'Mirarse al espejo', doing: ['acomodándose el pelo', 'mirándose al espejo', ''], at: ['mirror'], who: 'one', like: 1.2, last: [9, 15], glyph: '✧' },
+  vanity: { name: 'Arreglarse en el tocador', doing: ['', 'arreglándose', 'arreglándose, y él de ayudante'], at: ['vanity'], who: ['she', 'two'], like: 1.9, last: [22, 34], glyph: '✧' },
+  study: { name: 'Sentarse a escribir', doing: ['escribiendo algo importante', 'escribiendo algo bonito', ''], at: ['desk'], who: 'one', like: 1.8, last: [24, 40], hours: { from: 9, to: 19, more: 1.4 }, glyph: '≡' },
+  paint: { name: 'Pintar', doing: ['pintando un cuadro', 'pintando un cuadro', ''], at: ['easel'], who: 'one', like: 2, last: [30, 44], hours: { from: 9, to: 19, more: 1.3 }, glyph: '✿' },
   pet: { name: 'Hacer cariñitos', doing: ['haciendo cariñitos', 'haciendo cariñitos', 'haciendo cariñitos'], at: ['pet'], who: 'any', like: 1.5, last: [10, 20], glyph: '♥' },
   stand: { name: 'Quedarse ahí', doing: ['pensando', 'pensando', 'juntitos'], at: ['floor'], who: 'any', like: 0.35, last: [6, 12], glyph: '•' }
 };
@@ -52,8 +59,8 @@ const ACTIVITIES = {
 const PET_DOING = { sleeping: 'durmiendo', loaf: 'hecha un pan', lying: 'descansando', sitting: 'mirándolo todo', grooming: 'lavándose', playing: 'jugando', walking: 'dando una vuelta', trotting: 'corriendo', waiting: 'esperando en la puerta' };
 
 const TASTES = {
-  he: { cook: 1.7, tea: 1.2, snack: 1.6, look: 0.9, read: 0.8 },
-  she: { read: 1.7, look: 1.4, freshen: 1.3, tea: 1.2, cook: 0.8 },
+  he: { piano: 1.6, guitar: 1.7, study: 1.2, paint: 0.8, cook: 1.7, tea: 1.2, snack: 1.6, look: 0.9, read: 0.8 },
+  she: { paint: 1.7, vanity: 1.3, tryon: 1.4, read: 1.7, look: 1.4, freshen: 1.3, tea: 1.2, cook: 0.8 },
   two: {},
   // Animals: kinds of places. high: a shelf, a table, a sill. Soft: a bed, a cushion
   cat: { high: 2.2, window: 2, fire: 1.2, soft: 1, sofa: 1, beside: 0.8, rug: 0.7 },

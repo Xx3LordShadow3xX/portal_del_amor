@@ -53,7 +53,7 @@
     if (!item || !arts[id] || !item.w) return null;
     o = Object.assign({ t: 0, on: true, flip: false }, o);
     const high = o.high || 1, thin = o.thin || 1;
-    const store = S.itemSprites || (S.itemSprites = new Map()), frame = item.fps ? Math.floor(o.t * item.fps) : 0;
+    const store = S.itemSprites || (S.itemSprites = new Map()), part = WOL.Stage && WOL.Stage[id], frame = part !== undefined ? 's' + Math.round(part * 48) : item.fps ? Math.floor(o.t * item.fps) : 0; o.stage = part;
     const key = id + '|' + k.toFixed(4) + '|' + (o.flip ? 1 : 0) + (o.on ? 1 : 0) + '|' + thin.toFixed(2) + '|' + high.toFixed(2) + (o.sig ? '|' + o.sig : '');
     let s = store.get(key);
     if (s && s.frame === frame) return s;
@@ -197,7 +197,7 @@
 
   /* ---------- Furniture ---------- */
 
-  A.define('sofa-rose', (c, w, h) => {
+  const SOFA = ROSE => (c, w, h) => {
     const dark = tone(ROSE, -0.55);
     legs(c, 78, 12, DARK, 22, 95, 168);
     box(c, 12, 3, 166, 66, 24, ROSE, 1.2);
@@ -208,7 +208,8 @@
     box(c, 30, 40, 6, 42, 2, dark, 0.2); box(c, 154, 40, 6, 42, 2, dark, 0.2);
     box(c, 2, 34, 31, 48, 14, tone(ROSE, 0.1), 1.1); box(c, 157, 34, 31, 48, 14, tone(ROSE, -0.05), 1.1);
     oval(c, 16, 43, 11, 6, tone(ROSE, 0.55)); oval(c, 171, 43, 11, 6, tone(ROSE, 0.36));
-  });
+  };
+  A.define('sofa-rose', SOFA(ROSE)); A.define('sofa-velvet', SOFA('#c08a3a'));
   A.define('armchair-moss', (c, w, h) => {
     const dark = tone(MOSS, -0.6);
     legs(c, 92, 14, DARK, 18, 78);
@@ -294,7 +295,9 @@
     for (const y of [42]) { flat(c, 24, y, 52, 3, tone(WOOD, -0.36)); flat(c, 24, 14, 52, 3, tone(WOOD, -0.22)); }
     box(c, 42, 24, 16, 15, 3, GOLD, 1.1); oval(c, 50, 32, 2.6, 3.6, INK);
   });
-  A.define('bookcase', (c, w, h) => {
+  A.define('bookcase', (c, w, h, o) => {
+    // o.stage: so many of them are there already, the last ones still sliding in
+    let nth = 0; const slide = draw => { const u = o.stage === undefined ? 1 : Math.min(1, (o.stage * 45 - nth++) / 4); if (u <= 0) return; if (u >= 1) { draw(); return; } c.save(); c.beginPath(); c.rect(9, 0, 86, 190); c.clip(); c.translate((1 - u) * (1 - u) * 60, 0); draw(); c.restore(); };
     box(c, 2, 4, 100, 184, 4, WOOD, 1.1);
     const cols = [BERRY, BLUE, '#e4b45c', MOSS, CREAM, '#8d6aa8', CLAY, NAVY, ROSE], R = Noise.rng(12);
     for (let j = 0; j < 4; j++) {
@@ -302,12 +305,12 @@
       flat(c, 9, y, 86, hh, '#45261f', 1);
       let x = 11;
       while (x < 90) {
-        if (j === 1 && x > 56) { ball(c, 76, y + 26, 11, 10, CLAY); for (const a of [-2.3, -1.6, -0.9]) leaf(c, 76, y + 19, a, 19, 6, LEAF); break; }
-        if (j === 2 && x < 14) { heart(c, 23, y + 24, 10, '#f07f96'); x += 26; continue; }
+        if (j === 1 && x > 56) { slide(() => { ball(c, 76, y + 26, 11, 10, CLAY); for (const a of [-2.3, -1.6, -0.9]) leaf(c, 76, y + 19, a, 19, 6, LEAF); }); break; }
+        if (j === 2 && x < 14) { slide(() => heart(c, 23, y + 24, 10, '#f07f96')); x += 26; continue; }
         const bw = 6 + R() * 5, bh = 21 + R() * 12, col = cols[(R() * cols.length) | 0];
         if (x + bw > 94) break;
-        if (R() < 0.14 && x < 70) { c.save(); c.translate(x + 9, y + hh); c.rotate(0.25); box(c, -4, -bh, bw, bh, 1, col, 0.8); c.restore(); x += bw + 10; continue; }
-        box(c, x, y + hh - bh, bw, bh, 1, col, 0.8); flat(c, x + 1, y + hh - bh + 5, bw - 2, 3, tone(col, 0.5)); x += bw + 0.8;
+        const X = x; if (R() < 0.14 && x < 70) { slide(() => { c.save(); c.translate(X + 9, y + hh); c.rotate(0.25); box(c, -4, -bh, bw, bh, 1, col, 0.8); c.restore(); }); x += bw + 10; continue; }
+        slide(() => { box(c, X, y + hh - bh, bw, bh, 1, col, 0.8); flat(c, X + 1, y + hh - bh + 5, bw - 2, 3, tone(col, 0.5)); }); x += bw + 0.8;
       }
       box(c, 6, y + hh, 92, 6, 1, OAK, 0.9);
     }
@@ -405,6 +408,95 @@
     c.save(); c.beginPath(); c.moveTo(8, 11); c.lineTo(22, 11); c.lineTo(24, 51); c.lineTo(6, 51); c.closePath(); c.clip(); c.fillStyle = on ? grad(c, 0, 8, 0, 52, '#ffb0c4', '#ff6f98', '#ff9a6a') : grad(c, 0, 8, 0, 52, '#6f5a78', '#4d3d5e'); c.fillRect(0, 0, w, h);
     for (let i = 0; i < 4; i++) { const u = 0.5 + 0.5 * Math.sin(t * (0.34 + i * 0.09) + i * 1.9), y = 46 - u * 32; oval(c, 15 + 3 * Math.sin(t * 0.5 + i * 2.4), y, 4.4 - i * 0.4 + u, 5.4 - i * 0.5, on ? '#fff2b8' : '#8a7696'); } if (on) halo(c, 15, 34, 26, '#ffd0a8', 0.3); c.restore();
   });
+  /* The closet. What hangs there is what they own: the picture looks it up itself */
+  const ownsNow = it => typeof GameState === 'undefined' || GameState.owns(it.id), theirs = (who, slots) => { const w = who === 'him' ? 'him' : 'her'; return typeof WEARABLES === 'undefined' ? [] : WEARABLES.filter(o => slots.includes(o.slot) && !o.home && (o.who === w || o.who === 'both') && ownsNow(o)); };
+  const hue = (it, or) => { const w = it.wear || {}; for (const k of ['dress', 'outer', 'top', 'bottom', 'shoes', 'scarf', 'bag']) if (w[k] && w[k].color) return w[k].color; const h = [].concat(w.head || [])[0], c = h && (h.cap || h.beret || h.brim || h.band || h.crown || h.wreath); return Array.isArray(c) ? c[0] : c || or; };
+  // One piece on its hanger, x: the hook, wide: how much of it shows
+  function hanging(c, x, y, it, s) {
+    const col = hue(it, '#b98a9a'), w = it.wear || {}, long = it.slot === 'dress' ? 66 + 14 * Math.min(2, (w.dress && w.dress.hem) || 1) : it.slot === 'outer' ? 66 + 10 * Math.min(2, (w.outer && w.outer.hem) || 0.4) : it.slot === 'bottom' ? 74 : 54, half = it.slot === 'dress' ? 13 : it.slot === 'bottom' ? 8 : 12;
+    bend(c, 2, BRASS, x, y - 6, x + 4, y - 9, x + 1, y); line(c, 2.6, OAK, [x - half + 1, y + 6], [x, y], [x + half - 1, y + 6]);
+    const g = grad(c, x - half, y, x + half, y + long, tone(col, 0.3), col, tone(col, -0.38));
+    if (it.slot === 'bottom') { c.fillStyle = g; shape(c, g, [x - half, y + 6], [x + half, y + 6], [x + half + 1, y + long], [x + 1.4, y + long], [x, y + 28], [x - 1.4, y + long], [x - half - 1, y + long]); }
+    else { shape(c, g, [x - 5, y + 2], [x + 5, y + 2], [x + half, y + 8], [x + half - 1, y + 30], [x + half + (it.slot === 'dress' ? 6 : 1), y + long], [x - half - (it.slot === 'dress' ? 6 : 1), y + long], [x - half + 1, y + 30], [x - half, y + 8]); if (it.slot !== 'dress' || w.dress && w.dress.sleeves) { shape(c, tone(col, -0.16), [x - half, y + 8], [x - half - 4, y + 38], [x - half + 2, y + 38]); shape(c, tone(col, -0.3), [x + half, y + 8], [x + half + 4, y + 38], [x + half - 2, y + 38]); } if (it.slot === 'outer') line(c, 1.8, tone(col, -0.55), [x, y + 6], [x, y + long - 3]); }
+    const p = w[it.slot] && w[it.slot].print; if (p) for (let i = 0; i < 7; i++) ball(c, x - half * 0.6 + (i * 5) % (half * 1.3), y + 14 + i * (long - 20) / 7, 1.9, 1.9, p.color || '#fff', 0.2);
+    line(c, 2, 'rgba(255,255,255,.28)', [x - half * 0.5, y + 12], [x - half * 0.5, y + long - 8]);
+  }
+  const RAIL = (who, wood) => (c, w, h, o) => {
+    const list = theirs(who, ['dress', 'top', 'outer', 'bottom']); list.sort((p, q) => ['dress', 'outer', 'top', 'bottom'].indexOf(p.slot) - ['dress', 'outer', 'top', 'bottom'].indexOf(q.slot));
+    for (const x of [8, w - 8]) { line(c, 6, wood, [x, 12], [x, h - 6]); line(c, 6, tone(wood, -0.3), [x - 7, h - 3], [x + 7, h - 3]); } box(c, 6, h - 26, w - 12, 7, 2, tone(wood, -0.1)); line(c, 5, BRASS, [4, 13], [w - 4, 13]); ball(c, 4, 13, 4, 4, BRASS); ball(c, w - 4, 13, 4, 4, BRASS);
+    const n = Math.min(list.length, Math.floor((w - 36) / 9)), step = Math.min(21, (w - 40) / Math.max(1, n - 1)), x0 = w / 2 - step * (n - 1) / 2; for (let i = 0; i < n; i++) {
+      const it = list[Math.floor(i * list.length / n)], x = x0 + i * step, y = 21 + (i % 3) * 0.8, u = o.stage === undefined ? 1 : Math.min(1, (o.stage * (n + 4) - i) / 4); if (u <= 0) continue; if (u >= 1) { hanging(c, x, y, it, 1); continue; }
+      // Pushed in along the rail, and still swinging
+      c.save(); c.translate(x + (w - 14 - x) * Math.pow(1 - u, 3), y - 7); c.rotate(Math.sin(u * 11) * 0.42 * (1 - u)); hanging(c, 0, 7, it, 1); c.restore();
+    }
+    // Folded things and a box or two below
+    for (const [x, col, k] of who === 'her' ? [[22, '#e7a0a4', 34], [66, '#f0dcc0', 30], [108, '#9a86c4', 36]] : [[18, '#4a6a86', 38], [64, '#a8573e', 32], [102, '#7f8f5a', 30]]) box(c, x, h - 40, k, 14, 3, col, 1);
+  };
+  A.define('rail-hers', RAIL('her', tone(OAK, 0.18))); A.define('rail-his', RAIL('him', tone(WOOD, 0.02)));
+  A.define('shoe-shelf', (c, w, h) => {
+    box(c, 0, 2, w, h - 4, 4, tone(OAK, -0.1), 1.1); flat(c, 5, 10, w - 10, h - 18, tone(WOOD, -0.42), 2); const list = theirs('her', ['shoes']).concat(theirs('him', ['shoes']));
+    for (let r = 0; r < 3; r++) { const y = 36 + r * 29; for (let k = 0; k < 4; k++) { const it = list[r * 4 + k]; if (!it) continue; const s = it.wear.shoes || {}, col = s.color || '#a86a4a', x = 11 + k * 25.5, tall = 5 + Math.min(1, s.high || 0) * 13; for (const d of [0, 9]) { shape(c, d ? col : tone(col, -0.3), [x + d, y - tall - 2], [x + d + 7, y - tall - 2], [x + d + 7.5, y - 6], [x + d + 13, y - 3.4], [x + d + 13, y], [x + d, y]); flat(c, x + d, y - 1.6, 13, 2, s.sole || tone(col, 0.5)); } } box(c, 3, y, w - 6, 4, 1, OAK, 1); }
+    box(c, 0, 2, w, 7, 3, OAK, 1.2);
+  });
+  A.define('hat-shelf', (c, w, h) => {
+    const list = theirs('her', ['hat']).concat(theirs('him', ['hat'])); box(c, 0, 32, w, 7, 2, OAK, 1.2); for (const x of [16, w - 16]) line(c, 3.4, BRASS, [x, 38], [x, 41]);
+    list.slice(0, 5).forEach((it, k) => { const col = hue(it, '#c98f6b'), x = 18 + k * 28.5; ball(c, x, 24, 10, 11, col); oval(c, x, 31, 14, 3.4, tone(col, -0.2)); line(c, 2.6, tone(col, -0.45), [x - 9.6, 27], [x + 9.6, 27]); });
+  });
+  A.define('mirror-tall', (c, w, h) => {
+    line(c, 5, tone(WOOD, -0.2), [14, 150], [4, h - 2]); line(c, 5, tone(WOOD, -0.2), [w - 14, 150], [w - 4, h - 2]); box(c, 2, 2, w - 4, 174, 14, tone(BRASS, -0.05), 1.3); c.save(); c.beginPath(); c.roundRect(9, 9, w - 18, 160, 9); c.clip(); c.fillStyle = grad(c, 0, 0, w, 170, '#dff0f2', '#9cbccb', '#6f8fa6'); c.fillRect(0, 0, w, 176); shape(c, 'rgba(255,255,255,.34)', [8, 120], [52, 0], [66, 0], [8, 154]); shape(c, 'rgba(255,255,255,.2)', [30, 170], [70, 62], [76, 62], [44, 170]); c.restore(); heart(c, w / 2, 5, 6, '#e8879a');
+  });
+  A.define('vanity', (c, w, h, o) => {
+    const P = '#dcb6bb', on = o.on, v = o.stage === undefined ? 99 : Math.floor(o.stage * 12 + 0.01); for (const x of [12, w - 12]) line(c, 6, tone(P, -0.25), [x, 108], [x - (x < 60 ? 3 : -3), h - 2]);
+    box(c, 24, 2, 84, 82, 40, tone(P, 0.06), 1.1); c.save(); c.beginPath(); c.ellipse(66, 44, 31, 31, 0, 0, 7); c.clip(); c.fillStyle = grad(c, 30, 10, 100, 80, on ? '#8d7484' : '#8fa0b0', on ? '#76617a' : '#73879a', '#5f5570'); c.fillRect(24, 2, 84, 84); shape(c, 'rgba(255,255,255,.14)', [40, 80], [72, 8], [84, 8], [54, 80]); c.restore();
+    for (let i = 0; i < 12; i++) { const a = i / 12 * Math.PI * 2 - Math.PI / 2, x = 66 + Math.cos(a) * 36.5, y = 44 + Math.sin(a) * 36.5, lit = on && i < v; if (lit) { c.fillStyle = round(c, x, y, 11, 'rgba(255,226,180,.4)', 'rgba(255,214,150,0)'); c.fillRect(x - 11, y - 11, 22, 22); } ball(c, x, y, 4.2, 4.2, lit ? '#ffeec2' : '#b9a6a0', 0.3); }
+    box(c, 4, 84, w - 8, 9, 4, P, 1.2); box(c, 8, 93, 40, 20, 3, tone(P, -0.08)); box(c, w - 48, 93, 40, 20, 3, tone(P, -0.08)); for (const x of [28, w - 28]) ball(c, x, 103, 3, 3, BRASS);
+    // Lipstick, a bottle of perfume, brushes in a cup, powder
+    box(c, 16, 74, 5, 10, 1, '#2f2430'); flat(c, 16.8, 69, 3.4, 6, '#d8315e', 1); box(c, 25, 70, 12, 14, 4, '#c9a6e0', 1); ball(c, 31, 67, 3, 3, BRASS); box(c, 100, 72, 10, 12, 2, '#8fb8cf'); for (const [x, y] of [[102, 58], [105, 55], [108, 60]]) { line(c, 1.8, OAK, [105, 74], [x, y + 5]); ball(c, x, y + 2, 2.4, 3.6, '#e7a0a4'); } oval(c, 119, 81, 7, 3.4, '#f0dcc0');
+    // A little stool with a cushion, pushed in
+    box(c, 48, 116, 36, 9, 4, '#e8879a', 1); for (const x of [52, 80]) line(c, 4, tone(P, -0.3), [x, 125], [x, h - 2]);
+  });
+  A.define('fitting-booth', (c, w, h) => {
+    const V = '#9c2f4c'; box(c, 2, 8, w - 4, h - 12, 4, tone(WOOD, -0.45), 1); c.fillStyle = grad(c, 0, 0, w, 0, tone(V, -0.35), V, tone(V, -0.2), V, tone(V, -0.4)); c.fillRect(8, 18, w - 16, h - 28);
+    for (let i = 0; i < 9; i++) { const x = 11 + i * 10.6; line(c, 3.4, i % 2 ? 'rgba(255,190,190,.22)' : 'rgba(40,6,24,.42)', [x, 20], [x + (i % 3 - 1) * 1.5, h - 12]); } for (let i = 0; i < 9; i++) shape(c, tone(BRASS, 0.1), [8 + i * 10.7, h - 13], [18.6 + i * 10.7, h - 13], [13.3 + i * 10.7, h - 6]);
+    box(c, 0, 2, w, 15, 5, tone(OAK, 0.05), 1.3); line(c, 3, BRASS, [8, 20], [w - 8, 20]); for (let i = 0; i < 8; i++) ball(c, 14 + i * 12, 20, 2.4, 2.4, BRASS); star(c, w / 2, 9.5, 6, '#ffe08a'); box(c, 0, 16, 8, h - 18, 2, OAK, 1.1); box(c, w - 8, 16, 8, h - 18, 2, OAK, 1.1);
+  });
+  A.define('jewel-box', (c) => { box(c, 1, 14, 28, 15, 3, '#b8506e', 1.2); shape(c, tone('#b8506e', -0.25), [1, 14], [29, 14], [27, 3], [3, 3]); flat(c, 4, 5, 22, 8, '#f6d4da', 2); line(c, 2, BRASS, [15, 14], [15, 6]); ball(c, 15, 4.5, 2.4, 2.4, '#fff1e2'); shape(c, '#ffc2cf', [15, 6], [20, 11], [10, 11]); ball(c, 15, 21, 2.4, 2.4, BRASS); for (const [x, col] of [[7, '#fff'], [22, '#8fd0e8'], [25, '#ffe08a']]) ball(c, x, 14, 2, 2, col, 0.2); });
+  A.define('watch-case', (c) => { box(c, 1, 6, 36, 15, 2, tone(WOOD, -0.1), 1.2); flat(c, 4, 8, 30, 9, '#2f2a38', 1); for (const [x, col] of [[9, '#d9b36a'], [19, '#cfd6da'], [29, '#a8573e']]) { flat(c, x - 2, 7.5, 4, 10, tone(col, -0.4)); ball(c, x, 12.5, 3.7, 3.7, col); oval(c, x, 12.5, 2.4, 2.4, '#fff8ea'); } });
+  // A sheet against the dust, u: how far it has been pulled down
+  function sheet(c, w, h, u) {
+    const top = 2 + (h - 16) * u, L = 3 + 10 * u, r = w - 3 + 0 * u, dip = 7 + 5 * u; c.fillStyle = grad(c, 0, top, 0, h, '#fff4ea', '#e9d6d2', '#b99fb0'); c.beginPath(); c.moveTo(L, top + 4); c.bezierCurveTo(w * 0.2, top - 3, w * 0.34, top + dip * u, w * 0.5, top + 1); c.bezierCurveTo(w * 0.7, top - 3, w * 0.84, top + dip * u, r, top + 5 + 6 * u);
+    c.lineTo(w, h - 5); for (let i = 5; i >= 0; i--) c.quadraticCurveTo(w * (i + 0.5) / 6, h + (i % 2 ? 1 : -5), w * i / 6, h - 4); c.closePath(); c.fill();
+    for (let i = 1; i < 8; i++) { const x = w * i / 8; line(c, i % 2 ? 4 : 2.6, i % 2 ? 'rgba(140,104,136,.26)' : 'rgba(255,255,255,.5)', [x + Math.sin(i * 2.3) * 5, top + 8 + (i * 7) % 12], [x + Math.sin(i * 1.7) * 7, h - 9]); }
+  }
+  A.define('piano-upright', (c, w, h, o) => {
+    const N = '#6a3324'; for (const x of [10, w - 10]) box(c, x - 5, 84, 10, 40, 2, tone(N, -0.2)); box(c, 2, 12, w - 4, 112, 5, N, 1.2); box(c, 0, 6, w, 9, 4, tone(N, 0.14), 1.3); for (const x of [10, 82]) { box(c, x, 24, 62, 34, 4, tone(N, 0.1)); } flat(c, 14, 28, 54, 26, tone(N, -0.1), 3); flat(c, 86, 28, 54, 26, tone(N, -0.1), 3);
+    // The score, two candle holders and the keys
+    box(c, 54, 26, 46, 32, 1, '#fff6e2', 0.7); line(c, 1, '#c9b79a', [77, 27], [77, 57]); for (let r = 0; r < 4; r++) for (let k = 0; k < 5; k++) { const x = 58 + k * 4 + (k > 2 ? 14 : 0); ball(c, x, 32 + r * 6.6 + (k * 7 + r * 3) % 4, 1.5, 1.3, '#3a2a30', 0); } for (const x of [22, w - 22]) { bend(c, 2.6, BRASS, x, 48, x + (x < 60 ? -9 : 9), 48, x + (x < 60 ? -9 : 9), 40); box(c, x + (x < 60 ? -11.4 : 6.6), 28, 5, 12, 1, '#fff1d8'); }
+    box(c, 0, 66, w, 8, 2, tone(N, 0.08), 1.2); flat(c, 8, 73, w - 16, 9, '#fffaf0'); for (let i = 1; i < 23; i++) line(c, 0.9, '#b9a99a', [8 + i * 6, 73], [8 + i * 6, 82]); for (let i = 0; i < 22; i++) if (![2, 6].includes(i % 7)) flat(c, 12 + i * 6, 73, 3.8, 5.6, '#2a1a22'); box(c, 0, 82, w, 6, 2, tone(N, -0.12), 1.2); for (const x of [70, 77, 84]) box(c, x - 2, 118, 4, 5, 1, BRASS);
+    box(c, 45, 96, 64, 8, 3, '#b8506e', 1); for (const x of [50, 104]) line(c, 4, tone(N, -0.3), [x, 104], [x, h - 2]); if (o.stage < 1) sheet(c, w, h, o.stage);
+  });
+  A.define('music-stand', (c, w, h) => { line(c, 3.6, IRON, [25, 40], [25, 96]); for (const x of [6, 25, 44]) line(c, 3.4, IRON, [25, 94], [x, h - 1]); box(c, 2, 4, 46, 36, 2, tone(IRON, 0.1)); flat(c, 5, 6, 19, 30, '#fff6e2', 1); flat(c, 26, 6, 19, 30, '#fbeed4', 1); for (let r = 0; r < 4; r++) { line(c, 0.9, '#b9a48a', [7, 12 + r * 6], [22, 12 + r * 6]); line(c, 0.9, '#b9a48a', [28, 12 + r * 6], [43, 12 + r * 6]); for (let k = 0; k < 3; k++) { ball(c, 9 + k * 5, 11 + r * 6 - (k * r) % 3, 1.5, 1.3, '#2f2430', 0); ball(c, 30 + k * 5, 12 + r * 6 - (k + r) % 3, 1.5, 1.3, '#2f2430', 0); } } });
+  A.define('record-shelf', (c, w, h) => { box(c, 0, 4, w, h - 14, 4, OAK, 1.2); for (const x of [10, w - 10]) line(c, 5, tone(WOOD, -0.2), [x, h - 12], [x, h - 1]); for (const x0 of [5, 61]) { flat(c, x0, 14, 52, 50, tone(WOOD, -0.5), 2); const cols = ['#c8485e', '#e8b86a', '#4a8a9a', '#7a5a9c', '#f0dcc0', '#d9784a', '#5a7a4a', '#e7a0a4']; for (let i = 0; i < 12; i++) box(c, x0 + 1.5 + i * 4.1, 18 + (i * 5) % 4, 3.7, 46 - (i * 5) % 4, 0.5, cols[(i * 3 + (x0 > 9 ? 2 : 0)) % 8], 0.8); } box(c, 0, 4, w, 7, 3, tone(OAK, 0.14), 1.2); });
+  A.define('lamp-amber', (c, w, h, o) => { line(c, 4, BRASS, [28, 48], [28, h - 6]); oval(c, 28, h - 5, 17, 4, BRASS); lampshade(c, o.on, 14, 42, 4, 3, 53, 50, '#e89a4a'); line(c, 1.4, BRASS, [40, 50], [40, 62]); ball(c, 40, 64, 2, 2, BRASS); });
+  A.define('desk-oak', (c, w, h) => {
+    box(c, 4, 14, 40, h - 16, 3, tone(OAK, -0.08), 1.1); for (const y of [19, 38, 57]) { box(c, 8, y, 32, 16, 2, tone(OAK, 0.1)); ball(c, 24, y + 8, 2.6, 2.6, BRASS); } line(c, 6, tone(OAK, -0.2), [w - 10, 14], [w - 8, h - 1]); box(c, 0, 5, w, 9, 3, tone(OAK, 0.1), 1.3);
+    box(c, 66, 26, 44, 26, 6, tone(WOOD, 0.05), 1.1); for (const x of [76, 88, 100]) line(c, 3, tone(WOOD, -0.3), [x, 30], [x, 48]); box(c, 66, 52, 44, 7, 3, '#5f8f6a', 1); for (const x of [70, 106]) line(c, 4, tone(WOOD, -0.25), [x, 58], [x, h - 1]);
+    flat(c, 52, 2.6, 26, 3, '#fff6e2', 1); line(c, 1.8, '#e8b86a', [84, 4], [97, 2.4]);
+  });
+  A.define('lamp-desk', (c, w, h, o) => { const V = '#2f7a56'; if (o.on) { c.fillStyle = round(c, 21, 24, 24, 'rgba(255,230,160,.6)', 'rgba(255,210,120,0)'); c.fillRect(0, 4, 42, 42); } line(c, 3.4, BRASS, [21, 14], [21, 42]); oval(c, 21, 43, 12, 3, BRASS); c.fillStyle = o.on ? grad(c, 0, 2, 0, 18, tone(V, 0.55), '#8fe0a8') : grad(c, 0, 2, 0, 18, tone(V, 0.2), tone(V, -0.3)); c.beginPath(); c.moveTo(5, 18); c.quadraticCurveTo(6, 3, 21, 3); c.quadraticCurveTo(36, 3, 37, 18); c.fill(); if (o.on) flat(c, 7, 17, 28, 3, '#fff4cc', 1); line(c, 1.2, BRASS, [29, 19], [29, 29]); });
+  A.define('globe', (c) => { line(c, 3, BRASS, [19, 36], [19, 46]); oval(c, 19, 47, 11, 2.8, tone(WOOD, -0.1)); c.strokeStyle = BRASS; c.lineWidth = 2.6; c.beginPath(); c.arc(19, 20, 17, -1.1, 2.1); c.stroke(); ball(c, 19, 20, 15, 15, '#4f9fc8'); for (const p of [[[9, 12], [18, 9], [20, 17], [13, 22]], [[22, 20], [30, 18], [29, 27], [24, 30]], [[12, 26], [17, 25], [16, 32]]]) shape(c, '#7fbf6a', ...p); oval(c, 13, 12, 4, 3, 'rgba(255,255,255,.45)'); });
+  /* What is on the easel: it grows while somebody paints (WOL.Easel, js/themes/moments.js) */
+  const CANVASES = [
+    (c, v) => { const n = i => clamp01(v * 9 - i); for (let i = 0; i < 4; i++) { c.globalAlpha = n(i); flat(c, 0, i * 11, 60, 12, ['#5a4a9c', '#c86a9c', '#ff9a6a', '#ffd08a'][i]); } c.globalAlpha = n(4); ball(c, 42, 32, 8, 8, '#fff0b0', 0.2); c.globalAlpha = n(5); shape(c, '#4a3f7a', [0, 44], [18, 22], [34, 40], [46, 30], [60, 44]); c.globalAlpha = n(6); flat(c, 0, 42, 60, 12, '#3f6fa8'); c.globalAlpha = n(7); for (let i = 0; i < 5; i++) line(c, 1.8, '#ffe0a8', [30 + i % 2 * 5, 44 + i * 2], [50 - i, 44 + i * 2]); c.globalAlpha = n(8); for (const x of [14, 22]) { ball(c, x, 38, 3, 3.4, '#2f1f30', 0); shape(c, '#2f1f30', [x - 4, 52], [x + 4, 52], [x + 2.6, 41], [x - 2.6, 41]); } },
+    (c, v) => { const n = i => clamp01(v * 8 - i); c.globalAlpha = n(0); flat(c, 0, 0, 60, 54, '#f3c6a8'); c.globalAlpha = n(1); flat(c, 0, 40, 60, 14, '#b8506e'); c.globalAlpha = n(2); oval(c, 30, 36, 19, 14, '#4a4048'); c.globalAlpha = n(3); ball(c, 30, 20, 12, 11, '#574b52', 0.4); shape(c, '#4a4048', [19, 16], [20, 4], [28, 11]); shape(c, '#4a4048', [41, 16], [40, 4], [32, 11]); c.globalAlpha = n(4); for (const [x, y] of [[24, 13], [37, 25], [20, 36], [40, 38], [30, 44]]) ball(c, x, y, 4, 3, '#c9824a', 0.1); c.globalAlpha = n(5); for (const x of [25, 35]) { oval(c, x, 20, 3.2, 3.4, '#c8d86a'); oval(c, x, 20, 1.1, 2.8, '#1f1620'); } c.globalAlpha = n(6); shape(c, '#e8879a', [28.4, 24], [31.6, 24], [30, 26]); for (const s of [-1, 1]) line(c, 1, '#f4e6d6', [30 + s * 5, 25], [30 + s * 16, 23]); c.globalAlpha = n(7); heart(c, 50, 9, 5, '#e8597c'); },
+    (c, v) => { const n = i => clamp01(v * 8 - i); c.globalAlpha = n(0); flat(c, 0, 0, 60, 54, '#22366e'); c.globalAlpha = n(1); ball(c, 46, 11, 6, 6, '#fff3c4', 0.2); for (let i = 0; i < 9; i++) ball(c, (i * 23) % 58 + 1, (i * 11) % 22 + 2, 1, 1, '#fff', 0); c.globalAlpha = n(2); shape(c, '#6f8fc4', [0, 38], [16, 14], [30, 34], [44, 18], [60, 38]); c.globalAlpha = n(3); flat(c, 0, 36, 60, 18, '#e8f0fa'); c.globalAlpha = n(4); flat(c, 20, 28, 24, 15, '#8a4a34'); c.globalAlpha = n(5); shape(c, '#f6faff', [16, 29], [32, 17], [48, 29]); c.globalAlpha = n(6); flat(c, 24, 32, 6, 6, '#ffd06a'); flat(c, 34, 33, 5, 10, '#4a2a30'); c.globalAlpha = n(7); heart(c, 32, 9, 4, '#ff9ab0'); }
+  ];
+  const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
+  A.define('easel', (c, w, h, o) => {
+    const E = WOL.Easel || { n: 0, v: 1 }; line(c, 5, tone(OAK, -0.35), [42, 10], [48, h - 10]); line(c, 5.4, OAK, [40, 4], [8, h - 2]); line(c, 5.4, tone(OAK, -0.12), [44, 4], [76, h - 2]); box(c, 8, 92, 68, 6, 2, tone(OAK, 0.1), 1.2);
+    box(c, 9, 30, 66, 62, 1, '#e4d4bc', 0.9); c.save(); c.translate(12, 34); c.beginPath(); c.rect(0, 0, 60, 54); c.clip(); c.fillStyle = '#fff8ea'; c.fillRect(0, 0, 60, 54); CANVASES[(o.thumb ? 0 : E.n) % CANVASES.length](c, o.thumb ? 1 : E.v); c.restore(); c.globalAlpha = 1;
+    for (const [x, col] of [[20, '#d8315e'], [30, '#ffd24a'], [40, '#4f9fc8'], [50, '#6f9f5a']]) box(c, x, 87, 6, 5, 1, col); box(c, 38, 20, 8, 11, 1, tone(OAK, 0.1));
+  });
   A.define('tv-retro', (c, w, h, o) => {
     const on = o.on, t = o.t || 0; line(c, 5, tone(WOOD, -0.25), [20, 82], [12, 110]); line(c, 5, tone(WOOD, -0.35), [84, 82], [92, 110]); line(c, 2.4, '#cfd6da', [50, 12], [34, 0]); line(c, 2.4, '#cfd6da', [54, 12], [74, 1]); box(c, 2, 12, 100, 72, 9, OAK, 1.2); box(c, 8, 18, 68, 58, 10, '#2b2532', 0.6);
     c.save(); c.beginPath(); c.roundRect(12, 22, 60, 50, 9); c.clip();
@@ -420,10 +512,10 @@
   });
   /* ---------- Rugs, curtains ---------- */
 
-  A.define('rug-round', (c, w, h) => {
-    const rings = [BERRY, '#f0dfc0', BLUE, '#e6b767', '#f0dfc0', ROSE];
+  const RINGS = rings => (c, w, h) => {
     rings.forEach((col, i) => { const k = 1 - i * 0.165; c.fillStyle = grad(c, 0, 0, w, h, tone(col, 0.2), col, tone(col, -0.3)); c.beginPath(); c.ellipse(95, 20, 94 * k, 19.5 * k, 0, 0, 7); c.fill(); });
-  });
+  };
+  A.define('rug-round', RINGS([BERRY, '#f0dfc0', BLUE, '#e6b767', '#f0dfc0', ROSE])); A.define('rug-rosy', RINGS(['#c86a86', '#f6dcd8', '#e39aa8', '#fbeae2', '#d9849a', '#fff4ea'])); A.define('rug-amber', RINGS(['#8a4a2a', '#e6b767', '#a8553a', '#f0d29a', '#c9843a', '#fbe6bc'])); A.define('rug-forest', RINGS(['#3f5f44', '#d8d0a4', '#5f8f6a', '#eae2bc', '#7f9f5a', '#f4ecd0']));
   A.define('rug-berry', (c, w, h) => {
     const q = (u, v) => [22 * (1 - v) + u * (w - 44 * (1 - v)), 3 + v * 42];   // lies in perspective
     for (let i = 0; i < 13; i++) { const v = (i + 0.5) / 13, a = q(0, v), b = q(1, v); line(c, 3, tone(CREAM, -0.15), [a[0] - 7, a[1]], [a[0], a[1]]); line(c, 3, tone(CREAM, -0.3), [b[0], b[1]], [b[0] + 7, b[1]]); }

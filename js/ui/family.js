@@ -31,7 +31,10 @@ const Family = (function () {
     el.name = make('b'); el.doing = make('span'); el.which = make('div', 'family-which'); el.which.setAttribute('role', 'group'); el.which.setAttribute('aria-label', 'A quién');
     for (const u of ['two', 'he', 'she']) { const b = button('', u === 'two' ? 'Los dos' : name(u), () => F.choose(u)); b.dataset.unit = u; el.which.append(b); }
     el.love = button('family-love', '♥', () => { const R = room(); if (R) R.love(); }); el.love.setAttribute('aria-label', 'Un cariñito'); el.love.title = 'Un cariñito';
-    const line = make('p'); line.append(el.name, el.doing); el.tag.append(line, el.which, el.love);
+    // The wardrobe of whoever is chosen, without the walk to the closet
+    el.wear = button('family-love family-wear', '', () => { const R = room(), u = R && R.chosen; if (!u) return; Panels.open('wardrobe', { who: u === 'he' ? 'him' : u === 'she' || u === 'two' ? 'her' : u }); });
+    el.wear.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9.2V8c0-.7.4-1.1 1-1.5.7-.4 1.1-1 1.1-1.7a2.1 2.1 0 0 0-4.2 0"/><path d="m12 9.2 8.6 6.3c.9.7.5 2-.6 2H4c-1.1 0-1.5-1.3-.6-2Z"/></svg>'; el.wear.setAttribute('aria-label', 'Cambio rápido'); el.wear.title = 'Cambio rápido';
+    const line = make('p'); line.append(el.name, el.doing); el.tag.append(line, el.which, el.wear, el.love);
     el.menu = make('div', 'family-menu'); el.menu.dataset.ui = ''; el.menu.setAttribute('role', 'menu');
     el.tray = make('section', 'family-tray'); el.tray.dataset.ui = ''; el.tray.setAttribute('aria-label', 'Llamar a alguien');
     el.row = make('div', 'family-row'); el.what = make('div', 'family-what'); el.say = make('p', 'family-say', '¿A quién llamas?'); el.say.setAttribute('aria-live', 'polite');
@@ -131,7 +134,7 @@ const Family = (function () {
     const now = R ? R.says : [];
     for (const s of now) { let b = bubbles.get(s); if (!b) { b = make('p', 'family-bubble', s.text); b.setAttribute('role', 'status'); document.body.append(b); bubbles.set(s, b); }
       let x = innerWidth / 2, y = innerHeight * 0.3; if (s.unit.startsWith('door:')) { const q = R.doorBox(s.unit.slice(5)); if (q) { x = (q.x + q.w / 2) * px; y = (q.y + q.h * 0.3) * py; } } else if (s.unit !== 'bell') { const h = R.head(s.unit); if (h) { x = h.x * px; y = h.y * py; } }
-      const w = b.offsetWidth; if (now.length > 1 && (s.unit === 'he' || s.unit === 'she')) x += (s.unit === 'he' ? -1 : 1) * w * 0.55; put(b, x, y, w, b.offsetHeight, 14); b.style.opacity = Math.min(1, s.left * 4); }
+      const w = b.offsetWidth; if (now.length > 1 && (s.unit === 'he' || s.unit === 'she')) x += (s.unit === 'he' ? -1 : 1) * w * 0.55; if (seen.tag > 0.1 && s.unit !== 'bell') { const q = el.tag.getBoundingClientRect(); if (x + w / 2 > q.left && x - w / 2 < q.right && y - 14 > q.top - 6 && y - b.offsetHeight - 14 < q.bottom + 6) y = q.top + 6; } put(b, x, y, w, b.offsetHeight, 14); b.style.opacity = Math.min(1, s.left * 4); }
     for (const [s, b] of bubbles) if (!now.includes(s)) { b.remove(); bubbles.delete(s); }
   }
 

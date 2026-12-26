@@ -121,9 +121,33 @@ const HOUSES = {
           { id: 'nightstand', key: 'h2', surface: 'floor', layer: 'floor', x: 172, y: 62 },
           { id: 'lamp-bedside', key: 'h3', surface: 'floor', layer: 'on', host: 'h2', x: 0, y: 0 }
         ] },
-      vestidor: { name: 'Closet', carving: 'hanger', private: true },
-      estudio: { name: 'Estudio', carving: 'quill' },
-      musica: { name: 'Sala de música', carving: 'notes' },
+      vestidor: { name: 'Closet', carving: 'hanger', w: 720, d: 360, eave: 286, ridge: 286, own: { back: 'paper-stripes', left: 'paper-stripes', right: 'paper-stripes', floor: 'floor-honey', trim: 'trim-white' }, lamps: [-206, 172], home: [
+          { id: 'rail-hers', key: 'h1', surface: 'floor', layer: 'floor', x: -258, y: 42 },
+          { id: 'vanity', key: 'h2', surface: 'floor', layer: 'floor', x: -98, y: 42 },
+          { id: 'mirror-tall', key: 'h5', surface: 'floor', layer: 'floor', x: 14, y: 42 },
+          { id: 'rail-his', key: 'h3', surface: 'floor', layer: 'floor', x: 136, y: 42 },
+          { id: 'fitting-booth', key: 'h4', surface: 'floor', layer: 'floor', x: 278, y: 56 },
+          { id: 'hat-shelf', key: 'h6', surface: 'back', layer: 'wall', x: -98, y: 180 },
+          { id: 'rug-rosy', key: 'h7', surface: 'floor', layer: 'rug', x: -10, y: 210 },
+          { id: 'shoe-shelf', key: 'h8', surface: 'floor', layer: 'floor', x: -286, y: 188 }
+        ] },
+      estudio: { name: 'Estudio', carving: 'quill', w: 460, d: 340, eave: 240, ridge: 240, window: { x: 30, half: 58, y0: 104, y1: 206 }, own: { back: 'paper-leaves', left: 'paper-leaves', right: 'paper-leaves', floor: 'floor-honey' }, lamps: [-90], home: [
+          { id: 'bookcase', key: 'h1', surface: 'floor', layer: 'floor', x: -148, y: 40 },
+          { id: 'desk-oak', key: 'h2', surface: 'floor', layer: 'floor', x: 30, y: 46 },
+          { id: 'lamp-desk', key: 'h3', surface: 'floor', layer: 'on', host: 'h2', x: -46, y: 0 },
+          { id: 'globe', key: 'h4', surface: 'floor', layer: 'on', host: 'h2', x: 52, y: 0 },
+          { id: 'easel', key: 'h5', surface: 'floor', layer: 'floor', x: 126, y: 128 },
+          { id: 'rug-forest', key: 'h6', surface: 'floor', layer: 'rug', x: -20, y: 200 }
+        ] },
+      musica: { name: 'Sala de música', carving: 'notes', w: 560, d: 420, eave: 300, ridge: 300, window: { x: 118, half: 128, y0: 60, y1: 262 }, lamps: [-120], home: [
+          { id: 'record-shelf', key: 'h4', surface: 'floor', layer: 'floor', x: -206, y: 42 },
+          { id: 'piano-upright', key: 'h1', surface: 'floor', layer: 'floor', x: -62, y: 44 },
+          { id: 'guitar', key: 'h2', surface: 'floor', layer: 'floor', x: 50, y: 64 },
+          { id: 'sofa-velvet', key: 'h3', surface: 'floor', layer: 'floor', x: 160, y: 122 },
+          { id: 'lamp-amber', key: 'h7', surface: 'floor', layer: 'floor', x: 250, y: 70 },
+          { id: 'music-stand', key: 'h5', surface: 'floor', layer: 'floor', x: -168, y: 96 },
+          { id: 'rug-amber', key: 'h6', surface: 'floor', layer: 'rug', x: -20, y: 240 }
+        ] },
       cine: { name: 'Cine', carving: 'dots', secret: true },
       spa: { name: 'Spa', carving: 'spiral', secret: true, private: true },
       sauna: { name: 'Sauna', carving: 'waves', secret: true, private: true }

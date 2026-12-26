@@ -20,7 +20,7 @@
 
   const within = (h, a, b) => a <= b ? h >= a && h < b : h >= a || h < b;
   D.taste = (unit, kind) => { const q = TASTES[unit]; return q && q[kind] !== undefined ? q[kind] : 1; };
-  D.fits = (act, unit) => { const w = ACTIVITIES[act] && ACTIVITIES[act].who; return !!w && (w === 'any' || (unit === 'two' ? w === 'two' : w === 'one')); };
+  D.fits = (act, unit) => { const w = ACTIVITIES[act] && ACTIVITIES[act].who; return !!w && (Array.isArray(w) ? w.includes(unit) : w === 'any' || (unit === 'two' ? w === 'two' : w === 'one')); };
 
   D.weigh = function (unit, o, now) {
     const a = ACTIVITIES[o.act]; if (!a) return 0;

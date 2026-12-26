@@ -70,7 +70,7 @@ const Cabin = (function () {
   C.go = function (name, following, guest) {
     const R = room(); if (!R || film || C.decorating || !R.visit(name, following ? hers.unit : guest || null)) return false;
     if (!following) hers.on = false;
-    if (tour.step === 'lock' || tour.step === 'gift') { R.stop(); tour.step = ''; }                 // she is elsewhere: that scene is over
+    if (tour.step === 'lock' || tour.step === 'gift' || tour.step === 'open') { R.stop(); tour.step = ''; }                 // she is elsewhere: that scene is over
     if (mapOn) { mapOn = false; HouseMap.close(); keys(); }
     shut(); el.views.querySelector('[data-view="room"]').lastChild.textContent = R.name; return true;
   };
@@ -159,9 +159,9 @@ const Cabin = (function () {
   function skip() {
     const R = room(), step = tour.step, S = Weather.scene.S; if (!R) { tour.step = ''; return; }
     R.stop();
-    if (step === 'letter') { tour.step = 'read'; if (!LoveNotes.show(S.cols / 2, S.rows * 0.4, S, 'letter:dormitorio')) up(); }
+    if (step === 'open') tour.step = ''; else if (step === 'letter') { tour.step = 'read'; if (!LoveNotes.show(S.cols / 2, S.rows * 0.4, S, 'letter:dormitorio')) up(); }
     else if (step === 'walk' || step === 'gift') { tour.step = ''; C.go('nieve/dormitorio', false, 'pup'); }
-    else if (step === 'lock') { const to = tour.door.to; tour.step = ''; C.go(to, false, WOL.Household.inside(to).find(u => u !== 'he' && u !== 'she') || null); }
+    else if (step === 'lock') { const to = tour.door.to; tour.step = ''; const O = still.matches ? null : WOL.Openings.of[to.split('/')[1]]; if (O && O.guest) WOL.Household.move(O.guest, to); if (C.go(to, false, O ? null : WOL.Household.inside(to).find(u => u !== 'he' && u !== 'she') || null) && O && room().play('open')) { tour.step = 'open'; tour.door = null; } }
   }
   // The letter is read: upstairs
   function up() {
