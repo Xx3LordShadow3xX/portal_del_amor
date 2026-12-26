@@ -1128,9 +1128,9 @@
     joint(i, J, a, w) { this.st_(i, J[a], J[a + 1], J[a + 2], w); }
 
     room() {
-      const S = this.S, sc = this.at.scale, um = this.prop && this.prop.name === 'umbrella';
-      const hang = this.hang || this.seat > 0.27 * sc;
-      const wide = this.name === 'pointing' || this.name === 'running' || this.name === 'feeding' || this.name === 'dancing' || this.name === 'gliding' || this.name === 'reaching' || this.name === 'spiral' || this.name === 'sit-spin' || this.only >= 0 || (this.ink && this.far), cols = Math.ceil(sc * (um ? 1.95 : wide ? 1.55 : 1.24)) + 4, up = Math.ceil(sc * ((um ? 1.72 : 1.34) + (this.seat / sc) * 0.6) / S.aspect) + 2, down = Math.ceil(sc * (hang ? 0.34 : 0.1) / S.aspect) + 2;
+      const S = this.S, sc = this.at.scale, um = this.prop && this.prop.name === 'umbrella', flat = Math.abs(this.tilt) > 0.45;
+      const hang = this.hang || flat || this.seat > 0.27 * sc;
+      const wide = this.name === 'pointing' || this.name === 'running' || this.name === 'feeding' || this.name === 'dancing' || this.name === 'gliding' || this.name === 'reaching' || this.name === 'spiral' || this.name === 'sit-spin' || this.only >= 0 || (this.ink && this.far), cols = Math.ceil(sc * (flat ? 2.5 : um ? 1.95 : wide ? 1.55 : 1.24)) + 4, up = Math.ceil(sc * ((um ? 1.72 : 1.34) + (this.seat / sc) * 0.6) / S.aspect) + 2, down = Math.ceil(sc * (hang ? 0.34 : 0.1) / S.aspect) + 2;
       if (!this.ink || cols > this.ink.cols || up > this.up || down > this.down || um !== this.um) {
         const g = this.ink && um === this.um ? 1.15 : 1;
         this.far = !um && wide; this.up = Math.ceil(up * g); this.down = Math.ceil(down * g); this.um = um;

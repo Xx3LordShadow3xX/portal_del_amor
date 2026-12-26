@@ -25,3 +25,15 @@
 Testing: open `index.html?scene=love-snow` (any weather, or `cabin`). More switches are listed at the top of `js/main.js`.
 
 **Never rename an `id`** of a thing or a piece of clothing. Her saved progress remembers it.
+
+## What they do in the house
+
+Three small files work together:
+
+- `js/data/activities.js`: one line per activity. Its name, what the tag says, where it can happen, how often, how long, at what hours. `TASTES` says who likes what more than the others.
+- `js/data/items.js`: a piece of furniture says what it is good for with `does: 'stove'`, or what it gives the room with `gives: 'tv'`.
+- `js/themes/moments.js`: what one sees while it lasts. An activity without a moment simply uses a pose.
+
+To add one: write the line in `ACTIVITIES`, give a piece of furniture the matching `does`, and, if it deserves something to look at, add `M.define('name', { begin, tick, back, front, end })`. The sounds are in `js/ui/house-sounds.js`.
+
+Two rules that never change: whoever changes clothes is behind steam, a screen or a blanket the whole time, and nothing they do ever costs hearts or takes anything away.

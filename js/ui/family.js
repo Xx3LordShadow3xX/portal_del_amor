@@ -46,13 +46,13 @@ const Family = (function () {
   /* ---------- Portraits, in the same characters as the house ---------- */
 
   function portrait(u) {
-    const q = portraits.get(u), m = q.mini = new WOL.Mini(q.c, { cols: 13, rows: 6, size: 0.86 }), S = m.S, light = { body: '#c98f96', shade: '#7a4a66', rim: '#ffe2cf', rimPower: 0.7, show: 0.96 }; m.clear();
-    if (isPet(u)) { const p = WOL.placePet(S, { kind: u, x: 6.4, y: 6, scale: 58 * (u === 'pup' ? 1.2 : u === 'dog' || u === 'saga' ? 0.8 : 1), pose: 'sitting', facing: 'front', context: 'default', lighting: light, shy: true }); p.update(0.01); const h = p.anchor('head'); p.at.x += 6.4 - h.x; p.at.y += 3.4 - h.y; p.update(0.01); p.draw(m.fb); }
-    else { const c = WOL.placeCouple(S, { x: 6.5, y: 20, scale: u === 'two' ? 36 : 50, only: u === 'two' ? undefined : u, pose: u === 'two' ? 'leaning-together' : 'standing', facing: 'front', context: 'default', lighting: light }); c.glance = [0, 0]; c.update(0); const h = c.anchor('heads'); c.at.x += 6.4 - h.x; c.at.y += (u === 'two' ? 3 : 3.2) - h.y; c.repaint(); c.update(0); c.draw(m.fb); }
+    const q = portraits.get(u), m = q.mini = new WOL.Mini(q.c, { cols: 20, rows: 9, size: 0.86 }), S = m.S, light = isPet(u) ? { body: '#8d6a6c', shade: '#4c3148', rim: '#ffd9c0', rimPower: 0.35, show: 0.86 } : { body: '#6d5152', shade: '#3c2840', rim: '#e8b8a4', rimPower: 0.2, show: 0.8 }; m.clear();
+    if (isPet(u)) { const p = WOL.placePet(S, { kind: u, x: 9.7, y: 9, scale: 88 * (u === 'pup' ? 1.2 : u === 'dog' || u === 'saga' ? 0.8 : 1), pose: 'sitting', facing: 'front', context: 'default', lighting: light, shy: true }); p.update(0.01); const h = p.anchor('head'); p.at.x += 9.7 - h.x; p.at.y += 5.1 - h.y; p.update(0.01); p.draw(m.fb); }
+    else { const c = WOL.placeCouple(S, { x: 9.7, y: 30, scale: u === 'two' ? 54 : 76, only: u === 'two' ? undefined : u, pose: u === 'two' ? 'leaning-together' : 'standing', facing: 'front', context: 'default', lighting: light }); c.glance = [0, 0]; c.update(0); const h = c.anchor('heads'); c.at.x += 9.7 - h.x; c.at.y += (u === 'two' ? 4.4 : 4.9) - h.y; c.repaint(); c.update(0); c.draw(m.fb); }
     m.show();
   }
   function whereIs(u) {
-    const H = WOL.Household, at = u === 'two' ? H.apart ? '' : H.where('two') : H.where(u) || H.where('two'); if (!at) return 'cada quien por su lado'; const R = room(); if (R && at === R.room) return 'aquí'; const [h, r] = at.split('/'); return HOUSES[h].rooms[r].name;
+    const H = WOL.Household, at = u === 'two' ? H.apart ? '' : H.where('two') : H.where(u) || H.where('two'); if (!at) return 'por su lado'; const R = room(); if (R && at === R.room) return 'aquí'; const [h, r] = at.split('/'); return HOUSES[h].rooms[r].name;
   }
 
   /* ---------- "Llamar" ---------- */
@@ -114,7 +114,7 @@ const Family = (function () {
     const R = room(), mine = !!R && Cabin.mine && !Cabin.decorating && !R.map && R.view === 'room', r = Weather.renderer, px = r.cw / r.dpr, py = r.ch / r.dpr, dt = S.dt;
     if (!mine) { if (F.open && !(R && Cabin.mine)) F.toggle(false); if (R && R.chosen && (Cabin.decorating || R.map)) R.choose(null); if (menu) shut(); }
     if (mine) asked(R); if (R && !R.chosen && menu) shut(); const u = mine ? R.chosen : null;
-    want.tag = u && !F.open ? 1 : 0; want.tray = mine && F.open ? 1 : 0; want.menu = menu ? 1 : 0;
+    want.tag = u && !F.open && !menu ? 1 : 0; want.tray = mine && F.open ? 1 : 0; want.menu = menu ? 1 : 0;
     for (const k in seen) { const v = seen[k]; seen[k] = still.matches ? want[k] : want[k] > v ? Math.min(1, v + dt / 0.18) : Math.max(0, v - dt / 0.16); const o = seen[k] * (1 - Shell.value('panel')), n = el[k]; if (n.shown === o) continue; n.shown = o; n.style.opacity = o; n.style.visibility = o < 0.01 ? 'hidden' : 'visible'; n.inert = want[k] < 1; }
     if (u) {
       const h = R.head(u), m = R.aim || S.sel && S.sel.hover; if (el.unit !== u) { el.unit = u; el.name.textContent = name(u); }
@@ -131,7 +131,7 @@ const Family = (function () {
     const now = R ? R.says : [];
     for (const s of now) { let b = bubbles.get(s); if (!b) { b = make('p', 'family-bubble', s.text); b.setAttribute('role', 'status'); document.body.append(b); bubbles.set(s, b); }
       let x = innerWidth / 2, y = innerHeight * 0.3; if (s.unit.startsWith('door:')) { const q = R.doorBox(s.unit.slice(5)); if (q) { x = (q.x + q.w / 2) * px; y = (q.y + q.h * 0.3) * py; } } else if (s.unit !== 'bell') { const h = R.head(s.unit); if (h) { x = h.x * px; y = h.y * py; } }
-      const w = b.offsetWidth; put(b, x, y, w, b.offsetHeight, 14); b.style.opacity = Math.min(1, s.left * 4); }
+      const w = b.offsetWidth; if (now.length > 1 && (s.unit === 'he' || s.unit === 'she')) x += (s.unit === 'he' ? -1 : 1) * w * 0.55; put(b, x, y, w, b.offsetHeight, 14); b.style.opacity = Math.min(1, s.left * 4); }
     for (const [s, b] of bubbles) if (!now.includes(s)) { b.remove(); bubbles.delete(s); }
   }
 

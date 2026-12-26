@@ -1212,7 +1212,7 @@
   }
   /* A room she looks at is never empty for long, and now and then somebody else drops by */
   function lively(S, dt) {
-    const H = WOL.Household, n = (S.two.gone ? 0 : 2) + S.solo.length + S.pets.length; S.idle = (S.idle === undefined ? 14 : S.idle) - dt * (n === 0 ? 3 : n < 3 ? 1.4 : n < 5 ? 0.7 : 0.25); if (S.idle > 0 || S.still) return; S.idle = 16 + S.rand() * 22;
+    const H = WOL.Household, n = (S.two.gone ? 0 : 2) + S.solo.length + S.pets.length; if (n < (S.crowd || 0)) S.idle = Math.max(S.idle, n ? 14 : 30); S.crowd = n; S.idle = (S.idle === undefined ? 14 : S.idle) - dt * (n === 0 ? 3 : n < 3 ? 1.4 : n < 5 ? 0.7 : 0.25); if (S.idle > 0 || S.still) return; S.idle = 16 + S.rand() * 22;
     if (H.alone(FACE) && n) return; const people = S.two.gone && !S.solo.length, all = H.units.filter(u => H.where(u) !== FACE && !H.goal(u) && !H.sent(u) && !(u === 'two' && H.alone(FACE)) && !H.engaged(u)), list = people && S.rand() < 0.7 ? all.filter(u => !PETS.includes(u)) : all; if (list.length) H.call(list[S.rand() * list.length | 0], FACE, 0.5 + S.rand() * 3);
   }
 
@@ -1339,7 +1339,7 @@
     else if (q.act === 'rest') C.pose('sitting', slow);
     else if (q.act === 'hug') C.pose('leaning-together', slow);
     else if (q.act === 'dance') { C.pose('dancing'); q.turn = 0; }
-    WOL.Moments.begin(S, q, first); if (q.order || q.askSolo) q.left = Math.min(q.left, 1.5);
+    WOL.Moments.begin(S, q, first); if (q.order || q.askSolo || !S.tiny && WOL.Household.goal('two')) q.left = Math.min(q.left, 1.5);
   }
 
   // The pose they come back to after a small moment
@@ -1544,7 +1544,7 @@
     if (!S.solo.length) return;
     if (S.solo.length === 2) {
       const calm = S.solo.every(o => o.mode === 'stay' || o.mode === 'walk' && !(o.to && o.to.door));
-      if (!S.still && calm && (S.meet -= dt) <= 0) meetUp(S);
+      if (!S.still && calm && (S.meet -= dt) <= 0 && !S.solo.some(o => o.told > S.t)) meetUp(S);
       if (S.solo.every(o => o.mode === 'await') || S.met > 14 && calm) { together(S); return; }
       if (S.solo[0].to && S.solo[0].to.name === 'meet') S.met += dt;
     }
@@ -1769,7 +1769,13 @@
   const isCat = k => CHARACTERS[k].kind === 'cat', BIG = k => k === 'dog' || k === 'saga';
   // Beside whom they like to sleep
   const FRIENDS = { pup: ['dog', 'saga'], saga: ['dog'], luna: ['cat'] };
-  const taken = (S, me, key) => S.pets.some(o => o !== me && (o.mode === 'stay' ? o.spot && o.spot.key === key : o.to && o.to.key === key));
+  const kept = (S, key) => [S.two, ...S.solo].some(u => u && u.m && u.m.keep && u.m.keep.includes(key));
+  // An animal lies where they want to be: it looks for another place
+  function shoo(S, m, keys) {
+    m.keep = keys;
+    for (const o of S.pets) { const p = o.mode === 'walk' ? o.to : o.spot; if (!p || !keys.includes(p.key)) continue; if (m.fast) { const q = stroll(S, o); o.spot = q; o.mode = 'stay'; put(S, o, q.x, q.z, 0); o.A.pose('sitting', { seconds: 0 }); } else if (o.mode === 'stay') wakePet(S, o); else { o.to = stroll(S, o); walk(S, o); } }
+  }
+  const taken = (S, me, key) => kept(S, key) || S.pets.some(o => o !== me && (o.mode === 'stay' ? o.spot && o.spot.key === key : o.to && o.to.key === key));
 
   const petPlace = p => p.key === 'fire' || p.key === 'beside' ? p.key : p.kind || (p.h > 34 ? 'high' : 'soft');
   function placesOfPets(S, me) {
@@ -2102,10 +2108,10 @@
     for (const m of q.list) {
       const T = m.T, strong = m === now ? 1 : 0;
       // The thing itself, a little brighter
-      if (T && T.box && !T.rug) { const b = T.box, k = (0.13 + 0.07 * beat + 0.2 * strong) * e, n = T.n; for (let r = Math.max(0, Math.floor(b.top)); r <= Math.min(P.rows - 1, b.top + b.tall); r++) for (let c = Math.max(0, Math.floor(b.left - cam)); c <= Math.min(S.cols - 1, b.left + b.wide - cam); c++) if (S.own[r * P.cols + c + cam] === n) { const i = r * fb.cols + c; fb.br[i] += k; fb.bg[i] += k * 0.76; fb.bb[i] += k * 0.66; fb.lr[i] += k; fb.lg[i] += k * 0.76; fb.lb[i] += k * 0.66; } }
+      if (T && T.box && !T.rug) { const b = T.box, k = (0.1 + 0.05 * beat + 0.2 * strong) * e, n = T.n; for (let r = Math.max(0, Math.floor(b.top)); r <= Math.min(P.rows - 1, b.top + b.tall); r++) for (let c = Math.max(0, Math.floor(b.left - cam)); c <= Math.min(S.cols - 1, b.left + b.wide - cam); c++) if (S.own[r * P.cols + c + cam] === n) { const i = r * fb.cols + c; fb.br[i] += k; fb.bg[i] += k * 0.76; fb.bb[i] += k * 0.66; fb.lr[i] += k; fb.lg[i] += k * 0.76; fb.lb[i] += k * 0.66; } }
       // And a small sign above it
-      const x = Math.round(m.x), y = Math.round(m.y - 1.8 - 0.35 * beat), s = m === now ? 2.7 : 2.1;
-      for (let r = -2; r <= 2; r++) for (let c = -4; c <= 4; c++) { const d = Math.hypot(c, r * 1.85) / s; if (d < 1.15 && fb.inside(x + c, y + r)) { const v = smooth(1.15, 0.8, d) * e; if (strong) fb.back((y + r) * fb.cols + x + c, 1, 0.93, 0.86, 0.96 * v); else fb.back((y + r) * fb.cols + x + c, 0.42, 0.1, 0.26, 0.86 * v); } }
+      const x = Math.round(m.x), y = Math.round(m.y - 1.8 - 0.35 * beat), s = m === now ? 3.4 : 2.7;
+      for (let r = -2; r <= 2; r++) for (let c = -4; c <= 4; c++) { const d = Math.hypot(c, r * 1.85) / s; if (d < 1.15 && fb.inside(x + c, y + r)) { const v = smooth(1.15, 0.8, d) * e; if (strong) fb.back((y + r) * fb.cols + x + c, 1, 0.93, 0.86, 0.96 * v); else fb.back((y + r) * fb.cols + x + c, 0.93, 0.42, 0.54, 0.94 * v); } }
       if (fb.inside(x, y)) { const g = glyph(m.glyph || '•'); if (strong) fb.ink(y * fb.cols + x, g, 0.72, 0.1, 0.3, e, 0); else fb.ink(y * fb.cols + x, g, 1, 0.9, 0.86, e, 0.25); }
     }
     if (q.foot) { const f = q.foot, s = P.s(f.z), pet = PETS.includes(q.unit); WOL.RoomKit.put(fb, S, pet ? 'paws' : 'feet', pet ? PAWS : FEET, 34, 20, P.X(f.x, f.z) - cam, P.Y(0, f.z) / P.a, s, [1.1, 1, 0.92], 0.55 + 0.3 * beat); }
@@ -2113,7 +2119,10 @@
   // Light around whoever is chosen: painted before them, on the floor and the wall behind
   function haloChosen(fb, S) {
     const q = S.sel, h = headOf(S, q.unit), rec = recordOf(S, q.unit) || S.two, A = rec.kind || rec.who ? rec.A : S.couple; if (!h || !A) return; const beat = 0.5 + 0.5 * Math.sin(q.t * 3.1), e = smooth(0, 0.35, q.t), y1 = A.at.y, r = Math.max(9, (y1 - h.y) * 1.35);
-    WOL.RoomKit.glow(fb, h.x, (h.y + y1) / 2, r + 4, [1, 0.62, 0.66], (0.34 + 0.1 * beat) * e);
+    // The room steps back a little, so whoever is painted afterwards stands out
+    const lit = new Set(q.list.map(m => m.T && m.T.n).filter(Boolean)), P = S.P, k = 1 - 0.34 * e;
+    for (let y = 0; y < Math.min(P.rows, S.rows); y++) for (let x = 0; x < S.cols; x++) { if (lit.has(S.own[y * P.cols + x + S.cam])) continue; const i = y * fb.cols + x; fb.br[i] *= k; fb.bg[i] *= k; fb.bb[i] *= k; fb.lr[i] *= k; fb.lg[i] *= k; fb.lb[i] *= k; fb.ir[i] *= k; fb.ig[i] *= k; fb.ib[i] *= k; }
+    WOL.RoomKit.glow(fb, h.x, (h.y + y1) / 2, r + 4, [1, 0.62, 0.66], (0.62 + 0.14 * beat) * e);
   }
 
   /* ---------- Effects from the shop ---------- */
@@ -2543,7 +2552,7 @@
   }
   function targets(S, u) {
     const out = [], pet = PETS.includes(u), me = recordOf(S, u) || (u === 'he' || u === 'she' ? { who: u } : null); if (!me) return out;
-    const mark = (p, o) => { const T = p.key && S.byKey.get(p.key), at = T ? topOf(S, T) : { x: S.P.X(p.x, p.z) - S.cam, y: S.P.Y(p.name === 'window' ? 190 : 62, p.z) / S.P.a }; return Object.assign({ place: p, key: (p.key || p.name) + '', T: T || null, x: at.x, y: at.y, acts: [] }, o); };
+    const mark = (p, o) => { const T = p.key && S.byKey.get(p.key), own = p.key && ((me.place || !me.A && S.two.place || {}).key === p.key), at = own && T.box ? { x: T.box.left - S.cam + T.box.wide * 0.5, y: T.box.top + T.box.tall + 2.4 } : T ? topOf(S, T) : { x: S.P.X(p.x, p.z) - S.cam, y: S.P.Y(p.name === 'window' ? 190 : 62, p.z) / S.P.a }; return Object.assign({ place: p, key: (p.key || p.name) + '', T: T || null, x: at.x, y: at.y, acts: [] }, o); };
     if (pet) {
       for (const p of placesForPets(S, me)) if (!me.spot || me.spot.key !== p.key) out.push(mark(p, { acts: ['pet'], glyph: p.pose === 'sleeping' ? 'z' : p.pose === 'playing' ? '•' : '○', name: p.key === 'fire' ? 'Junto al fuego' : p.key === 'beside' ? 'Al ladito' : S.byKey.get(p.key) ? S.byKey.get(p.key).it.name : '' }));
       for (const T of S.things) if (T.it.use === 'toy' && T.layer === 'floor' && T.it.tags.includes(CHARACTERS[u].kind)) { const s = (me.A ? me.A.X : 0) > T.x ? 1 : -1, x = T.x + s * (T.it.w / 2 + 16), z = clamp(T.z + 2, 60, DEEP - 6); if (free(S, x, z, 0, me)) out.push(mark({ key: T.key, x, z, h: 0, pose: 'playing', base: z, order: null, brief: true, look: s > 0 ? 'left' : 'right' }, { acts: ['pet'], glyph: '•', name: T.it.name })); }
@@ -2582,7 +2591,7 @@
     WOL.Household.free(u);
     if (pet) { q.eager = !isCat(u) || S.rand() < 0.3; if (q.mode === 'stay') wakePet(S, q, p); else if (q.mode === 'walk') { q.to = p; walk(S, q); } else q.order = p; return 'ok'; }
     if (q.mode === 'walk') { q.to = p; if (u === 'two') setOff(S); else soloWalk(S, q); return 'ok'; }
-    q.order = p; if (S.solo.length === 2) S.meet = Math.max(S.meet, 45); return hurry(S, q);
+    q.order = p; if (q.who) q.told = S.t + 34; if (S.solo.length === 2) S.meet = Math.max(S.meet, 45); return hurry(S, q);     // what she asked for comes before a hug
   }
   // They finish the small thing they are at, and nod
   function hurry(S, q) {
@@ -2684,7 +2693,7 @@
 
   // The brushes of the room, for js/themes/moments.js and everything else that happens in it
   WOL.RoomKit = {
-    stand, prop, blitLit, rowLit, mote, cloud, hearts, lightAt, shineOn, footShadow, cover, free, wakePet, useThing, topOf, across, order, PINKS, STEAM, NOTES,
+    stand, prop, blitLit, rowLit, mote, cloud, hearts, lightAt, shineOn, footShadow, cover, free, wakePet, shoo, useThing, topOf, across, order, PINKS, STEAM, NOTES,
     get FIRE() { return FIRE; }, get WINDOW() { return WINDOW; }, get HALF() { return HALF; }, get DEEP() { return DEEP; }, get EAVE() { return EAVE; }, get room() { return FACE; }, get DOORS() { return DOORS; },
     glow(fb, x, y, r, c, a) {
       const A = fb.rows && WOL.RoomKit.aspect || 1.9, y0 = Math.max(0, Math.floor(y - r / A)), y1 = Math.min(fb.rows - 1, Math.ceil(y + r / A)), x0 = Math.max(0, Math.floor(x - r)), x1 = Math.min(fb.cols - 1, Math.ceil(x + r));

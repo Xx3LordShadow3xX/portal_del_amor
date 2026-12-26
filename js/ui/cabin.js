@@ -116,6 +116,7 @@ const Cabin = (function () {
   function watch(dt) {
     const R = room(); if (!R || C.decorating || film || mapOn || tour.step) { want.follow = 0; return; }
     const H = WOL.Household, t = R.touched, out = R.leaver;
+    if (t && typeof Family !== 'undefined') Family.choose(t);
     if (hers.on) {
       let u = hers.unit; if (!H.where(u)) u = hers.unit = u === 'two' ? 'he' : 'two';                // they parted, or found each other again
       const at = H.where(u); if (at !== R.room && !asks.door) C.go(at, true);
