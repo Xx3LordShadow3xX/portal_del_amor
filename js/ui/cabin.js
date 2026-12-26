@@ -41,7 +41,7 @@ const Cabin = (function () {
 
   C.enter = function () {
     if (film || C.inside || !WOL.themes.cabin || !Weather.scene) return;
-    back = Weather.current; WOL.CabinRoom.where = 'nieve/sala';
+    back = Weather.current; WOL.CabinRoom.where = 'nieve/sala'; WOL.Household.gather('nieve/sala');
     hold({});
     if (Weather.current !== 'love-snow' || still.matches) { Weather.start('cabin'); return; }
     film = { kind: 'in', t: 0, long: WALK, creak: false };
