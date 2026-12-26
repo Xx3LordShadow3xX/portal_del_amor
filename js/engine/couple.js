@@ -810,7 +810,9 @@
       this.t += dt; this.age += dt; this.dt = dt; this.nextLook -= dt;
       if (this.dressed !== Looks.version || this.nextLook <= 0) { const was = this.wear.slice(), h = this.two[1].h; this.clothed(); if (was[0].body !== this.wear[0].body || h !== this.two[1].h) this.aim(); }
       // Travelled since the last frame, in heights: feet, hair and skirt follow it
-      const mir = this.mirror ? -1 : 1, go = (at.x - this.lastX) / at.scale * mir; this.lastX = at.x; this.lastY = at.y;
+      const mir = this.mirror ? -1 : 1; let go = (at.x - this.lastX) / at.scale * mir; this.lastX = at.x; this.lastY = at.y;
+      // Nobody walks that far in one moment: they were put somewhere else, and everything they wear came along
+      if (Math.abs(go) > 0.3 + dt * 4) go = 0;
       if (dt > 0) this.speed += (go / dt - this.speed) * damp(6, dt);
       const wind = S.wind ? S.wind.at(at.x, at.y - at.scale / S.aspect * 0.6) * mir : 0;
       this.breeze = wind;
@@ -1077,6 +1079,8 @@
           const kk = 190 - i * 32, cc = 17 - i * 2;
           q.hu[i] += ((tx - q.hx[i]) * kk - q.hu[i] * cc) * d; q.hv[i] += ((ty - q.hy[i]) * kk - q.hv[i] * cc) * d;
           q.hx[i] += q.hu[i] * d; q.hy[i] += q.hv[i] * d;
+          // Hair swings, it does not stretch
+          const lx = q.hx[i] - q.hx[i - 1], ly = q.hy[i] - q.hy[i - 1], long = Math.hypot(lx, ly) / (L * 1.4); if (long > 1) { q.hx[i] = q.hx[i - 1] + lx / long; q.hy[i] = q.hy[i - 1] + ly / long; q.hu[i] *= 0.5; q.hv[i] *= 0.5; }
         }
       }
       q.hem -= go * 0.6;

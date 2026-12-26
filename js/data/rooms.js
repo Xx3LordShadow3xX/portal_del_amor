@@ -116,12 +116,12 @@ const HOUSES = {
           { id: 'tub-screen', key: 'h4', surface: 'floor', layer: 'floor', x: 112, y: 128 },
           { id: 'towel-rail', key: 'h5', surface: 'right', layer: 'wall', x: 210, y: 96 }
         ] },
-      dormitorio: { name: 'Dormitorio', carving: 'moon', w: 520, d: 380, eave: 240, ridge: 300, window: { x: -150, half: 66, y0: 84, y1: 208 }, own: { back: 'paper-floral', left: 'paper-floral', right: 'paper-floral', floor: 'floor-honey' }, lamps: [60], home: [
+      dormitorio: { name: 'Habitación', carving: 'moon', w: 520, d: 380, eave: 240, ridge: 300, window: { x: -150, half: 66, y0: 84, y1: 208 }, own: { back: 'paper-floral', left: 'paper-floral', right: 'paper-floral', floor: 'floor-honey' }, lamps: [60], home: [
           { id: 'bed-quilt', key: 'h1', surface: 'floor', layer: 'floor', x: 28, y: 72 },
           { id: 'nightstand', key: 'h2', surface: 'floor', layer: 'floor', x: 172, y: 62 },
           { id: 'lamp-bedside', key: 'h3', surface: 'floor', layer: 'on', host: 'h2', x: 0, y: 0 }
         ] },
-      vestidor: { name: 'Vestidor', carving: 'hanger', private: true },
+      vestidor: { name: 'Closet', carving: 'hanger', private: true },
       estudio: { name: 'Estudio', carving: 'quill' },
       musica: { name: 'Sala de música', carving: 'notes' },
       cine: { name: 'Cine', carving: 'dots', secret: true },

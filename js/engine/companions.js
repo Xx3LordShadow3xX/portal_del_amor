@@ -1147,6 +1147,11 @@
     }
 
     // Upside down below row y, as if in water, ice or a wet street
+    // Its picture and the cell where that begins, for water that mirrors the world by itself
+    image() {
+      if (this.dirty || !this.fur) this.paint();
+      return { src: this.fur.fb, x: this.ix - this.mid + Math.round(this.at.x - this.px), y: this.iy - this.up + Math.round(this.at.y - this.py) };
+    }
     reflect(fb, o) {
       if (this.dirty || !this.fur) this.paint();
       o = o || {};

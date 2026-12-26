@@ -1446,10 +1446,13 @@
     }
   }
 
+  // Everybody the pond can see up there
+  const mirrored = S => (S.pair.src ? [S.pair] : []).concat(S.pets ? S.pets.here().filter(v => v.spot && v.spot.id === 'railing').map(v => v.pet.image()) : []);
+
   /* The pond. Each half cell looks up the painted world, mirrored at the
      waterline and shaken by the ripples, and mixes it with the deep water. */
   function paintWater(fb, t, S, r0, r1) {
-    const { G, hash, nearLayer } = S, a = S.aspect, u = G.u, near = nearLayer.fb, ramp = fb.ramp('water'), cols = fb.cols, depth = S.H - G.wl, waves = S.rings, { pair, far: { rail } } = S, two = pair.src, [br, bg, bb] = S.light.bridge, { deep: D, shallow: E, near: N, water: glint } = S.light;
+    const { G, hash, nearLayer } = S, a = S.aspect, u = G.u, near = nearLayer.fb, ramp = fb.ramp('water'), cols = fb.cols, depth = S.H - G.wl, waves = S.rings, { pair, far: { rail } } = S, live = mirrored(S), top = Math.min(...live.map(p => p.y)), low = Math.max(...live.map(p => p.y + p.src.rows)), [br, bg, bb] = S.light.bridge, { deep: D, shallow: E, near: N, water: glint } = S.light;
     for (let r = r0; r < r1; r++) {
       const d = ((r + 0.5) * a - G.wl) / depth, fres = lerp(0.82, 0.4, Math.pow(d, 0.7)), freq = 0.5 / (0.35 + d), sway = (0.7 + 3.4 * d) * u;
       for (let c = 0, i = r * cols; c < cols; c++, i++) {
@@ -1461,12 +1464,14 @@
           const Y = (r + 0.25 + half * 0.5) * a, src = (G.wl - (Y - G.wl) * 1.42 + w * 1.6 * d * u) / a;
           const sr = clamp(src | 0, 0, G.row - 1), upper = src - sr < 0.5, sc = clamp(Math.round(c + push), 0, cols - 1), j = sr * cols + sc;
           let R = upper ? fb.br[j] : fb.lr[j], Gc = upper ? fb.bg[j] : fb.lg[j], B = upper ? fb.bb[j] : fb.lb[j];
-          // The two on the bridge are drawn live, so they are looked up on their own, with the railing before them
-          if (two && sr >= pair.y && sr < pair.y + two.rows && sc >= pair.x && sc < pair.x + two.cols) {
-            const q = (sr - pair.y) * two.cols + sc - pair.x, e = upper ? two.cov[q] : two.lov[q];
+          // Whoever is on the bridge is drawn live, so they are looked up on their own: the two
+          // with the railing before them, the animals on top of it
+          if (sr >= top && sr < low) for (let n = 0; n < live.length; n++) {
+            const p = live[n], two = p.src; if (sr < p.y || sr >= p.y + two.rows || sc < p.x || sc >= p.x + two.cols) continue;
+            const q = (sr - p.y) * two.cols + sc - p.x, e = upper ? two.cov[q] : two.lov[q];
             if (e > 0.05) {
               R += ((upper ? two.br[q] : two.lr[q]) - R) * e; Gc += ((upper ? two.bg[q] : two.lg[q]) - Gc) * e; B += ((upper ? two.bb[q] : two.lb[q]) - B) * e;
-              const z = upper ? rail.cov[j] : rail.lov[j];
+              const z = p !== pair ? 0 : upper ? rail.cov[j] : rail.lov[j];
               if (z > 0.05) { R += ((upper ? rail.br[j] : rail.lr[j]) * br - R) * z; Gc += ((upper ? rail.bg[j] : rail.lg[j]) * bg - Gc) * z; B += ((upper ? rail.bb[j] : rail.lb[j]) * bb - B) * z; }
             }
           }
