@@ -55,8 +55,10 @@ const Family = (function () {
     else { const c = WOL.placeCouple(S, { x: 9.7, y: 30, scale: u === 'two' ? 54 : 76, only: u === 'two' ? undefined : u, pose: u === 'two' ? 'leaning-together' : 'standing', facing: 'front', context: 'default', lighting: light }); c.glance = [0, 0]; c.update(0); const h = c.anchor('heads'); c.at.x += 9.7 - h.x; c.at.y += (u === 'two' ? 4.4 : 4.9) - h.y; c.repaint(); c.update(0); c.draw(m.fb); }
     m.show();
   }
+  // A room of the house she is in goes by its name; one of the other house says which house
+  function placeName(at, R) { const [h, r] = at.split('/'), H = HOUSES[h]; return R && R.room.split('/')[0] !== h ? (r === H.start ? H.name : H.rooms[r].name + ', ' + H.name) : H.rooms[r].name; }
   function whereIs(u) {
-    const H = WOL.Household, at = u === 'two' ? H.apart ? '' : H.where('two') : H.where(u) || H.where('two'); if (!at) return 'por su lado'; const R = room(); if (R && at === R.room) return 'aquí'; const [h, r] = at.split('/'); return HOUSES[h].rooms[r].name;
+    const H = WOL.Household, at = u === 'two' ? H.apart ? '' : H.where('two') : H.where(u) || H.where('two'); if (!at) return 'por su lado'; if (H.out(u)) return 'en camino'; const R = room(); if (R && at === R.room) return 'aquí'; return placeName(at, R);
   }
 
   /* ---------- "Llamar" ---------- */
@@ -73,9 +75,29 @@ const Family = (function () {
   const NO = { alone: 'Ahí solo cabe uno. Los animales esperan afuera.', full: 'Ahí no hay lugar.' };
   function act(what) {
     const R = room(), u = picked; if (!R || !u) return;
-    if (what === 'come') { const r = R.summon(u); line(r === 'busy' ? name(u) + ' está ocupado en la regadera. Viene en un ratito.'.replace('ocupado', u === 'she' ? 'ocupada' : 'ocupado') : r === 'here' ? '¡Aquí ' + (u === 'two' ? 'están!' : 'está!') : r === 'phone' ? 'Llamando por teléfono…' : name(u) + (u === 'two' ? ' vienen para acá.' : ' viene para acá.')); if (R.chosen) F.choose(null); }
-    else if (what === 'go') { F.toggle(false); Cabin.pickRoom(u === 'two' ? '¿A dónde van los dos?' : '¿A dónde va ' + (isPet(u) ? name(u) : name(u).toLowerCase()) + '?', to => { if (!to) return; const q = room(); if (!q) return; if (q.room === to && q.here(u)) { q.send(u, { x: 0, z: 200 }); return; } const r = q.away(u, to); note(NO[r] || (u === 'two' ? 'Van' : 'Va') + ' para allá: ' + HOUSES[to.split('/')[0]].rooms[to.split('/')[1]].name + '.'); }); }
+    if (what === 'come') { const r = R.summon(u); line(r === 'busy' ? name(u) + ' está ocupado en la regadera. Viene en un ratito.'.replace('ocupado', u === 'she' ? 'ocupada' : 'ocupado') : r === 'here' ? '¡Aquí ' + (u === 'two' ? 'están!' : 'está!') : r === 'phone' ? 'Llamando por teléfono…' : r === 'line' ? 'El teléfono está ocupado. Espera un momentito.' : r === 'road' ? name(u) + (u === 'two' ? ' ya vienen en camino.' : ' ya viene en camino.') : r === 'below' ? name(u) + ' no sabe trepar. Espera abajo, en el jardín.' : name(u) + (u === 'two' ? ' vienen para acá.' : ' viene para acá.')); if (R.chosen) F.choose(null); if (r === 'phone') F.toggle(false); }
+    else if (what === 'go') { F.toggle(false); Cabin.pickRoom(u === 'two' ? '¿A dónde van los dos?' : '¿A dónde va ' + (isPet(u) ? name(u) : name(u).toLowerCase()) + '?', to => { if (!to) return; const q = room(); if (!q) return; if (q.room === to && q.here(u)) { q.send(u, { x: 0, z: 200 }); return; } const r = q.away(u, to); note(NO[r] || (WOL.Household.climbs(u, to) ? (u === 'two' ? 'Van' : 'Va') + ' para allá: ' + placeName(to, q) + '.' : name(u) + ' no sabe trepar. Espera abajo, en el jardín.')); }); }
     else { WOL.Household.free(u); if (R.chosen === u) F.choose(null); line((u === 'two' ? 'Los dos andan' : name(u) + ' anda') + ' a lo suyo.'); sound('switch'); }
+  }
+  /* ---------- The telephone ----------
+     Whoever is in the other house gets a call: a small screen beside whoever
+     holds the phone shows who it is, rings, says what they answer, and then
+     how far they have come (S.call in js/themes/cabin.js) */
+  function buildPhone() {
+    el.phone = make('section', 'family-phone'); el.phone.dataset.ui = ''; el.phone.setAttribute('role', 'status'); const face = make('div', 'family-dial'); el.dialFace = make('canvas'); el.dialFace.setAttribute('aria-hidden', 'true'); face.append(el.dialFace, make('i'), make('i'));
+    const text = make('p'); el.dialName = make('b'); el.dialSays = make('span'); text.append(el.dialName, el.dialSays); el.dialWay = make('div', 'family-way'); el.dialWay.append(make('i')); el.phone.append(face, text, el.dialWay); document.body.append(el.phone);
+  }
+  let ringing = null, dialSeen = 0;
+  function telephone(R, px, py, dt) {
+    const c = R && R.call || null; if (c && c !== ringing) {
+      if (!el.phone) buildPhone(); ringing = c; const q = portraits.get(c.u); if (!q.mini || q.version !== WOL.Looks.version) { portrait(c.u); q.version = WOL.Looks.version; q.atlas = Weather.renderer.atlas; }
+      el.dialFace.width = q.c.width; el.dialFace.height = q.c.height; el.dialFace.style.width = q.c.style.width; el.dialFace.style.height = q.c.style.height; el.dialFace.getContext('2d').drawImage(q.c, 0, 0); el.dialName.textContent = name(c.u); }
+    dialSeen = still.matches ? c ? 1 : 0 : Math.max(0, Math.min(1, dialSeen + (c ? dt / 0.25 : -dt / 0.3))); if (!el.phone) return; el.phone.style.opacity = dialSeen; el.phone.style.visibility = dialSeen < 0.01 ? 'hidden' : 'visible'; if (!c) return;
+    const text = c.state === 'ring' ? 'Llamando…\n' + placeName(c.from, R) : c.state === 'talk' ? c.hello[c.t < 4.1 ? 0 : 1] : c.u === 'two' ? 'Ya vienen en camino' : 'Ya viene en camino'; if (el.dialSays.textContent !== text) el.dialSays.textContent = text; if (el.phone.dataset.state !== c.state) el.phone.dataset.state = c.state;
+    el.dialWay.firstChild.style.transform = 'scaleX(' + (c.state === 'way' ? Math.min(1, (c.t - c.long) / c.trip) : 0).toFixed(3) + ')';
+    const h = R.callAt, w = el.phone.offsetWidth, H = el.phone.offsetHeight; let x = innerWidth / 2 - w / 2, y = innerHeight * 0.2; if (h) { const right = h.x * px + 34 + w < innerWidth - 16; x = right ? h.x * px + 34 : h.x * px - 34 - w; y = h.y * py - H * 0.62; }
+    // It hangs in the air beside them and does not tremble with every breath
+    const g = el.phone.at && el.phone.at.c === c ? el.phone.at : el.phone.at = { c, x, y }, k = still.matches ? 1 : 1 - Math.exp(-dt * 5); g.x += (x - g.x) * k; g.y += (y - g.y) * k; el.phone.style.transform = 'translate(' + Math.round(Math.max(12, g.x)) + 'px,' + Math.round(Math.max(76, g.y)) + 'px)';
   }
   // A line that belongs to nobody: above the keys, for a few seconds
   let hint = null; function note(text) { if (!hint) { hint = make('p', 'family-note'); hint.setAttribute('role', 'status'); document.body.append(hint); } hint.textContent = text; hint.left = 3.4; }
@@ -128,7 +150,7 @@ const Family = (function () {
     if (menu) put(el.menu, menu.m.x * px, menu.m.y * py, el.menu.offsetWidth, el.menu.offsetHeight, menu.m.y * py < el.menu.offsetHeight + 60 ? -el.menu.offsetHeight - 10 : 26);
     if (F.open) { if (queue.length) { const k = queue.shift(), q = portraits.get(k); portrait(k); q.version = WOL.Looks.version; q.atlas = r.atlas; } if (saidFor > 0) { saidFor -= dt; if (saidFor <= 0) line(); } el.t = (el.t || 0) - dt; if (el.t <= 0) { el.t = 0.5; line(); for (const [k, q] of portraits) { const w = whereIs(k); if (q.where.textContent !== w) q.where.textContent = w; } } }
     if (hint && hint.left > 0) { hint.left -= dt; hint.style.opacity = Math.min(1, hint.left * 3); } else if (hint) hint.style.opacity = 0;
-    speak(mine ? R : null, px, py);
+    speak(mine ? R : null, px, py); telephone(mine ? R : null, px, py, dt);
   }
   // What they say. A bubble stays with whoever speaks, or at the door they come through
   function speak(R, px, py) {
@@ -140,6 +162,6 @@ const Family = (function () {
   }
 
   build();
-  Weather.overlays.push({ update(S) { if (Cabin.inside || seen.tray || seen.tag || bubbles.size) tick(S); } });
+  Weather.overlays.push({ update(S) { if (Cabin.inside || seen.tray || seen.tag || dialSeen || bubbles.size) tick(S); } });
   return F;
 })();

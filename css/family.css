@@ -42,7 +42,23 @@
 .family-what .family-night { display: inline-flex; align-items: center; gap: 6px; }
 .family-night svg { flex: none; width: 17px; height: 17px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linejoin: round; }
 
+/* The telephone: a small bright screen. The rings run outwards while it calls */
+.family-phone { position: fixed; left: 0; top: 0; display: grid; grid-template-columns: auto 1fr; align-items: center; gap: 2px 14px; min-width: 236px; padding: 12px 20px 12px 12px; border-radius: 24px 24px 24px 8px; background: var(--paper); color: var(--ink); box-shadow: 0 8px 26px rgba(16, 2, 18, .36); opacity: 0; visibility: hidden; pointer-events: none; }
+.family-dial { position: relative; display: grid; place-items: center; width: 78px; height: 78px; border-radius: 39px; background: #4d2340; }
+.family-dial canvas { max-width: 92%; }
+.family-dial i { position: absolute; inset: 0; border: 2px solid #ff7f9f; border-radius: 50%; opacity: 0; }
+.family-phone[data-state="ring"] .family-dial i { animation: dial 1.2s ease-out infinite; }
+.family-phone[data-state="ring"] .family-dial i:last-child { animation-delay: .4s; }
+@keyframes dial { from { transform: scale(1); opacity: .8; } to { transform: scale(1.36); opacity: 0; } }
+.family-phone p { margin: 0; line-height: 1.35; }
+.family-phone b { display: block; font-size: 17px; }
+.family-phone span { font-size: 14.5px; white-space: pre-line; }
+.family-way { grid-column: 2; height: 5px; border-radius: 3px; background: rgba(90, 20, 60, .16); overflow: hidden; opacity: 0; }
+.family-phone[data-state="way"] .family-way { opacity: 1; }
+.family-way i { display: block; height: 100%; border-radius: 3px; background: #e8557d; transform: scaleX(0); transform-origin: left; }
+@media (prefers-reduced-motion: reduce) { .family-phone .family-dial i { animation: none !important; } }
+
 .family-note { position: fixed; left: var(--edge); bottom: calc(clamp(14px, 4.4vh, 40px) + 64px); margin: 0; padding: 8px 16px 9px; border-radius: 18px; background: rgba(46, 12, 36, .84); font-size: 14.5px; opacity: 0; pointer-events: none; }
 
 @media (max-width: 1000px) { .family-face { width: 82px; } .family-what { flex-wrap: wrap; } .family-say { flex-basis: 100%; } }
-.no-stage .family-tag, .no-stage .family-menu, .no-stage .family-tray { display: none; }
+.no-stage .family-tag, .no-stage .family-menu, .no-stage .family-tray, .no-stage .family-phone { display: none; }

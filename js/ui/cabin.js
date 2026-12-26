@@ -40,21 +40,32 @@ const Cabin = (function () {
      it away like any other weather. */
 
   const WALK = 3.2, OUT = 0.8, BACK = 2.5;
-  let film = null, back = 'love-snow', held = false, copy = null;
+  let film = null, back = 'love-snow', from = 'nieve', held = false, copy = null;
 
-  C.enter = function () {
+  // Each house stands in a weather of its own, and one walks up to it there
+  const LAND = { nieve: 'love-snow', sol: 'sunny-bliss' };
+  C.enter = function (house) {
     if (film || C.inside || !WOL.themes.cabin || !Weather.scene) return;
-    back = Weather.current; WOL.CabinRoom.where = 'nieve/sala'; 
+    if (house === 'sol') return enterSun();
+    back = Weather.current; from = 'nieve'; WOL.CabinRoom.where = 'nieve/sala'; 
     // Whoever was seen in a window is still in that room; those who were out in the snow come along
     const outside = Weather.scene.S.pets; WOL.Household.gather('nieve/sala', back === 'love-snow' && Weather.scene.S.home ? k => !!outside && outside.out(k) : null);
     hold({});
     if (Weather.current !== 'love-snow' || still.matches) { Weather.start('cabin'); return; }
     film = { kind: 'in', t: 0, long: WALK, creak: false };
   };
+  function enterSun() {
+    const first = !GameState.setting('casa-sol', false), all = back = Weather.current; from = 'sol'; WOL.CabinRoom.where = 'sol/sala'; if (first) GameState.set('casa-sol', true);
+    // The first time everybody wants to see it. Later some have stayed where they were
+    WOL.Household.gather('sol/sala', first ? null : k => WOL.Household.where(k).startsWith('sol/') ? Math.random() < 0.3 : Math.random() < 0.5);
+    hold({}); if (all !== 'sunny-bliss' || still.matches) { Weather.start('cabin'); return; }
+    film = { kind: 'in', t: 0, long: WALK, creak: false };
+  }
   C.follow = u => { hers.unit = u; hers.on = true; };
   C.leave = function () {
     if (!C.inside || film) return;
     if (C.decorating) C.decorate(false);
+    const now = roomNow().split('/')[0]; if (now !== from) back = LAND[now];         // she went over to the other house in the meantime
     hold({});                                    // the keys go out before they change places
     film = { kind: 'out', t: 0, long: OUT };
     const S = Weather.scene.S; S.sound('door', { x: 0.2 });
@@ -171,12 +182,12 @@ const Cabin = (function () {
     R.stop();
     if (step === 'open') tour.step = ''; else if (step === 'letter') { tour.step = 'read'; if (!LoveNotes.show(S.cols / 2, S.rows * 0.4, S, 'letter:dormitorio')) up(); }
     else if (step === 'walk' || step === 'gift') { tour.step = ''; C.go('nieve/dormitorio', false, 'pup'); }
-    else if (step === 'lock') { const to = tour.door.to; tour.step = ''; const O = still.matches ? null : WOL.Openings.of[to.split('/')[1]]; if (O && O.guest && !(O.guest === 'two' && WOL.Household.apart)) WOL.Household.move(O.guest, to); if (C.go(to, false, O ? null : WOL.Household.inside(to).find(u => u !== 'he' && u !== 'she') || null) && O && room().play('open')) { tour.step = 'open'; tour.door = null; } }
+    else if (step === 'lock') { const to = tour.door.to; tour.step = ''; const O = still.matches ? null : WOL.Openings.of[to.split('/')[1]]; if (O && O.guest && !(O.guest === 'two' && WOL.Household.apart)) { WOL.Household.move(O.guest, to); WOL.Household.land(O.guest); } if (C.go(to, false, O ? null : WOL.Household.inside(to).find(u => u !== 'he' && u !== 'she') || null) && O && room().play('open')) { tour.step = 'open'; tour.door = null; } }
   }
   // The letter is read: upstairs
   function up() {
     GameState.readLetter('dormitorio'); if (still.matches) { tour.step = 'gift'; skip(); return; }
-    WOL.Household.move('pup', 'nieve/altillo'); C.go('nieve/altillo'); tour.step = 'walk'; tour.wait = 1.2;
+    WOL.Household.move('pup', 'nieve/altillo'); WOL.Household.land('pup'); C.go('nieve/altillo'); tour.step = 'walk'; tour.wait = 1.2;
   }
   // It stands beside its door, on the side where there is room
   function placeCard() {
@@ -209,7 +220,7 @@ const Cabin = (function () {
     q.t += dt;
     const S = Weather.scene.S;
     if (q.kind === 'in') {
-      if (Weather.current !== 'love-snow') { film = null; return; }
+      if (Weather.current !== back) { film = null; return; }
       const u = q.t / q.long;
       if (S.hearth) S.hearth.flare = Math.max(S.hearth.flare, 0.5 * u);
       if (u > 0.46 && S.pair) S.pair.gate = 1;                              // the same door the two of them use in a blizzard
@@ -220,16 +231,17 @@ const Cabin = (function () {
       // The letter has to be on its way back before the snow looks for its place
       if (q.t > q.long - 0.3) letGo();
       if (q.t >= q.long) {
-        film = back === 'love-snow' && !still.matches ? { kind: 'back', t: 0, long: BACK } : null;
+        film = back === LAND[roomNow().split('/')[0]] && !still.matches ? { kind: 'back', t: 0, long: BACK } : null;
         Weather.start(WOL.themes[back] ? back : 'love-snow');
       }
-    } else if (q.t >= q.long || Weather.current !== 'love-snow') film = null;
+    } else if (q.t >= q.long || Weather.current !== back) film = null;
   }
 
   // Where the door is and how close one can get, in units of the running scene
   function door(S) {
     const P = S.P;
     if (Weather.current === 'cabin') { const R = WOL.CabinRoom.DOOR; if (R.none) return { x: S.W / 2, y: S.H * 0.5, z: 1.5 }; return { x: P.X(R.x, 0) - S.cam, y: P.Y(R.high * 0.5, 0), z: 2.1 }; }
+    const H = S.villa; if (H) return { x: H.door.x, y: H.door.y, z: clamp(S.H * 0.52 / H.door.high, 3.5, 12) };
     if (!P || !P.door) return { x: S.W / 2, y: S.H / 2, z: 5 };
     const D = P.door, high = D.b[1] - D.a[1];
     return { x: (D.a[0] + D.b[0]) / 2 + high * 0.2, y: (D.a[1] + D.b[1]) / 2, z: clamp(S.H * 0.52 / high, 3.5, 9) };

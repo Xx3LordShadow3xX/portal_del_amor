@@ -302,7 +302,7 @@ const HOUSES = {
           { id: 'lantern-garden', key: 'h8', surface: 'floor', layer: 'floor', x: 214, y: 70 },
           { id: 'lantern-garden', key: 'h9', surface: 'floor', layer: 'floor', x: -296, y: 360 }
         ] },
-      arbol: { name: 'Casa del árbol', carving: 'tree', secret: true, wood: true, view: 'leaves', w: 390, d: 300, eave: 200, ridge: 262, window: { x: 20, half: 124, y0: 72, y1: 196 }, home: [
+      arbol: { name: 'Casa del árbol', carving: 'tree', secret: true, climb: 'jardin', wood: true, view: 'leaves', w: 390, d: 300, eave: 200, ridge: 262, window: { x: 20, half: 124, y0: 72, y1: 196 }, home: [
           { id: 'bench-nook', key: 'h1', surface: 'floor', layer: 'floor', x: 20, y: 44 },
           { id: 'rug-quilt', key: 'h2', surface: 'floor', layer: 'rug', x: 0, y: 176 },
           { id: 'rope-ladder', key: 'h3', surface: 'floor', layer: 'floor', x: -138, y: 136 },

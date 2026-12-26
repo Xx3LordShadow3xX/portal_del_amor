@@ -1524,6 +1524,8 @@
 
   const overHero = (S, x, y) => { const q = S.pair[0], u = x - q.hx, v = y * S.aspect - q.hy; return q.hx !== undefined && u * u + v * v < q.r * q.r * 0.92; };
 
+  const atVilla = (S, x, y) => !!WOL.Villa && !S.show && WOL.Villa.hit(S, x, y);
+
   /* ---------- Theme ---------- */
 
   WOL.defineTheme('sunny-bliss', {
@@ -1575,13 +1577,14 @@
         q.v += ((want - q.b) * 11 - q.v * 3.2) * dt; q.b += q.v * dt;
       }
       if (S.pic) { if (!S.show) together(S); updateShow(S); S.couple.update(dt); S.pets.update(dt); }
+      if (WOL.Villa) WOL.Villa.update(S);
       updatePuffs(S); S.seeds.update(dt);
       if ((S.let -= dt) <= 0) { S.let = 3 + 4.5 * S.rand(); loose(S); }
       updateFlock(S); updateBees(S); S.motes.update(dt);
       if (S.bow || (S.bow = makeBow(S))) S.bow.update(dt);
     },
 
-    hot(S, x, y) { if (S.pets && S.pets.hot(x, y)) return true; const q = puffAt(S, x, y); if (S.pic && !S.show && S.couple.hit(x, y)) return true; return q ? q.left > 0 && !q.leaving && q.grow > 0.5 : overHero(S, x, y); },
+    hot(S, x, y) { if (S.pets && S.pets.hot(x, y)) return true; const q = puffAt(S, x, y); if (S.pic && !S.show && S.couple.hit(x, y)) return true; return q ? q.left > 0 && !q.leaving && q.grow > 0.5 : overHero(S, x, y) || atVilla(S, x, y); },
 
     click(S, x, y) {
       if (S.pets && S.pets.click(x, y)) return;
@@ -1592,6 +1595,8 @@
       if (q) { if (q.left > 0 && !q.leaving && q.grow > 0.5) blow(S, q, x, y); return; }
       // The giant sunflower keeps the secret of this meadow
       if (overHero(S, x, y)) { S.note(x, y); return; }
+      // Somebody is at home over there
+      if (atVilla(S, x, y)) { if (typeof Cabin !== 'undefined') Cabin.enter('sol'); return; }
       // A breath over the meadow: a puff of seeds that slows down and drifts off
       for (let i = 0; i < 32; i++) {
         const a = i / 32 * TAU + S.rand() * 0.3, v = 9 + S.rand() * 20;
@@ -1603,6 +1608,7 @@
     layers: [
       { name: 'sky', draw: sky },
       { name: 'rainbow', draw(fb, t, S) { S.bow.draw(fb); }, when: S => S.bow && S.bow.on },
+      { name: 'villa', draw(fb, t, S) { WOL.Villa.draw(fb, t, S); }, when: S => !!S.villa },
       { name: 'flare', draw: flare },
       { name: 'flock', draw: flock },
       { name: 'bokeh', draw(fb, t, S) { S.motes.draw(fb, ['far']); } },
