@@ -68,6 +68,7 @@ const Cabin = (function () {
   C.go = function (name, following, guest) {
     const R = room(); if (!R || film || C.decorating || !R.visit(name, following ? hers.unit : guest || null)) return false;
     if (!following) hers.on = false;
+    if (tour.step === 'lock' || tour.step === 'gift') { R.stop(); tour.step = ''; }                 // she is elsewhere: that scene is over
     if (mapOn) { mapOn = false; HouseMap.close(); keys(); }
     shut(); el.views.querySelector('[data-view="room"]').lastChild.textContent = R.name; return true;
   };

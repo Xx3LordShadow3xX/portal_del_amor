@@ -1286,7 +1286,7 @@
   function settleDown(S, first) {
     const q = S.two, C = S.couple, p = q.place, R = S.rand, sit = p.seat !== undefined, slow = first ? { seconds: 0 } : {};
     q.mode = 'stay'; q.clock = 0; q.act = first && sit ? 'cuddle' : choose(S, POOL[p.name]); q.left = 26 + R() * 34; q.next = 7 + R() * 9; q.want = {};
-    if (p.name === 'dance') q.left = 20 + R() * 16;
+    if (p.name === 'dance') q.left = 20 + R() * 16; else if (WOL.Household.goal('two')) q.left = 2.5 + R() * 2;
     if (S.tune && S.tune.on && p.name === 'dance') q.left = 1e9;
     if (sit) C.seat = p.seat * S.P.s(p.z);
     if (q.act === 'cuddle') { C.pose(p.name === 'seat' ? 'sitting' : R() < 0.5 ? 'arm-around' : 'sitting', Object.assign({ sit: true }, slow)); q.want.cover = p.name === 'seat' ? 1 : 0; }
@@ -1456,7 +1456,7 @@
   }
   function soloAct(S, o, first) {
     const A = o.A, p = o.place, R = S.rand, sit = p.seat !== undefined, slow = first ? { seconds: 0 } : { seconds: 0.8 }, r = R();
-    o.mode = 'stay'; o.clock = 0; o.left = 16 + R() * 26; o.next = 5 + R() * 9; o.want = {};
+    o.mode = 'stay'; o.clock = 0; o.left = WOL.Household.goal(o.who) ? 2.5 + R() * 2 : 16 + R() * 26; o.next = 5 + R() * 9; o.want = {};
     if (sit) { A.seat = p.seat * S.P.s(p.z); A.pose('sitting', Object.assign({ look: r < 0.5 ? 'down' : 'out' }, slow)); if (r < 0.5) o.want.book = 1; else if (r < 0.8) o.want.mug = 1; }
     else A.pose('standing', Object.assign({ look: p.name === 'busy' ? 'down' : 'out' }, slow));
     if (first) { o.book = o.want.book || 0; o.mug = o.want.mug || 0; }
@@ -1836,7 +1836,8 @@
   function arrive(S, o) {
     const p = o.spot = o.to, A = o.A, R = S.rand; o.air = null;
     o.held = 0; o.round = false; if (p.look) A.face(p.look, 0.3);
-    o.eager = false; o.box = 0; o.mode = 'stay'; o.clock = 0; o.left = p.brief ? 6 + R() * 10 : 40 + R() * 70; o.next = 4 + R() * 8; put(S, o, p.x, p.z, p.h);
+    o.eager = false; o.box = 0; o.mode = 'stay'; o.clock = 0; o.left = WOL.Household.goal(o.kind) ? 1 + R() * 2 : p.brief ? 6 + R() * 10 : 40 + R() * 70; o.next = 4 + R() * 8;   // expected somewhere else: only a short rest
+    put(S, o, p.x, p.z, p.h);
     A.pose(p.pose === 'sleeping' ? 'sitting' : p.pose, p.pose === 'sleeping' ? { then: [1.5 + R() * 2, 'lying', 2 + R() * 3, 'sleeping'] } : {});
   }
   const depthOf = o => o.air || o.spot && o.mode !== 'down' && o.spot.order || o.A.Z;
