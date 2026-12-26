@@ -57,8 +57,8 @@ const Family = (function () {
   }
   // A room of the house she is in goes by its name; one of the other house says which house
   function placeName(at, R) { const [h, r] = at.split('/'), H = HOUSES[h]; return R && R.room.split('/')[0] !== h ? (r === H.start ? H.name : H.rooms[r].name + ', ' + H.name) : H.rooms[r].name; }
-  function whereIs(u) {
-    const H = WOL.Household, at = u === 'two' ? H.apart ? '' : H.where('two') : H.where(u) || H.where('two'); if (!at) return 'por su lado'; if (H.out(u)) return 'en camino'; const R = room(); if (R && at === R.room) return 'aquí'; return placeName(at, R);
+  function whereIs(u, brief) {
+    const H = WOL.Household, at = u === 'two' ? H.apart ? '' : H.where('two') : H.where(u) || H.where('two'); if (!at) return 'por su lado'; if (H.out(u)) return 'en camino'; const R = room(); if (R && at === R.room) return 'aquí'; if (brief && R && R.room.split('/')[0] !== at.split('/')[0]) return HOUSES[at.split('/')[0]].short; return placeName(at, R);
   }
 
   /* ---------- "Llamar" ---------- */
@@ -148,7 +148,7 @@ const Family = (function () {
       const text = m && !menu ? m.name : R.doing(u); if (el.doing.textContent !== text) el.doing.textContent = text; el.tag.toggleAttribute('data-aim', !!m && !menu); if (h) put(el.tag, h.x * px, h.y * py, el.tag.offsetWidth, el.tag.offsetHeight, 16);
     }
     if (menu) put(el.menu, menu.m.x * px, menu.m.y * py, el.menu.offsetWidth, el.menu.offsetHeight, menu.m.y * py < el.menu.offsetHeight + 60 ? -el.menu.offsetHeight - 10 : 26);
-    if (F.open) { if (queue.length) { const k = queue.shift(), q = portraits.get(k); portrait(k); q.version = WOL.Looks.version; q.atlas = r.atlas; } if (saidFor > 0) { saidFor -= dt; if (saidFor <= 0) line(); } el.t = (el.t || 0) - dt; if (el.t <= 0) { el.t = 0.5; line(); for (const [k, q] of portraits) { const w = whereIs(k); if (q.where.textContent !== w) q.where.textContent = w; } } }
+    if (F.open) { if (queue.length) { const k = queue.shift(), q = portraits.get(k); portrait(k); q.version = WOL.Looks.version; q.atlas = r.atlas; } if (saidFor > 0) { saidFor -= dt; if (saidFor <= 0) line(); } el.t = (el.t || 0) - dt; if (el.t <= 0) { el.t = 0.5; line(); for (const [k, q] of portraits) { const w = whereIs(k, true); if (q.where.textContent !== w) q.where.textContent = w; } } }
     if (hint && hint.left > 0) { hint.left -= dt; hint.style.opacity = Math.min(1, hint.left * 3); } else if (hint) hint.style.opacity = 0;
     speak(mine ? R : null, px, py); telephone(mine ? R : null, px, py, dt);
   }

@@ -17,6 +17,8 @@
 | change **how many hearts a door takes** | `js/data/economy.js` | `rooms`, one number per room. What is already in a lock stays in it |
 | add a **room** or a **door** | `js/data/rooms.js` | an entry in `rooms`, its place in `floors` and `map.at`, and one line in `doors`. A room with only a name keeps its door closed |
 | show a new room **from outside** | `js/themes/love-snow.js` | one entry in `WINGS` and its walls in `paintWings` |
+| the same for the **sunny house** | `js/themes/villa.js` | it grows with the open rooms of `sol` |
+| give a room **open sky, a pool or glass walls** | `js/data/rooms.js` | `open`, `pool`, `glass`, explained at the top of the file |
 | change **prices, rewards, achievements** | `js/data/economy.js`, prices next to each thing | plain numbers |
 | send her a **gift code** | `js/data/gifts.js` | one line per code; it works once |
 | add **reference photos** | `reference-photos/` | private, ignored by git, see the README there |
@@ -38,7 +40,7 @@ To add one: write the line in `ACTIVITIES`, give a piece of furniture the matchi
 
 Music they play, or that the piano teaches: `js/data/tunes.js`. Only very old music that belongs to everybody; the notes are written as text (`C4:1 E4 G4:2`), and `learn: true` puts a tune on the keys of the piano (`js/ui/piano.js`).
 
-What happens the first time a room is opened: `js/themes/openings.js`. A thing with `secret: 'house/room'` in `js/data/items.js` stays out of the shop until that room is open.
+What happens the first time a room is opened: `js/themes/openings.js`, for the sunny house `js/themes/openings-sun.js`. A thing with `secret: 'house/room'` in `js/data/items.js` stays out of the shop until that room is open.
 
 "Buenas noches" (behind "Llamar"): the order of the lights and the words are in `js/ui/good-night.js`.
 

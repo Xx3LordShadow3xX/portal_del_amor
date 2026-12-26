@@ -48,7 +48,7 @@
 
 const HOUSES = {
   nieve: {
-    name: 'Casa de la Nieve', start: 'sala',
+    name: 'Casa de la Nieve', short: 'en la Nieve', start: 'sala',
     floors: [
       ['dormitorio', 'altillo', 'vestidor', 'estudio'],
       ['cocina', 'sala', 'pasillo', 'bano', 'musica'],
@@ -182,7 +182,7 @@ const HOUSES = {
        hour     it is always this time of the day there
        twin     the same lock as this room: who opens one has both */
   sol: {
-    name: 'Casa del Sol', start: 'sala', look: 'sun',
+    name: 'Casa del Sol', short: 'en el Sol', start: 'sala', look: 'sun',
     floors: [
       ['bano', 'dormitorio', 'terraza', 'taller', 'vestidor'],
       ['cocina', 'sala', 'jardin', 'arbol'],

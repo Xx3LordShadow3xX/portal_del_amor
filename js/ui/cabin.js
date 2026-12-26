@@ -457,7 +457,7 @@ const Cabin = (function () {
     if (!line) {
       if (asking) line = '¿Dejamos todo como al principio? Tus cosas se quedan en el inventario.';
       else if (carry && carry.cover) line = carry.over ? 'Suéltalo aquí si cambias de idea.' : carry.part ? nameIn(carry.part) : carry.cover === 'floor' ? 'Llévalo al piso.' : 'Llévalo a la pared que quieras.';
-      else if (carry) line = carry.over ? 'Suéltalo aquí para guardarlo.' : !carry.spot || carry.spot.ok ? 'Suéltalo donde más te guste.' : carry.spot.near ? 'Ahí no cabe. Prueba un poquito más allá.' : HOME[room().surfaces(carry.id)[0]] || '';
+      else if (carry) line = carry.over ? 'Suéltalo aquí para guardarlo.' : !carry.spot || carry.spot.ok ? 'Suéltalo donde más te guste.' : carry.spot.near ? 'Ahí no cabe. Prueba un poquito más allá.' : carry.spot.wet ? 'Al agua solo va lo que flota.' : HOME[room().surfaces(carry.id)[0]] || '';
       else if (it) line = keysOn ? it + ': flechas para mover, R voltea, Supr guarda.' : it;
       else if (open === 'styles') line = 'Guarda cómo está todo y vuelve cuando quieras.';
       else line = coarse.matches && (room().slim ? SLIM : SWIPE)[room().view] || LINES[room().view];

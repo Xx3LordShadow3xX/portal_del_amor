@@ -281,7 +281,10 @@
       return Q.kind = SKY, Q;
     }
     const [x, h, z] = p(t);
-    if (what === 'back') return wallAt(x, h);
+    if (what === 'back') {
+      const w = wallAt(x, h); if (!SUN || !from || w.kind > PANE || d[1] >= 0) return w;
+      const k = (-24 - O[1]) / d[1]; if (k > 60000) return w; const g = p(k); return is(LAND, g[0], g[1], DEEP, 0, 1, 0.4), Q.u = 1, Q;      // from the side: the meadow outside
+    }
     if (what === 'side' && GLASS && paned(z, h, 92)) return Q.kind = PANE, Q.x = x, Q.h = h, Q;
     if (what === 'side') return is(SIDE, x < 0 ? -HALF : HALF, h, z, x < 0 ? 1 : -1, 0, 0.12), Q;
     if (what === 'floor' && POOL) return groundAt(x, z, P);
@@ -560,7 +563,11 @@
     if (!q.covered || T.door.reveal) letters(S, T, n, T.door.name.toUpperCase(), D.PLATE);
   }
   function letters(S, T, n, words, L) {
-    const P = S.P, fb = S.alb, text = Array.from(words), h = WOL.Doors.H - L.y - L.h * 0.5, mid = P.at(T.x, h, T.z), x0 = Math.round(mid.X - text.length / 2);
+    const P = S.P, fb = S.alb, h = WOL.Doors.H - L.y - L.h * 0.5, mid = P.at(T.x, h, T.z), row = Math.floor(mid.Y / P.a) * P.cols, c0 = Math.round(mid.X);
+    // Seen from the side a sign is narrow: then it carries only the first word of a long name
+    let wide = 0; if (row >= 0) for (let c = Math.max(0, c0 - 30); c < Math.min(P.cols, c0 + 30); c++) if (S.own[row + c] === n) wide++;
+    if (words.length > wide && words.includes(' ')) words = words.split(' ')[0];
+    const text = Array.from(words), x0 = Math.round(mid.X - text.length / 2);
     text.forEach((ch, i) => {
       if (ch === ' ') return;
       const X = x0 + i, z = T.show === 'bent' ? P.hit(T.side < 0 ? 'left' : 'right', X + 0.5, 0, HALF - Math.abs(T.x))[0] : T.z, r = Math.floor((T.show === 'bent' ? mid.Y : P.at(T.x, h, z).Y) / P.a);
@@ -1581,7 +1588,7 @@
 
   function newSolo(S, who, x, z) {
     const A = WOL.placeCouple(S, { only: who, x: S.P.X(x, z) - S.cam, y: S.P.Y(0, z) / S.P.a, scale: 175 * S.P.s(z), pose: 'standing', facing: 'front', context: 'default', lighting: { rimSide: -1, rimPower: 0.5, show: 0.86 } });
-    const o = { who, A, mode: 'stay', place: { name: 'stand', x, z, facing: 'front' }, to: null, clock: 0, left: 10 + S.rand() * 20, next: 4 + S.rand() * 8, shine: 0, want: {}, book: 0, mug: 0, act: 'look' };
+    const o = { who, A, mode: 'stay', place: { name: 'stand', x, z, facing: 'front' }, to: null, clock: 0, left: 4 + S.rand() * 8, next: 4 + S.rand() * 8, shine: 0, want: {}, book: 0, mug: 0, act: 'look' };
     stand(S, A, x, z); S.solo.push(o); return o;
   }
   function placesOfSolo(S, me) {
@@ -2312,6 +2319,7 @@
   function fits(S, e, it) {
     const { x, y } = e, w = it.w;
     if (e.layer === 'floor') {
+      if (POOL && !it.swims && x > POOL.x0 - w / 2 && x < POOL.x1 + w / 2 && y > POOL.z0 - 4 && y < POOL.z1 + 4) return false;
       if (Math.abs(x - FIRE.x) < FIRE.half + w * 0.42 && y < FIRE.z + 40) return false;
       const d = thick({ it });
       return !S.things.some(T => T.key !== e.key && T.layer === 'floor' && Math.abs(x - T.x) < (w + T.it.w) * 0.44 && Math.abs(y - T.z) < (d + thick(T)) / 2);
@@ -2333,8 +2341,21 @@
     if (e.layer === 'on') return !S.things.some(T => T.key !== e.key && T.host && T.host.key === e.host && Math.abs(x - (+T.e.x || 0)) < (w + T.it.w) * 0.42);
     return true;
   }
-  // How far each kind may go: hold(e) brings it back inside
+  // How far each kind may go: hold(e) brings it back inside. What floats stays in
+  // the water, everything else beside it: it goes to the nearest side of the pool
   function edges(S, e, it) {
+    const hold = reach(S, e, it); if (!POOL || e.layer !== 'floor' && e.layer !== 'rug') return hold;
+    const flat = e.layer === 'rug', half = it.w / 2, deep = flat ? (it.d || it.h || 60) / 2 : thick({ it }) / 2;
+    if (it.swims) return q => { q.x = clamp(q.x, POOL.x0 + half * 0.8, POOL.x1 - half * 0.8); q.y = clamp(q.y, POOL.z0 + 26, POOL.z1 - 16); };
+    const x0 = POOL.x0 - half - 6, x1 = POOL.x1 + half + 6, z0 = POOL.z0 - deep - 6, z1 = POOL.z1 + deep + 6, inside = q => q.x > x0 && q.x < x1 && q.y > z0 && q.y < z1;
+    return q => {
+      hold(q); if (!inside(q)) return;
+      const x = q.x, y = q.y; let best = null, far = 1e9;
+      for (const [a, b] of [[x0, y], [x1, y], [x, z0], [x, z1]]) { const c = { x: a, y: b, surface: q.surface }; hold(c); const d = Math.hypot(c.x - x, c.y - y); if (!inside(c) && d < far) { far = d; best = c; } }
+      if (best) { q.x = best.x; q.y = best.y; }
+    };
+  }
+  function reach(S, e, it) {
     const w = it.w, h = it.h, lim = HALF - w / 2;
     if (e.layer === 'floor') return q => { q.x = clamp(q.x, -lim - 4, lim + 4); q.y = clamp(q.y, h > 60 ? 34 : 44, DEEP - 8); };
     if (e.layer === 'rug') return q => { q.x = clamp(q.x, -lim, lim); q.y = clamp(q.y, 84, DEEP - 22); };
@@ -2404,7 +2425,7 @@
   function spot(S, id, px, py, flip) {
     const P = S.P, it = itemOf(id), view = P.view;
     if (!it) return null;
-    const X = px + S.cam, Y = py * P.a, w = it.w, h = it.h, on = it.on, living = view === 'room', high = view === 'floor' ? SQUASH : 1; let best = null;
+    const X = px + S.cam, Y = py * P.a, w = it.w, h = it.h, on = it.on, living = view === 'room', high = view === 'floor' ? SQUASH : 1, wet = q => POOL && !it.swims && q.x > POOL.x0 && q.x < POOL.x1 && q.y > POOL.z0 && q.y < POOL.z1; let best = null, damp = false;
     const offer = (e, ok, bonus, lines) => {
       e.id = id; e.key = '~'; if (flip && it.flip !== false) e.flip = true;
       const T = locate(S, e, S.byKey); if (!T || !T.show || T.show === 'ghost') return;
@@ -2424,15 +2445,15 @@
     }
     if (on.includes('floor') && living) {
       let z = 150; for (let i = 0; i < 5; i++) { const Yf = Y + h / 2 * P.s(z); z = Yf <= P.Y(0, 30) ? 30 : clamp(P.zOf(Yf), 30, DEEP); }
-      const e = { surface: 'floor', layer: 'floor', x: (X - P.cx) / P.s(z), y: z };
+      const e = { surface: 'floor', layer: 'floor', x: (X - P.cx) / P.s(z), y: z }; damp = wet(e);
       offer(e, nudge(S, e, it), 0);
     } else if (on.includes('floor') && view === 'floor') {
-      const p = P.hit('floor', X, Y + h / 2 * SQUASH * P.s0), e = { surface: 'floor', layer: 'floor', x: Math.round(p[0] / 5) * 5, y: Math.round(p[1] / 5) * 5 };
+      const p = P.hit('floor', X, Y + h / 2 * SQUASH * P.s0), e = { surface: 'floor', layer: 'floor', x: Math.round(p[0] / 5) * 5, y: Math.round(p[1] / 5) * 5 }; damp = wet(e);
       offer(e, nudge(S, e, it), 0);
     }
     if (on.includes('rug') && (living || view === 'floor')) {
       const lim = HALF - w / 2, p = living ? null : P.hit('floor', X, Y), z = clamp(p ? Math.round(p[1] / 5) * 5 : Y <= P.Y(0, 30) ? 30 : P.zOf(Y), 84, DEEP - 22);
-      offer({ surface: 'floor', layer: 'rug', x: clamp(p ? Math.round(p[0] / 5) * 5 : (X - P.cx) / P.s(z), -lim, lim), y: z }, true, 0);
+      const e = { surface: 'floor', layer: 'rug', x: clamp(p ? Math.round(p[0] / 5) * 5 : (X - P.cx) / P.s(z), -lim, lim), y: z }; damp = wet(e); edges(S, e, it)(e); offer(e, true, 0);
     }
     if (on.includes('wall')) {
       const hang = (surface, x, y) => {
@@ -2448,7 +2469,7 @@
     if (on.includes('ceiling') && (living || view === 'back')) { const e = { surface: 'ceiling', layer: 'ceiling', x: (X - P.cx) / P.s(BEAM.z), y: 0 }; offer(e, nudge(S, e, it, true), 3); }
     if (on.includes('window') && (living || view === 'back')) offer({ surface: 'back', layer: 'window', x: 0, y: 0 }, true, 16);
     if (!best) return { ok: false, near: false };
-    best.near = best.d < 24; best.ok = best.ok && best.near;
+    best.wet = damp; best.near = best.d < 24; best.ok = best.ok && best.near;
     for (const k of ['x', 'y']) best.e[k] = Math.round(best.e[k] * 2) / 2;
     return best;
   }
