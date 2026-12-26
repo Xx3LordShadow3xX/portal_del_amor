@@ -1719,7 +1719,7 @@
 
   const GLOW = { cocina: [1, 0.78, 0.36], bano: [0.62, 0.86, 0.9], dormitorio: [1, 0.68, 0.36], vestidor: [1, 0.72, 0.7], musica: [1, 0.66, 0.3], estudio: [0.86, 0.95, 0.6], cine: [0.66, 0.74, 1], spa: [0.6, 0.9, 1], sauna: [1, 0.5, 0.24] };
   function play(S, kind, key) {
-    if (kind === 'open') { const o = WOL.Openings.begin(S, FACE.split('/')[1]); if (o) S.show = { kind, o, t: 0 }; return !!o; }
+    if (kind === 'open') { const o = WOL.Openings.begin(S, WOL.Openings.keyOf(FACE)); if (o) S.show = { kind, o, t: 0 }; return !!o; }
     const door = key ? DOORS.find(d => d.key === key) : null; if (kind !== 'letter' && !door) return false;
     S.show = { kind, door, room: door ? door.to.split('/')[1] : '', t: 0, said: {}, long: kind === 'letter' ? 2.3 : kind === 'gift' ? 4.6 : 6 };
     if (kind === 'lock') { door.keep = true; if (HOUSES[FACE.split('/')[0]].rooms[S.show.room].secret) door.reveal = 0.01; }
@@ -2805,6 +2805,7 @@
       small: (name, cols, rows) => small(S, name, cols, rows),
       // The room gives way to the night around the house, and comes back
       get map() { return !!S.map; },
+      set mapOf(h) { S.mapOf = h; },
       set map(on) { const from = S.leaf || S.film && S.film.from; if (on === !!S.map || !from) return; S.film = { from, t: 0, dx: 0, dy: 0 }; S.leaf = null; S.map = on ? {} : null; S.motes = []; S.relit = -1; S.skyNext = 0; },
       visit: (name, guest) => visit(S, name, guest),
       recital: (what, o) => WOL.Moments.recital(S, what, o || {}),
@@ -2892,10 +2893,12 @@
     q.P = { k: S.W / 268, cols: S.cols, rows: S.rows, a: S.aspect, ground: S.H * 0.8, pane: [0, 1, -999, -999] };
     return q;
   }
+  const HOUSE_ = () => FACE.split('/')[0];
   function drawOutside(fb, t, S) {
     const q = S.map && S.map.n === fb.n ? S.map : (S.map = Object.assign(outside(S), { n: fb.n })); q.dt = S.dt; q.t = S.t; q.wish = S.wish; q.storm = S.storm;
-    if (t >= q.skyNext) { q.skyNext = t + 1 / 12; paintSky(q, t); }
-    fb.copyFrom(q.sky); drawFlakes(fb, q);
+    // Over each house its own sky, also when she only looks at it from the other one
+    const was = SUN; SUN = HOUSES[S.mapOf || HOUSE_()].look === 'sun'; q.outer = true;
+    try { if (t >= q.skyNext || q.lastSun !== SUN) { q.lastSun = SUN; q.skyNext = t + 1 / 12; paintSky(q, t); } fb.copyFrom(q.sky); if (!SUN) drawFlakes(fb, q); } finally { SUN = was; }
   }
 
   /* ---------- The stage ---------- */

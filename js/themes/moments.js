@@ -31,7 +31,7 @@
 (function (root) {
   const WOL = root.WOL, { clamp, lerp, smooth, damp, glyph, Noise, Color } = WOL, { noise2 } = Noise;
   const TAU = Math.PI * 2, defs = {}, M = {}, H = Color.hex;
-  const G = {}; for (const c of "·.:'*+•∙°✦✧|!-=~○o♥♡♪♫❄✻▀▄█zZ?") G[c] = glyph(c);
+  const G = {}; for (const c of "·.:'*+•●∙°✦✧|!-=~○o♥♡♪♫❄✻▀▄█zZ?") G[c] = glyph(c);
   const isCat = k => CHARACTERS[k].kind === 'cat', ease = u => u * u * (3 - 2 * u);
   M.define = (act, d) => { defs[act] = d; };
   M.has = act => !!defs[act];

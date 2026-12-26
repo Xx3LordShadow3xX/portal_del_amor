@@ -99,7 +99,7 @@ const Cabin = (function () {
   function keys() { el.deco.hidden = el.call.hidden = mapOn; el.map_.lastChild.textContent = mapOn ? 'Volver' : 'Mapa'; el.map_.setAttribute('aria-pressed', mapOn); }
   C.map = function (on) {
     const R = room(); if (!R || film || C.decorating || on === mapOn || tour.step) return;
-    shut(); R.map = on; if (R.map !== on) return;
+    shut(); if (on) R.mapOf = null; R.map = on; if (R.map !== on) return;
     mapOn = on; keys(); sound('paper', 0.5);
     if (on) { HouseMap.open(R, n => { if (!sending) return choose_(n); const L = GameState.lock(n), q = sending; if (!(L.open && L.built)) { sound('switch', 0.5); return; } sending = null; C.map(false); q.done(n); }); focusSoon = null; aimAt = byKey ? R.room : ''; byKey = false; } else { if (sending) { const q = sending; sending = null; q.done(null); } HouseMap.close(); el.map_.focus({ preventScroll: true }); }
   };
@@ -116,7 +116,7 @@ const Cabin = (function () {
   // She picks a room. Is it closed, she gets to its door
   function choose_(name) {
     if (tour.step) return skip();
-    const R = room(), L = GameState.lock(name), H = HOUSES[R.room.split('/')[0]], r = name.split('/')[1], open = L.open && L.built, to = open ? name : R.room.split('/')[0] + '/' + H.doors.find(q => q.b[0] === r).a[0];
+    const R = room(), L = GameState.lock(name), [h, r] = name.split('/'), H = HOUSES[h], open = L.open && L.built, to = open ? name : h + '/' + H.doors.find(q => q.b[0] === r).a[0];
     HouseMap.dive(name); mapOn = false; keys(); hers.on = false; if (to === R.room) R.map = false; else { R.visit(to); el.views.querySelector('[data-view="room"]').lastChild.textContent = R.name; }
     sound('door', 0.5); if (!open) { asks.later = WOL.Doors.of(to).find(d => d.to === name); asks.wait = 0.75; } el.map_.focus({ preventScroll: true });
   }
@@ -182,7 +182,7 @@ const Cabin = (function () {
     R.stop();
     if (step === 'open') tour.step = ''; else if (step === 'letter') { tour.step = 'read'; if (!LoveNotes.show(S.cols / 2, S.rows * 0.4, S, 'letter:dormitorio')) up(); }
     else if (step === 'walk' || step === 'gift') { tour.step = ''; C.go('nieve/dormitorio', false, 'pup'); }
-    else if (step === 'lock') { const to = tour.door.to; tour.step = ''; const O = still.matches ? null : WOL.Openings.of[to.split('/')[1]]; if (O && O.guest && !(O.guest === 'two' && WOL.Household.apart)) { WOL.Household.move(O.guest, to); WOL.Household.land(O.guest); } if (C.go(to, false, O ? null : WOL.Household.inside(to).find(u => u !== 'he' && u !== 'she') || null) && O && room().play('open')) { tour.step = 'open'; tour.door = null; } }
+    else if (step === 'lock') { const to = tour.door.to; tour.step = ''; const O = still.matches ? null : WOL.Openings.of[WOL.Openings.keyOf(to)]; if (O && O.guest && !(O.guest === 'two' && WOL.Household.apart)) { WOL.Household.move(O.guest, to); WOL.Household.land(O.guest); } if (C.go(to, false, O ? null : WOL.Household.inside(to).find(u => u !== 'he' && u !== 'she') || null) && O && room().play('open')) { tour.step = 'open'; tour.door = null; } }
   }
   // The letter is read: upstairs
   function up() {
@@ -320,7 +320,7 @@ const Cabin = (function () {
     el.call = button('cabin-key', 'call', 'Llamar', () => { if (typeof Family !== 'undefined') Family.toggle(); }); el.call.setAttribute('aria-expanded', 'false');
     el.bar.append(el.leave, el.map_, el.call, el.deco); C.callKey = el.call;
     el.follow = button('pill cabin-follow', 'follow', '', () => { hers.on = !hers.on; hers.left = 3; if (!hers.on) want.follow = 0; }); el.follow.dataset.ui = '';
-    el.map = HouseMap.el; document.body.append(el.map, el.follow); el.follow.inert = true;
+    el.map = HouseMap.el; HouseMap.other = h => { const R = room(); if (R) R.mapOf = h; sound('paper', 0.5); }; document.body.append(el.map, el.follow); el.follow.inert = true;
 
     el.tray = document.createElement('section'); el.tray.className = 'cabin-tray'; el.tray.dataset.ui = ''; el.tray.setAttribute('aria-label', 'Decorar la cabaña');
     el.say = document.createElement('p'); el.say.className = 'hint cabin-say'; el.say.setAttribute('aria-live', 'polite');
