@@ -168,7 +168,8 @@
   const PEL = 0, WST = 3, CHE = 6, NEK = 9, HED = 12, SH = 15, EL = 21, HA = 27, HJ = 33, KN = 39, AN = 45, JN = 51;
 
   // What a hand can do
-  const SIDE = 0, MEET = 1, HANDLE = 2, LANTERN = 3, SHOULDER = 4, WAIST = 5, BACK = 6, NECK = 7, CHEST = 8, UP = 9, OUT = 10, LAP = 11, ARM = 12, TOSS = 13, POINT = 14, MOUTH = 15, LINE = 16, HAIRS = 17, HALO = 18, WALTZ = 19, OPEN = 20, WING = 21, HIGH = 22;
+  const SIDE = 0, MEET = 1, HANDLE = 2, LANTERN = 3, SHOULDER = 4, WAIST = 5, BACK = 6, NECK = 7, CHEST = 8, UP = 9, OUT = 10, LAP = 11, ARM = 12, TOSS = 13, POINT = 14, MOUTH = 15, LINE = 16, HAIRS = 17, HALO = 18, WALTZ = 19, OPEN = 20, WING = 21, HIGH = 22,
+    WORK = 23, WAVE = 24, YELL = 25, KEYS = 26, FRETS = 27, STRUM = 28, BRUSH = 29, PHONE = 30, SIP = 31, HOLD = 32, CHEEK = 33;
 
   /* gap: half the distance between them. turn: 0 as they face, 1 towards each
      other. lean, roll: sideways, positive towards the other one. fwd: forward.
@@ -202,7 +203,21 @@
     'jumping': { gap: 0.23, turn: 0, lean: [0, 0], fwd: [0.16, 0.14], roll: [0, 0], arms: [WING, WING, WING, WING], look: 'out', seconds: 0.18 },
     'ducking': { gap: 0.23, turn: 0, lean: [0, 0], fwd: [1.0, 0.96], roll: [0, 0], arms: [SIDE, SIDE, SIDE, SIDE], look: 'out', seconds: 0.16, gait: 3, low: 0.66 },
     'tumbled': { gap: 0.23, turn: 0, lean: [0, 0], fwd: [-0.16, -0.14], roll: [0, 0], arms: [OPEN, OPEN, OPEN, OPEN], look: 'up', seconds: 0.35, hip: [0.2, 0.2] },
-    'cheering': { gap: 0.23, turn: 0, lean: [0, 0], fwd: [-0.05, -0.05], roll: [0, 0], arms: [HIGH, HIGH, HIGH, HIGH], look: 'up', seconds: 0.5 }
+    'cheering': { gap: 0.23, turn: 0, lean: [0, 0], fwd: [-0.05, -0.05], roll: [0, 0], arms: [HIGH, HIGH, HIGH, HIGH], look: 'up', seconds: 0.5 },
+    // Things people do in a house. Each works for the two of them and for one alone (js/themes/moments.js)
+    'working': { gap: 0.21, turn: 0, lean: [0, 0], fwd: [0.07, 0.07], roll: [0, 0.02], arms: [WORK, WORK, WORK, WORK], look: 'down', seconds: 0.8 },
+    'waving': { gap: 0.18, turn: 0.1, lean: [0, 0], fwd: [0, 0], roll: [0, 0.05], arms: [SIDE, WAVE, SIDE, WAVE], look: 'out', seconds: 0.5 },
+    'calling': { gap: 0.2, turn: 0, lean: [0, 0], fwd: [-0.03, -0.03], roll: [0, 0], arms: [YELL, YELL, YELL, YELL], look: 'up', seconds: 0.45 },
+    'keys': { gap: 0.13, turn: 0, lean: [0.02, 0.05], fwd: [0.06, 0.06], roll: [0.05, 0.12], arms: [KEYS, KEYS, KEYS, KEYS], look: 'down', seconds: 0.9, sit: true },
+    'strumming': { gap: 0.17, turn: 0.1, lean: [0.02, 0.08], fwd: [0.03, 0.02], roll: [0.12, 0.3], arms: [STRUM, FRETS, LAP, LAP], look: 'down', seconds: 0.9, sit: true },
+    'painting': { gap: 0.21, turn: 0, lean: [0, 0], fwd: [0.03, 0.03], roll: [0.03, 0.05], arms: [WORK, BRUSH, WORK, BRUSH], look: 'out', seconds: 0.8 },
+    'phoning': { gap: 0.2, turn: 0, lean: [0, 0], fwd: [0, 0], roll: [0.04, 0.08], arms: [SIDE, PHONE, SIDE, PHONE], look: 'out', seconds: 0.6 },
+    'sipping': { gap: 0.13, turn: 0.1, lean: [0.03, 0.08], fwd: [0.02, 0.03], roll: [0.05, 0.12], arms: [LAP, SIP, LAP, SIP], look: 'out', seconds: 0.9, sit: true },
+    'holding-out': { gap: 0.17, turn: 0.1, lean: [0.02, 0.06], fwd: [0.06, 0.06], roll: [0.05, 0.12], arms: [LAP, HOLD, LAP, HOLD], look: 'out', seconds: 0.8, sit: true },
+    'carrying': { gap: 0.21, turn: 0, lean: [0, 0], fwd: [-0.02, -0.02], roll: [0, 0], arms: [WORK, WORK, WORK, WORK], look: 'out', seconds: 0.6, gait: 1 },
+    'offering': { gap: 0.21, turn: 0, lean: [0, 0], fwd: [0.03, 0.03], roll: [0.04, 0.08], arms: [WORK, WORK, WORK, WORK], look: 'out', seconds: 0.6 },
+    'pampering': { gap: 0.13, turn: 0, lean: [0, 0], fwd: [0.05, 0.05], roll: [0.02, 0.05], arms: [LAP, CHEEK, LAP, CHEEK], look: 'out', seconds: 0.8, sit: true },
+    'yawning': { gap: 0.2, turn: 0, lean: [0, 0], fwd: [-0.05, -0.05], roll: [0.05, 0.08], arms: [MOUTH, HIGH, MOUTH, HIGH], look: 'up', seconds: 0.8 }
   };
 
   // Clothes and features are data: js/data/outfits.js and js/data/characters.js, made ready by looks.js
@@ -997,6 +1012,18 @@
         case OUT: { const w = Math.sin(this.phase * TAU + (q.she ? 0.4 : 0)) * 0.07; x += lx * 0.13 * h - fx * (0.13 - w) * h; y -= (0.2 + 0.02 * a) * h; z += lz * 0.13 * h - fz * (0.13 - w) * h; break; }
         case WING: x += lx * 0.25 * h - fx * 0.12 * h; y += 0.03 * h + 0.012 * Math.sin(this.t * 1.7 + a); z += lz * 0.25 * h - fz * 0.12 * h; break;
         case HIGH: x += lx * 0.1 * h + fx * 0.02; y += (0.3 + 0.02 * Math.sin(this.t * 9 + a)) * h; z += lz * 0.1 * h + 0.02; break;
+        // Both hands busy in front, over a table, a stove, a tray. `busyness` 0: they only hold something
+        case WORK: { const b = this.busyness === undefined ? 1 : this.busyness, w = this.t * 4.6 + a * 2.2 + q.seed; x = J[CHE] + fx * 0.19 * h + lx * (0.05 + 0.018 * Math.sin(w) * b) * h; y = J[PEL + 1] + (0.115 + 0.02 * Math.cos(w) * b) * h; z = J[CHE + 2] + fz * 0.19 * h + lz * (0.05 + 0.018 * Math.sin(w) * b) * h; break; }
+        case WAVE: { const w = Math.sin(this.t * 9 + q.seed) * 0.055; x += lx * (0.13 + w) * h; y = J[HED + 1] + 0.1 * h; z += lz * (0.13 + w) * h + fz * 0.05; break; }
+        case YELL: { const gx = Math.sin(q.yaw), gz = Math.cos(q.yaw); x = J[HED] + gx * 0.09 * h + lx * 0.06 * h; y = J[HED + 1] - 0.045 * h; z = J[HED + 2] + gz * 0.09 * h + lz * 0.06 * h; break; }
+        case KEYS: { const w = Math.max(0, Math.sin(this.t * (a ? 7.3 : 6.1) + a * 1.7 + q.seed)), l = Noise.noise2(this.t * 0.9, q.seed + a * 31) * 0.05; x = J[CHE] + fx * 0.21 * h + lx * (0.065 + l) * h; y = J[PEL + 1] + (0.13 + 0.022 * w) * h; z = J[CHE + 2] + fz * 0.21 * h + lz * (0.065 + l) * h; break; }
+        case FRETS: { const l = 0.012 * Math.round(2 * Noise.noise2(this.t * 0.8, q.seed + 5)); x += lx * (0.13 + l) * h + fx * 0.13 * h; y = J[CHE + 1] - 0.045 * h + l; z += lz * (0.13 + l) * h + fz * 0.13 * h; break; }
+        case STRUM: { const w = Math.sin(this.t * 8.5 + q.seed) * 0.018; x = J[CHE] + fx * 0.13 * h + lx * 0.035 * h; y = J[PEL + 1] + (0.125 + w) * h; z = J[CHE + 2] + fz * 0.13 * h + lz * 0.035 * h; break; }
+        case BRUSH: { const u = this.t * 1.5 + q.seed; x += fx * 0.25 * h + lx * (0.02 + 0.05 * Math.sin(u)) * h; y += (0.03 + 0.06 * Math.sin(u * 1.7)) * h; z += fz * 0.25 * h + lz * (0.02 + 0.05 * Math.sin(u)) * h; break; }
+        case PHONE: x = J[HED] + lx * 0.072 * h + fx * 0.01; y = J[HED + 1] - 0.015 * h; z = J[HED + 2] + lz * 0.072 * h + fz * 0.02; break;
+        case SIP: { const u = smooth(0.55, 0.8, Math.sin(this.t * 0.75 + q.seed)); x = lerp(J[CHE] + fx * 0.14 * h + lx * 0.02, J[HED] + Math.sin(q.yaw) * 0.09 * h, u); y = lerp(J[PEL + 1] + 0.14 * h, J[HED + 1] - 0.055 * h, u); z = lerp(J[CHE + 2] + fz * 0.14 * h + lz * 0.02, J[HED + 2] + Math.cos(q.yaw) * 0.09 * h, u); break; }
+        case HOLD: x += fx * 0.23 * h + lx * 0.03 * h; y -= (0.12 + 0.01 * Math.sin(this.t * 1.3)) * h; z += fz * 0.23 * h + lz * 0.03 * h; break;
+        case CHEEK: { const u = Math.sin(this.t * 2.6 + q.seed); x = J[HED] + Math.sin(q.yaw) * 0.075 * h + lx * 0.045 * h; y = J[HED + 1] + (-0.035 + 0.018 * u) * h; z = J[HED + 2] + Math.cos(q.yaw) * 0.075 * h + lz * 0.045 * h; break; }
         case OPEN: x += fx * 0.24 * h + lx * 0.09 * h; y -= 0.015 * h; z += fz * 0.24 * h + lz * 0.09 * h; break;
         case WALTZ: { const m = this.two; x = (m[0].J[CHE] + m[1].J[CHE]) / 2; y = m[0].J[CHE + 1] - 0.005 + 0.01 * Math.sin(this.phase * TAU); z = (m[0].J[CHE + 2] + m[1].J[CHE + 2]) / 2 + 0.24; break; }
         case HALO: { const m = this.two[1].J, e = this.halo; x = lerp(x + lx * 0.12, m[HED] + (this.only >= 0 ? s * 0.02 : 0), e); y = lerp(y - 0.1, m[HED + 1] + 0.155, e); z = lerp(z + 0.05, m[HED + 2], e); if (this.only === 0) { x = J[HED] + s * 0.02; y = J[HED + 1] + 0.15; z = J[HED + 2]; } break; }
@@ -1047,7 +1074,7 @@
           x = ax + (x - ax) * e + fx * out; y = ay + (y - ay) * e; z = az + (z - az) * e + fz * out;
         }
         // Elbows hang down and a little out; behind the other one's back they point back
-        const wrap = k === SHOULDER || k === WAIST || k === BACK || k === HAIRS, up = k === UP || k === HIGH ? 0.35 : k === NECK ? 0.1 : 0;
+        const wrap = k === SHOULDER || k === WAIST || k === BACK || k === HAIRS, up = k === UP || k === HIGH || k === WAVE ? 0.35 : k === NECK ? 0.1 : 0;
         const back = wrap ? 0.5 : k === UP ? -0.6 : k === HANDLE ? -0.15 : 0.35;
         const px = lx * 0.4 - fx * back, py = k === SHOULDER ? -0.1 : -1 + up * 2, pz = lz * 0.4 - fz * back;
         bend(J, SH + a * 3, EL + a * 3, HA + a * 3, UPPER * h, FORE * h, x, y, z, px, py, pz, q.elbow, a * 3, q.wet && this.dt > 0 ? damp(9, this.dt) : 1);

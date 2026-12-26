@@ -281,6 +281,12 @@ const WEARABLES = [
   { id: 'scarf-stripes', name: 'Bufanda de rayas', en: 'striped scarf', who: 'both', slot: 'scarf', price: 20, tags: ['cold', 'accessory'], wear: { scarf: { color: '#c23a4c', stripe: '#fbeadb', long: true } } },
   { id: 'scarf-mint', name: 'Bufanda menta', en: 'mint scarf', who: 'both', slot: 'scarf', price: 15, tags: ['cold', 'rain', 'accessory'], wear: { scarf: { color: '#8fd0bc', long: true } } },
   { id: 'gloves-wool', name: 'Guantes de lana', en: 'wool gloves', who: 'both', slot: 'gloves', price: 10, tags: ['cold', 'accessory'], wear: { gloves: { color: '#e0566e' } } },
+  // The house has these ready for everybody: no price, never in the shop. `home: true`
+  { id: 'home-pajamas-him', name: 'Su pijama', en: 'his plaid pyjamas', who: 'him', slot: 'dress', home: true, tags: ['night'], wear: { top: { color: '#4f7f9c', sleeves: 2, hem: 0.2, front: '#e9f3f6', print: { kind: 'plaid', color: '#86b3c8', size: 1.3 } }, bottom: { color: '#4f7f9c', cut: 'pants', wide: 0.4, print: { kind: 'plaid', color: '#86b3c8', size: 1.3 } } } },
+  { id: 'home-pajamas-her', name: 'Tu pijama', en: 'her pink heart pyjamas', who: 'her', slot: 'dress', home: true, tags: ['night'], wear: { top: { color: '#f0a3b8', sleeves: 2, hem: 0.2, front: '#fff2f4', print: { kind: 'hearts', color: '#fff0f3', size: 1.2 } }, bottom: { color: '#f0a3b8', cut: 'pants', wide: 0.4, print: { kind: 'hearts', color: '#fff0f3', size: 1.2 } } } },
+  { id: 'home-slippers', name: 'Pantuflas', en: 'soft slippers', who: 'both', slot: 'shoes', home: true, tags: ['night'], wear: { shoes: { color: '#e9d6c4', sole: '#b98f78', cuff: '#fff6ec' } } },
+  { id: 'home-robe-him', name: 'Su bata', en: 'his blue bathrobe', who: 'him', slot: 'outer', home: true, tags: ['night'], wear: { outer: { color: '#7fa6c9', hem: 1.35, flare: 0.012, sleeves: 2, belt: '#4f7396', trim: '#dcebf5', neck: true } } },
+  { id: 'home-robe-her', name: 'Tu bata', en: 'her white bathrobe', who: 'her', slot: 'outer', home: true, tags: ['night'], wear: { outer: { color: '#fbf3ee', hem: 1.45, flare: 0.014, sleeves: 2, belt: '#ef9fb2', trim: '#f6c6d0', neck: true } } },
   { id: 'pajamas-moon', name: 'Pijama de luna', en: 'moon pyjamas', who: 'both', slot: 'dress', price: 50, tags: ['casual', 'night'], wear: { top: { color: '#6f7fc4', sleeves: 2, hem: 0.2, print: { kind: 'stars', color: '#fff0b8', size: 1.1 }, front: '#dfe4ff' }, bottom: { color: '#6f7fc4', cut: 'pants', print: { kind: 'stars', color: '#fff0b8', size: 1.1 } } } },
 
   /* ---------- For her cat and the two dogs ---------- */

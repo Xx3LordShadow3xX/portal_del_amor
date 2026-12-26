@@ -112,7 +112,7 @@ const HouseMap = (function () {
   /* ---------- Open, dive, close ---------- */
 
   M.open = function (room, choose) {
-    R = room; pick = choose; M.isOpen = true; const h = room.room.split('/')[0]; if (h !== house) { build(h); size = ''; }
+    R = room; pick = choose; M.isOpen = true; if (house) title.textContent = HOUSES[house].name; const h = room.room.split('/')[0]; if (h !== house) { build(h); size = ''; }
     if (size !== Weather.renderer.dpr + '|' + Weather.renderer.cw) { shell(); for (const t of tiles.values()) t.stale = true; }
     body.style.transition = 'none'; body.style.transform = ''; body.style.transformOrigin = ''; void body.offsetWidth; body.style.transition = '';
     for (const t of tiles.values()) { const was = t.state; words(t); if (was !== t.state) t.stale = true; if (t.stale) t.el.classList.remove('lit'); }
@@ -120,6 +120,7 @@ const HouseMap = (function () {
     const here = place(room.room); queue = [...tiles.values()].filter(t => t.stale).sort((a, b) => far(a, here) - far(b, here)); wait = 0.12;
   };
   const far = (t, h) => { const p = place(t.name); return Math.hypot(p.x + p.w / 2 - h.x - h.w / 2, (p.y - h.y) * 2); };
+  M.title = t => { title.textContent = t || HOUSES[house].name; };
   M.close = function () { M.isOpen = false; };
   M.dive = function (name) {
     const t = tiles.get(name), a = t.el.getBoundingClientRect(), b = body.getBoundingClientRect(); M.isOpen = false;

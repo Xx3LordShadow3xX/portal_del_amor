@@ -400,6 +400,24 @@
     leaf(c, 12, 43, -2.6, 12, 6, LEAF); leaf(c, 34, 43, -0.6, 12, 6, LEAF);
   });
 
+  A.define('lamp-lava', (c, w, h, o) => {
+    const on = o.on, t = o.t || 0; shape(c, grad(c, 4, 44, 26, 68, '#c9b3a0', BRASS, tone(BRASS, -0.5)), [8, 50], [22, 50], [26, 67], [4, 67]); shape(c, tone(BRASS, 0.1), [11, 1], [19, 1], [22, 11], [8, 11]);
+    c.save(); c.beginPath(); c.moveTo(8, 11); c.lineTo(22, 11); c.lineTo(24, 51); c.lineTo(6, 51); c.closePath(); c.clip(); c.fillStyle = on ? grad(c, 0, 8, 0, 52, '#ffb0c4', '#ff6f98', '#ff9a6a') : grad(c, 0, 8, 0, 52, '#6f5a78', '#4d3d5e'); c.fillRect(0, 0, w, h);
+    for (let i = 0; i < 4; i++) { const u = 0.5 + 0.5 * Math.sin(t * (0.34 + i * 0.09) + i * 1.9), y = 46 - u * 32; oval(c, 15 + 3 * Math.sin(t * 0.5 + i * 2.4), y, 4.4 - i * 0.4 + u, 5.4 - i * 0.5, on ? '#fff2b8' : '#8a7696'); } if (on) halo(c, 15, 34, 26, '#ffd0a8', 0.3); c.restore();
+  });
+  A.define('tv-retro', (c, w, h, o) => {
+    const on = o.on, t = o.t || 0; line(c, 5, tone(WOOD, -0.25), [20, 82], [12, 110]); line(c, 5, tone(WOOD, -0.35), [84, 82], [92, 110]); line(c, 2.4, '#cfd6da', [50, 12], [34, 0]); line(c, 2.4, '#cfd6da', [54, 12], [74, 1]); box(c, 2, 12, 100, 72, 9, OAK, 1.2); box(c, 8, 18, 68, 58, 10, '#2b2532', 0.6);
+    c.save(); c.beginPath(); c.roundRect(12, 22, 60, 50, 9); c.clip();
+    if (!on) { c.fillStyle = grad(c, 12, 22, 72, 72, '#5d6478', '#343548', '#22202e'); c.fillRect(12, 22, 60, 50); shape(c, 'rgba(255,255,255,.16)', [20, 22], [38, 22], [24, 52], [12, 52]); }
+    else {
+      // Three channels: a boat under the moon, a cooking show for fish, and two hearts that dance
+      const k = Math.floor(t / 14) % 3, u = t * 1.4; c.fillStyle = k === 0 ? grad(c, 0, 22, 0, 72, '#3e5fa8', '#7fa4dc', '#2f4f86') : k === 1 ? grad(c, 0, 22, 0, 72, '#7fdcd2', '#3fa0b4') : grad(c, 0, 22, 0, 72, '#ffb3c8', '#c86a9c'); c.fillRect(12, 22, 60, 50);
+      if (k === 0) { ball(c, 60, 32, 6, 6, '#fff3c4', 0.3); const x = 24 + (t * 3) % 40; shape(c, '#8a4a34', [x - 9, 56], [x + 9, 56], [x + 5, 62], [x - 5, 62]); shape(c, '#fff4e4', [x, 38], [x, 55], [x + 10, 55]); for (let i = 0; i < 5; i++) line(c, 2, 'rgba(230,244,255,.7)', [14 + i * 12 + 3 * Math.sin(u + i), 64], [20 + i * 12 + 3 * Math.sin(u + i), 64]); }
+      else if (k === 1) for (let i = 0; i < 3; i++) { const x = 14 + ((t * (6 + i * 3) + i * 24) % 66), y = 34 + i * 13; oval(c, x, y, 7, 4.4, ['#ff9a5a', '#ffe08a', '#f3708c'][i]); shape(c, ['#ff9a5a', '#ffe08a', '#f3708c'][i], [x - 6, y], [x - 12, y - 4], [x - 12, y + 4]); }
+      else { heart(c, 32 + 3 * Math.sin(u), 46 - 3 * Math.abs(Math.sin(u * 1.5)), 9, '#e8305c'); heart(c, 54 - 3 * Math.sin(u), 46 - 3 * Math.abs(Math.cos(u * 1.5)), 9, '#ff7f9f'); }
+      halo(c, 34, 36, 46, '#ffffff', 0.16 + 0.05 * Math.sin(t * 9));
+    } c.restore(); for (const y of [30, 44]) ball(c, 89, y, 5.4, 5.4, CREAM); for (let i = 0; i < 4; i++) flat(c, 82, 56 + i * 5, 14, 2.4, tone(OAK, -0.45), 1);
+  });
   /* ---------- Rugs, curtains ---------- */
 
   A.define('rug-round', (c, w, h) => {
@@ -737,6 +755,23 @@
     box(c, -3.5, 14, 7, 54, 1, '#7a4a30'); for (const y of [24, 34, 44, 54]) line(c, 1.4, tone(BRASS, 0.2), [-3, y], [3, y]);
     box(c, -5.5, 1, 11, 15, 2, DARK); for (const y of [4, 9]) { oval(c, -7, y, 2.4, 2, CREAM); oval(c, 7, y, 2.4, 2, CREAM); }
     line(c, 1.4, 'rgba(255,246,226,.8)', [0, 16], [0, 92]); c.restore();
+  });
+  A.define('fort-blankets', (c, w, h, o) => {
+    const on = o.on, t = o.t || 0, W1 = '#f3e3d0', P1 = '#e79aa8', B1 = '#8fb4cf';
+    // Inside: dark, or warm like a lantern
+    c.fillStyle = on ? round(c, 108, 104, 92, '#fff0c0', '#ffb968', '#b0583c') : grad(c, 0, 40, 0, 150, '#4a3148', '#2d1d33'); c.beginPath(); c.moveTo(22, 146); c.lineTo(34, 44); c.quadraticCurveTo(108, 6, 182, 44); c.lineTo(194, 146); c.closePath(); c.fill();
+    for (const [x, col] of [[66, '#e8597c'], [98, '#7f9fc4'], [130, '#e8b86a'], [156, '#7f9a55']]) ball(c, x, 137, 19, 10, on ? tone(col, 0.2) : tone(col, -0.45));
+    // Sheets over everything, open in the middle
+    shape(c, grad(c, 0, 20, 60, 150, tone(P1, on ? 0.4 : 0.15), P1, tone(P1, -0.4)), [108, 8], [36, 30], [4, 148], [40, 148], [62, 84], [98, 34]); shape(c, grad(c, 150, 10, 216, 150, tone(B1, on ? 0.4 : 0.1), B1, tone(B1, -0.45)), [108, 8], [180, 30], [212, 148], [176, 148], [154, 84], [118, 34]);
+    for (let i = 0; i < 4; i++) { line(c, 3, 'rgba(255,255,255,.5)', [26 + i * 3, 60 + i * 22], [46 + i * 2 - i * 5, 64 + i * 22]); star(c, 190 + i * 3 - (i % 2) * 16, 58 + i * 24, 5, '#fff3c4', 5, 0.45); }
+    c.fillStyle = grad(c, 30, 0, 186, 40, tone(W1, 0.5), W1, tone(W1, -0.25)); c.beginPath(); c.moveTo(20, 44); c.quadraticCurveTo(108, -28, 196, 44); c.quadraticCurveTo(172, 54, 154, 38); c.quadraticCurveTo(132, 50, 108, 32); c.quadraticCurveTo(84, 50, 62, 38); c.quadraticCurveTo(44, 54, 20, 44); c.fill();
+    for (let i = 0; i < 9; i++) { const x = 28 + i * 20, y = 44 - Math.sin(i / 8 * Math.PI) * 12 + (i % 2) * 4, l = on && (Math.floor(t * 1.5) + i) % 3 !== 0; if (on) halo(c, x, y, 9, '#ffd98a', l ? 0.7 : 0.25); ball(c, x, y, 3.2, 3.2, on ? l ? '#fff6d0' : '#ffc870' : '#b79a7a', 0.4); }
+  });
+  A.define('game-board', (c, w, h) => {
+    shape(c, tone(WOOD, -0.35), [10, 5], [78, 5], [88, 19], [0, 19]); shape(c, grad(c, 0, 2, 88, 18, '#ffeccb', '#eacb98'), [11, 2], [77, 2], [86, 16], [2, 16]);
+    for (let j = 0; j < 3; j++) for (let i = 0; i < 7; i++) if ((i + j) % 2) { const y0 = 3 + j * 4.4, y1 = y0 + 4.4, f = y => 10 - (y - 2) * 0.6, x = (v, y) => f(y) + v * (88 - 2 * f(y)); shape(c, '#c8566a', [x(i / 7, y0), y0], [x((i + 1) / 7, y0), y0], [x((i + 1) / 7, y1), y1], [x(i / 7, y1), y1]); }
+    for (const [x, y, col] of [[24, 7, '#4f7fc4'], [40, 10, '#e8305c'], [58, 6, '#ffd24a'], [66, 12, '#5fa052']]) { shape(c, tone(col, -0.2), [x - 4, y + 3], [x + 4, y + 3], [x + 1.6, y - 4], [x - 1.6, y - 4]); ball(c, x, y - 5, 3, 3, col); }
+    box(c, 74, 13, 9, 8, 2, '#fffaf0'); oval(c, 78.5, 17, 1.5, 1.5, INK);
   });
   const logEnd = (c, x, y, r) => { ball(c, x, y, r, r, '#8a5a3c'); oval(c, x, y, r * 0.78, r * 0.78, '#edc894'); c.strokeStyle = '#b98250'; c.lineWidth = 1.8; c.beginPath(); c.arc(x, y, r * 0.42, 0, 7); c.stroke(); };
   A.define('basket-wood', (c, w, h) => {

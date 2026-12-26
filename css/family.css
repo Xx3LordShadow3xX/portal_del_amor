@@ -1,0 +1,44 @@
+/* ========================================
+   FAMILY (js/ui/family.js)
+   The tag over whoever is chosen, the little menu of what can be done, what
+   they say, and the row of portraits behind "Llamar". Places and opacity come
+   from the clock of the stage.
+   ======================================== */
+
+.family-tag, .family-menu, .family-bubble { position: fixed; left: 0; top: 0; }
+.family-tag, .family-menu, .family-tray { opacity: 0; visibility: hidden; }
+
+.family-tag { display: flex; align-items: center; gap: 10px; padding: 7px 8px 8px 16px; border-radius: 20px; background: rgba(46, 12, 36, .84); box-shadow: 0 6px 22px rgba(16, 2, 18, .34); font-size: 14.5px; white-space: nowrap; }
+.family-tag p { margin: 0; padding-right: 8px; line-height: 1.35; }
+.family-tag b { display: block; font-size: 15.5px; font-weight: 700; }
+.family-tag p span { color: rgba(255, 236, 228, .82); }
+.family-tag[data-aim] p span { color: #ffd2dc; }
+.family-which { display: flex; gap: 2px; padding: 3px; border-radius: 15px; background: rgba(255, 240, 234, .12); }
+.family-which[hidden], .family-love[hidden] { display: none; }
+.family-which button { padding: 4px 11px 5px; border-radius: 12px; font-size: 13.5px; font-weight: 600; }
+.family-which button:hover { background: rgba(255, 246, 241, .14); }
+.family-which [aria-pressed="true"] { background: var(--paper); color: var(--ink); }
+.family-love { width: 34px; height: 34px; border-radius: 17px; color: #ff8fae; font-size: 17px; line-height: 1; }
+.family-love:hover { background: rgba(255, 143, 174, .22); }
+
+.family-menu { display: grid; gap: 1px; min-width: 176px; padding: 6px; border-radius: 18px; background: rgba(46, 12, 36, .92); box-shadow: 0 10px 30px rgba(16, 2, 18, .42); }
+.family-menu button { padding: 8px 14px 9px; border-radius: 12px; font-size: 14.5px; font-weight: 600; text-align: left; white-space: nowrap; }
+.family-menu [data-on], .family-menu button:hover { background: var(--paper); color: var(--ink); }
+
+.family-bubble { margin: 0; padding: 7px 15px 9px; border-radius: 18px 18px 18px 5px; background: var(--paper); color: var(--ink); box-shadow: 0 5px 18px rgba(16, 2, 18, .3); font-size: 16px; font-weight: 700; white-space: nowrap; pointer-events: none; z-index: 3; }
+
+.family-tray { position: fixed; left: var(--edge); bottom: calc(clamp(14px, 4.4vh, 40px) + 62px + env(safe-area-inset-bottom, 0px)); padding: 12px 12px 14px; border-radius: 24px; max-width: calc(100vw - 2 * var(--edge)); text-shadow: 0 1px 6px rgba(20, 4, 24, .6); }
+.family-row { display: flex; gap: 4px; overflow-x: auto; scrollbar-width: none; }
+.family-face { position: relative; flex: none; display: grid; justify-items: center; width: 98px; padding: 8px 4px 9px; border-radius: 17px; font-size: 14.5px; font-weight: 700; line-height: 1.25; text-shadow: inherit; }
+.family-face canvas { margin-bottom: 4px; }
+.family-face small { max-width: 90px; overflow: hidden; color: rgba(255, 236, 228, .78); font-size: 12px; font-weight: 500; text-align: center; text-overflow: ellipsis; white-space: nowrap; }
+.family-face:hover { background: rgba(255, 246, 241, .12); }
+.family-face[aria-pressed="true"] { background: rgba(255, 246, 241, .22); }
+.family-what { display: flex; align-items: center; gap: 7px; margin-top: 10px; padding-left: 8px; }
+.family-say { flex: 1; margin: 0; font-size: 14.5px; line-height: 1.4; }
+.family-what .pill { flex: none; padding: .5em 1.05em .56em; font-size: 14.5px; }
+
+.family-note { position: fixed; left: var(--edge); bottom: calc(clamp(14px, 4.4vh, 40px) + 64px); margin: 0; padding: 8px 16px 9px; border-radius: 18px; background: rgba(46, 12, 36, .84); font-size: 14.5px; opacity: 0; pointer-events: none; }
+
+@media (max-width: 1000px) { .family-face { width: 82px; } .family-what { flex-wrap: wrap; } .family-say { flex-basis: 100%; } }
+.no-stage .family-tag, .no-stage .family-menu, .no-stage .family-tray { display: none; }

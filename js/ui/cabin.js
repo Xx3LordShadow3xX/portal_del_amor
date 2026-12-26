@@ -11,6 +11,7 @@
 
    Decorating works with the mouse, with a finger and with the keyboard:
      D starts it, Escape is done
+     L calls somebody, Tab goes from one to the next (js/ui/family.js)
      M opens the map of the house (js/ui/house-map.js), [ and ] go to the room
      before and after
      the arrows, A / D or Q / E go to the next wall; down: the floor, up: back
@@ -50,6 +51,7 @@ const Cabin = (function () {
     if (Weather.current !== 'love-snow' || still.matches) { Weather.start('cabin'); return; }
     film = { kind: 'in', t: 0, long: WALK, creak: false };
   };
+  C.follow = u => { hers.unit = u; hers.on = true; };
   C.leave = function () {
     if (!C.inside || film) return;
     if (C.decorating) C.decorate(false);
@@ -83,13 +85,16 @@ const Cabin = (function () {
   /* ---------- The map of the house ---------- */
 
   let mapOn = false;
-  function keys() { el.deco.hidden = mapOn; el.map_.lastChild.textContent = mapOn ? 'Volver' : 'Mapa'; el.map_.setAttribute('aria-pressed', mapOn); }
+  function keys() { el.deco.hidden = el.call.hidden = mapOn; el.map_.lastChild.textContent = mapOn ? 'Volver' : 'Mapa'; el.map_.setAttribute('aria-pressed', mapOn); }
   C.map = function (on) {
     const R = room(); if (!R || film || C.decorating || on === mapOn || tour.step) return;
     shut(); R.map = on; if (R.map !== on) return;
     mapOn = on; keys(); sound('paper', 0.5);
-    if (on) { HouseMap.open(R, choose_); focusSoon = null; aimAt = byKey ? R.room : ''; byKey = false; } else { HouseMap.close(); el.map_.focus({ preventScroll: true }); }
+    if (on) { HouseMap.open(R, n => { if (!sending) return choose_(n); const L = GameState.lock(n), q = sending; if (!(L.open && L.built)) { sound('switch', 0.5); return; } sending = null; C.map(false); q.done(n); }); focusSoon = null; aimAt = byKey ? R.room : ''; byKey = false; } else { if (sending) { const q = sending; sending = null; q.done(null); } HouseMap.close(); el.map_.focus({ preventScroll: true }); }
   };
+  // Somebody else picks from the map: `Ve a…`. It closes with where they go, or with null
+  let sending = null; C.sending = () => !!sending;
+  C.pickRoom = function (title, done) { if (mapOn) return; sending = { title, done }; C.map(true); if (!mapOn) sending = null; else HouseMap.title(title); };
   // She picks a room. Is it closed, she gets to its door
   function choose_(name) {
     const R = room(), L = GameState.lock(name), H = HOUSES[R.room.split('/')[0]], r = name.split('/')[1], open = L.open && L.built, to = open ? name : R.room.split('/')[0] + '/' + H.doors.find(q => q.b[0] === r).a[0];
@@ -118,7 +123,7 @@ const Cabin = (function () {
       if (t) { hers.unit = t; hers.left = 6; } else if (out && (hers.left <= 0 || hers.unit === out)) { hers.unit = out; hers.left = 4.5; }
       hers.left -= dt;
     }
-    want.follow = hers.on || hers.left > 0 ? 1 : 0; if (!want.follow) return;
+    want.follow = (hers.on || hers.left > 0) && !(typeof Family !== 'undefined' && Family.open) ? 1 : 0; if (!want.follow) return;
     const text = (hers.on ? 'Siguiendo a ' : 'Seguir a ') + callThem(hers.unit); if (el.follow.lastChild.textContent !== text) { el.follow.lastChild.textContent = text; el.follow.setAttribute('aria-pressed', hers.on); el.follow.title = hers.on ? 'Quedarse aquí' : ''; }
   }
   // The little card at a closed door
@@ -254,6 +259,7 @@ const Cabin = (function () {
 
   const ICON = {
     map: '<path d="M3.8 11 12 4.4l8.2 6.6M5.8 9.6v9.6h12.4V9.6M5.8 14.4h12.4M12 9.8v9.4"/>',
+    call: '<path d="M4.6 10v4h3.2l6 3.9V6.1L7.8 10ZM16.8 9.2a4 4 0 0 1 0 5.6M19 6.8a7.4 7.4 0 0 1 0 10.4"/>',
     follow: '<path d="M8.4 5.2c1.3 0 2 1.4 1.9 3-.1 1.4-.8 2.4-1.8 2.4s-1.9-1-2-2.4c-.1-1.6.6-3 1.9-3ZM7 13.2l2.6.2c.1 1.4-.4 2.2-1.3 2.2S7 14.6 7 13.2ZM15.6 8.4c1.3 0 2 1.4 1.9 3-.1 1.4-.8 2.4-1.8 2.4s-1.9-1-2-2.4c-.1-1.6.6-3 1.9-3ZM14.2 16.4l2.6.2c.1 1.4-.4 2.2-1.3 2.2s-1.3-1-1.3-2.4Z"/>',
     leave: '<path d="M13.5 4.5H6.8a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h6.7M10.5 12h9M16.2 8.6l3.4 3.4-3.4 3.4"/>',
     decorate: '<path d="M4 11.2 12 4.6l8 6.6M6.2 9.6v9.2h11.6V9.6M12 16.4c-1.9-1.3-2.7-2.1-2.7-3.1a1.4 1.4 0 0 1 2.7-.5 1.4 1.4 0 0 1 2.7.5c0 1-.8 1.8-2.7 3.1Z"/>',
@@ -288,7 +294,8 @@ const Cabin = (function () {
     el.leave = button('cabin-key', 'leave', 'Salir', () => C.leave());
     el.deco = button('cabin-key', 'decorate', 'Decorar', () => C.decorate(true));
     el.map_ = button('cabin-key', 'map', 'Mapa', () => C.map(!mapOn)); el.map_.setAttribute('aria-pressed', 'false');
-    el.bar.append(el.leave, el.map_, el.deco);
+    el.call = button('cabin-key', 'call', 'Llamar', () => { if (typeof Family !== 'undefined') Family.toggle(); }); el.call.setAttribute('aria-expanded', 'false');
+    el.bar.append(el.leave, el.map_, el.call, el.deco); C.callKey = el.call;
     el.follow = button('pill cabin-follow', 'follow', '', () => { hers.on = !hers.on; hers.left = 3; if (!hers.on) want.follow = 0; }); el.follow.dataset.ui = '';
     el.map = HouseMap.el; document.body.append(el.map, el.follow); el.follow.inert = true;
 
@@ -349,7 +356,7 @@ const Cabin = (function () {
   }
 
   function show(dt) {
-    const mine = C.inside && !film && Shell.holder() === 'cabin' && Weather.current === 'cabin', panel = 1 - Shell.value('panel');
+    const mine = C.mine = C.inside && !film && Shell.holder() === 'cabin' && Weather.current === 'cabin', panel = 1 - Shell.value('panel');
     want.bar = mine && !C.decorating && !tour.step ? 1 : 0; want.tray = want.views = mine && C.decorating ? 1 : 0; want.shelf = want.tray && open && !carry && !asking ? 1 : 0;
     want.lock = mine && asks.door && !C.decorating ? 1 : 0; want.map = mine && mapOn ? 1 : 0; if (!mine) want.follow = 0;
     for (const k in seen) {
@@ -687,6 +694,7 @@ const Cabin = (function () {
         const way = mapOn && { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (way) { e.preventDefault(); HouseMap.step(way[0], way[1]); return; }
         if (mapOn && e.key === 'Escape') { e.preventDefault(); C.map(false); return; }
       }
+      if (!C.decorating && C.inside && !mapOn && typeof Family !== 'undefined' && Family.key(e, letter)) { e.preventDefault(); return; }
       if (letter === 'd' && !C.decorating && C.inside && !mapOn) { e.preventDefault(); C.decorate(true); return; }
       if (e.key === 'Escape') {
         e.preventDefault();
