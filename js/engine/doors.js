@@ -6,7 +6,9 @@
 
      WOL.Doors.of('nieve/sala') -> [{ key, to, wall, at, stairs, name, carving }]
            the doors of one room. to: the room behind it, 'house/room'
-     WOL.Doors.state(door) -> { open 0..1, fill 0..1, locked, covered, soon }
+     WOL.Doors.state(door) -> { open 0..1, fill 0..1, locked, covered, soon, busy, flap, swung }
+           busy: somebody is in there, the little sign hangs out. flap: it has a flap
+           for the animals. swung: how far that stands open, -1..1
            open: how far it has swung. fill: how full the lock is
      WOL.Doors.draw(c, w, h, o)      canvas in centimetres, o.door = door, o.state
      WOL.Doors.W, .H                 size of the whole thing with frame and plate
@@ -15,13 +17,17 @@
 
 (function (root) {
   const WOL = root.WOL, TAU = Math.PI * 2;
-  const W = 124, H = 218, LEAF = { x: 17, y: 32, w: 90, h: 186 }, PLATE = { x: 12, y: 2, w: 100, h: 20 }, LOCK = { x: 62, y: 128, r: 21 };
+  const W = 124, H = 218, LEAF = { x: 17, y: 32, w: 90, h: 186 }, PLATE = { x: 12, y: 2, w: 100, h: 20 }, LOCK = { x: 62, y: 128, r: 21 }, SIGN = { x: 25, y: 124, w: 74, h: 21 }, FLAP = { x: 36, y: 160, w: 52, h: 56 };
 
-  const D = { W, H, LEAF, PLATE, LOCK };
+  const D = { W, H, LEAF, PLATE, LOCK, SIGN, FLAP };
 
   // How far each door has swung, by the pair of rooms: the same door from both sides
   const swing = new Map();
   D.swing = key => swing.get(key) || 0;
+  const flaps = new Map();
+  D.flapAt = key => { const t = flaps.get(key); return t === undefined ? 0 : Math.sin(t * 9) * Math.exp(-t * 2.2); };
+  D.push = key => flaps.set(key, 0.05);
+  D.tick = dt => { for (const [k, t] of flaps) if (t + dt > 2.2) flaps.delete(k); else flaps.set(k, t + dt); };
   D.setSwing = (key, v) => { if (v > 0.001) swing.set(key, Math.min(1, v)); else swing.delete(key); };
 
   D.of = function (name) {
@@ -35,9 +41,9 @@
     return out;
   };
   D.state = function (door) {
-    if (door.stairs) return { open: 1, fill: 1, locked: false, covered: false, soon: false };
+    if (door.stairs) return { open: 1, fill: 1, locked: false, covered: false, soon: false, busy: false, flap: false, swung: 0 };
     const L = GameState.lock(door.to), locked = door.front && (!L.open || !L.built);
-    return { open: D.swing(door.key), fill: L.need ? L.has / L.need : 1, locked, covered: door.front && L.secret, soon: !L.built };
+    return { open: D.swing(door.key), fill: L.need ? L.has / L.need : 1, locked, covered: door.front && L.secret, soon: !L.built, busy: door.front && WOL.Household.busy(door.to), flap: !locked && WOL.Household.flap(), swung: D.flapAt(door.key) };
   };
 
   /* ---------- Brushes ---------- */
@@ -106,6 +112,20 @@
     c.restore();
   }
 
+  // A little door for the animals, with a curved top. It swings up when somebody goes through
+  function flap(c, k) {
+    const F = FLAP, arch = (x, y, w, h) => { c.beginPath(); c.moveTo(x, y + h); c.lineTo(x, y + w * 0.42); c.quadraticCurveTo(x, y, x + w / 2, y); c.quadraticCurveTo(x + w, y, x + w, y + w * 0.42); c.lineTo(x + w, y + h); c.closePath(); };
+    arch(F.x - 5, F.y - 5, F.w + 10, F.h + 5); c.fillStyle = '#e6bd8e'; c.fill(); arch(F.x, F.y, F.w, F.h); c.fillStyle = '#ffc67c'; c.fill();
+    const high = F.h * (1 - Math.min(0.8, Math.abs(k) * 0.9)); arch(F.x + 1, F.y, F.w - 2, high); c.fillStyle = '#7c4f38'; c.fill(); c.strokeStyle = '#a87350'; c.lineWidth = 3; c.stroke();
+    if (high > 34) { c.fillStyle = '#ffd9a0'; const x = F.x + F.w / 2, y = F.y + high * 0.56; c.beginPath(); c.ellipse(x, y + 4, 6.5, 5.4, 0, 0, TAU); c.fill(); for (const [a, b] of [[-8, -3], [-3, -8], [3, -8], [8, -3]]) { c.beginPath(); c.arc(x + a, y + b, 2.6, 0, TAU); c.fill(); } }
+  }
+  D.flapArt = flap;
+  // "Ocupado": a small board on a string over the handle. The room writes the word
+  function sign(c) {
+    const q = SIGN; c.strokeStyle = '#f0d9ae'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(q.x + 8, q.y + 2); c.lineTo(q.x + q.w / 2, q.y - 17); c.lineTo(q.x + q.w - 8, q.y + 2); c.stroke();
+    box(c, q.x, q.y, q.w, q.h, '#8c3f4c'); box(c, q.x + 2.5, q.y + 2.5, q.w - 5, q.h - 5, '#ffe3c8');
+  }
+
   D.draw = function (c, w, h, o) {
     const door = o.door, q = o.state, L = LEAF;
     // Frame
@@ -121,6 +141,8 @@
         for (const [d, col] of [[1.6, '#a9cfc6'], [0, '#243c3e']]) { c.save(); c.translate(62 + d, 74 + d); c.scale(1.12, 1.12); c.strokeStyle = c.fillStyle = col; c.lineWidth = 4.4; CARVINGS[door.carving](c); c.restore(); }
       }
       if (q.locked) lock(c, q); else { c.fillStyle = '#f3c76c'; c.beginPath(); c.arc(L.x + L.w - 12, L.y + 100, 5.5, 0, TAU); c.fill(); }
+      if (q.flap) flap(c, q.swung);
+      if (q.busy) sign(c);
       c.restore();
       if (q.open > 0.02) box(c, L.x + L.w * wide, L.y, 3, L.h, 'rgba(40,20,20,.5)');
     }

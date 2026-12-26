@@ -792,6 +792,8 @@
     bend(c, 2.8, '#e05878', 18, 24, 27, 26, 32, 21); ball(c, 14, 13, 12.6, 12.6, '#e05878', 1.1);
     c.save(); c.beginPath(); c.arc(14, 13, 12, 0, 7); c.clip(); for (let i = -2; i < 3; i++) { bend(c, 2.2, tone('#e05878', 0.45), -2, 10 + i * 6, 12, 2 + i * 6, 28, 12 + i * 6); if (i % 2) bend(c, 2.2, tone('#e05878', -0.35), 6 + i * 6, -2, 18 + i * 5, 12, 8 + i * 6, 28); } c.restore();
   });
+  // As it sits in a door of the house (js/engine/doors.js)
+  A.define('cat-flap', (c, w, h) => { const D = WOL.Doors; c.save(); c.translate(w / 2 - D.FLAP.x - D.FLAP.w / 2, h - D.FLAP.y - D.FLAP.h); D.flapArt(c, 0); c.restore(); });
   A.define('dog-toys', (c) => {
     const b = '#fbecd2'; c.save(); c.translate(43, 19); c.rotate(-0.22); box(c, -13, -3.6, 26, 7.4, 2, b, 0.8); for (const [x, y] of [[-15, -4], [-15, 4], [15, -4], [15, 4]]) ball(c, x, y, 5.2, 5, b, 0.7); c.restore();
     ball(c, 14, 15, 13, 13, '#e4574e', 1.1); c.save(); c.beginPath(); c.arc(14, 15, 12.6, 0, 7); c.clip(); bend(c, 4.4, '#fff0d6', -2, 14, 12, 24, 30, 12); c.restore();

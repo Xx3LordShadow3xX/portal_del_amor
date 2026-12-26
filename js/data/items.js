@@ -29,9 +29,11 @@
      pet        { who: 'cat' | 'dog' | 'both', x, y, pose } a place an animal likes.
                 'dog' is for any of the dogs, 'cat' for any of the cats
                 x, y: where it lies, from the top left corner
+     stand      { x } a place in front of it, for whoever does something there
      sit        { x, y } a place for the two of them; y is the height of the seat
      flip       false when a mirror image makes no sense
      most       how many she can own (default 99)
+     fits       'doors': nothing to put up, it belongs to every door of the house at once
      gift       true: not in the shop, only from js/data/gifts.js or as a reward
 
    The pictures are drawn in js/engine/item-art.js, under the same id.
@@ -65,14 +67,14 @@ const ITEMS = [
   { id: 'trunk-old', name: 'Baúl de recuerdos', en: 'old wooden trunk', about: 'Para guardar lo que importa.', category: 'furniture', price: 45, tags: ['wood'], w: 100, h: 58, on: ['floor'], surface: { y: 4, x0: 12, x1: 88, kind: 'table' } },
   { id: 'bookcase', name: 'Librero', en: 'full bookcase', about: 'Lleno de historias.', category: 'furniture', price: 110, tags: ['wood', 'big'], w: 104, h: 190, on: ['floor'], surface: { y: 4, x0: 8, x1: 96, kind: 'shelf' } },
   { id: 'nightstand', name: 'Mesita de noche', en: 'nightstand', about: 'Para el vaso de agua y el libro.', category: 'furniture', free: 1, price: 34, tags: ['wood'], w: 56, h: 58, on: ['floor'], surface: { y: 4, x0: 5, x1: 51, kind: 'table' } },
-  { id: 'stove-cream', name: 'Estufa crema', en: 'cream cooker', about: 'Aquí nacen los pancakes.', category: 'furniture', free: 1, price: 120, tags: ['kitchen'], w: 88, h: 96, on: ['floor'], surface: { y: 8, x0: 6, x1: 82, kind: 'table' } },
-  { id: 'fridge-mint', name: 'Refri menta', en: 'mint fridge', about: 'Con dibujitos en la puerta.', category: 'furniture', free: 1, price: 130, tags: ['kitchen', 'big'], w: 78, h: 172, on: ['floor'], surface: { y: 3, x0: 8, x1: 70, kind: 'shelf' } },
-  { id: 'counter-sink', name: 'Mueble con tarja', en: 'kitchen counter with a sink', about: 'Uno lava, la otra seca.', category: 'furniture', free: 1, price: 95, tags: ['kitchen', 'wood'], w: 150, h: 112, on: ['floor'], surface: { y: 22, x0: 6, x1: 84, kind: 'table' } },
+  { id: 'stove-cream', name: 'Estufa crema', en: 'cream cooker', about: 'Aquí nacen los pancakes.', category: 'furniture', free: 1, price: 120, tags: ['kitchen'], w: 88, h: 96, on: ['floor'], stand: { x: 44 }, surface: { y: 8, x0: 6, x1: 82, kind: 'table' } },
+  { id: 'fridge-mint', name: 'Refri menta', en: 'mint fridge', about: 'Con dibujitos en la puerta.', category: 'furniture', free: 1, price: 130, tags: ['kitchen', 'big'], w: 78, h: 172, on: ['floor'], stand: { x: 39 }, surface: { y: 3, x0: 8, x1: 70, kind: 'shelf' } },
+  { id: 'counter-sink', name: 'Mueble con tarja', en: 'kitchen counter with a sink', about: 'Uno lava, la otra seca.', category: 'furniture', free: 1, price: 95, tags: ['kitchen', 'wood'], w: 150, h: 112, on: ['floor'], stand: { x: 75 }, surface: { y: 22, x0: 6, x1: 84, kind: 'table' } },
   { id: 'table-dining', name: 'Mesa para dos', en: 'dining table for two', about: 'Con mantel de cuadritos.', category: 'furniture', free: 1, price: 85, tags: ['wood'], w: 130, h: 76, on: ['floor'], surface: { y: 5, x0: 10, x1: 120, kind: 'table' } },
   { id: 'chair-wood', name: 'Silla de cocina', en: 'kitchen chair', about: 'Siempre hay lugar para una más.', category: 'furniture', free: 2, price: 26, tags: ['wood', 'seat'], w: 48, h: 94, on: ['floor'], sit: { x: 24, y: 48 }, pet: { who: 'cat', x: 24, y: 48, pose: 'loaf' } },
   { id: 'shower-cabin', name: 'Regadera', en: 'shower cabin', about: 'Con el vidrio siempre empañado.', category: 'furniture', free: 1, price: 150, tags: ['bath', 'big'], w: 104, h: 208, on: ['floor'], flip: false },
   { id: 'tub-screen', name: 'Tina con biombo', en: 'bathtub behind a folding screen', about: 'Espuma, vapor y un patito.', category: 'furniture', free: 1, price: 160, tags: ['bath', 'big'], w: 190, h: 150, on: ['floor'] },
-  { id: 'sink-double', name: 'Lavabo doble', en: 'double wash basin', about: 'Para lavarse los dientes juntos.', category: 'furniture', free: 1, price: 90, tags: ['bath'], w: 136, h: 92, on: ['floor'], surface: { y: 12, x0: 52, x1: 84, kind: 'table' } },
+  { id: 'sink-double', name: 'Lavabo doble', en: 'double wash basin', about: 'Para lavarse los dientes juntos.', category: 'furniture', free: 1, price: 90, tags: ['bath'], w: 136, h: 92, on: ['floor'], stand: { x: 68 }, surface: { y: 12, x0: 52, x1: 84, kind: 'table' } },
   { id: 'mirror-wide', name: 'Espejo de baño', en: 'wide bathroom mirror', about: 'Se empaña justo para dibujar un corazón.', category: 'decor', free: 1, price: 48, tags: ['mirror'], w: 120, h: 66, on: ['wall'] },
   { id: 'towel-rail', name: 'Toallas calentitas', en: 'towel rail', about: 'Una para cada quien.', category: 'cozy', free: 1, price: 24, tags: ['bath', 'soft'], w: 76, h: 62, on: ['wall'] },
   { id: 'shelf-wood', name: 'Repisa', en: 'wall shelf', about: 'Un lugar para las cositas.', category: 'furniture', free: 1, price: 22, tags: ['wood'], w: 110, h: 26, on: ['wall'], surface: { y: 3, x0: 4, x1: 106, kind: 'shelf' } },
@@ -142,6 +144,7 @@ const ITEMS = [
   { id: 'yarn', name: 'Bolita de estambre', en: 'ball of yarn', about: 'Rueda sola, si hay un gato cerca.', category: 'pets', price: 8, tags: ['cat', 'toy'], w: 34, h: 26, on: ['floor'], use: 'toy' },
   { id: 'dog-toys', name: 'Pelota y huesito', en: 'ball and bone', about: 'Tírala otra vez. Y otra.', category: 'pets', price: 12, tags: ['dog', 'toy'], w: 66, h: 28, on: ['floor'], use: 'toy' },
   { id: 'dog-house', name: 'Casita de perro', en: 'dog house', about: 'Su propia cabañita.', category: 'pets', price: 85, tags: ['dog', 'big'], w: 122, h: 118, on: ['floor'], pet: { who: 'dog', x: 61, y: 114, pose: 'lying' } },
+  { id: 'cat-flap', name: 'Puertita para mascotas', en: 'flap for the animals', about: 'En todas las puertas. Ya nadie se queda afuera.', category: 'pets', price: 40, tags: ['cat', 'dog'], w: 62, h: 64, fits: 'doors', flip: false, most: 1 },
   { id: 'fish-tank', name: 'Pecera', en: 'fish tank', about: 'La televisión favorita del gato.', category: 'pets', price: 68, tags: ['light'], w: 76, h: 56, on: ['table', 'floor'], light: { x: 38, y: 28, color: '#7fd4e0', reach: 110, power: 0.45, flicker: 0.05 }, fps: 6, use: 'lamp' },
 
   /* ---------- Papers and floors. The patterns: js/engine/covers.js ---------- */

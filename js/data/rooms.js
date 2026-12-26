@@ -22,6 +22,8 @@
                ids from js/engine/covers.js. Hers go over them. Without: the wood of the house
      lamps     lamps of the house, hanging from the ceiling: [x, ...]
      carving   the small sign cut into its door: js/engine/doors.js
+     private   true: here one goes alone and closes the door. While he or she is inside
+               a little sign says so, and animals wait outside (or take the flap)
      secret    true: a cloth hangs over the name until the door opens
      A room that has only a name, carving and secret is not built yet: its door is
      there, and stays closed
@@ -100,7 +102,7 @@ const HOUSES = {
           { id: 'chair-wood', key: 'h5', surface: 'floor', layer: 'floor', x: -52, y: 190 },
           { id: 'chair-wood', key: 'h6', surface: 'floor', layer: 'floor', x: 132, y: 190, flip: true }
         ] },
-      bano: { name: 'Baño', carving: 'drop', w: 440, d: 320, eave: 240, ridge: 240, window: { x: 150, half: 36, y0: 138, y1: 208 }, own: { back: 'paper-mint', left: 'paper-mint', right: 'paper-mint', floor: 'floor-hex', trim: 'trim-white' }, lamps: [0], home: [
+      bano: { name: 'Baño', carving: 'drop', private: true, w: 440, d: 320, eave: 240, ridge: 240, window: { x: 150, half: 36, y0: 138, y1: 208 }, own: { back: 'paper-mint', left: 'paper-mint', right: 'paper-mint', floor: 'floor-hex', trim: 'trim-white' }, lamps: [0], home: [
           { id: 'shower-cabin', key: 'h1', surface: 'floor', layer: 'floor', x: -148, y: 46 },
           { id: 'sink-double', key: 'h2', surface: 'floor', layer: 'floor', x: 0, y: 44 },
           { id: 'mirror-wide', key: 'h3', surface: 'back', layer: 'wall', x: 0, y: 116 },
@@ -112,12 +114,12 @@ const HOUSES = {
           { id: 'nightstand', key: 'h2', surface: 'floor', layer: 'floor', x: 172, y: 62 },
           { id: 'lamp-bedside', key: 'h3', surface: 'floor', layer: 'on', host: 'h2', x: 0, y: 0 }
         ] },
-      vestidor: { name: 'Vestidor', carving: 'hanger' },
+      vestidor: { name: 'Vestidor', carving: 'hanger', private: true },
       estudio: { name: 'Estudio', carving: 'quill' },
       musica: { name: 'Sala de música', carving: 'notes' },
       cine: { name: 'Cine', carving: 'dots', secret: true },
-      spa: { name: 'Spa', carving: 'spiral', secret: true },
-      sauna: { name: 'Sauna', carving: 'waves', secret: true }
+      spa: { name: 'Spa', carving: 'spiral', secret: true, private: true },
+      sauna: { name: 'Sauna', carving: 'waves', secret: true, private: true }
     }
   }
 };
