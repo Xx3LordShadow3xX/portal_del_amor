@@ -30,6 +30,9 @@
   const arts = {}, PAD = 1;
   const A = {};
   A.define = (id, draw, paint) => { arts[id] = draw; draw.paint = paint; };      // paint: how it becomes characters, see SubBuffer.resolve
+  // Parts of the house itself: drawn like things, but nobody owns them. sig: what makes one picture differ from the next
+  const parts = {}, itemFor = id => parts[id] || Catalog.get(id);
+  A.part = (id, it, draw) => { parts[id] = it; arts[id] = draw; };
   A.has = id => !!arts[id] || !!(Catalog.get(id) || {}).trail || !!(Catalog.get(id) || {}).glow;
 
   function render(painter, id, item, cols, rows, k, x0, y0, o) {
@@ -46,12 +49,12 @@
 
   // One store per scene, so nothing outlives a switch
   A.sprite = function (S, id, k, o) {
-    const item = Catalog.get(id);
+    const item = itemFor(id);
     if (!item || !arts[id] || !item.w) return null;
     o = Object.assign({ t: 0, on: true, flip: false }, o);
     const high = o.high || 1, thin = o.thin || 1;
     const store = S.itemSprites || (S.itemSprites = new Map()), frame = item.fps ? Math.floor(o.t * item.fps) : 0;
-    const key = id + '|' + k.toFixed(4) + '|' + (o.flip ? 1 : 0) + (o.on ? 1 : 0) + '|' + thin.toFixed(2) + '|' + high.toFixed(2);
+    const key = id + '|' + k.toFixed(4) + '|' + (o.flip ? 1 : 0) + (o.on ? 1 : 0) + '|' + thin.toFixed(2) + '|' + high.toFixed(2) + (o.sig ? '|' + o.sig : '');
     let s = store.get(key);
     if (s && s.frame === frame) return s;
     const cols = Math.ceil(item.w * k * thin) + PAD * 2, rows = Math.ceil(item.h * k * high / S.aspect) + PAD * 2;
@@ -64,8 +67,8 @@
 
   // The plain drawing at `q` pixels per centimetre, for whoever bends it (the side walls of a room)
   A.canvas = function (S, id, q, o) {
-    const it = Catalog.get(id); if (!it || !arts[id]) return null;
-    const store = S.itemPlates || (S.itemPlates = new Map()), t = o.t || 0, frame = it.fps ? Math.floor(t * it.fps) : 0, key = id + (o.flip ? 1 : 0) + (o.on ? 1 : 0);
+    const it = itemFor(id); if (!it || !arts[id]) return null;
+    const store = S.itemPlates || (S.itemPlates = new Map()), t = o.t || 0, frame = it.fps ? Math.floor(t * it.fps) : 0, key = id + (o.flip ? 1 : 0) + (o.on ? 1 : 0) + (o.sig || '');
     let p = store.get(key);
     if (p && p.frame === frame) return p.canvas;
     if (!p) { p = { canvas: document.createElement('canvas') }; p.canvas.width = Math.ceil(it.w * q); p.canvas.height = Math.ceil(it.h * q); store.set(key, p); }

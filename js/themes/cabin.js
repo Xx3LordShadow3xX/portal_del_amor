@@ -40,7 +40,7 @@
   /* ---------- The room, in centimetres ---------- */
 
   const EYE = 300, WALL = 24, AWAY = 1e5;
-  let HALF, DEEP, EAVE, RIDGE, PITCH, FIRE, WINDOW, DOOR, BEAM, HOME, HOUSE, FLAMES, GX, GZ, FACE = 'nieve/sala';
+  let HALF, DEEP, EAVE, RIDGE, PITCH, FIRE, WINDOW, DOOR, BEAM, HOME, HOUSE, FLAMES, GX, GZ, ROOMQ, DOORS = [], FACE = 'nieve/sala';
   const roofAt = x => RIDGE - Math.abs(x) * PITCH;
 
   /* What a room does not have is there all the same, far away and tiny: so
@@ -49,7 +49,7 @@
     fire: { x: AWAY, half: 1, open: 1, high: 1, z: 36, mantel: 1, over: 1, none: true }, window: { x: AWAY, half: 1, y0: AWAY, y1: AWAY + 1, none: true },
     door: { x: AWAY, half: 1, high: 1, none: true }, beam: { z: 100, y0: AWAY, y1: AWAY + 1, none: true } };
   function useRoom(name) {
-    const [h, r] = name.split('/'), R = HOUSES[h].rooms[r]; FACE = name;
+    const [h, r] = name.split('/'), R = HOUSES[h].rooms[r]; FACE = name; ROOMQ = R; DOORS = WOL.Doors.of(name);
     HALF = R.w / 2; DEEP = R.d; EAVE = R.eave; RIDGE = R.ridge; PITCH = (RIDGE - EAVE) / HALF;
     FIRE = R.fire || NONE.fire; WINDOW = R.window || NONE.window; DOOR = R.door || NONE.door; BEAM = R.beam || NONE.beam; HOME = R.home || [];
     // The mantelpiece and the window sill belong to the house and carry small things too
@@ -270,6 +270,8 @@
   // What covers the walls and the floor of this room now: ids of js/engine/covers.js, or nothing
   let SKIN = {};
   const PAPER = 0.8, paperTop = kind => kind === BACK && !BEAM.none ? BEAM.y0 : EAVE;
+  // Hers, or else what the room comes with
+  const papers = covers => { const o = {}, own = ROOMQ.own || {}; for (const k of ['back', 'left', 'right', 'floor', 'trim']) { const id = covers[k] || own[k]; if (id && WOL.Covers.has(id)) o[k] = id; } return o; };
   // Paper, skirting and rail. false: there is none, the wall shows its own wood
   function dress(kind, x, h, along) {
     const top = Math.min(paperTop(kind), kind === BACK && PITCH ? roofAt(x) : 1e9), id = SKIN[kind === BACK ? 'back' : x < 0 ? 'left' : 'right'], trim = SKIN.trim;
@@ -501,6 +503,42 @@
     T.s = P.at(T.x, T.h, T.z).s * T.grow; T.show = bare || showOf(P.view, T);
     return T;
   }
+  /* Doors hang on the walls like things, but belong to the house: they are never
+     in the list of what she placed */
+  function doorThing(S, d) {
+    const id = d.key, it = { id, w: WOL.Doors.W, h: WOL.Doors.H, on: ['wall'], flip: false, use: 'door' }, side = SIDES[d.wall] || 0;
+    WOL.ItemArt.part(id, it, WOL.Doors.draw);
+    const T = { e: { id, key: d.key, layer: 'door', surface: d.wall, x: d.at, y: 0 }, it, key: d.key, layer: 'door', door: d, x: side ? side * (HALF - 2) : d.at, z: side ? d.at : 2, h: 0, grow: 1, side, host: null, flip: false };
+    T.s = S.P.at(T.x, 0, T.z).s; T.show = S.view === 'room' ? side ? 'bent' : 'front' : S.view === d.wall ? 'front' : '';
+    return T;
+  }
+  function lampThing(S, x, n) {
+    const D = WOL.Doors, it = Object.assign({ id: 'house-lamp' }, D.lamp), key = 'lamp' + n; WOL.ItemArt.part(it.id, it, D.drawLamp);
+    const z = DEEP * 0.46, T = { e: { id: it.id, key, layer: 'part', surface: 'ceiling', x, y: 0 }, it, key, layer: 'part', x, z, h: roofAt(x) - it.h, grow: 1, side: 0, host: null, flip: false };
+    T.s = S.P.at(T.x, T.h, z).s; T.show = S.view === 'room' || S.view === 'back' ? 'front' : '';
+    return T;
+  }
+  const doorSig = d => { const q = WOL.Doors.state(d); return [Math.round(q.open * 10), Math.round(q.fill * 24), q.locked ? 1 : 0, q.covered ? 1 : 0, d.reveal ? Math.round(d.reveal * 16) : 0].join('-'); };
+  const doorLook = T => T.door ? { door: T.door, state: WOL.Doors.state(T.door), reveal: T.door.reveal || 0, sig: doorSig(T.door) } : null;
+  // The name on the plate, in real characters; on a side wall it follows the wall
+  function plate(S, T, n) {
+    const q = WOL.Doors.state(T.door), P = S.P, fb = S.alb, L = WOL.Doors.PLATE; if (q.covered && !T.door.reveal) return;
+    const text = Array.from(T.door.name.toUpperCase()), h = WOL.Doors.H - L.y - L.h * 0.5, mid = P.at(T.x, h, T.z), x0 = Math.round(mid.X - text.length / 2);
+    text.forEach((ch, i) => {
+      if (ch === ' ') return;
+      const X = x0 + i, z = T.show === 'bent' ? P.hit(T.side < 0 ? 'left' : 'right', X + 0.5, 0, HALF - Math.abs(T.x))[0] : T.z, r = Math.floor((T.show === 'bent' ? mid.Y : P.at(T.x, h, z).Y) / P.a);
+      if (!fb.inside(X, r)) return; const j = r * P.cols + X; if (S.own[j] !== n) return;
+      fb.ink(j, glyph(ch), 0.2, 0.09, 0.08, 1, 0);
+    });
+  }
+  // What shines by itself: the hearts in the lock, and the warm room behind an open door
+  function doorGlow(T, x, y) {
+    const q = WOL.Doors.state(T.door), D = WOL.Doors, L = D.LEAF, K = D.LOCK;
+    if (T.door.stairs) return 0;
+    if (q.open > 0.05 && y > L.y && x > L.x + L.w * Math.max(0.12, Math.cos(q.open * 1.42)) && x < L.x + L.w) return 0.85;
+    if (q.locked && q.open < 0.05 && Math.hypot(x - K.x, (y - K.y) * 1.05) < K.r * 0.95 && y > K.y + K.r - K.r * 1.96 * q.fill) return 0.62;
+    return 0;
+  }
   function showOf(view, T) {
     const base = T.host || T, low = base.layer === 'floor' || base.layer === 'rug';
     if (view === 'room') return T.side && T.layer === 'wall' ? 'bent' : 'front';
@@ -516,6 +554,7 @@
   function spriteOf(S, T, t) {
     const k = Math.round(Math.log(T.s) * 90) / 90;                      // a few sizes, not one for every depth
     const o = { flip: T.flip, on: lit(S, T), t: t || 0 };
+    Object.assign(o, doorLook(T));
     if (T.show === 'top') o.high = T.rug ? RUG : SQUASH; else if (T.show === 'ghost' && S.P.view !== 'back') o.thin = thinOf(T);
     return WOL.ItemArt.sprite(S, T.it.id, Math.exp(k), o);
   }
@@ -524,10 +563,10 @@
     const P = S.P, it = T.it, face = T.side < 0 ? 'left' : 'right', off = HALF - Math.abs(T.x), w = it.w, far = P.at(T.x, T.h, clamp(T.z - w / 2, 0, DEEP + 20)), near = P.at(T.x, T.h, clamp(T.z + w / 2, 0, DEEP + 20)), farT = P.at(T.x, T.h + it.h, T.z - w / 2), nearT = P.at(T.x, T.h + it.h, T.z + w / 2);
     const x0 = Math.min(far.X, near.X), x1 = Math.max(far.X, near.X), y0 = Math.min(farT.Y, nearT.Y), y1 = Math.max(far.Y, near.Y), wall = it.surface ? T.side * HALF : 0, deep = wall ? P.at(wall, T.h + it.h, T.z - w / 2) : null;
     const l = Math.floor(Math.min(x0, deep ? deep.X : x0)) - 1, r = Math.ceil(Math.max(x1, deep ? deep.X : x1)) + 1, top = Math.floor(y0 / P.a) - 1, cols = r - l + 1, rows = Math.ceil(y1 / P.a) + 1 - top;
-    const store = S.bent || (S.bent = new Map()), frame = it.fps ? Math.floor((t || 0) * it.fps) : 0, sig = [it.id, l, top, cols, rows, T.x, T.z, T.h, T.flip, lit(S, T), frame].join();
+    const store = S.bent || (S.bent = new Map()), frame = it.fps ? Math.floor((t || 0) * it.fps) : 0, sig = [it.id, l, top, cols, rows, T.x, T.z, T.h, T.flip, lit(S, T), frame, T.door ? doorSig(T.door) : ''].join();
     let q = store.get(T.key);
     if (q && q.sig === sig) return q;
-    const q2 = 1.6 * P.a * 1.4, art = WOL.ItemArt.canvas(S, it.id, q2, { flip: T.flip, on: lit(S, T), t: t || 0 });
+    const q2 = 1.6 * P.a * 1.4, art = WOL.ItemArt.canvas(S, it.id, q2, Object.assign({ flip: T.flip, on: lit(S, T), t: t || 0 }, doorLook(T)));
     if (!art) return null;
     if (!q || q.cols !== cols || q.rows !== rows) q = { painter: S.painter(cols, rows), cols, rows };
     q.sig = sig; q.x = l; q.y = top; q.x0 = x0; q.x1 = x1; q.y0 = y0; q.y1 = y1; store.set(T.key, q);
@@ -566,6 +605,8 @@
     const P = S.P, byKey = new Map(), list = [];
     for (const e of S.entries) if (e.layer !== 'on' && !S.lifted.has(e.key)) { const T = locate(S, e, byKey); if (T) { byKey.set(e.key, T); list.push(T); } }
     for (const e of S.entries) if (e.layer === 'on' && !S.lifted.has(e.key)) { const T = locate(S, e, byKey); if (T) { byKey.set(e.key, T); list.push(T); } }
+    for (const d of DOORS) list.push(doorThing(S, d));
+    (ROOMQ.lamps || []).forEach((x, n) => { const T = lampThing(S, x, n); byKey.set(T.key, T); list.push(T); });
     list.sort((a, b) => order(a) - order(b) || (a.host ? 1 : 0) - (b.host ? 1 : 0));
     S.things = list; S.byKey = byKey;
     const fb = S.alb, M = S.M, B = S.shell.M;
@@ -576,8 +617,9 @@
       const it = T.it;
       if (!T.show) return;
       if (T.show === 'ghost') { hint(S, T); return; }
-      if (it.fps && (lit(S, T) || !it.light) || it.use === 'toy' || it.use === 'shake') { T.under = null; S.moving.push(T); }
+      if (it.fps && (lit(S, T) || !it.light) || it.use === 'toy' || it.use === 'shake' || T.door) { T.under = null; S.moving.push(T); }
       stampThing(S, T, n + 1, true);
+      if (T.door) { T.frame = doorSig(T.door); plate(S, T, n + 1); }
     });
     S.itemSprites && S.itemSprites.size > 130 && prune(S);
     if (S.bent) for (const k of S.bent.keys()) if (!byKey.has(k)) S.bent.delete(k);
@@ -643,6 +685,10 @@
             const flat = T.layer === 'wall' || T.layer === 'window' ? 0.15 : 0.75; M.nx[i] = u * flat; M.ny[i] = v < 0.18 && !T.it.light ? 0.5 : 0.12; M.nz[i] = 1 - Math.abs(u) * flat * 0.5;
             if (T.side && P.view !== 'room') { M.x[i] = T.x; M.z[i] = T.z + T.side * u * T.it.w / 2; M.nx[i] = -T.side * M.nz[i]; M.nz[i] = T.side * u * flat; }
           }
+        }
+        if (T.door) {
+          let x = (X + 0.5 - q.left) / T.s, y = ((Y + 0.5) - q.top) * P.a / T.s; if (bent) { const p = P.hit(face, X + 0.5, (Y + 0.5) * P.a, HALF - Math.abs(T.x)); x = T.it.w / 2 + T.side * (p[0] - T.z); y = T.it.h - p[1]; }
+          S.em[i] = doorGlow(T, x, y);
         }
         if (L) {
           // Shades and bulbs shine by themselves: what is painted bright near the light
@@ -1618,7 +1664,7 @@
       const a = c + u, b = r + v;
       if (a < 0 || b < 0 || a >= P.cols || b >= P.rows) continue;
       const n = S.own[b * P.cols + a], T = n && S.things[n - 1], d = Math.abs(u) + Math.abs(v) * 2 - (T && T.it.w < 60 ? 0.5 : 0);
-      if (!T || useful && !T.it.use || d >= far || (u || v) && T.it.w > 80) continue;
+      if (!T || useful && !T.it.use || !useful && (T.door || T.layer === 'part') || d >= far || (u || v) && T.it.w > 80) continue;
       best = T; far = d;
     }
     return best;
@@ -1707,6 +1753,7 @@
     if (e.layer === 'wall') {
       const l = x - w / 2, r = x + w / 2, b = y, t = y + it.h, wide = w > 150, face = faceOf(e), side = SIDES[face], hit = (x0, x1, y0, y1) => l < x1 && r > x0 && b < y1 && t > y0;
       const others = () => !S.things.some(T => T.key !== e.key && T.layer === 'wall' && faceOf(T.e) === face && T.it.w > 150 === wide && hit(alongOf(T) - T.it.w / 2 + 3, alongOf(T) + T.it.w / 2 - 3, T.h + 3, T.h + T.it.h - 3));
+      if (DOORS.some(d => d.wall === face && l < d.at + 57 && r > d.at - 57 && b < WOL.Doors.H)) return false;
       if (side) return l >= 0 && r <= DEEP && t <= EAVE - 3 && others();
       if (t > Math.min(roofAt(Math.abs(l)), roofAt(Math.abs(r))) - 6 + (wide ? 40 : 0)) return false;
       if (!wide) {
@@ -1915,7 +1962,7 @@
   }
   // Other papers: the empty room is painted again, and the new one comes down over the old one
   function dressRoom(S, covers, quiet) {
-    const next = {}; for (const k in covers) if (covers[k] && WOL.Covers.has(covers[k])) next[k] = covers[k];
+    const next = papers(covers);
     const parts = ['back', 'left', 'right', 'floor', 'trim'].filter(k => (SKIN[k] || '') !== (next[k] || '')); if (!parts.length) return false;
     const old = new FrameBuffer(S.P.cols, S.P.rows, S.atlas); old.copyFrom(S.shell.fb);
     SKIN = next; S.shells = {}; S.trial = null; S.shell = S.shells[S.P.view] = bakeShell(S, S.P);
@@ -2021,7 +2068,7 @@
 
   function setup(S) {
     useRoom(WOL.CabinRoom.where || 'nieve/sala');
-    SKIN = {}; const covers = typeof GameState !== 'undefined' ? GameState.covers(FACE) : {}; for (const k in covers) if (covers[k] && WOL.Covers.has(covers[k])) SKIN[k] = covers[k];
+    SKIN = papers(typeof GameState !== 'undefined' ? GameState.covers(FACE) : {});
     S.plans = {}; S.shells = {}; S.film = S.last = S.tmp = null; enter(S, 'room');
     S.now = { f1: 0.5, f2: 0.5, power: 1, candle: 1, fire: [1.6, 0.8, 0.3], moon: [0, 0, 0], air: [0, 0, 0], land: [1, 1, 1], dark: 1, wash: 1 };
     S.skyLut = new Float32Array(768); S.hourAt = 0; S.arrive = 1; S.storm = 0; S.stormTo = 0; S.stormNext = 40 + S.rand() * 90; S.wish = 0;
@@ -2055,12 +2102,12 @@
     const P = S.P;
     // New pictures of whatever moves by itself
     for (const T of S.moving) {
-      const q = T.jump, f = Math.floor(t * (q ? 24 : T.it.fps || 0));
+      const q = T.jump, f = T.door ? doorSig(T.door) : Math.floor(t * (q ? 24 : T.it.fps || 0));
       if (q) {
         q.t += S.dt; const u = q.t, e = Math.exp(-u * 3.2);
         if (u > 1.3) { T.jump = null; T.ox = T.oy = 0; T.frame = -1; } else if (q.kind === 'shake') { T.ox = Math.round(Math.sin(u * 27) * 2.4 * e); T.oy = 0; } else { T.oy = -Math.round(Math.abs(Math.sin(u * 7)) * 4.5 * e); T.ox = Math.round(Math.sin(u * 5) * 2.2 * e * q.dir); }
       }
-      if (f !== T.frame) { T.frame = f; if (T.under) stampThing(S, T, T.n, false); }
+      if (f !== T.frame) { T.frame = f; if (T.under) { stampThing(S, T, T.n, false); if (T.door) { plate(S, T, T.n); S.relit = -1; } } }
     }
     if (t >= S.relit) { S.relit = t + 1 / 18; relight(S); }
     if (t >= S.skyNext) { S.skyNext = t + 1 / 12; paintSky(S, t); }

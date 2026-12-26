@@ -18,6 +18,9 @@
      fire      the fireplace: { x, half, open, high, z, mantel, over }, x from the middle
      window    { x, half, y0, y1 }      door { x, half, high }      beam { z, y0, y1 }
      home      the things that stand there on the first visit
+     own       papers and floor the room comes with: { back, left, right, floor, trim },
+               ids from js/engine/covers.js. Hers go over them. Without: the wood of the house
+     lamps     lamps of the house, hanging from the ceiling: [x, ...]
      carving   the small sign cut into its door: js/engine/doors.js
      secret    true: a cloth hangs over the name until the door opens
      A room that has only a name, carving and secret is not built yet: its door is
@@ -85,13 +88,13 @@ const HOUSES = {
         ]
       },
       // The landings: every door of the house, seen from the front
-      pasillo: { name: 'Pasillo', w: 640, d: 250, eave: 244, ridge: 244, home: [] },
-      altillo: { name: 'Altillo', w: 610, d: 250, eave: 226, ridge: 300, home: [] },
-      sotano: { name: 'Sótano', w: 610, d: 250, eave: 226, ridge: 226, home: [] },
+      pasillo: { name: 'Pasillo', w: 640, d: 250, eave: 244, ridge: 244, lamps: [-151, 157], home: [] },
+      altillo: { name: 'Altillo', w: 610, d: 250, eave: 226, ridge: 300, lamps: [-100, 100], home: [] },
+      sotano: { name: 'Sótano', w: 610, d: 250, eave: 226, ridge: 226, lamps: [-100, 100], home: [] },
 
-      cocina: { name: 'Cocina', carving: 'spoon', w: 500, d: 340, eave: 240, ridge: 240, window: { x: 40, half: 62, y0: 112, y1: 212 }, home: [] },
-      bano: { name: 'Baño', carving: 'drop', w: 440, d: 320, eave: 240, ridge: 240, window: { x: 150, half: 36, y0: 138, y1: 208 }, home: [] },
-      dormitorio: { name: 'Dormitorio', carving: 'moon', w: 520, d: 380, eave: 240, ridge: 300, window: { x: -150, half: 66, y0: 84, y1: 208 }, home: [] },
+      cocina: { name: 'Cocina', carving: 'spoon', w: 500, d: 340, eave: 240, ridge: 240, window: { x: 40, half: 62, y0: 112, y1: 212 }, own: { back: 'paper-sun', left: 'paper-sun', right: 'paper-sun', floor: 'floor-checker', trim: 'trim-white' }, lamps: [-60], home: [] },
+      bano: { name: 'Baño', carving: 'drop', w: 440, d: 320, eave: 240, ridge: 240, window: { x: 150, half: 36, y0: 138, y1: 208 }, own: { back: 'paper-mint', left: 'paper-mint', right: 'paper-mint', floor: 'floor-hex', trim: 'trim-white' }, lamps: [0], home: [] },
+      dormitorio: { name: 'Dormitorio', carving: 'moon', w: 520, d: 380, eave: 240, ridge: 300, window: { x: -150, half: 66, y0: 84, y1: 208 }, own: { back: 'paper-floral', left: 'paper-floral', right: 'paper-floral', floor: 'floor-honey' }, lamps: [60], home: [] },
       vestidor: { name: 'Vestidor', carving: 'hanger' },
       estudio: { name: 'Estudio', carving: 'quill' },
       musica: { name: 'Sala de música', carving: 'notes' },
