@@ -178,7 +178,7 @@ const Cabin = (function () {
     el.acts = document.createElement('div'); el.acts.className = 'cabin-acts';
     const small = (icon, name, fn) => { const b = button('pill small', icon, '', fn); b.setAttribute('aria-label', name); b.title = name; return b; };
     el.undo = small('undo', 'Deshacer', () => travel(past, future)); el.redo = small('redo', 'Rehacer', () => travel(future, past));
-    el.boxed = button('pill', 'box', 'Trastero', () => { open = open === 'box' ? '' : 'box'; shelf(); });
+    el.boxed = button('pill', 'box', 'Inventario', () => { open = open === 'box' ? '' : 'box'; shelf(); });
     el.style = button('pill', 'styles', 'Estilos', () => { open = open === 'styles' ? '' : 'styles'; shelf(); });
     el.move = button('pill', 'move', 'Cambiar de sitio', e => { if (chosen) lift({ key: chosen, x: e.clientX || innerWidth / 2, y: e.clientY || innerHeight / 2, sticky: true }); });
     el.walls = button('pill', 'walls', 'En todas las paredes', () => { if (lately) wear(lately.id, WALLS); });
@@ -198,7 +198,7 @@ const Cabin = (function () {
     el.keys.addEventListener('blur', () => { keysOn = false; if (C.decorating) say(); });
     // Above the tray: the box with everything that has no place, or the styles
     el.drawer = document.createElement('div'); el.drawer.className = 'cabin-drawer';
-    el.chips = document.createElement('div'); el.chips.className = 'cabin-chips'; el.chips.setAttribute('role', 'group'); el.chips.setAttribute('aria-label', 'Qué enseñar del trastero');
+    el.chips = document.createElement('div'); el.chips.className = 'cabin-chips'; el.chips.setAttribute('role', 'group'); el.chips.setAttribute('aria-label', 'Qué enseñar del inventario');
     for (const [id, name] of KINDS) { const b = button('chip', '', name, () => { tab = id; fill(); el.shelf.scrollLeft = 0; }); b.dataset.kind = id; el.chips.append(b); }
     el.shelf = document.createElement('div'); el.shelf.className = 'cabin-shelf';
     el.wood = button('cabin-thing more', '', 'La madera de siempre', () => wear(null, bare()));
@@ -278,7 +278,7 @@ const Cabin = (function () {
     const list = here.filter(q => tab === 'all' || q[0].category === tab), now = list.map(([it, n]) => { const q = card(it); if (q.n !== n) { q.n = n; q.count.textContent = n > 1 ? '×' + n : ''; } q.el.setAttribute('aria-label', it.name + (n > 1 ? ', ' + n : '')); return q.el; });
     const worn = GameState.covers(), all = [...((tab === 'covers' || tab === 'all') && bare().some(k => worn[k]) ? tab === 'covers' ? [el.wood, ...now] : [...now, el.wood] : now), el.more];
     if (all.length !== el.shelf.children.length || all.some((n, i) => el.shelf.children[i] !== n)) { const x = el.shelf.scrollLeft; el.shelf.replaceChildren(...all); el.shelf.scrollLeft = x; }
-    { const n = all_.reduce((n, q) => n + (q[0].cover ? 0 : q[1]), 0); el.boxed.lastChild.textContent = 'Trastero' + (n ? ' · ' + n : ''); }
+    { const n = all_.reduce((n, q) => n + (q[0].cover ? 0 : q[1]), 0); el.boxed.lastChild.textContent = 'Inventario' + (n ? ' · ' + n : ''); }
     for (const b of el.views.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === room().view);
     fresh = false; buttons();
   }
@@ -299,7 +299,7 @@ const Cabin = (function () {
     const it = chosen && nameOf(chosen), touch = press && press.touch;
     let line = text;
     if (!line) {
-      if (asking) line = '¿Dejamos todo como al principio? Tus cosas se quedan en el trastero.';
+      if (asking) line = '¿Dejamos todo como al principio? Tus cosas se quedan en el inventario.';
       else if (carry && carry.cover) line = carry.over ? 'Suéltalo aquí si cambias de idea.' : carry.part ? nameIn(carry.part) : carry.cover === 'floor' ? 'Llévalo al piso.' : 'Llévalo a la pared que quieras.';
       else if (carry) line = carry.over ? 'Suéltalo aquí para guardarlo.' : !carry.spot || carry.spot.ok ? 'Suéltalo donde más te guste.' : carry.spot.near ? 'Ahí no cabe. Prueba un poquito más allá.' : HOME[room().surfaces(carry.id)[0]] || '';
       else if (it) line = keysOn ? it + ': flechas para mover, R voltea, Supr guarda.' : it;
@@ -440,7 +440,7 @@ const Cabin = (function () {
       const m = R.middle(chosen), top = el.tray.getBoundingClientRect().top - el.drawer.offsetHeight, r = Weather.renderer; if (q.old && m && m.y * r.ch / r.dpr > top - 30) { open = ''; shelf(); }
     }
     else if (q.over && q.old) away(q.old.key);
-    else { if (q.old) R.lift(null); say(q.over || q.old ? '' : 'Volvió al trastero.'); sound('place', 0.5); }
+    else { if (q.old) R.lift(null); say(q.over || q.old ? '' : 'Volvió al inventario.'); sound('place', 0.5); }
     fresh = true;
   }
   function cancel() { const q = carry; if (!q) return; carry = null; const R = room(); R.ghost(null); R.tryOn(null); if (q.old) R.lift(null); fresh = true; say(); }

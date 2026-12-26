@@ -2440,7 +2440,7 @@
       // Someone is home: door, windows, walls and roof all lead inside
       if (atHouse(S, x, y) || atWindow(S, x, y) || atDoor(S, x, y)) { S.hearth.flare = Math.max(S.hearth.flare, 0.8); if (typeof Cabin !== 'undefined') Cabin.enter(); return; }
       // The love note lies in the heart in the snow, far from the door
-      if (atHeart(S, x, y)) { const H = S.P.heart; if (S.beat) S.beat.t = 0; S.note(H.x + (S.P.wide ? H.w * 0.52 : 0), (H.y - H.h * 0.42) / S.aspect); return; }
+      if (atHeart(S, x, y)) { const H = S.P.heart; if (S.beat) S.beat.t = 0; S.note(H.x, H.y / S.aspect, null, { x0: H.x - H.w * 0.56, x1: H.x + H.w * 0.56, y0: (H.y - H.h * 0.6) / S.aspect, y1: (H.y + H.h * 0.6) / S.aspect }); return; }
       // Secret: touch the moon and the mountain answers
       if (atMoon(S, x, y)) { if (calm(S)) startStorm(S, 34); return; }
       // The two on their bench: they get up and skate, and until they sit again a click on them does nothing
