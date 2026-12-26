@@ -64,7 +64,7 @@ const Weather = (function () {
         return fixed >= 0 ? fixed % 24 : d.getHours() + d.getMinutes() / 60 + d.getSeconds() / 3600;
       },
       sound: (name, o) => { if (W.sound) W.sound(name, o || {}, S); },
-      note: (x, y, key) => { if (W.note) W.note(x, y, S, key); },
+      note: (x, y, key, clear) => { if (W.note) W.note(x, y, S, key, clear); },
       hasNote: key => !W.hasNote || W.hasNote(key),
       sub: new SubBuffer(R.cols, R.rows, R.atlas),            // shared scratch, clear() before use
       painter: (cols, rows) => new Painter(cols, rows, R.atlas),

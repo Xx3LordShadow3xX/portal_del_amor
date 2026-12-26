@@ -34,12 +34,13 @@ const LoveNotes = (function () {
   const shared = (a, x, y, w, h) => Math.max(0, Math.min(a.x1, x + w) - Math.max(a.x0, x)) * Math.max(0, Math.min(a.y1, y + h) - Math.max(a.y0, y));
 
   /* The nearest free place to (px, py): whole on the screen, off the letter
-     and the buttons, and if possible not on what she clicked or on the couple. */
-  function search(px, py, w, h, walls, people) {
+     and the buttons, and if possible not on what she clicked or on the couple.
+     from: nothing to the left of this */
+  function search(px, py, w, h, walls, people, from) {
     const x1 = window.innerWidth - EDGE - w, y1 = window.innerHeight - EDGE - h;
     let best = null;
     for (let y = EDGE; ; y = Math.min(y1, y + STEP)) {
-      for (let x = EDGE; ; x = Math.min(x1, x + STEP)) {
+      for (let x = from || EDGE; ; x = Math.min(x1, x + STEP)) {
         const dx = Math.max(x - px, 0, px - x - w), dy = Math.max(y - py, 0, py - y - h);
         const inside = dx < GAP * 0.6 && dy < GAP * 0.6, below = y > py;
         let cost = Math.abs(Math.hypot(dx, dy) - GAP) + Math.abs(x + w / 2 - px) * 0.25 + (below ? 30 : 0) + (inside ? 500 : 0);
@@ -53,12 +54,15 @@ const LoveNotes = (function () {
     return best;
   }
 
-  function settle(S, cx, cy) {
+  // clear: { x0, y0, x1, y1 } in cells, something the note must not cover. It opens to the right of it if there is room
+  function settle(S, cx, cy, clear) {
     const R = Weather.renderer, unit = R.cw / R.dpr, row = R.ch / R.dpr;
-    const px = clamp(cx * unit, 0, window.innerWidth), py = clamp(cy * row, 0, window.innerHeight);
+    let px = clamp(cx * unit, 0, window.innerWidth), py = clamp(cy * row, 0, window.innerHeight);
     const walls = ['card', 'weatherBtn', 'soundPill'].map(id => document.getElementById(id)).filter(Boolean).map(box).filter(Boolean);
     const p = S.couple && S.couple.at, people = p && p.scale > 0 ?
       { x0: (p.x - p.scale * 0.45) * unit, x1: (p.x + p.scale * 0.45) * unit, y0: p.y * row - p.scale * unit, y1: p.y * row } : null;
+    const free = clear && { x0: clear.x0 * unit - 6, y0: clear.y0 * row - 6, x1: clear.x1 * unit + 6, y1: clear.y1 * row + 6 }, mid = px;
+    if (free) walls.push(free);
     let spot = null;
     for (const size of SIZES) {
       el.note.style.left = el.note.style.top = '0';           // measure at full width
@@ -69,7 +73,9 @@ const LoveNotes = (function () {
       const wide = Array.from(lines.getClientRects()), edge = parseFloat(getComputedStyle(el.note).paddingLeft);
       if (wide.length) el.note.style.width = Math.ceil(Math.max(...wide.map(q => q.right)) - Math.min(...wide.map(q => q.left)) + edge * 2 + 2) + 'px';
       const w = el.note.offsetWidth, h = el.note.offsetHeight;
-      spot = search(px, py, w, h, walls, people);
+      const beside = free && free.x1 + 8 + w <= window.innerWidth - EDGE;
+      px = beside ? free.x1 : mid;
+      spot = search(px, py, w, h, walls, people, beside ? free.x1 + 8 : 0);
       if (!walls.some(a => shared(a, spot.x, spot.y, w, h) > 0) && EDGE * 2 + h <= window.innerHeight) break;
     }
     el.note.style.left = Math.round(spot.x) + 'px';
@@ -107,7 +113,7 @@ const LoveNotes = (function () {
   const read = () => at >= letters.length && full > READ;      // written to the end, and a moment to see it
 
   // key: a list of its own inside a weather, such as 'clear-sky-day'
-  L.show = function (x, y, S, key) {
+  L.show = function (x, y, S, key, clear) {
     const id = key || Weather.current, list = texts(id);
     if (!list.length || !el.note) return false;
     const i = (turn[id] || 0) % list.length;
@@ -119,7 +125,7 @@ const LoveNotes = (function () {
     el.note.style.visibility = 'visible';
     el.note.classList.toggle('long', letters.length > 170);
     write(calm.matches ? letters.length : 0);
-    settle(S, x, y);
+    settle(S, x, y, clear);
     el.voice.textContent = L.text;                            // read out once, whole
     if (Shell.menuOpen) WeatherMenu.toggle(false);
     waiting = true;                                           // the menu gives its glass to the note first
@@ -154,7 +160,7 @@ const LoveNotes = (function () {
     glass = { el: el.note, name: 'note', radius: 22, alpha: () => Shell.value('note') };
     Shell.pane(glass, null, 0.31);
 
-    Weather.note = (x, y, S, key) => L.show(x, y, S, key);
+    Weather.note = (x, y, S, key, clear) => L.show(x, y, S, key, clear);
     Weather.hasNote = key => texts(key).length > 0;
     Weather.onChange(() => L.close(true));
     window.addEventListener('resize', () => L.close(true));
