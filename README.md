@@ -24,6 +24,7 @@ No framework, no build step, no server: open `index.html` in a browser.
 - **The cabin** in Cabaña Nevada can be entered, furnished and lived in. Click the house. "Decorar" (or `D`) shows every wall straight on and the floor from above, with wallpapers, floors, three saved styles and 20 steps of undo.
 - **The house grows.** Doors with a heart-shaped lock lead to more rooms, and hearts open them. What is in a lock is never lost. Outside, the cabin gets a wing for every room, and a window is lit when somebody is in there.
 - **Mapa de la casa** (`M`) shows the house cut open, with everybody where they are. `[` and `]` go from room to room, and whoever leaves can be followed.
+- **The music comes along.** In the house and in the runner a small button with a bit of water in it opens the same player, only smaller.
 - **Armario**: what everybody wears, for each kind of weather.
 - **Photo mode** hides everything but the picture and saves it. Sometimes there is a **rainbow** in Día Soleado.
 
@@ -41,7 +42,7 @@ js/
   weather.js    the stage: one canvas, one loop, one scene at a time
   themes/   one file per weather, and the inside of the cabin
   ui/       shell, loader, weather-menu, music-visualizer, song-pulse, heart-burst, ambient-sound, love-notes,
-            dock, panels, shop, wardrobe, progress, rewards, cabin, house-map, photo-mode
+            music-panel, dock, panels, shop, wardrobe, progress, rewards, cabin, house-map, photo-mode
   game/     the runner
   save/     storage (versions, export, import) and game-state (hearts, things, outfits, records)
   data/     love-notes, letters, characters, outfits, items, rooms, economy, gifts

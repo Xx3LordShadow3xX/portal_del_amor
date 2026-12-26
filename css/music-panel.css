@@ -1,0 +1,65 @@
+/* ========================================
+   MUSIC PANEL (js/ui/music-panel.js)
+   The player in small: a button with a little water in it, and the panel it
+   opens. The glass behind both is painted by the canvas; opacity comes from
+   the clock of the stage. The keys are those of the letter (css/styles.css),
+   only smaller.
+
+   In the house it stands between the dock and the sound, in the game between
+   the pause and the sound, while she decorates in the upper corner.
+   ======================================== */
+
+.music-button, .music-panel {
+  --low: calc(clamp(14px, 4.4vh, 40px) + env(safe-area-inset-bottom, 0px));
+  position: fixed; opacity: 0; visibility: hidden; text-shadow: 0 1px 6px rgba(20, 4, 24, .6);
+}
+.music-button { --music-w: 126px; right: calc(var(--edge) + var(--dock-w, 262px) + 10px); bottom: var(--low); width: 126px; height: 50px; padding: 0 14px 0 13px; border-radius: 25px; display: flex; align-items: center; justify-content: space-between; }
+.music-button::before { content: ""; position: absolute; inset: 4px; border-radius: 21px; background: rgba(255, 246, 241, .17); opacity: 0; transform: scale(.94); transition: opacity .16s ease-out, transform .16s ease-out; }
+.music-button:hover::before, .music-button:focus-visible::before, .music-button[aria-expanded="true"]::before { opacity: 1; transform: none; }
+.music-button svg { flex: none; width: 23px; filter: drop-shadow(0 1px 4px rgba(20, 4, 24, .55)); }
+.music-button:active svg { transform: scale(.88); }
+.music-water { position: relative; display: block; border-radius: 6px; pointer-events: none; }
+
+.music-panel { right: var(--edge); bottom: calc(var(--low) + 62px); width: 324px; padding: 15px 14px 13px; border-radius: 24px; --control: 38px; --play: 48px; }
+.music-song, .music-by { padding: 0 8px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.music-song { font-size: 15.5px; font-weight: 600; line-height: 1.4; }
+.music-by { min-height: 1.5em; font-size: 13px; line-height: 1.5; color: rgba(255, 246, 241, .82); }
+.music-keys { display: flex; align-items: center; justify-content: space-between; margin-top: 11px; text-shadow: none; }
+.music-keys .control, .music-keys .play { flex: none; }
+.music-keys .play { margin-inline: 0; }
+.music-keys .control svg { width: 23px; }
+
+/* ---------- The others make room ---------- */
+
+.in-cabin .sound { right: calc(var(--edge) + var(--dock-w, 262px) + 10px + 126px + 10px); }
+.music-open.in-cabin .dock-toast { bottom: calc(clamp(14px, 4.4vh, 40px) + 50px + 12px + 150px); }
+
+.decorating .music-button { top: 16px; right: var(--edge); bottom: auto; height: 46px; }
+.decorating .music-panel { top: 72px; bottom: auto; }
+
+.is-running .music-button { top: clamp(15px, calc(4vh + 1px), 37px); right: calc(var(--edge) + 62px); bottom: auto; }
+.is-running .music-panel { top: calc(clamp(14px, 4vh, 36px) + 64px); bottom: auto; }
+.is-running .sound { right: calc(var(--edge) + 62px + 126px + 10px); }
+
+/* ---------- Little room: only the note ---------- */
+
+@media (max-width: 1000px) {
+  .music-button { width: 50px; padding: 0; justify-content: center; }
+  .music-water { display: none; }
+  .in-cabin .sound { right: calc(var(--edge) + var(--dock-w, 262px) + 70px); }
+  .is-running .sound { right: calc(var(--edge) + 122px); }
+  .decorating .music-button { width: 46px; }
+}
+@media (max-width: 760px) {
+  .music-button { right: var(--edge); bottom: calc(var(--low) + 58px); }
+  .in-cabin .sound { right: calc(var(--edge) + var(--dock-w, 240px) + 8px); }
+  .music-panel { width: min(324px, calc(100vw - 32px)); bottom: calc(var(--low) + 118px); }
+  .music-open .runner-place { top: 27vh; }
+  .music-open.in-cabin .dock-toast { bottom: auto; }
+  .is-running .music-button { top: 17px; right: 78px; width: 54px; height: 54px; }
+  .is-running .music-panel { top: 82px; right: 14px; }
+  .is-running .sound { right: 140px; }
+  .decorating .music-button { top: 66px; }
+  .decorating .music-panel { top: 122px; }
+}
+.no-stage .music-button, .no-stage .music-panel { display: none; }

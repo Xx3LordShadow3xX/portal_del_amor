@@ -531,7 +531,10 @@
       if (ch === ' ') return;
       const X = x0 + i, z = T.show === 'bent' ? P.hit(T.side < 0 ? 'left' : 'right', X + 0.5, 0, HALF - Math.abs(T.x))[0] : T.z, r = Math.floor((T.show === 'bent' ? mid.Y : P.at(T.x, h, z).Y) / P.a);
       if (!fb.inside(X, r)) return; const j = r * P.cols + X; if (S.own[j] !== n) return;
-      fb.ink(j, glyph(ch), 0.2, 0.09, 0.08, 1, 0);
+      // An accent gets the row above, so that the capital keeps its size. Without a row there, both share one
+      const bare = ch.normalize('NFD'), up = j - P.cols, over = bare.length > 1 && r > 0 && S.own[up] === n && h + 9 < WOL.Doors.H;
+      if (over) fb.ink(up, glyph(bare[1] === '\u0303' ? '~' : ','), 0.2, 0.09, 0.08, 1, 0);
+      fb.ink(j, glyph(over ? bare[0] : ch), 0.2, 0.09, 0.08, 1, 0);
     });
   }
   // What shines by itself: the hearts in the lock, and the warm room behind an open door

@@ -36,6 +36,8 @@ const Shell = (function () {
   define('panel', 0);   // js/ui/panels.js
   define('solo', 1);    // 0 while something takes the whole screen: letter and weather button
   define('soloDock', 1); define('soloSound', 1);
+  define('soloMusic', 0);   // 1 where the letter is away and the small player stands in for it
+  define('music', 0);       // js/ui/music-panel.js: 1 when it is open
 
   Sh.fade = function (name, to, ms) {
     const f = fades[name];
@@ -64,6 +66,13 @@ const Shell = (function () {
   Sh.soundOpacity = () => rest() * value('soloSound');
   Sh.dockOpacity = () => rest() * value('soloDock') * (1 - value('menu'));
   Sh.menuOpacity = () => value('menu');
+  /* The panes of the game leave the corner free, so there the music stays within
+     reach while one of them is open. `along` keeps that until it has gone. */
+  let along = false;
+  Sh.musicOpacity = () => {
+    if (Sh.holder() === 'runner') along = innerWidth > 1000; else if (value('soloMusic') < 0.01 || value('panel') < 0.01) along = false;
+    return value('shown') * value('quiet') * value('soloMusic') * (along ? 1 : 1 - value('panel'));
+  };
 
   function apply() {
     const c = Sh.cardOpacity();
@@ -114,7 +123,7 @@ const Shell = (function () {
      The game, the cabin and the photo mode send the interface away and bring
      it back. They may lie on top of each other (a photo inside the cabin);
      the latest one decides.
-       Shell.takeOver('cabin', { dock: true, sound: true })    what may stay
+       Shell.takeOver('cabin', { dock: true, sound: true, music: true })    what may stay
        Shell.giveBack('cabin')                                               */
 
   const holders = [];
@@ -139,6 +148,7 @@ const Shell = (function () {
     Sh.fade('solo', keep.all ? 1 : 0, ms);
     Sh.fade('soloDock', keep.all || keep.dock ? 1 : 0, ms);
     Sh.fade('soloSound', keep.all || keep.sound ? 1 : 0, ms);
+    Sh.fade('soloMusic', keep.music ? 1 : 0, ms);             // with the letter there, there is no need for a second one
   }
 
   /* ---------- Colour ---------- */

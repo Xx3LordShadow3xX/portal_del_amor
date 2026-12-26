@@ -173,7 +173,7 @@ const Cabin = (function () {
   function arrive() {
     const again = C.inside;
     C.inside = true;
-    if (!held) hold({ dock: true, sound: true }); else if (!again && Shell.holder() === 'cabin') hold({ dock: true, sound: true });
+    if (!held) hold({ dock: true, sound: true, music: true }); else if (!again && Shell.holder() === 'cabin') hold({ dock: true, sound: true, music: true });
     if (again && mapOn) { mapOn = false; HouseMap.close(); keys(); }
     if (!again) { document.body.classList.add('in-cabin'); listen(true); GameState.reward('cabin'); }
     // The window changed its size: the room was built again
@@ -620,10 +620,10 @@ const Cabin = (function () {
     past.length = future.length = 0; lastTag = ''; lately = null; sure = -1; before = on ? snap() : null; tab = 'all';
     if (on) {
       const it = id && Catalog.get(id); if (it) tab = it.category;
-      open = 'box'; hold({}); if (R.slim) look('back', true); fill(); shelf(); say(); focusSoon = el.done;
+      open = 'box'; hold({ music: true }); if (R.slim) look('back', true); fill(); shelf(); say(); focusSoon = el.done;
       if (it && cards.has(id)) el.shelf.scrollLeft = Math.max(0, cards.get(id).el.offsetLeft - 40);
     }
-    else if (held) { hold({ dock: true, sound: true }); focusSoon = el.deco; }
+    else if (held) { hold({ dock: true, sound: true, music: true }); focusSoon = el.deco; }
   };
   let focusSoon = null;
 

@@ -437,7 +437,7 @@
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     phase = 'choose';
     G = { home, view: null, atlas: Weather.scene.S.atlas, world: null, next: null, old: null, body: null, oldBody: null, mix: 1, tmp: null, t: 0, dt: 0, began: 0, flow: 0, moved: false, who: chosen(), bits: Array.from({ length: 110 }, () => ({ age: 1, life: 0 })), nextBit: 0, course: null, hearts: null, incoming: null };
-    Shell.takeOver('runner', { sound: true });
+    Shell.takeOver('runner', { sound: true, music: true });
     if (first !== home) { G.moved = true; Weather.start(first); }
     const S = Weather.scene.S;
     G.view = measure(S); run = null; fresh();

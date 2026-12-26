@@ -170,7 +170,7 @@ const LoveNotes = (function () {
     // A button always does its work. It closes a finished note; an unfinished one only if something is about to open over it
     window.addEventListener('pointerdown', e => {
       const on = L.open && e.target.closest && e.target.closest('button, a, [data-ui]');
-      if (on && (read() || on.closest('.dock, .weather-button, .weather-menu'))) L.close(true);
+      if (on && (read() || on.closest('.dock, .weather-button, .weather-menu, .music-button'))) L.close(true);
     }, true);
 
     Weather.overlays.push({
