@@ -1534,6 +1534,7 @@
     about() { const h = this.here(); return Object.assign({}, (h[0] || this.list[0]).about(), { all: this.list.map(v => v.about()) }); }
   }
 
+  Cameos.prototype.out = function (kind) { return this.list.some(v => v.kind === kind && !!v.pet); };
   WOL.cameos = (S, spots) => new Cameos(S, spots);
   WOL.placePet = (S, options) => { voices(); return new Pet(S, options || {}); };
   WOL.placePet.poses = Object.keys(POSES);

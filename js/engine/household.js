@@ -17,7 +17,8 @@
      WOL.Household.call(unit, room, seconds)    sets off for that room after so many seconds
      WOL.Household.tick(dt, room, arrive)       room: the one in sight. Everybody else goes on;
                                     arrive(unit, from) when one comes in there
-     WOL.Household.gather(room)     everybody at home in one room (a new visit)
+     WOL.Household.gather(room, came)   the two come into one room (a new visit), and with them
+                                    the animals for which came(pet) is true. Without came: all
    No timers in here: the scene brings the time along.
    ======================================== */
 
@@ -66,7 +67,7 @@
   H.move = function (u, room) { const q = all[u]; q.room = room; if (q.goal === room) q.goal = null; if (q.goal) q.left = HOP; else stay(q); };
   H.next = function (u) { const q = all[u]; if (!q.goal || q.goal === q.room) q.goal = wish(q); const n = q.goal && step(q.room, q.goal); if (!n) q.goal = null; return n; };
   H.call = (u, room, seconds) => { const q = all[u]; if (!q.room || q.room === room || u === 'two' && alone(room)) return; q.goal = room; q.left = seconds || 0; };
-  H.gather = room => { H.join(room); for (const u of units) { all[u].room = room; all[u].goal = null; stay(all[u]); } };
+  H.gather = (room, came) => { H.join(room); for (const u of units) { if (isPet(u) && came && !came(u)) continue; all[u].room = room; all[u].goal = null; stay(all[u]); } };
   H.tick = function (dt, seen, arrive) {
     if (apart && all.he.room === all.she.room && all.he.room !== seen) H.join();
     for (const u of units) {
