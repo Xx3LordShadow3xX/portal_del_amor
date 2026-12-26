@@ -17,15 +17,16 @@
    the floor, z from the back wall towards us (0..300). Placed things are kept
    in them, so a layout fits any screen.
 
-   A PLACED THING (GameState.place)
-     { id, key, x, y, layer, flip?, host? }
-       layer 'floor' | 'rug'       x = its middle, y = z on the floor
-             'wall'                x = its middle, y = height of its lower edge
-             'ceiling'             x = its middle; it hangs from the beam
-             'window'              no place needed
-             'on'                  stands on `host` (key of another thing, or
-                                   'mantel' | 'sill'); x = cm from the host's middle
-       key   its name in this room, so that others can stand on it
+   Which room it is, how large, with what in it, and what a placed thing looks
+   like: js/data/rooms.js.
+
+   VIEWS
+     'room'    the open front, as one lives in it. Everything moves
+     'left' | 'back' | 'right'   one wall seen straight on, to hang things
+     'floor'   from above, for furniture and rugs
+   Every view has a plan P that says where a place in the room is on the
+   screen: P.at(x, h, z). The light only knows centimetres, so it is the same
+   in all of them.
 
    S.cabin is what js/ui/cabin.js works with (see the end of setup).
    ======================================== */
@@ -38,47 +39,99 @@
 
   /* ---------- The room, in centimetres ---------- */
 
-  const HALF = 348, DEEP = 300, EAVE = 220, RIDGE = 400, PITCH = (RIDGE - EAVE) / HALF, EYE = 300, WALL = 24;
-  const FIRE = { x: -112, half: 98, open: 60, high: 90, z: 36, mantel: 128, over: 112 };
-  const WINDOW = { x: 104, half: 75, y0: 74, y1: 224 };
-  const DOOR = { x: -286, half: 48, high: 204 };
-  const BEAM = { z: 100, y0: 250, y1: 272 };
+  const EYE = 300, WALL = 24, AWAY = 1e5;
+  let HALF, DEEP, EAVE, RIDGE, PITCH, FIRE, WINDOW, DOOR, BEAM, HOME, HOUSE, FLAMES, GX, GZ, FACE = 'nieve/sala';
   const roofAt = x => RIDGE - Math.abs(x) * PITCH;
 
-  // Kinds of surface. Below ROOM nothing is lit by the room: 0 = open sky
-  const SKY = 0, PANE = 1, LAND = 2, ROOM = 3, BACK = 3, FLOOR = 4, SIDE = 5, CEIL = 6, CUT = 7, STONE = 8, MANTEL = 9, BOX = 10, SLAB = 11, DOORK = 12, FRAME = 13, BEAMK = 14, THING = 15;
+  /* What a room does not have is there all the same, far away and tiny: so
+     nothing below has to ask whether there is a fireplace */
+  const NONE = {
+    fire: { x: AWAY, half: 1, open: 1, high: 1, z: 36, mantel: 1, over: 1, none: true }, window: { x: AWAY, half: 1, y0: AWAY, y1: AWAY + 1, none: true },
+    door: { x: AWAY, half: 1, high: 1, none: true }, beam: { z: 100, y0: AWAY, y1: AWAY + 1, none: true } };
+  function useRoom(name) {
+    const [h, r] = name.split('/'), R = HOUSES[h].rooms[r]; FACE = name;
+    HALF = R.w / 2; DEEP = R.d; EAVE = R.eave; RIDGE = R.ridge; PITCH = (RIDGE - EAVE) / HALF;
+    FIRE = R.fire || NONE.fire; WINDOW = R.window || NONE.window; DOOR = R.door || NONE.door; BEAM = R.beam || NONE.beam; HOME = R.home || [];
+    // The mantelpiece and the window sill belong to the house and carry small things too
+    HOUSE = {
+      mantel: { key: 'mantel', house: true, x: FIRE.x, z: FIRE.z + 8, h: 0, it: { w: FIRE.over * 2 - 8, h: FIRE.mantel, surface: { y: 0, x0: 0, x1: FIRE.over * 2 - 8, kind: 'shelf' } } },
+      sill: { key: 'sill', house: true, x: WINDOW.x, z: 10, h: 0, it: { w: WINDOW.half * 2 + 20, h: WINDOW.y0 - 9, surface: { y: 0, x0: 0, x1: WINDOW.half * 2 + 20, kind: 'shelf' } } }
+    };
+    FLAMES = [{ x: FIRE.x - 20, h: 34, z: 30 }, { x: FIRE.x + 22, h: 46, z: 26 }];
+    GX = Math.floor((HALF * 2 - 16) / CW); GZ = Math.floor((DEEP - 62) / CZ);
+  }
 
-  // Free starters, arranged so that the first visit already looks like a home
-  const HOME = [
-    { id: 'curtains-cream', key: 'h1', layer: 'window', x: 0, y: 0 },
-    { id: 'rug-round', key: 'h2', layer: 'rug', x: -66, y: 158 },
-    { id: 'sofa-rose', key: 'h3', layer: 'floor', x: 142, y: 104 },
-    { id: 'cushion-heart', key: 'h4', layer: 'on', host: 'h3', x: 52, y: 0 },
-    { id: 'table-round', key: 'h5', layer: 'floor', x: 292, y: 122 },
-    { id: 'lamp-bedside', key: 'h6', layer: 'on', host: 'h5', x: 8, y: 0 },
-    { id: 'shelf-wood', key: 'h7', layer: 'wall', x: 288, y: 140 },
-    { id: 'books', key: 'h8', layer: 'on', host: 'h7', x: -22, y: 0 },
-    { id: 'plant-fern', key: 'h9', layer: 'floor', x: -312, y: 92 },
-    { id: 'frame-hills', key: 'h10', layer: 'wall', x: -112, y: 158 },
-    { id: 'fairy-lights', key: 'h11', layer: 'ceiling', x: -8, y: 0 },
-    { id: 'cat-bed', key: 'h12', layer: 'floor', x: 2, y: 66 },
-    { id: 'dog-bed', key: 'h13', layer: 'floor', x: -232, y: 196 }
-  ];
+  // Kinds of surface. Below ROOM nothing is lit by the room: 0 = open sky
+  const SKY = 0, PANE = 1, LAND = 2, ROOM = 3, BACK = 3, FLOOR = 4, SIDE = 5, CEIL = 6, CUT = 7, STONE = 8, MANTEL = 9, BOX = 10, SLAB = 11, DOORK = 12, FRAME = 13, BEAMK = 14, THING = 15, POST = 16;
 
   /* ---------- Where things are on the screen ----------
      Units are cells wide. s = units per cm at a depth z. */
 
   function plan(S) {
-    const W = S.W, H = S.H, slim = W / 268 < 0.62 * H / 148;
-    // On a phone the room keeps its size and is wider than the screen: the view wanders
-    const k = slim ? Math.min(H * 0.79 / 148, W / 74) : Math.min(W / 268, H / 146);
+    // A room of another size: the camera goes nearer or farther, so that it fills the picture just the same
+    const W = S.W, H = S.H, slim = W / 268 < 0.62 * H / 148, wider = (HALF + 14.5) / 362.5, lower = clamp((146 - (400 - RIDGE) * 0.37) / 146, 0.6, 1.4);
+    const k = slim ? Math.min(H * 0.79 / 148 / lower, W / 74) : Math.min(W / 268 / wider, H / 146 / lower), D = DEEP + 625;
     const wide = slim ? Math.ceil(2 * (HALF + WALL) * 0.37 * k + 14) : S.cols;
-    const P = { k, slim, cols: Math.max(wide, S.cols), rows: S.rows, a: S.aspect };
+    const P = { view: 'room', k, slim, cols: Math.max(wide, S.cols), rows: S.rows, a: S.aspect };
     P.cx = P.cols / 2; P.front = slim ? H * 0.875 : H - 7 * k; P.hor = P.front - 111 * k;
-    P.s = z => 231 / (925 - z) * k;
+    P.s = z => 231 / (D - z) * k;
     P.X = (x, z) => P.cx + x * P.s(z); P.Y = (h, z) => P.hor + (EYE - h) * P.s(z);
-    P.zOf = Y => 925 - 231 * k * EYE / Math.max(1, Y - P.hor);         // depth of a point of the floor
-    P.s0 = P.s(0); P.s1 = P.s(DEEP);
+    P.zOf = Y => D - 231 * k * EYE / Math.max(1, Y - P.hor);         // depth of a point of the floor
+    P.s0 = P.s(0); P.s1 = P.s(DEEP); P.grip = P.k; P.D = D;
+    camera(P, [0, EYE, D], [1, 0, 0], [0, 0, -1], 231 * k);
+    P.at = (x, h, z) => ({ X: P.X(x, z), Y: P.Y(h, z), s: P.s(z) });
+    P.surf = surf;
+    P.pane = [P.Y(WINDOW.y1, 0), P.Y(WINDOW.y0, 0), P.X(WINDOW.x + 26, 0), P.Y(196, 0)]; P.ground = P.Y(-10, DEEP);
+    return P;
+  }
+
+  /* A camera at O that looks along F; R is to its right, up is up. f = units per cm at 1 cm distance.
+     P.at(x, h, z)          where a place of the room is on the screen
+     P.hit(face, X, Y, off) the other way: which place of that wall or of the floor is there, [x, y] as in a
+                            placed thing. off = how far in front of the wall */
+  function camera(P, O, R, F, f) {
+    const U = [0, 1, 0]; Object.assign(P, { O, R, F, f });
+    P.ray = (X, Y) => { const a = (X - P.cx) / f, b = (P.hor - Y) / f; return [F[0] + R[0] * a + U[0] * b, F[1] + R[1] * a + U[1] * b, F[2] + R[2] * a + U[2] * b]; };
+    P.at = (x, h, z) => { const a = x - O[0], b = h - O[1], c = z - O[2], s = f / (a * F[0] + b * F[1] + c * F[2]); return { X: P.cx + (a * R[0] + b * R[1] + c * R[2]) * s, Y: P.hor - b * s, s }; };
+    P.hit = (face, X, Y, off) => {
+      const d = P.ray(X, Y); off = off || 0;
+      if (face === 'floor') { const t = (off - O[1]) / Math.min(-1e-4, d[1]); return [O[0] + d[0] * t, O[2] + d[2] * t]; }
+      if (face === 'back') { const t = (off - O[2]) / d[2]; return [O[0] + d[0] * t, O[1] + d[1] * t]; }
+      const x = face === 'left' ? off - HALF : HALF - off, t = (x - O[0]) / d[0]; return t > 0 ? [O[2] + d[2] * t, O[1] + d[1] * t] : [-AWAY, 0];
+    };
+  }
+
+  /* The walls straight on, from so far away that there is hardly any
+     perspective, and the floor from above. S.foot: how much of the lower edge
+     the tray covers, in units */
+  const HEADON = 1800, SQUASH = 0.5;                 // SQUASH: how tall things look from above
+  function planOf(S, view) {
+    if (view === 'room') return plan(S);
+    const W = S.W, H = S.H, foot = S.foot || H * 0.12, base = plan(S), slim = base.slim && (view === 'back' || view === 'floor'), k = base.k;
+    const P = { view, k, slim, rows: S.rows, a: S.aspect, D: base.D, front: base.front }, top = Math.min(RIDGE, BEAM.none ? RIDGE : BEAM.y1 + 58);
+    let s;
+    if (view === 'back') s = slim ? Math.min((H - foot) * 0.86 / top, W / 270) : Math.min(W / (HALF * 2 + 20), (H - foot - 9) / top);
+    else if (view === 'floor') s = slim ? Math.min((H - foot) * 0.86 / (DEEP + 90), W / 270) : Math.min(W / (HALF * 2 + 110), (H - foot - 3) / (DEEP + 86));
+    else s = Math.min(W / (DEEP + 36), (H - foot - 14) / (EAVE + 18));
+    P.cols = slim ? Math.max(S.cols, Math.ceil(s * (HALF * 2 + 60))) : S.cols; P.cx = P.cols / 2; P.s0 = s; P.grip = s / 0.3;
+    const room = H - foot;
+    if (view === 'floor') {
+      // The floor is a clean rectangle: a camera high above, looking straight down past the front edge
+      const high = 1500, oz = DEEP + 170, y0 = slim ? Math.max(room - DEEP * s - 6, room * 0.24) : room - DEEP * s - 1.5, f = s * high;
+      P.O = [0, high, oz]; P.f = f; P.y0 = y0;
+      P.ray = (X, Y) => [(X - P.cx) / f, -1, (Y - y0 - oz * s) / f];
+      P.at = (x, h, z) => ({ X: P.cx + x * s, Y: y0 + (z - h * SQUASH) * s, s });
+      P.hit = (face, X, Y) => face === 'floor' ? [(X - P.cx) / s, (Y - y0) / s] : [-AWAY, 0];
+    } else {
+      const back = view === 'back', eye = back ? EYE : 170, floor = slim || !base.slim ? room - 8 : room * 0.5 + EAVE * s * 0.5;
+      P.hor = floor - eye * s;
+      const O = back ? [0, eye, HEADON] : [view === 'left' ? HEADON - HALF : HALF - HEADON, eye, DEEP / 2];
+      camera(P, O, back ? [1, 0, 0] : [0, 0, view === 'left' ? -1 : 1], back ? [0, 0, -1] : [view === 'left' ? -1 : 1, 0, 0], s * HEADON);
+    }
+    const X = (x, z) => P.at(x, 0, z).X; P.X = X; P.Y = (h, z) => P.at(0, h, z).Y; P.s = z => P.at(0, 0, z).s;
+    P.boxes = boxesOf(view); P.surf = trace;
+    const p = P.at(WINDOW.x, WINDOW.y1, 0), q = P.at(WINDOW.x, WINDOW.y0, 0), m = P.at(WINDOW.x + 26, 196, 0);
+    P.pane = [Math.min(p.Y, q.Y), Math.max(p.Y, q.Y) + 0.1, view === 'back' ? m.X : -AWAY, m.Y]; P.ground = view === 'floor' ? H * 1.4 : P.hor + 6;
     return P;
   }
 
@@ -86,7 +139,7 @@
      X, Y in units. Fills Q: kind, x, h, z and which way it faces (nx, ny, nz) */
 
   const Q = { kind: 0, x: 0, h: 0, z: 0, nx: 0, ny: 0, nz: 1, u: 0 };
-  const is = (kind, x, h, z, nx, ny, nz) => { Q.kind = kind; Q.x = x; Q.h = h; Q.z = z; Q.nx = nx; Q.ny = ny; Q.nz = nz; Q.u = 0; };
+  const is = (kind, x, h, z, nx, ny, nz) => { Q.kind = kind; Q.x = x; Q.h = h; Q.z = z; Q.nx = nx; Q.ny = ny; Q.nz = nz; Q.u = 0; Q.along = undefined; };
   const arch = (d, half, high) => { const top = high - half * 0.42; return h => h < top || Math.pow(d / half, 2) + Math.pow((h - top) / (half * 0.42), 2) < 1; };
 
   function surf(P, X, Y) {
@@ -124,7 +177,7 @@
       }
     }
     // The plane of the ceiling, seen from below between back wall and front
-    const sc = (PITCH * Math.abs(dx) + P.hor - Y) / (RIDGE - EYE);
+    const sc = (PITCH * Math.abs(dx) + P.hor - Y) / (RIDGE - EYE || 1);
     const s0 = P.s0, x0 = dx / s0, h0 = EYE - (Y - P.hor) / s0;
     if (Math.abs(x0) <= HALF && h0 >= 0 && h0 <= roofAt(x0)) {
       const dxw = Math.abs(x0 - WINDOW.x), dxd = x0 - DOOR.x;
@@ -145,12 +198,88 @@
       if (Math.abs(x) <= HALF) return Math.abs(x - FIRE.x) < FIRE.half + 12 && z < FIRE.z + 40 ? is(SLAB, x, 0, z, 0, 1, 0) : is(FLOOR, x, 0, z, 0, 1, 0), Q;
     }
     const sw = Math.abs(dx) / HALF, hw = EYE - (Y - P.hor) / sw;
-    if (sw > s0 && hw < EAVE) return is(SIDE, dx < 0 ? -HALF : HALF, hw, 925 - 231 * P.k / sw, dx < 0 ? 1 : -1, 0, 0.12), Q;
+    if (sw > s0 && hw < EAVE) return is(SIDE, dx < 0 ? -HALF : HALF, hw, P.D - 231 * P.k / sw, dx < 0 ? 1 : -1, 0, 0.12), Q;
     const s = clamp(sc, s0, s1);
-    return is(CEIL, dx / s, EYE - (Y - P.hor) / s, 925 - 231 * P.k / s, dx < 0 ? 0.46 : -0.46, -0.9, 0.2), Q;
+    return is(CEIL, dx / s, EYE - (Y - P.hor) / s, P.D - 231 * P.k / s, dx < 0 ? 0.46 : -0.46, -0.9, 0.2), Q;
+  }
+
+  /* The same for the other views: follow the line of sight until it meets
+     something. Only what faces us counts, so walls between us and the room
+     are not there */
+  function boxesOf(view) {
+    const out = [], cut = view === 'floor' ? EAVE : 1e4, add = (kind, x0, x1, h0, h1, z0, z1) => out.push({ kind, a: [x0, h0, z0], b: [x1, Math.min(h1, cut), z1] });
+    if (!FIRE.none) { add(STONE, FIRE.x - FIRE.half, FIRE.x + FIRE.half, 0, FIRE.mantel - 5, 0, FIRE.z); add(MANTEL, FIRE.x - FIRE.over, FIRE.x + FIRE.over, FIRE.mantel - 11, FIRE.mantel, 0, FIRE.z + 12); add(STONE, FIRE.x - 61, FIRE.x + 61, FIRE.mantel, roofAt(FIRE.x) + 40, 0, FIRE.z - 10); }
+    if (!BEAM.none && view === 'back') { add(BEAMK, -HALF, HALF, BEAM.y0, BEAM.y1, BEAM.z - 10, BEAM.z); add(BEAMK, -9, 9, BEAM.y1, RIDGE, BEAM.z - 9, BEAM.z - 2); }
+    if (view !== 'floor') for (const s of view === 'back' ? [-1, 1] : [SIDES[view]]) add(POST, s < 0 ? -HALF - WALL : HALF, s < 0 ? -HALF : HALF + WALL, -24, EAVE + 8, DEEP, DEEP + 17);
+    return out;
+  }
+  function wallAt(x, h) {                              // a point of the back wall: window, door, or the wall itself
+    const dw = Math.abs(x - WINDOW.x), dd = x - DOOR.x;
+    if (dw < WINDOW.half + 9 && h > WINDOW.y0 - 17 && h < WINDOW.y1 + 9) {
+      if (h <= WINDOW.y0 - 9) return is(FRAME, x, h, 14, 0, 0.6, 0.8), Q.u = 1, Q;
+      const bar = Math.min(dw, Math.abs(h - (WINDOW.y0 + WINDOW.y1) / 2 - 12));
+      if (dw < WINDOW.half && h > WINDOW.y0 && h < WINDOW.y1 && bar > 2.6) return Q.kind = PANE, Q.x = x, Q.h = h, Q;
+      return is(FRAME, x, h, 5, 0, 0, 1), Q;
+    }
+    if (Math.abs(dd) < DOOR.half + 8 && h < DOOR.high + 8) return Math.abs(dd) < DOOR.half && h < DOOR.high ? is(DOORK, dd, h, 3, 0, 0, 1) : is(FRAME, x, h, 6, 0, 0, 1), Q;
+    return is(BACK, x, h, 0, 0, 0, 1), Q;
+  }
+  function trace(P, X, Y) {
+    const O = P.O, d = P.ray(X, Y), above = P.view === 'floor'; let t = 1e9, what = '', box = null, axis = 0;
+    const p = k => [O[0] + d[0] * k, O[1] + d[1] * k, O[2] + d[2] * k];
+    const plane = (k, name, ok) => { if (k > 0 && k < t && ok(...p(k))) { t = k; what = name; } };
+    // From the side the back wall goes on towards us, to the edge of the picture
+    const from = SIDES[P.view] || 0;
+    if (d[2] < 0) plane(-O[2] / d[2], 'back', (x, h) => (from ? x * from <= HALF : Math.abs(x) <= HALF) && h >= 0 && h <= (above || Math.abs(x) > HALF ? EAVE : roofAt(x)));
+    if (d[0]) plane((Math.sign(d[0]) * HALF - O[0]) / d[0], 'side', (x, h, z) => z >= 0 && z <= DEEP && h >= 0 && h <= EAVE);
+    if (d[1] < 0) {
+      plane(-O[1] / d[1], 'floor', (x, h, z) => Math.abs(x) <= HALF && z >= 0 && z <= DEEP);
+      if (above) plane((EAVE - O[1]) / d[1], 'cut', (x, h, z) => Math.abs(x) <= HALF + WALL && z >= -WALL && z <= DEEP && (Math.abs(x) > HALF || z < 0));
+    }
+    if (!above) for (const s of [-1, 1]) { const q = d[1] + s * PITCH * d[0]; if (q > 0) plane((RIDGE - s * PITCH * O[0] - O[1]) / q, 'roof', (x, h, z) => x * s >= 0 && Math.abs(x) <= HALF && z >= 0 && z <= DEEP); }
+    for (const b of P.boxes) {
+      let lo = 0, hi = 1e9, ax = -1;
+      for (let i = 0; i < 3 && lo < hi; i++) {
+        if (Math.abs(d[i]) < 1e-9) { if (O[i] < b.a[i] || O[i] > b.b[i]) hi = -1; continue; }
+        const u = (b.a[i] - O[i]) / d[i], v = (b.b[i] - O[i]) / d[i], n = Math.min(u, v);
+        if (n > lo) { lo = n; ax = i; } hi = Math.min(hi, Math.max(u, v));
+      }
+      if (ax >= 0 && lo < hi && lo < t + 1e-3 && (b.kind !== BEAMK || O[1] + d[1] * lo < roofAt(O[0] + d[0] * lo))) { t = lo; what = 'box'; box = b; axis = ax; }
+    }
+    if (!what) {
+      if (d[1] < 0) { const k = (-24 - O[1]) / d[1]; if (k < 60000) { const q = p(k); return is(LAND, q[0], q[1], DEEP, 0, 1, 0.4), Q.u = 1, Q; } }
+      return Q.kind = SKY, Q;
+    }
+    const [x, h, z] = p(t);
+    if (what === 'back') return wallAt(x, h);
+    if (what === 'side') return is(SIDE, x < 0 ? -HALF : HALF, h, z, x < 0 ? 1 : -1, 0, 0.12), Q;
+    if (what === 'floor') return Math.abs(x - FIRE.x) < FIRE.half + 12 && z < FIRE.z + 40 ? is(SLAB, x, 0, z, 0, 1, 0) : is(FLOOR, x, 0, z, 0, 1, 0), Q;
+    if (what === 'cut') return is(CUT, x, z, DEEP, 0, 1, 0), Q.u = 4, Q;
+    if (what === 'roof') return is(CEIL, x, h, z, x < 0 ? 0.46 : -0.46, -0.9, 0.2), Q;
+    const n = [0, 0, 0]; n[axis] = -Math.sign(d[axis]);
+    if (box.kind === STONE && above && axis === 1) return is(CUT, x, z, DEEP, 0, 1, 0), Q.u = 5, Q;
+    if (box.kind === STONE && axis === 2 && h < FIRE.mantel) { const fx = x - FIRE.x; if (Math.abs(fx) < FIRE.open && arch(fx, FIRE.open, FIRE.high)(h)) return is(BOX, fx, h, 6, 0, 0, 1), Q; }
+    is(box.kind, x, h, z, n[0], n[1], n[2]);
+    if (box.kind === BEAMK && box.b[0] < 20) Q.u = 1;
+    if (axis === 0 && box.kind === STONE) Q.along = FIRE.x + n[0] * (FIRE.open + 20) + z;       // the side of the chimney: its stones follow the depth
+    return Q;
   }
 
   /* ---------- Materials: colours in plain white light ---------- */
+
+  // What covers the walls and the floor of this room now: ids of js/engine/covers.js, or nothing
+  let SKIN = {};
+  const PAPER = 0.8, paperTop = kind => kind === BACK && !BEAM.none ? BEAM.y0 : EAVE;
+  // Paper, skirting and rail. false: there is none, the wall shows its own wood
+  function dress(kind, x, h, along) {
+    const top = Math.min(paperTop(kind), kind === BACK && PITCH ? roofAt(x) : 1e9), id = SKIN[kind === BACK ? 'back' : x < 0 ? 'left' : 'right'], trim = SKIN.trim;
+    if (h > top) return false;
+    if (trim && (h < 14 || id && h > top - 9)) { WOL.Covers.color(trim, along, h < 14 ? h : (top - h) * 1.5, C); C[0] *= PAPER; C[1] *= PAPER; C[2] *= PAPER; return true; }
+    if (!id) return false;
+    if (!trim && h > top - 5) { set(PINE, 0.9); return true; }
+    WOL.Covers.color(id, along, h, C); C[0] *= PAPER; C[1] *= PAPER; C[2] *= PAPER;
+    return true;
+  }
 
   const C = [0, 0, 0];
   const set = (c, l) => { C[0] = c[0] * l; C[1] = c[1] * l; C[2] = c[2] * l; };
@@ -172,9 +301,10 @@
   }
 
   function paint(q, X, Y) {
-    const { x, h, z, u } = q;
+    const { h, z, u } = q, x = q.along === undefined ? q.x : q.along;
     switch (q.kind) {
       case BACK: case SIDE: {
+        if (dress(q.kind, x, h, q.kind === BACK ? x + HALF : z)) break;
         // Round logs, one on the other
         const along = q.kind === BACK ? x : z * 1.0 + 900, n = Math.floor(h / 21), v = h / 21 - n, c = LOG[hash1(n * 5 + (q.kind === SIDE ? 40 : 3)) * 3 | 0];
         const round = 0.5 + 0.56 * Math.pow(Math.sin(Math.PI * clamp(v * 0.94 + 0.03, 0, 1)), 0.55) + 0.12 * (v - 0.5);
@@ -184,6 +314,7 @@
         break;
       }
       case FLOOR: {
+        if (SKIN.floor) { WOL.Covers.color(SKIN.floor, x, z, C); C[0] *= 0.86; C[1] *= 0.86; C[2] *= 0.86; break; }
         const n = Math.floor(x / 23), v = x / 23 - n, len = 170, zz = z + hash1(n * 7 + 3) * len, b = Math.floor(zz / len), c = PLANK[hash2(n, b) * 3 | 0];
         const seam = v < 0.075 || zz - b * len < 3.4 ? 0.5 : 1;
         set(c, seam * (0.98 + 0.13 * noise2(x * 0.16, z * 0.012 + n * 3) + 0.08 * noise2(x * 0.5, z * 0.03) + 0.1 * (hash2(n, b + 9) - 0.5)));
@@ -234,6 +365,8 @@
         break;
       }
       case CUT: {
+        if (u === 4) { set(PINE, 0.62 + 0.16 * noise2(Math.abs(x) > HALF ? h * 0.03 : x * 0.03, (Math.abs(x) > HALF ? x : h) * 0.35)); break; }      // the walls from above: x, and h = depth
+        if (u === 5) { stones(x, h, 28, 20); set(ROCK[ST.id * 4 | 0], ST.edge < 0.1 ? 0.35 : 0.8); break; }
         if (u === 1) { set(PINE, h < 1.6 || h > 13 ? 0.55 : 0.9 + 0.14 * noise2(x * 0.04, h * 0.3)); break; }           // the roof, sawn through
         if (u === 3) { if (h < 12) { const n = x / 23; set(PINE, (n - Math.floor(n) < 0.08 ? 0.5 : 0.92) * (h < 1.4 ? 1.15 : 0.9)); } else { stones(x, h, 40, 17); set(ROCK[ST.id * 4 | 0], ST.edge < 0.09 ? 0.35 : 0.7 - ST.dx * 0.2 - ST.dy * 0.2); } break; }
         // The ends of the logs, with their rings
@@ -246,7 +379,7 @@
         const l = clamp(0.5 + 0.5 * fbm2(X * 0.035, Y * 0.12, 3) + 0.25 * smooth(-90, -26, h), 0, 1); set(mix3(SHADE, SNOW, l), 0.94);
         break;
       }
-      default: set(PINE, 1);
+      default: set(PINE, 0.86 + 0.16 * noise2((x + z) * 0.09, h * 0.02));
     }
   }
 
@@ -266,6 +399,13 @@
   function outdoors(S, P) {
     const cols = P.cols, T = S.painter(cols, P.rows), ground = P.Y(-22, DEEP), W = WINDOW;
     const wx0 = P.X(W.x - W.half, 0), wx1 = P.X(W.x + W.half, 0), wy0 = P.Y(W.y1, 0), wy1 = P.Y(W.y0, 0), ww = wx1 - wx0, wh = wy1 - wy0;
+    if (P.view === 'floor') { T.paint(() => {}); return T.sub; }
+    if (P.view === 'left' || P.view === 'right') {
+      // Beside the open front stand a few firs
+      const side = P.view === 'left' ? -1 : 1, x0 = P.at(side * HALF, 0, DEEP + 20).X;
+      T.paint(c => { for (let i = 8; i >= 0; i--) pine(c, x0 + side * (10 + i * 12 + 7 * hash1(i + 4)) * P.s0 * 2.1, P.hor + (10 + 26 * hash1(i * 3)) * P.s0, (150 + 130 * hash1(i * 7 + 2)) * P.s0, 0.46 + 0.05 * (i % 5), i * 13 + side); }, { fill: 0.9 });
+      return T.sub;
+    }
     T.paint(c => {
       const edge = P.X(HALF + WALL, DEEP);
       for (const side of [-1, 1]) for (let i = 0; i < 9; i++) {
@@ -294,7 +434,7 @@
   function bakeShell(S, P) {
     const B = new SubBuffer(P.cols, P.rows, S.atlas), land = outdoors(S, P), a = P.a;
     for (let sy = 0, i = 0; sy < B.h; sy++) for (let sx = 0; sx < B.w; sx++, i++) {
-      const X = sx / 2 + 0.25, Y = (sy + 0.5) / 3 * a, q = surf(P, X, Y);
+      const X = sx / 2 + 0.25, Y = (sy + 0.5) / 3 * a, q = P.surf(P, X, Y);
       if (q.kind > PANE) paint(q, X, Y);
       if (q.kind <= PANE) {
         if (land.a[i] < 0.06) continue;
@@ -309,7 +449,7 @@
     // Where every cell is: needed for the light, and to know what stands in front of what
     const n = fb.n, M = { kind: new Uint8Array(n), x: new Float32Array(n), h: new Float32Array(n), z: new Float32Array(n), nx: new Float32Array(n), ny: new Float32Array(n), nz: new Float32Array(n) };
     for (let r = 0, i = 0; r < P.rows; r++) for (let c = 0; c < P.cols; c++, i++) {
-      const X = c + 0.5, Y = (r + 0.5) * a, q = surf(P, X, Y);
+      const X = c + 0.5, Y = (r + 0.5) * a, q = P.surf(P, X, Y);
       if (q.kind === DOORK) paint(q, X, Y);                              // its little window is part of the paint
       if (q.kind <= PANE) { const sky = q.kind; M.kind[i] = fb.cov[i] > 0.04 || fb.lov[i] > 0.04 ? LAND : sky; M.z[i] = -9; M.x[i] = q.x; M.h[i] = q.h; M.nz[i] = sky === PANE ? 1 : 0; continue; }
       M.kind[i] = q.kind; M.x[i] = q.kind === BOX || q.kind === DOORK ? (q.kind === BOX ? q.x + FIRE.x : q.x + DOOR.x) : q.x; M.h[i] = q.h; M.z[i] = q.z; M.nx[i] = q.nx; M.ny[i] = q.ny; M.nz[i] = q.nz;
@@ -322,58 +462,104 @@
   /* ---------- Things ---------- */
 
   const itemOf = id => { const it = typeof Catalog !== 'undefined' ? Catalog.get(id) : null; return it && it.w && it.on && WOL.ItemArt && WOL.ItemArt.has(id) ? it : null; };
-  // The mantelpiece and the window sill belong to the house and carry small things too
-  const HOUSE = {
-    mantel: { key: 'mantel', house: true, x: FIRE.x, z: FIRE.z + 8, h: 0, it: { w: FIRE.over * 2 - 8, h: FIRE.mantel, surface: { y: 0, x0: 0, x1: FIRE.over * 2 - 8, kind: 'shelf' } } },
-    sill: { key: 'sill', house: true, x: WINDOW.x, z: 10, h: 0, it: { w: WINDOW.half * 2 + 20, h: WINDOW.y0 - 9, surface: { y: 0, x0: 0, x1: WINDOW.half * 2 + 20, kind: 'shelf' } } }
-  };
 
   // Which list is shown: hers, or the first one. Things she does not own (any more) stay out of sight
   function wanted() {
-    const own = typeof GameState !== 'undefined' ? GameState.placed() : null, list = own || HOME, used = {}, out = [];
+    const own = typeof GameState !== 'undefined' ? GameState.placed(FACE) : null, list = own || HOME, used = {}, out = [];
     for (const e of list) {
       if (!e || !itemOf(e.id)) continue;
       used[e.id] = (used[e.id] || 0) + 1;
-      if (typeof GameState !== 'undefined' && used[e.id] > GameState.count_(e.id)) continue;
+      if (typeof GameState !== 'undefined' && used[e.id] > GameState.spare(e.id, FACE)) continue;
       out.push(Object.assign({}, e, { key: String(e.key || 'k' + out.length) }));
     }
     return out.filter(e => e.layer !== 'on' || HOUSE[e.host] || out.some(o => o.key === e.host));
   }
 
   /* From an entry to a thing in the room: x (middle), h (lower edge), z, and how
-     large a centimetre of it is. */
-  function locate(S, e, byKey) {
-    const P = S.P, it = itemOf(e.id), T = { e, it, key: e.key, layer: e.layer, x: +e.x || 0, z: 0, h: 0, grow: 1, host: null, flip: !!e.flip && it.flip !== false };
+     large a centimetre of it is. side: -1 | 1 when it hangs on the left or right
+     wall, or stands on something there. show: how this view draws it
+       'front' as it is   'bent' in perspective along a side wall   'top' from above
+       'ghost' only a hint of it, because it stands before what one looks at   '' not at all */
+  const SIDES = { left: -1, right: 1 }, faceOf = e => e.layer === 'wall' ? SIDES[e.surface] ? e.surface : 'back' : e.layer === 'floor' || e.layer === 'rug' ? 'floor' : e.layer === 'ceiling' ? 'ceiling' : 'back';
+  function locate(S, e, byKey, bare) {
+    const P = S.P, it = itemOf(e.id), T = { e, it, key: e.key, layer: e.layer, x: +e.x || 0, z: 0, h: 0, grow: 1, side: 0, host: null, flip: !!e.flip && it.flip !== false };
     if (e.layer === 'on') {
       const host = HOUSE[e.host] || byKey.get(e.host);
       if (!host) return null;
-      T.host = host; T.x = host.x + T.x; T.z = host.z + 1.5; T.h = host.h + host.it.h - host.it.surface.y;
-    } else if (e.layer === 'wall') { T.z = it.surface ? 9 : 4; T.h = +e.y || 0; if (inBreast(T.x, T.h, it)) T.z = FIRE.z; }
+      T.host = host; T.h = host.h + host.it.h - host.it.surface.y; T.side = host.side || 0;
+      if (T.side) { T.z = host.z + T.side * T.x; T.x = host.x - T.side * 2; } else { T.x = host.x + T.x; T.z = host.z + 1.5; }
+    } else if (e.layer === 'wall') {
+      T.h = +e.y || 0; T.side = SIDES[e.surface] || 0;
+      if (T.side) { T.z = clamp(+e.x || 0, 0, DEEP); T.x = T.side * (HALF - (it.surface ? 17 : 3)); }
+      else { T.z = it.surface ? 9 : 4; if (inBreast(T.x, T.h, it)) T.z = FIRE.z; }
+    }
     else if (e.layer === 'ceiling') { T.z = BEAM.z + 2; T.h = Math.min(BEAM.y0 + 7, roofAt(Math.abs(T.x)) - 2) - it.h; }
     else if (e.layer === 'window') {
       const o = it.hole || { x: it.w * 0.2, y: it.h * 0.12, w: it.w * 0.6, h: it.h * 0.7 };
       T.grow = WINDOW.half * 2 / o.w; T.x = WINDOW.x + (it.w / 2 - o.x - o.w / 2) * T.grow; T.h = WINDOW.y1 - (it.h - o.y) * T.grow; T.z = 7;
     } else { T.z = clamp(+e.y || 0, 0, DEEP); T.rug = e.layer === 'rug'; }
-    T.s = P.s(T.z) * T.grow;
+    T.s = P.at(T.x, T.h, T.z).s * T.grow; T.show = bare || showOf(P.view, T);
     return T;
+  }
+  function showOf(view, T) {
+    const base = T.host || T, low = base.layer === 'floor' || base.layer === 'rug';
+    if (view === 'room') return T.side && T.layer === 'wall' ? 'bent' : 'front';
+    if (view === 'floor') return low ? 'top' : '';
+    if (view === 'back') return low ? T.rug ? '' : 'ghost' : T.side ? '' : 'front';
+    return T.side === SIDES[view] ? 'front' : low && !T.rug ? 'ghost' : '';
   }
   // Pictures above the fireplace hang on the chimney, which stands forward
   const inBreast = (x, h, it) => Math.abs(x - FIRE.x) + it.w * 0.35 < 72 && h > FIRE.mantel;
 
+  // Along the side walls, from the point where one looks at them
+  const RUG = 2.5, thinOf = T => { const w = T.it.w, d = T.host ? w * 0.8 : Math.min(w, 26 + w * 0.3); return d / w; };
   function spriteOf(S, T, t) {
     const k = Math.round(Math.log(T.s) * 90) / 90;                      // a few sizes, not one for every depth
-    return WOL.ItemArt.sprite(S, T.it.id, Math.exp(k), { flip: T.flip, on: lit(S, T), t: t || 0 });
+    const o = { flip: T.flip, on: lit(S, T), t: t || 0 };
+    if (T.show === 'top') o.high = T.rug ? RUG : SQUASH; else if (T.show === 'ghost' && S.P.view !== 'back') o.thin = thinOf(T);
+    return WOL.ItemArt.sprite(S, T.it.id, Math.exp(k), o);
+  }
+  /* On a side wall: the drawing is cut into upright strips, each as tall as the wall is there */
+  function bend(S, T, t) {
+    const P = S.P, it = T.it, face = T.side < 0 ? 'left' : 'right', off = HALF - Math.abs(T.x), w = it.w, far = P.at(T.x, T.h, clamp(T.z - w / 2, 0, DEEP + 20)), near = P.at(T.x, T.h, clamp(T.z + w / 2, 0, DEEP + 20)), farT = P.at(T.x, T.h + it.h, T.z - w / 2), nearT = P.at(T.x, T.h + it.h, T.z + w / 2);
+    const x0 = Math.min(far.X, near.X), x1 = Math.max(far.X, near.X), y0 = Math.min(farT.Y, nearT.Y), y1 = Math.max(far.Y, near.Y), wall = it.surface ? T.side * HALF : 0, deep = wall ? P.at(wall, T.h + it.h, T.z - w / 2) : null;
+    const l = Math.floor(Math.min(x0, deep ? deep.X : x0)) - 1, r = Math.ceil(Math.max(x1, deep ? deep.X : x1)) + 1, top = Math.floor(y0 / P.a) - 1, cols = r - l + 1, rows = Math.ceil(y1 / P.a) + 1 - top;
+    const store = S.bent || (S.bent = new Map()), frame = it.fps ? Math.floor((t || 0) * it.fps) : 0, sig = [it.id, l, top, cols, rows, T.x, T.z, T.h, T.flip, lit(S, T), frame].join();
+    let q = store.get(T.key);
+    if (q && q.sig === sig) return q;
+    const q2 = 1.6 * P.a * 1.4, art = WOL.ItemArt.canvas(S, it.id, q2, { flip: T.flip, on: lit(S, T), t: t || 0 });
+    if (!art) return null;
+    if (!q || q.cols !== cols || q.rows !== rows) q = { painter: S.painter(cols, rows), cols, rows };
+    q.sig = sig; q.x = l; q.y = top; q.x0 = x0; q.x1 = x1; q.y0 = y0; q.y1 = y1; store.set(T.key, q);
+    q.fb = q.painter.paint(c => {
+      c.save(); c.translate(-l, -top * P.a);
+      if (deep) {
+        // A board has depth: its upper side is seen from above
+        const a = P.at(wall, T.h + it.h - it.surface.y, T.z - w / 2), b = P.at(wall, T.h + it.h - it.surface.y, T.z + w / 2), e = P.at(T.x, T.h + it.h - it.surface.y, T.z + w / 2), d = P.at(T.x, T.h + it.h - it.surface.y, T.z - w / 2);
+        c.fillStyle = '#c99a68'; c.beginPath(); c.moveTo(a.X, a.Y); c.lineTo(b.X, b.Y); c.lineTo(e.X, e.Y); c.lineTo(d.X, d.Y); c.closePath(); c.fill();
+      }
+      const step = 0.5;
+      for (let X = Math.floor(x0 * 2) / 2; X < x1; X += step) {
+        const n = step, z = P.hit(face, X + n / 2, 0, off)[0], z1 = P.hit(face, X, 0, off)[0], z2 = P.hit(face, X + n, 0, off)[0], u = z => clamp(0.5 + T.side * (z - T.z) / w, 0, 1), s = P.at(T.x, 0, z), u0 = Math.min(u(z1), u(z2)), u1 = Math.max(u(z1), u(z2));
+        const Y1 = P.hor + (EYE - T.h) * s.s, Y0 = Y1 - it.h * s.s;
+        c.drawImage(art, u0 * art.width, 0, Math.max(0.6, (u1 - u0) * art.width), art.height, X, Y0, n + 0.06, Y1 - Y0);
+      }
+      c.restore();
+    }, { fill: 0.9, ink: 1.2 });
+    return q;
   }
   function boxOf(S, T, t) {
-    const P = S.P, p = spriteOf(S, T, t);
+    const P = S.P;
+    if (T.show === 'bent') { const q = bend(S, T, t); return q ? T.box = { x: q.x, y: q.y, w: q.cols, h: q.rows, fb: q.fb, left: q.x0, top: q.y0 / P.a, wide: q.x1 - q.x0, tall: (q.y1 - q.y0) / P.a, foot: q.y1 / P.a } : null; }
+    const p = spriteOf(S, T, t), at = P.at(T.x, T.h, T.z);
     if (!p) return null;
-    const foot = P.Y(T.h, T.z) / P.a + (T.rug ? p.h / 2 : 0);
-    const x = Math.round(P.X(T.x, T.z) - p.w / 2 + p.dx), y = Math.round(Math.round(foot) - p.h + p.dy);
-    T.box = { x, y, w: p.fb.cols, h: p.fb.rows, fb: p.fb, left: P.X(T.x, T.z) - p.w / 2, top: foot - p.h, wide: p.w, tall: p.h, foot };
+    const foot = at.Y / P.a + (T.rug ? p.h / 2 : 0);
+    const x = Math.round(at.X - p.w / 2 + p.dx), y = Math.round(Math.round(foot) - p.h + p.dy);
+    T.box = { x, y, w: p.fb.cols, h: p.fb.rows, fb: p.fb, left: at.X - p.w / 2, top: foot - p.h, wide: p.w, tall: p.h, foot };
     return T.box;
   }
   const lit = (S, T) => T.it.use === 'music' ? !!(S.tune && S.tune.key === T.key && S.tune.on) : !S.off[T.key];
-  const order = T => T.rug ? -50 : T.layer === 'floor' ? T.z : T.host ? order(T.host) + (T.host.house ? 1 : 0.4) : T.z;
+  const order = T => T.rug ? -50 : T.layer === 'floor' ? T.z : T.host ? order(T.host) + (T.host.house ? 1 : 0.4) : T.side ? T.z - T.it.w / 2 - 1 : T.z;
 
   /* Everything that changes when a thing is placed, moved or switched */
   function furnish(S, now) {
@@ -388,12 +574,29 @@
     S.own.fill(0); S.em.fill(0); S.moving = [];
     list.forEach((T, n) => {
       const it = T.it;
+      if (!T.show) return;
+      if (T.show === 'ghost') { hint(S, T); return; }
       if (it.fps && (lit(S, T) || !it.light) || it.use === 'toy' || it.use === 'shake') { T.under = null; S.moving.push(T); }
       stampThing(S, T, n + 1, true);
     });
     S.itemSprites && S.itemSprites.size > 130 && prune(S);
+    if (S.bent) for (const k of S.bent.keys()) if (!byKey.has(k)) S.bent.delete(k);
     light(S, now);
     S.relit = -1;
+  }
+
+  /* Something stands before the wall she is decorating: only a breath of it,
+     every third character, so that it never hides what hangs there */
+  const SCREEN = [0, 8, 2, 10, 12, 4, 14, 6, 3, 11, 1, 9, 15, 7, 13, 5];
+  function hint(S, T) {
+    const q = boxOf(S, T, S.t), fb = S.alb, W = S.P.cols; if (!q) return;
+    T.box = null;
+    for (let r = 0; r < q.h; r++) for (let c = 0; c < q.w; c++) {
+      const X = q.x + c, Y = q.y + r, j = r * q.w + c, a = q.fb.cov[j], b = q.fb.lov[j]; if (!fb.inside(X, Y) || a + b < 0.1) continue;
+      const i = Y * W + X, F = q.fb, on = SCREEN[(X & 3) + (Y & 3) * 4] < 5, k = on ? 0.42 : 0.13, l = [0.62, 0.6, 0.72];
+      fb.halves(i, F.br[j] * l[0], F.bg[j] * l[1], F.bb[j] * l[2], a * k, F.lr[j] * l[0], F.lg[j] * l[1], F.lb[j] * l[2], b * k);
+      if (on && F.gl[j]) fb.ink(i, F.gl[j], F.ir[j] * 0.8, F.ig[j] * 0.8, F.ib[j] * 0.9, F.ia[j] * 0.5, 0);
+    }
   }
 
   // Sprites of sizes that are no longer in use make room again
@@ -418,7 +621,7 @@
       for (let r = 0; r < U.rows; r++) for (let c = 0; c < U.cols; c++) if (fb.inside(T.ux + c, T.uy + r)) { const i = (T.uy + r) * W + T.ux + c; if (own[i] <= n) fb.copyCell(i, U, r * U.cols + c); }
       q.x += T.ox || 0; q.y += T.oy || 0;
     }
-    const L = T.it.light && lit(S, T) ? T.it.light : null, half = q.wide / 2, mid = q.left + half;
+    const L = T.it.light && lit(S, T) ? T.it.light : null, half = q.wide / 2, mid = q.left + half, bent = T.show === 'bent', face = T.side < 0 ? 'left' : 'right', high = T.show === 'top' ? SQUASH : 1;
     for (let r = 0; r < q.h; r++) for (let c = 0; c < q.w; c++) {
       const X = q.x + c, Y = q.y + r;
       if (!fb.inside(X, Y)) continue;
@@ -431,18 +634,20 @@
       if (a + b > 0.9) {
         if (first) {
           own[i] = n; M.kind[i] = THING; S.em[i] = 0;
-          if (T.rug) { M.z[i] = P.zOf((Y + 0.5) * P.a); M.x[i] = (X + 0.5 - P.cx) / P.s(M.z[i]); M.h[i] = 1; M.nx[i] = 0; M.ny[i] = 1; M.nz[i] = 0; }
+          if (bent) { const p = P.hit(face, X + 0.5, (Y + 0.5) * P.a, HALF - Math.abs(T.x)); M.x[i] = T.x; M.z[i] = p[0]; M.h[i] = p[1]; M.nx[i] = -T.side * 0.98; M.ny[i] = 0.12; M.nz[i] = 0.16; }
+          else if (T.rug) { if (P.zOf) { M.z[i] = P.zOf((Y + 0.5) * P.a); M.x[i] = (X + 0.5 - P.cx) / P.s(M.z[i]); } else { const p = P.hit('floor', X + 0.5, (Y + 0.5) * P.a); M.x[i] = p[0]; M.z[i] = p[1]; } M.h[i] = 1; M.nx[i] = 0; M.ny[i] = 1; M.nz[i] = 0; }
           else {
             const u = clamp((X + 0.5 - mid) / half, -1, 1), v = clamp((Y + 0.5 - q.top) / q.tall, 0, 1);
             M.x[i] = T.x + u * T.it.w / 2 * T.grow; M.h[i] = T.h + (1 - v) * T.it.h * T.grow; M.z[i] = T.z;
             // Flat pictures of round things: they turn away from us towards their sides
             const flat = T.layer === 'wall' || T.layer === 'window' ? 0.15 : 0.75; M.nx[i] = u * flat; M.ny[i] = v < 0.18 && !T.it.light ? 0.5 : 0.12; M.nz[i] = 1 - Math.abs(u) * flat * 0.5;
+            if (T.side && P.view !== 'room') { M.x[i] = T.x; M.z[i] = T.z + T.side * u * T.it.w / 2; M.nx[i] = -T.side * M.nz[i]; M.nz[i] = T.side * u * flat; }
           }
         }
         if (L) {
           // Shades and bulbs shine by themselves: what is painted bright near the light
           const l = Math.max(src.ir[j] * 0.35 + src.ig[j] * 0.5 + src.ib[j] * 0.15, src.br[j] * 0.35 + src.bg[j] * 0.5 + src.bb[j] * 0.15);
-          const lx = T.flip ? T.it.w - L.x : L.x, d = Math.hypot((X + 0.5 - q.left - lx * T.s) / T.s, ((Y + 0.5 - q.top) * P.a - L.y * T.s) / T.s);
+          const lx = T.flip ? T.it.w - L.x : L.x, p = bent ? P.hit(face, X + 0.5, (Y + 0.5) * P.a, HALF - Math.abs(T.x)) : null, d = p ? Math.hypot(T.it.w / 2 + T.side * (p[0] - T.z) - lx, T.h + T.it.h - p[1] - L.y) : Math.hypot((X + 0.5 - q.left - lx * T.s) / T.s, ((Y + 0.5 - q.top) * P.a - L.y * T.s * high) / T.s / high);
           S.em[i] = L.wide || T.it.h > 120 && T.it.w > 100 ? smooth(0.62, 0.8, l) : smooth(0.42, 0.66, l) * smooth(L.reach * 0.32, L.reach * 0.16, d);
         }
       }
@@ -459,11 +664,11 @@
       const L = T.it.light;
       if (!L || !lit(S, T)) continue;
       const lx = T.flip ? T.it.w - L.x : L.x, c = H(L.color), n = L.wide ? Math.max(3, Math.round(L.wide / 60)) : 1;
+      if (T.side) { for (let i = 0; i < n; i++) out.push({ x: T.side * (HALF - (T.host ? 26 : 19)), h: T.h + T.it.h - L.y, z: T.z + T.side * (lx - T.it.w / 2 + (n > 1 ? (i / (n - 1) - 0.5) * L.wide : 0)), c, reach: L.reach * 1.25, power: L.power * (n > 1 ? 1.5 / n : 1), alive: L.flicker >= 0.15, T }); continue; }
       for (let i = 0; i < n; i++) out.push({ x: T.x + (lx - T.it.w / 2 + (n > 1 ? (i / (n - 1) - 0.5) * L.wide : 0)) * T.grow, h: T.h + (T.it.h - L.y) * T.grow, z: T.z + (T.layer === 'wall' ? 16 : 9), c, reach: L.reach * 1.25, power: L.power * (n > 1 ? 1.5 / n : 1), alive: L.flicker >= 0.15, T });
     }
     return out;
   }
-  const FLAMES = [{ x: FIRE.x - 20, h: 34, z: 30 }, { x: FIRE.x + 22, h: 46, z: 26 }];
 
   // How much of a point light arrives at (x, h, z) facing (nx, ny, nz)
   function arrives(L, x, h, z, nx, ny, nz, wrap) {
@@ -490,7 +695,9 @@
      set of maps, which then takes over: the picture never stumbles */
   function light(S, now) {
     const lamps = S.lamps = lampsOf(S), walls = S.things.filter(T => T.layer === 'floor' && T.it.h > 16).map(T => ({ x0: T.x - T.it.w * 0.46, x1: T.x + T.it.w * 0.46, z: T.z, h: T.it.h * 0.92, T })), feet = S.things.filter(T => T.layer === 'floor');
-    S.job = { lamps, walls, feet, at: 0 };
+    // On a wall seen straight on, what stands before it is only hinted at, and so it throws no shadow
+    const all = S.view === 'room' || S.view === 'floor';
+    S.job = { lamps, walls: all ? walls : walls.filter(w => w.T.show === 'front'), feet, at: 0 };
     if (now) lightOn(S, Infinity);
   }
   function lightOn(S, ms) {
@@ -563,7 +770,7 @@
       for (let r = q.y; r < q.y + q.h + 1; r++) for (let c = q.x; c < q.x + q.w + 2; c++) {
         if (r < 1 || c < 1 || r >= P.rows || c >= W) continue;
         const i = r * W + c;
-        if (M.kind[i] === BACK || M.kind[i] === STONE) if (own[i - W - 1] && S.things[own[i - W - 1] - 1] === T) { for (const k of ['a', 'sr', 'sg', 'sb', 'f1', 'f2']) L[k][i] *= 0.55; }
+        if (M.kind[i] === BACK || M.kind[i] === STONE || M.kind[i] === SIDE) if (own[i - W - 1] && S.things[own[i - W - 1] - 1] === T) { for (const k of ['a', 'sr', 'sg', 'sb', 'f1', 'f2']) L[k][i] *= 0.55; }
       }
     }
   }
@@ -608,12 +815,18 @@
     N.wash = 1 + 0.35 * S.arrive;
   }
 
+  // Which cells belong to a wall, to the floor, to the skirting
+  const isPart = (part, kind, x, h) => part === 'floor' ? kind === FLOOR : part === 'trim' ? (kind === BACK || kind === SIDE) && h < 14 : part === 'back' ? kind === BACK : kind === SIDE && (part === 'left') === x < 0;
+  // New paper comes down from the rail, a new floor spreads from the middle
+  const unrolled = (q, M, i) => { const n = 0.05 * noise2(M.x[i] * 0.05 + M.z[i] * 0.05, 3); return (q.part === 'floor' ? Math.hypot(M.x[i], (M.z[i] - DEEP / 2) * 1.6) / (HALF * 1.15) : 1 - M.h[i] / (EAVE + 40)) + n < q.u; };
+
   // Neutral picture x light = the room as we see it
   function relight(S) {
-    const { alb: A, lit: B, L, em, P } = S, N = S.now, M = S.M.kind, c0 = S.cam, c1 = Math.min(P.cols, S.cam + S.cols + 1), wash = N.wash;
+    const { alb, lit: B, L, em, P, own } = S, Q0 = S.shell.M, trial = S.trial, paste = S.paste, N = S.now, M = S.M.kind, c0 = S.cam, c1 = Math.min(P.cols, S.cam + S.cols + 1), wash = N.wash;
     const fr = N.fire[0], fg = N.fire[1], fb = N.fire[2], mr = N.moon[0], mg = N.moon[1], mb = N.moon[2], ar = N.air[0], ag = N.air[1], ab = N.air[2], f1 = N.f1, f2 = N.f2, cd = N.candle, ld = N.land, warm = 0.5 * N.dark;
     for (let r = 0; r < P.rows; r++) for (let i = r * P.cols + c0, e = r * P.cols + c1; i < e; i++) {
-      const k = M[i];
+      const k = M[i]; let A = alb;
+      if (paste && !own[i] && isPart(paste.part, k, Q0.x[i], Q0.h[i]) && !unrolled(paste, Q0, i)) A = paste.old;
       if (k < LAND) { B.cov[i] = B.lov[i] = 0; B.gl[i] = 0; continue; }
       const f = L.f1[i] * f1 + L.f2[i] * f2;
       let x, y, z;
@@ -626,6 +839,11 @@
       if (g > 0) { x += (1.02 - x) * g; y += (0.93 - y) * g; z += (0.82 - z) * g; }
       B.br[i] = A.br[i] * x; B.bg[i] = A.bg[i] * y; B.bb[i] = A.bb[i] * z; B.cov[i] = A.cov[i];
       B.lr[i] = A.lr[i] * x; B.lg[i] = A.lg[i] * y; B.lb[i] = A.lb[i] * z; B.lov[i] = A.lov[i];
+      if (trial && !own[i] && trial.on[i]) {
+        // A paper she holds against the wall: tried on before it is glued
+        const j = i * 3, p = trial.color, cr = p[j] * x, cg = p[j + 1] * y, cb = p[j + 2] * z;
+        B.br[i] = B.lr[i] = cr * 0.9; B.bg[i] = B.lg[i] = cg * 0.9; B.bb[i] = B.lb[i] = cb * 0.9; B.gl[i] = A.gl[i]; B.ir[i] = cr * 1.16; B.ig[i] = cg * 1.16; B.ib[i] = cb * 1.16; B.ia[i] = A.ia[i]; B.glow[i] = 0; continue;
+      }
       B.gl[i] = A.gl[i]; B.ir[i] = A.ir[i] * x; B.ig[i] = A.ig[i] * y; B.ib[i] = A.ib[i] * z; B.ia[i] = A.ia[i]; B.glow[i] = g > 0 ? g * 0.36 : 0;
     }
   }
@@ -644,7 +862,7 @@
   }
 
   function paintSky(S, t) {
-    const { P, cols, rows, sky: fb, M } = S, N = S.now, k = P.k, a = P.a, Y0 = -8 * k, Y1 = P.Y(-10, DEEP), wy0 = P.Y(WINDOW.y1, 0), wy1 = P.Y(WINDOW.y0, 0), LUT = S.skyLut, AL = AURORA.lut;
+    const { P, cols, rows, sky: fb, M } = S, N = S.now, k = P.k, a = P.a, Y0 = -8 * k, Y1 = P.ground, wy0 = P.pane[0], wy1 = P.pane[1], LUT = S.skyLut, AL = AURORA.lut;
     const glow = N.dark * N.dark * (1 - 0.6 * S.storm), swell = 1 + 0.35 * S.music.level + 1.1 * S.wish;
     fb.gl.fill(0); fb.ia.fill(0); fb.glow.fill(0);
     S.curtain.forEach((q, n) => {
@@ -656,7 +874,7 @@
         q.len[c] = 0.24 + 0.2 * ray + 0.06 * fold;
       }
     });
-    const moonX = P.X(WINDOW.x + 26, 0) - S.cam, moonY = P.Y(196, 0), mr = 3.9 * k;
+    const moonX = P.pane[2] - S.cam, moonY = P.pane[3], mr = 3.9 * k;
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const j = r * P.cols + c + S.cam, kind = M.kind[j];
       if (kind > PANE && S.alb.cov[j] > 0.98 && S.alb.lov[j] > 0.98) continue;
@@ -691,7 +909,7 @@
       const i = s.y * cols + s.x, tw = 0.6 + 0.4 * noise2(s.s, t * s.v), w = s.m * tw * tw * 1.5 * N.dark;
       if (w > 0.06) fb.ink(i, s.g, s.c[0], s.c[1], s.c[2], Math.min(1, w), s.m > 0.5 ? w * 0.6 : 0.1);
     }
-    if (S.frost) drawFrost(S, fb);
+    if (S.frost && (S.view === 'room' || S.view === 'back')) drawFrost(S, fb);
   }
 
   function drawFlakes(fb, S) {
@@ -718,9 +936,11 @@
     S.flame = c ? { ramp: Color.ramp([[0, '#140408'], [0.18, c[0]], [0.42, c[1]], [0.7, c[2]], [1, c[3]]]), light: mix3(H(it.fire.light), H(c[1]), 0.35).map(v => v * 1.55) } : { ramp: Color.ramp(FLAME), light: [1.5, 0.86, 0.41] };
   }
 
-  function setupFire(S) {
+  function setupPit(S) {
     const P = S.P, s = P.s(FIRE.z), w = Math.ceil(FIRE.open * 2 * s), h = Math.ceil(FIRE.high * 1.02 * s / P.a);
     S.pit = { sub: new SubBuffer(w, h, S.atlas), fb: new FrameBuffer(w, h, S.atlas), x: Math.round(P.X(FIRE.x, FIRE.z) - w / 2), y: Math.round(P.Y(0, FIRE.z) / P.a) - h, w, h, s, next: 0 };
+  }
+  function setupFire(S) {
     S.hearth = { flare: 0, next: 4 + S.rand() * 9 }; S.fuel = 1;
     S.sparks = Array.from({ length: 40 }, () => ({ k: 0 }));
   }
@@ -793,8 +1013,8 @@
         if (d < 1) fb.light(r * fb.cols + q, c[0], c[1], c[2], (1 - d) * (1 - d) * k);
       }
     };
-    halo(P.X(FIRE.x, FIRE.z), P.Y(38, FIRE.z), 96 * P.s(FIRE.z), F, 0.1 * N.power);
-    for (const q of S.lamps) if (q.power > 0.3) halo(P.X(q.x, q.z), P.Y(q.h, q.z), (22 + q.reach * 0.13) * P.s(q.z), q.c, 0.15 * q.power * (q.alive ? N.candle : 1));
+    const f = P.at(FIRE.x, 38, FIRE.z); if (!FIRE.none) halo(f.X, f.Y, 96 * f.s, F, 0.1 * N.power);
+    for (const q of S.lamps) if (q.power > 0.3 && (q.T.show === 'front' || q.T.show === 'bent' || q.T.show === 'top')) { const p = P.at(q.x, q.h, q.z); halo(p.X, p.Y, (22 + q.reach * 0.13) * p.s, q.c, 0.15 * q.power * (q.alive ? N.candle : 1)); }
   }
 
   /* ---------- Actors: drawn live, and hidden behind what stands before them ---------- */
@@ -813,7 +1033,7 @@
 
   // A soft shadow on the floor, longer on the side away from the fire
   function footShadow(fb, S, x, z, w, k) {
-    const P = S.P, s = P.s(z), X = P.X(x, z) - S.cam, Y = P.Y(0, z), dx = x - FIRE.x, dz = z - FIRE.z, l = Math.hypot(dx, dz) + 1, far = 70 * S.now.power;
+    const P = S.P, s = P.s(z), X = P.X(x, z) - S.cam, Y = P.Y(0, z), dx = x - FIRE.x, dz = z - FIRE.z, l = Math.hypot(dx, dz) + 1, far = FIRE.none ? 0 : 70 * S.now.power;
     const ex = dx / l * far * s, ey = Math.max(0, dz / l) * far * 0.36 * s;
     for (let r = Math.floor((Y - 3 * s * 10) / P.a); r <= (Y + ey + 12 * s) / P.a; r++) for (let c = Math.floor(X - w * s - Math.abs(ex)); c <= X + w * s + Math.abs(ex); c++) {
       if (!fb.inside(c, r)) continue;
@@ -843,7 +1063,7 @@
      the floor, and look for places themselves: whatever has a `sit` or a
      `pet` in js/data/items.js, wherever she put it. */
 
-  const GX = 34, GZ = 14, CW = 20, CZ = 17, Z0 = 58;
+  const CW = 20, CZ = 17, Z0 = 58;
   const cellX = i => -HALF + 14 + (i + 0.5) * CW, cellZ = j => Z0 + (j + 0.5) * CZ;
 
   /* wide: how much room whoever walks needs beside them. me: who asks ('two' or
@@ -930,9 +1150,9 @@
     // They dance where they hide nothing she may want to touch, if there is such a place
     // (a lamp or the gramophone behind their backs could not be touched; what hangs above their heads does not count)
     const hides = (x, z) => S.things.some(T => { const q = T.it.use && T.box, P = S.P, s = P.s(z); return q && T.z < z && Math.abs(q.left + q.wide / 2 - P.X(x, z)) < 44 * s + q.wide * 0.2 && q.top * P.a > P.Y(165, z); });
-    const room = [[24, 222], [120, 228], [60, 258], [190, 232], [-10, 180], [-190, 240], [-90, 226], [-40, 262]].filter(p => free(S, p[0], p[1], 34, me)), spot = room.find(p => !hides(p[0], p[1])) || room[0];
+    const room = [[24, 222], [120, 228], [60, 258], [190, 232], [-10, 180], [-190, 240], [-90, 226], [-40, 262]].map(p => [p[0] * HALF / 348, p[1] * DEEP / 300]).filter(p => free(S, p[0], p[1], 34, me)), spot = room.find(p => !hides(p[0], p[1])) || room[0];
     if (spot) out.push({ name: 'dance', x: spot[0], z: spot[1], facing: 'front', like: 0.9 });
-    if (!out.length) out.push({ name: 'stand', x: 0, z: 236, facing: 'front', like: 1 });
+    if (!out.length) out.push({ name: 'stand', x: 0, z: DEEP * 0.79, facing: 'front', like: 1 });
     return out;
   }
 
@@ -1185,8 +1405,8 @@
   }
   function stroll(S, o) {
     const r = girth(o), near = others(S, o);
-    for (let i = 0; i < 24; i++) { const x = (S.rand() - 0.5) * 560, z = 130 + S.rand() * 150; if (free(S, x, z, 6) && !near.some(q => Math.abs(q.x - x) < q.r + r + 8 && Math.abs(q.z - z) < 32)) return { key: 'walk', x, z, h: 0, pose: 'sitting', base: z, order: null, brief: true }; }
-    return { key: 'walk', x: 0, z: 240, h: 0, pose: 'sitting', base: 240, order: null, brief: true };
+    for (let i = 0; i < 24; i++) { const x = (S.rand() - 0.5) * HALF * 1.61, z = DEEP * (0.433 + S.rand() * 0.5); if (free(S, x, z, 6) && !near.some(q => Math.abs(q.x - x) < q.r + r + 8 && Math.abs(q.z - z) < 32)) return { key: 'walk', x, z, h: 0, pose: 'sitting', base: z, order: null, brief: true }; }
+    return { key: 'walk', x: 0, z: DEEP * 0.8, h: 0, pose: 'sitting', base: 240, order: null, brief: true };
   }
 
   // Two of the dogs play: nose to nose, and then one runs and the other one after it
@@ -1195,7 +1415,7 @@
     if (!big || !small || big.mode !== 'stay' || small.mode !== 'stay' || big.A.busy || small.A.busy) return false;
     const r = girth(big) + girth(small) + 8;
     for (let i = 0; i < 14; i++) {
-      const x = (S.rand() - 0.5) * 420, z = 160 + S.rand() * 110, side = S.rand() < 0.5 ? 1 : -1, x2 = x + side * r, bad = q => q.o !== big && q.o !== small && (Math.abs(q.x - x) < q.r + 50 || Math.abs(q.x - x2) < q.r + 40) && Math.abs(q.z - z) < 34;
+      const x = (S.rand() - 0.5) * HALF * 1.2, z = DEEP * (0.533 + S.rand() * 0.367), side = S.rand() < 0.5 ? 1 : -1, x2 = x + side * r, bad = q => q.o !== big && q.o !== small && (Math.abs(q.x - x) < q.r + 50 || Math.abs(q.x - x2) < q.r + 40) && Math.abs(q.z - z) < 34;
       if (!free(S, x, z, 10) || !free(S, x2, z, 6) || Math.abs(x2) > HALF - 50 || others(S, null).some(bad)) continue;
       const at = { key: 'romp', z, h: 0, pose: 'playing', base: z, order: null, brief: true };
       wakePet(S, big, Object.assign({ x, look: side > 0 ? 'right' : 'left' }, at)); wakePet(S, small, Object.assign({ x: x2, look: side > 0 ? 'left' : 'right' }, at));
@@ -1295,11 +1515,11 @@
 
   /* ---------- Things that answer ---------- */
 
-  const across = (S, x, z) => clamp((S.P.X(x, z || 0) - S.cam) / S.cols, 0, 1);      // for the stereo place of a sound
+  const across = (S, x, z) => S.P.view === 'room' ? clamp((S.P.X(x, z || 0) - S.cam) / S.cols, 0, 1) : 0.5;      // for the stereo place of a sound
   const remember = S => { if (typeof GameState === 'undefined') return; const keep = {}; for (const e of S.entries) if (S.off[e.key]) keep[e.key] = 1; GameState.set('cabin-off', keep); };
 
   // Loose characters in the air: notes, steam, snow, hearts. x, y in cells
-  function mote(S, o) { if (S.motes.length < 90) S.motes.push(Object.assign({ vx: 0, vy: -2, k: 1, life: 1.6, sway: 1.4, s: S.rand() * 99, glow: 0.3, wait: 0 }, o)); }
+  function mote(S, o) { if (S.motes.length < 90 && S.P.view === 'room') S.motes.push(Object.assign({ vx: 0, vy: -2, k: 1, life: 1.6, sway: 1.4, s: S.rand() * 99, glow: 0.3, wait: 0 }, o)); }
   function drawMotes(fb, S) {
     const dt = S.dt;
     S.motes = S.motes.filter(p => {
@@ -1413,7 +1633,7 @@
     if (frost && WOL.ItemArt.has(frost.id)) { const s = WINDOW.half * 2 / frost.w * S.P.s0; const p = WOL.ItemArt.sprite(S, frost.id, s, {}); if (p) S.frost = { fb: p.fb, dx: p.dx, dy: p.dy }; }
     if (glow) {
       const g = glow.glow, glyphs = Array.from(g.glyphs).map(glyph), cs = g.colors.map(H);
-      S.glow = { g, list: Array.from({ length: g.amount }, () => ({ x: (S.rand() - 0.5) * 640, h: 30 + S.rand() * 260, z: 40 + S.rand() * 230, s: S.rand() * 99, c: cs[S.rand() * cs.length | 0], g: glyphs[S.rand() * glyphs.length | 0], v: 0.5 + S.rand() })) };
+      S.glow = { g, list: Array.from({ length: g.amount }, () => ({ x: (S.rand() - 0.5) * HALF * 1.84, h: 30 + S.rand() * (EAVE + 40), z: 40 + S.rand() * (DEEP - 70), s: S.rand() * 99, c: cs[S.rand() * cs.length | 0], g: glyphs[S.rand() * glyphs.length | 0], v: 0.5 + S.rand() })) };
     }
     S.skyNext = 0;
   }
@@ -1433,7 +1653,7 @@
     const P = S.P, { g, list } = S.glow, dt = S.dt, t = S.t;
     for (const p of list) {
       p.x += noise2(t * 0.23, p.s) * g.speed * 2.2 * dt; p.z += noise2(t * 0.19, p.s + 40) * g.speed * dt; p.h += (g.rise * g.speed * p.v + noise2(t * 0.27, p.s + 80) * g.speed) * dt;
-      const top = roofAt(p.x) - 20; if (p.h > top) p.h = g.rise > 0 ? 12 : top; if (p.h < 10) p.h = g.rise < 0 ? top - S.rand() * 60 : 10; p.x = clamp(p.x, -330, 330); p.z = clamp(p.z, 30, 280);
+      const top = roofAt(p.x) - 20; if (p.h > top) p.h = g.rise > 0 ? 12 : top; if (p.h < 10) p.h = g.rise < 0 ? top - S.rand() * 60 : 10; p.x = clamp(p.x, 18 - HALF, HALF - 18); p.z = clamp(p.z, 30, DEEP - 20);
       const c = Math.round(P.X(p.x, p.z)) - S.cam, r = Math.round(P.Y(p.h, p.z) / P.a), b = 1 - g.blink + g.blink * smooth(-0.15, 0.5, noise2(t * (0.35 + 0.3 * p.v), p.s + 7));
       if (b < 0.05 || !fb.inside(c, r)) continue;
       const i = r * fb.cols + c; fb.ink(i, p.g, p.c[0], p.c[1], p.c[2], b, 0.9 * b);
@@ -1473,6 +1693,9 @@
   const thick = T => Math.min(40, 12 + T.it.w * 0.2);
   const reachOf = (it, flip) => { const f = it.surface; return flip ? [it.w - f.x1 - it.w / 2, it.w - f.x0 - it.w / 2] : [f.x0 - it.w / 2, f.x1 - it.w / 2]; };
 
+  // How far along its wall something hangs: from the middle of the back wall, or from the corner on a side wall
+  const alongOf = T => T.side ? T.z : T.x;
+
   // Does it fit there? Things may stand close, but not inside each other
   function fits(S, e, it) {
     const { x, y } = e, w = it.w;
@@ -1482,17 +1705,19 @@
       return !S.things.some(T => T.key !== e.key && T.layer === 'floor' && Math.abs(x - T.x) < (w + T.it.w) * 0.44 && Math.abs(y - T.z) < (d + thick(T)) / 2);
     }
     if (e.layer === 'wall') {
-      const l = x - w / 2, r = x + w / 2, b = y, t = y + it.h, wide = w > 150, hit = (x0, x1, y0, y1) => l < x1 && r > x0 && b < y1 && t > y0;
+      const l = x - w / 2, r = x + w / 2, b = y, t = y + it.h, wide = w > 150, face = faceOf(e), side = SIDES[face], hit = (x0, x1, y0, y1) => l < x1 && r > x0 && b < y1 && t > y0;
+      const others = () => !S.things.some(T => T.key !== e.key && T.layer === 'wall' && faceOf(T.e) === face && T.it.w > 150 === wide && hit(alongOf(T) - T.it.w / 2 + 3, alongOf(T) + T.it.w / 2 - 3, T.h + 3, T.h + T.it.h - 3));
+      if (side) return l >= 0 && r <= DEEP && t <= EAVE - 3 && others();
       if (t > Math.min(roofAt(Math.abs(l)), roofAt(Math.abs(r))) - 6 + (wide ? 40 : 0)) return false;
       if (!wide) {
         if (hit(WINDOW.x - WINDOW.half - 12, WINDOW.x + WINDOW.half + 12, WINDOW.y0 - 17, WINDOW.y1 + 9) || hit(DOOR.x - DOOR.half - 7, DOOR.x + DOOR.half + 7, 0, DOOR.high + 7)) return false;
         if (hit(FIRE.x - FIRE.over, FIRE.x + FIRE.over, 0, FIRE.mantel + 3)) return false;
         if (hit(FIRE.x - 66, FIRE.x + 66, FIRE.mantel, 400) && !inBreast(x, y, it)) return false;
       }
-      return !S.things.some(T => T.key !== e.key && T.layer === 'wall' && T.it.w > 150 === wide && hit(T.x - T.it.w / 2 + 3, T.x + T.it.w / 2 - 3, T.h + 3, T.h + T.it.h - 3));
+      return others();
     }
     if (e.layer === 'ceiling') return !S.things.some(T => T.key !== e.key && T.layer === 'ceiling' && Math.abs(x - T.x) < Math.min(w, T.it.w) * 0.6);
-    if (e.layer === 'on') return !S.things.some(T => T.key !== e.key && T.host && T.host.key === e.host && Math.abs(x + T.host.x - T.x) < (w + T.it.w) * 0.42);
+    if (e.layer === 'on') return !S.things.some(T => T.key !== e.key && T.host && T.host.key === e.host && Math.abs(x - (+T.e.x || 0)) < (w + T.it.w) * 0.42);
     return true;
   }
   // How far each kind may go: hold(e) brings it back inside
@@ -1500,6 +1725,7 @@
     const w = it.w, h = it.h, lim = HALF - w / 2;
     if (e.layer === 'floor') return q => { q.x = clamp(q.x, -lim - 4, lim + 4); q.y = clamp(q.y, h > 60 ? 34 : 44, DEEP - 8); };
     if (e.layer === 'rug') return q => { q.x = clamp(q.x, -lim, lim); q.y = clamp(q.y, 84, DEEP - 22); };
+    if (e.layer === 'wall' && SIDES[e.surface]) return q => { q.x = clamp(q.x, w / 2 + 2, Math.max(w / 2 + 2, DEEP - w / 2 - 2)); q.y = clamp(q.y, it.surface ? 50 : 40, EAVE - h - 4); };
     if (e.layer === 'wall') return q => { q.x = clamp(q.x, -lim + 5, lim - 5); q.y = clamp(q.y, it.surface ? 70 : 46, Math.min(roofAt(Math.abs(q.x) + w / 2) + (w > 150 ? 34 : 0), 330) - h - 7); };
     if (e.layer === 'ceiling') return q => { q.x = clamp(q.x, -lim + 12, lim - 12); };
     if (e.layer === 'on') { const T = HOUSE[e.host] || S.byKey.get(e.host); if (!T) return () => {}; const [a, b] = reachOf(T.it, T.flip), m = Math.min(w * 0.36, (b - a) / 2); return q => { q.x = clamp(q.x, a + m, b - m); }; }
@@ -1518,38 +1744,80 @@
     return false;
   }
 
+  /* Things on a wall like to be in line: with the middle of the wall, with the
+     edges and middles of what hangs there already. Otherwise they keep to steps
+     of 5 cm. Returns the lines they found, to be shown while she holds it */
+  function align(S, e, it) {
+    const face = faceOf(e), w = it.w / 2, h = it.h, mid = face === 'back' ? 0 : DEEP / 2, near = 5.5, out = [];
+    const mates = S.things.filter(T => T.key !== e.key && T.layer === 'wall' && faceOf(T.e) === face), best = { x: [near, 0, null], y: [near, 0, null] };
+    const tryIt = (k, mine, theirs, T) => { const d = theirs - mine; if (Math.abs(d) < best[k][0] - 0.01) best[k] = [Math.abs(d), d, T, theirs]; };
+    tryIt('x', e.x, mid, null);
+    for (const T of mates) {
+      const x = alongOf(T), b = T.it.w / 2, y = T.h, t = T.h + T.it.h;
+      tryIt('x', e.x, x, T); for (const s of [-1, 1]) { tryIt('x', e.x + s * w, x + s * b, T); tryIt('x', e.x + s * w, x - s * b, T); }
+      tryIt('y', e.y + h / 2, (y + t) / 2, T); tryIt('y', e.y, y, T); tryIt('y', e.y + h, t, T);
+    }
+    for (const k of ['x', 'y']) {
+      const q = best[k];
+      if (q[3] === undefined) { e[k] = Math.round(e[k] / 5) * 5; continue; }
+      e[k] += q[1];
+    }
+    for (const k of ['x', 'y']) {
+      const [, , T, v] = best[k]; if (v === undefined) continue;
+      if (k === 'x') out.push({ face, k, v, lo: T ? Math.min(T.h, e.y) - 8 : 0, hi: T ? Math.max(T.h + T.it.h, e.y + h) + 8 : face === 'back' ? Math.min(BEAM.y0, RIDGE) : EAVE });
+      else out.push({ face, k, v, lo: Math.min(alongOf(T) - T.it.w / 2, e.x - w) - 8, hi: Math.max(alongOf(T) + T.it.w / 2, e.x + w) + 8 });
+    }
+    return out;
+  }
+
   /* Where a thing goes when somebody holds its middle over the cell (px, py).
-     -> { e: the entry, ok, near: false = there is nothing for it around here } */
+     -> { e: the entry, ok, near: false = there is nothing for it around here, lines } */
   function spot(S, id, px, py, flip) {
-    const P = S.P, it = itemOf(id);
+    const P = S.P, it = itemOf(id), view = P.view;
     if (!it) return null;
-    const X = px + S.cam, Y = py * P.a, w = it.w, h = it.h, on = it.on; let best = null;
-    const offer = (e, ok, bonus) => {
+    const X = px + S.cam, Y = py * P.a, w = it.w, h = it.h, on = it.on, living = view === 'room', high = view === 'floor' ? SQUASH : 1; let best = null;
+    const offer = (e, ok, bonus, lines) => {
       e.id = id; e.key = '~'; if (flip && it.flip !== false) e.flip = true;
-      const T = locate(S, e, S.byKey); if (!T) return;
-      const d = Math.hypot(P.X(T.x, T.z) - X, P.Y(T.h + (T.rug ? 0 : h * T.grow / 2), T.z) - Y) / P.k - bonus + (ok ? 0 : 9);
-      if (!best || d < best.d) best = { e, ok, d };
+      const T = locate(S, e, S.byKey); if (!T || !T.show || T.show === 'ghost') return;
+      const m = P.at(T.x, T.h + (T.rug ? 0 : h * T.grow / 2), T.z), d = Math.hypot(m.X - X, m.Y - Y) / P.grip - bonus + (ok ? 0 : 9);
+      if (!best || d < best.d) best = { e, ok, d, lines: ok && lines || [] };
     };
     for (const T of [...S.things, HOUSE.mantel, HOUSE.sill]) {
       const f = T.it.surface; if (!f || !on.includes(f.kind) || T.layer === 'on') continue;
-      const [a, b] = reachOf(T.it, T.flip), room = b - a;
+      if (T.house ? !living && view !== 'back' : !T.show || T.show === 'ghost') continue;
+      const [a, b] = reachOf(T.it, T.flip), room = b - a, top = T.h + T.it.h - f.y;
       if (w > room * 1.5) continue;
-      const e = { layer: 'on', host: T.key, x: (X - P.cx) / P.s(T.z + 1.5) - T.x, y: 0 }, ok = nudge(S, e, it, true);
+      const side = T.side || 0; let x;
+      if (side && living) x = side * (P.hit(side < 0 ? 'left' : 'right', X, Y, HALF - Math.abs(T.x))[0] - T.z);
+      else { const m = P.at(T.x, top, T.z + (side ? 0 : 1.5)); x = (X - m.X) / m.s; }
+      const e = { surface: T.house ? 'back' : faceOf(T.e), layer: 'on', host: T.key, x, y: 0 }, ok = nudge(S, e, it, true);
       offer(e, ok, 3);
     }
-    if (on.includes('floor')) {
+    if (on.includes('floor') && living) {
       let z = 150; for (let i = 0; i < 5; i++) { const Yf = Y + h / 2 * P.s(z); z = Yf <= P.Y(0, 30) ? 30 : clamp(P.zOf(Yf), 30, DEEP); }
-      const e = { layer: 'floor', x: (X - P.cx) / P.s(z), y: z };
+      const e = { surface: 'floor', layer: 'floor', x: (X - P.cx) / P.s(z), y: z };
+      offer(e, nudge(S, e, it), 0);
+    } else if (on.includes('floor') && view === 'floor') {
+      const p = P.hit('floor', X, Y + h / 2 * SQUASH * P.s0), e = { surface: 'floor', layer: 'floor', x: Math.round(p[0] / 5) * 5, y: Math.round(p[1] / 5) * 5 };
       offer(e, nudge(S, e, it), 0);
     }
-    if (on.includes('rug')) { const z = clamp(Y <= P.Y(0, 30) ? 30 : P.zOf(Y), 84, DEEP - 22), lim = HALF - w / 2; offer({ layer: 'rug', x: clamp((X - P.cx) / P.s(z), -lim, lim), y: z }, true, 0); }
+    if (on.includes('rug') && (living || view === 'floor')) {
+      const lim = HALF - w / 2, p = living ? null : P.hit('floor', X, Y), z = clamp(p ? Math.round(p[1] / 5) * 5 : Y <= P.Y(0, 30) ? 30 : P.zOf(Y), 84, DEEP - 22);
+      offer({ surface: 'floor', layer: 'rug', x: clamp(p ? Math.round(p[0] / 5) * 5 : (X - P.cx) / P.s(z), -lim, lim), y: z }, true, 0);
+    }
     if (on.includes('wall')) {
-      const e = { layer: 'wall', x: (X - P.cx) / P.s0, y: EYE - (Y - P.hor) / P.s0 - h / 2 };
-      if (Math.abs(e.x - FIRE.x) < 60 && e.y > FIRE.mantel - 20) { e.x = (X - P.cx) / P.s(FIRE.z); e.y = EYE - (Y - P.hor) / P.s(FIRE.z) - h / 2; }
-      offer(e, nudge(S, e, it), 0);
+      const hang = (surface, x, y) => {
+        const e = { surface, layer: 'wall', x, y }; if (surface !== 'back' && w > DEEP - 4) return;
+        const lines = align(S, e, it), x1 = e.x, y1 = e.y, ok = nudge(S, e, it); offer(e, ok, 0, Math.hypot(e.x - x1, e.y - y1) < 0.6 ? lines : null);
+      };
+      if (living || view === 'back') {
+        let p = P.hit('back', X, Y, 4); if (Math.abs(p[0] - FIRE.x) < 60 && p[1] - h / 2 > FIRE.mantel - 20) p = P.hit('back', X, Y, FIRE.z);
+        hang('back', p[0], p[1] - h / 2);
+      }
+      for (const face of ['left', 'right']) if (living || view === face) { const p = P.hit(face, X, Y, it.surface ? 17 : 3); if (p[0] > -120 && p[0] < DEEP + 120) hang(face, p[0], p[1] - h / 2); }
     }
-    if (on.includes('ceiling')) { const e = { layer: 'ceiling', x: (X - P.cx) / P.s(BEAM.z), y: 0 }; offer(e, nudge(S, e, it, true), 3); }
-    if (on.includes('window')) offer({ layer: 'window', x: 0, y: 0 }, true, 16);
+    if (on.includes('ceiling') && (living || view === 'back')) { const e = { surface: 'ceiling', layer: 'ceiling', x: (X - P.cx) / P.s(BEAM.z), y: 0 }; offer(e, nudge(S, e, it, true), 3); }
+    if (on.includes('window') && (living || view === 'back')) offer({ surface: 'back', layer: 'window', x: 0, y: 0 }, true, 16);
     if (!best) return { ok: false, near: false };
     best.near = best.d < 24; best.ok = best.ok && best.near;
     for (const k of ['x', 'y']) best.e[k] = Math.round(best.e[k] * 2) / 2;
@@ -1559,7 +1827,7 @@
   // A place for something she did not point at: the first good one, from the middle outwards. In cells of the screen
   function anywhere(S, id, flip) {
     for (let i = 0; i < 90; i++) {
-      const a = i * 2.4, r = Math.sqrt(i / 90), q = spot(S, id, S.cols * (0.5 + 0.47 * r * Math.cos(a)), S.rows * (0.6 + 0.36 * r * Math.sin(a)), flip);
+      const a = i * 2.4, r = Math.sqrt(i / 90), view = S.P.view, q = spot(S, id, S.cols * (0.5 + 0.47 * r * Math.cos(a)), S.rows * ((view === 'room' ? 0.6 : view === 'floor' ? 0.5 : 0.42) + 0.36 * r * Math.sin(a)), flip);
       if (q.ok) return q.e;
     }
     return null;
@@ -1568,9 +1836,9 @@
   function step(S, key, dx, dy) {
     const e = S.entries.find(q => q.key === key), it = e && itemOf(e.id);
     if (!e || e.layer === 'window') return null;
-    const hold = edges(S, e, it), up = e.layer === 'wall' ? 1 : e.layer === 'floor' || e.layer === 'rug' ? -1 : 0;
+    const hold = edges(S, e, it), way = e.layer === 'wall' && e.surface === 'left' ? -1 : 1, up = e.layer === 'wall' ? 1 : e.layer === 'floor' || e.layer === 'rug' ? -1 : 0;
     for (let n = 1; n < 40; n++) {
-      const c = Object.assign({}, e, { x: e.x + dx * n, y: e.y + dy * up * n }); hold(c);
+      const c = Object.assign({}, e, { x: e.x + dx * way * n, y: e.y + dy * up * n }); hold(c);
       if (Math.abs(c.x - e.x) < 0.5 && Math.abs(c.y - e.y) < 0.5) return null;
       if (fits(S, c, it)) return c;
     }
@@ -1578,16 +1846,20 @@
   }
 
   // Middle of a thing on the screen, in cells
-  function middle(S, T) { const P = S.P; return { x: P.X(T.x, T.z) - S.cam, y: P.Y(T.h + (T.rug ? 0 : T.it.h * T.grow / 2), T.z) / P.a }; }
+  function middle(S, T) { const P = S.P, m = P.at(T.x, T.h + (T.rug ? 0 : T.it.h * T.grow / 2), T.z); return { x: m.X - S.cam, y: m.Y / P.a }; }
 
   /* What is being carried: S.ghost = { id, flip, kids: [entries on it], x, y (cells), spot } */
   function drawGhost(fb, S) {
     const q = S.ghost, P = S.P;
     if (!q) return;
-    const on = q.spot && q.spot.near && q.spot.e, e = Object.assign({}, on || q.last || { layer: itemOf(q.id).on.includes('wall') ? 'wall' : 'floor', x: 0, y: 150 }, { id: q.id, key: '~', flip: q.flip });
-    if (on) q.last = on;
+    if (q.cover) { drawRoll(fb, S, q); return; }
+    const on = q.spot && q.spot.near && q.spot.e, wall = SIDES[P.view] ? P.view : 'back', hangs = P.view !== 'room' && P.view !== 'floor' || itemOf(q.id).on.includes('wall'), free = hangs ? { surface: wall, layer: 'wall', x: wall === 'back' ? 0 : DEEP / 2, y: 100 } : { surface: 'floor', layer: 'floor', x: 0, y: DEEP / 2 };
+    const e = Object.assign({}, on || q.lastView === P.view && q.last || free, { id: q.id, key: '~', flip: q.flip });
+    if (on) { q.last = on; q.lastView = P.view; }
     const keys = new Map(S.byKey), T = locate(S, e, keys);
     if (!T) return;
+    if (!T.show || T.show === 'ghost') T.show = 'front';
+    if (on) drawLines(fb, S, q.spot);
     keys.set('~', T);
     const m = middle(S, T), ok = !!(q.spot && q.spot.ok), tx = on ? m.x : q.x, ty = on ? m.y : q.y, u = damp(on ? 20 : 34, S.dt);
     if (q.gx === undefined) { q.gx = q.x; q.gy = q.y; }
@@ -1595,12 +1867,62 @@
     const ox = q.gx - m.x - S.cam, oy = q.gy - m.y, all = [T, ...(q.kids || []).map(k => locate(S, Object.assign({}, k, { host: '~' }), keys)).filter(Boolean)];
     // A pool of warm light where it will stand
     if (on && (T.layer === 'floor' || T.rug)) {
-      const s = P.s(T.z), X = P.X(T.x, T.z) - S.cam, Y = P.Y(0, T.z), w = T.it.w * 0.62 * s, h = Math.max(1.6, w * 0.24), c = ok ? [1, 0.8, 0.5] : [0.8, 0.35, 0.45];
+      const { X: X0, Y, s } = P.at(T.x, 0, T.z), X = X0 - S.cam, w = T.it.w * 0.62 * s, h = Math.max(1.6, w * 0.24), c = ok ? [1, 0.8, 0.5] : [0.8, 0.35, 0.45];
       for (let r = Math.floor((Y - h) / P.a); r <= (Y + h) / P.a; r++) for (let a = Math.floor(X - w); a <= X + w; a++) { if (!fb.inside(a, r)) continue; const d = Math.pow((a + 0.5 - X) / w, 2) + Math.pow(((r + 0.5) * P.a - Y) / h, 2); if (d < 1) fb.light(r * fb.cols + a, c[0], c[1], c[2], 0.3 * smooth(1, 0.5, d)); }
     }
     const l = lightAt(S, T.x, T.h + 30, T.z + 6, LC), k = 0.35 + 0.65 * q.ok, c = [Math.max(0.5, l[0]) * (0.8 + 0.2 * k), Math.max(0.42, l[1]) * k, Math.max(0.42, l[2]) * k];
     for (const t of all) { const b = boxOf(S, t, S.t); if (b) blitLit(fb, b.fb, b.x + ox, b.y + oy, t.it.light && lit(S, t) ? [Math.max(1, c[0]), Math.max(0.95, c[1]), Math.max(0.9, c[2])] : c, 0.66 + 0.3 * q.ok); }
   }
+  // What is in line with what, and a faint net of 20 cm while something hangs in the air before a wall
+  function drawLines(fb, S, spot) {
+    const P = S.P, dot = (x, y, g, a, glow) => { const c = Math.floor(x) - S.cam, r = Math.floor(y / P.a); if (fb.inside(c, r)) fb.ink(r * fb.cols + c, g, 1, 0.86, 0.62, a, glow); };
+    const place = (face, x, y) => face === 'back' ? P.at(x, y, 5) : P.at(SIDES[face] * (HALF - 4), y, x), e = spot.e, face = faceOf(e);
+    if (e.layer === 'wall' && P.view === face) {
+      const top = face === 'back' ? Math.min(BEAM.y0, RIDGE) - 8 : EAVE - 8, x0 = face === 'back' ? -HALF : 0, x1 = face === 'back' ? HALF : DEEP;
+      for (let x = Math.ceil(x0 / 20) * 20; x <= x1; x += 20) for (let y = 20; y < top; y += 20) { const m = place(face, x, y), i = Math.floor(m.Y / P.a) * P.cols + Math.floor(m.X); if (S.M.kind[i] === BACK || S.M.kind[i] === SIDE) dot(m.X, m.Y, G['·'], 0.42, 0); }
+    }
+    for (const l of spot.lines || []) {
+      const a = l.k === 'x' ? place(l.face, l.v, l.lo) : place(l.face, l.lo, l.v), b = l.k === 'x' ? place(l.face, l.v, l.hi) : place(l.face, l.hi, l.v), n = Math.max(1, Math.ceil(Math.max(Math.abs(a.X - b.X), Math.abs(a.Y - b.Y) / P.a)));
+      for (let i = 0; i <= n; i++) dot(lerp(a.X, b.X, i / n), lerp(a.Y, b.Y, i / n), l.k === 'x' ? G['|'] : G['-'], 0.95, 0.7);
+    }
+  }
+
+  /* ---------- Papers and floors in her hand ---------- */
+
+  // Which wall is at this point: also where furniture stands before it
+  function zone(S, x, y) {
+    const P = S.P, c = Math.floor(x) + S.cam, r = Math.floor(y); if (c < 0 || r < 0 || c >= P.cols || r >= P.rows) return null;
+    const M = S.shell.M, i = r * P.cols + c, k = M.kind[i];
+    return k === FLOOR || k === SLAB ? 'floor' : k === SIDE ? M.x[i] < 0 ? 'left' : 'right' : k === BACK || k === PANE || k === FRAME || k === DOORK || k === STONE || k === MANTEL || k === BOX ? 'back' : null;
+  }
+  // Held against the wall: every cell of it gets the colour the paper would have there
+  function tryOn(S, part, id) {
+    if (!part) { if (S.trial) { S.trial = null; S.relit = -1; } return; }
+    if (S.trial && S.trial.part === part && S.trial.id === id) return;
+    const M = S.shell.M, n = S.alb.n, on = new Uint8Array(n), color = new Float32Array(n * 3), was = SKIN, k = part === 'floor' ? 0.86 : PAPER;
+    SKIN = Object.assign({}, SKIN, { [part]: id });
+    for (let i = 0; i < n; i++) {
+      const kind = M.kind[i], x = M.x[i], h = M.h[i]; if (!isPart(part, kind, x, h)) continue;
+      if (part === 'floor') { WOL.Covers.color(id, x, M.z[i], C); for (let j = 0; j < 3; j++) C[j] *= k; } else if (!dress(kind, x, h, kind === BACK ? x + HALF : M.z[i])) continue;
+      on[i] = 1; color.set(C, i * 3);
+    }
+    SKIN = was; S.trial = { part, id, on, color }; S.relit = -1;
+  }
+  function drawRoll(fb, S, q) {
+    if (q.gx === undefined) { q.gx = q.x; q.gy = q.y; }
+    const u = damp(30, S.dt), p = WOL.ItemArt.sprite(S, q.id, 0.17, {}); q.gx += (q.x - q.gx) * u; q.gy += (q.y - q.gy) * u;
+    if (p) blitLit(fb, p.fb, q.gx - p.w / 2 + 1, q.gy - p.h / 2, [1, 0.96, 0.9], 0.96);
+  }
+  // Other papers: the empty room is painted again, and the new one comes down over the old one
+  function dressRoom(S, covers, quiet) {
+    const next = {}; for (const k in covers) if (covers[k] && WOL.Covers.has(covers[k])) next[k] = covers[k];
+    const parts = ['back', 'left', 'right', 'floor', 'trim'].filter(k => (SKIN[k] || '') !== (next[k] || '')); if (!parts.length) return false;
+    const old = new FrameBuffer(S.P.cols, S.P.rows, S.atlas); old.copyFrom(S.shell.fb);
+    SKIN = next; S.shells = {}; S.trial = null; S.shell = S.shells[S.P.view] = bakeShell(S, S.P);
+    S.paste = quiet || S.calm || parts.length > 1 ? null : { part: parts[0], old, u: 0 };
+    return true;
+  }
+
   // A quiet rim of light around the chosen thing
   function drawPicked(fb, S) {
     const T = S.picked && S.byKey.get(S.picked), P = S.P;
@@ -1614,14 +1936,65 @@
     }
   }
 
+  /* ---------- From one view to the other ---------- */
+
+  const F32 = n => new Float32Array(n);
+  function enter(S, view) {
+    const P = S.P = S.plans[view] || (S.plans[view] = planOf(S, view)), n = P.cols * P.rows;
+    S.view = view; S.cam = Math.round(P.slim ? view === 'room' ? clamp(P.X(-20, 120) - S.cols / 2, 0, P.cols - S.cols) : (P.cols - S.cols) / 2 : (P.cols - S.cols) / 2);
+    S.shell = S.shells[view] || (S.shells[view] = bakeShell(S, P));
+    if (!S.alb || S.alb.cols !== P.cols) {
+      S.alb = new FrameBuffer(P.cols, P.rows, S.atlas); S.lit = new FrameBuffer(P.cols, P.rows, S.atlas);
+      S.M = { kind: new Uint8Array(n), x: F32(n), h: F32(n), z: F32(n), nx: F32(n), ny: F32(n), nz: F32(n) };
+      const maps = () => ({ sr: F32(n), sg: F32(n), sb: F32(n), cr: F32(n), cg: F32(n), cb: F32(n), f1: F32(n), f2: F32(n), w: F32(n), a: F32(n) }); S.L = maps(); S.L2 = maps();
+      S.own = new Uint16Array(n); S.em = F32(n);
+    }
+    S.motes = []; S.pan = { x: S.cam, v: 0, hold: 0, speed: 0 }; S.skyNext = 0; S.trial = S.paste = null; S.job = null;
+    setupPit(S);
+  }
+  const ROUND = ['left', 'back', 'right'];
+  // foot: how much of the lower edge is covered, in cells
+  function turnTo(S, view, o) {
+    o = o || {}; S.calm = !!o.calm;
+    const foot = o.foot ? o.foot * S.aspect : 0;
+    if (foot && Math.abs(foot - (S.foot || 0)) > 1.5) { S.foot = foot; for (const v in S.plans) if (v !== 'room' && v !== S.view) { delete S.plans[v]; delete S.shells[v]; } }
+    if (view === S.view) return;
+    const a = ROUND.indexOf(S.view), b = ROUND.indexOf(view);
+    if (S.last && !S.calm) S.film = { from: S.last, t: 0, dx: a >= 0 && b >= 0 ? Math.sign(b - a) : 0, dy: a >= 0 && view === 'floor' ? 1 : S.view === 'floor' && b >= 0 ? -1 : 0 };
+    S.last = null;
+    enter(S, view); effects(S); furnish(S, true); if (view === 'room') { refolk(S); S.last = null; }
+  }
+  // The camera swings over to the next wall. To and from the open room one picture dissolves into the other
+  function drawTurn(fb, S) {
+    const q = S.film, A = q.from, cols = fb.cols, rows = fb.rows; q.t += S.dt / (q.dx || q.dy ? 0.42 : 0.5);
+    if (q.t >= 1 || A.n !== fb.n) { S.film = null; return; }
+    const e = q.t * q.t * (3 - 2 * q.t), B = S.tmp && S.tmp.n === fb.n ? S.tmp : (S.tmp = new FrameBuffer(cols, rows, S.atlas));
+    if (q.dx) {
+      B.copyFrom(fb); const m = Math.round(cols * e);
+      for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) { const x = q.dx > 0 ? c + m : c - m, i = r * cols + c; if (x >= 0 && x < cols) fb.copyCell(i, A, r * cols + x); else fb.copyCell(i, B, r * cols + (q.dx > 0 ? x - cols : x + cols)); }
+    } else if (q.dy) {
+      B.copyFrom(fb); const m = Math.round(rows * e);
+      for (let r = 0; r < rows; r++) { const y = q.dy > 0 ? r + m : r - m, from = y >= 0 && y < rows ? A : B, y1 = from === A ? y : q.dy > 0 ? y - rows : y + rows; for (let c = 0; c < cols; c++) fb.copyCell(r * cols + c, from, y1 * cols + c); }
+    } else for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) if (0.5 + 0.42 * noise2(c * 0.03, r * 0.06) + 0.12 * (hash2(c, r) - 0.5) > e * 1.3 - 0.1) fb.copyCell(i, A, i);
+  }
+
   // What js/ui/cabin.js may do with the room
   function handle(S) {
-    const again = () => { furnish(S); refolk(S); };
+    const again = now => { furnish(S, now); if (S.view === 'room') refolk(S); };
     return {
       get slim() { return S.P.slim; },
       get entries() { return S.entries; },
       // Everything from the save file again: after a purchase, an import, a change in another tab
-      sync() { S.entries = wanted(); if (S.picked && !S.entries.some(e => e.key === S.picked)) S.picked = null; again(); },
+      sync() { S.entries = wanted(); if (S.picked && !S.entries.some(e => e.key === S.picked)) S.picked = null; const dressed = dressRoom(S, GameState.covers(FACE)); again(dressed); },
+      get room() { return FACE; },
+      get view() { return S.view; },
+      show(view, o) { turnTo(S, view, o); },
+      // Papers: which wall is there, how one would look, and which ones are up
+      zone: (x, y) => zone(S, x, y),
+      tryOn: (part, id) => tryOn(S, part, id),
+      dress(covers, quiet) { if (dressRoom(S, covers, quiet)) again(true); },
+      face: key => { const T = S.byKey.get(key); return T ? T.host && !T.host.house ? faceOf(T.host.e) : faceOf(T.e) : null; },
+      seen: key => { const T = S.byKey.get(key); return !!T && !!T.show && T.show !== 'ghost'; },
       set(list) { S.entries = list; S.lifted.clear(); again(); },
       anywhere: (id, flip) => anywhere(S, id, flip),
       step: (key, dx, dy) => step(S, key, dx, dy),
@@ -1634,30 +2007,26 @@
       lift(key) { S.lifted = new Set(key ? [key] : []); again(); },
       ghost(q) { if (q && S.ghost && q.id === S.ghost.id) Object.assign(S.ghost, q); else S.ghost = q; },
       pick(key) { S.picked = key; },
-      still(on) { S.still = on; if (!on) S.picked = S.ghost = null; },
-      drag(cells, done) { const q = S.pan; if (!S.P.slim) return; q.hold = 9; q.down = !done; if (done) return; q.v = q.v * 0.6 + cells / Math.max(0.008, S.dt) * 0.4; look(S, q.x + cells); },
+      still(on) { S.still = on; S.last = null; if (!on) { S.picked = S.ghost = null; tryOn(S, null); if (S.view !== 'room') turnTo(S, 'room', { calm: true }); } },
+      drag(cells, done) { const q = S.pan; if (S.P.cols <= S.cols) return; q.hold = 9; q.down = !done; if (done) return; q.v = q.v * 0.6 + cells / Math.max(0.008, S.dt) * 0.4; look(S, q.x + cells); },
       look(cells) { look(S, S.pan.x + cells); S.pan.hold = 9; },
       under: (x, y) => { const u = under(S, x, y); return u ? u.what : null; },
       surfaces: id => { const it = itemOf(id); return it ? it.on : []; }
     };
   }
 
-  WOL.CabinRoom = { HALF, DEEP, EAVE, FIRE, WINDOW, DOOR, BEAM, HOUSE, HOME, roofAt, itemOf, locate, boxOf, order, lit, wanted };
+  WOL.CabinRoom = { roofAt, itemOf, locate, boxOf, order, lit, wanted, useRoom, get DOOR() { return DOOR; }, get HOME() { return HOME; }, get DEEP() { return DEEP; }, get HALF() { return HALF; } };
 
   /* ---------- The stage ---------- */
 
   function setup(S) {
-    const P = S.P = plan(S), n = P.cols * P.rows, F = () => new Float32Array(n);
-    S.cam = Math.round(P.slim ? clamp(P.X(-20, 120) - S.cols / 2, 0, P.cols - S.cols) : (P.cols - S.cols) / 2);
-    S.shell = bakeShell(S, P);
-    S.alb = new FrameBuffer(P.cols, P.rows, S.atlas); S.lit = new FrameBuffer(P.cols, P.rows, S.atlas);
-    S.M = { kind: new Uint8Array(n), x: F(), h: F(), z: F(), nx: F(), ny: F(), nz: F() };
-    const maps = () => ({ sr: F(), sg: F(), sb: F(), cr: F(), cg: F(), cb: F(), f1: F(), f2: F(), w: F(), a: F() }); S.L = maps(); S.L2 = maps();
-    S.own = new Uint16Array(n); S.em = F();
+    useRoom(WOL.CabinRoom.where || 'nieve/sala');
+    SKIN = {}; const covers = typeof GameState !== 'undefined' ? GameState.covers(FACE) : {}; for (const k in covers) if (covers[k] && WOL.Covers.has(covers[k])) SKIN[k] = covers[k];
+    S.plans = {}; S.shells = {}; S.film = S.last = S.tmp = null; enter(S, 'room');
     S.now = { f1: 0.5, f2: 0.5, power: 1, candle: 1, fire: [1.6, 0.8, 0.3], moon: [0, 0, 0], air: [0, 0, 0], land: [1, 1, 1], dark: 1, wash: 1 };
     S.skyLut = new Float32Array(768); S.hourAt = 0; S.arrive = 1; S.storm = 0; S.stormTo = 0; S.stormNext = 40 + S.rand() * 90; S.wish = 0;
     S.off = Object.assign({}, typeof GameState !== 'undefined' ? GameState.setting('cabin-off', {}) : {});
-    S.lifted = new Set(); S.tune = null; S.motes = []; S.ghost = S.picked = null; S.pan = { x: S.cam, v: 0, hold: 0, speed: 0 };
+    S.lifted = new Set(); S.tune = null; S.ghost = S.picked = null;
     effects(S); setupFire(S); setupSky(S); hours(S); breathe(S);
     S.entries = wanted(); furnish(S, true);
     S.cast = []; S.pets = []; S.still = false;
@@ -1670,13 +2039,16 @@
     S.arrive *= Math.exp(-dt * 1.1); S.wish *= Math.exp(-dt * 0.5);
     if ((S.hourAt -= dt) <= 0) { S.hourAt = 20; hours(S); }
     q.flare *= Math.exp(-dt * 1.5);
-    if ((q.next -= dt) <= 0) { q.next = 5 + S.rand() * S.rand() * 30; q.flare = Math.max(q.flare, 0.18 + 0.2 * S.rand()); spark(S, 2 + S.rand() * 4 | 0, 0.8); S.sound('crackle', { x: clamp((S.P.X(FIRE.x, 0) - S.cam) / S.cols, 0, 1) }); }
+    if (!FIRE.none && (q.next -= dt) <= 0) { q.next = 5 + S.rand() * S.rand() * 30; q.flare = Math.max(q.flare, 0.18 + 0.2 * S.rand()); spark(S, 2 + S.rand() * 4 | 0, 0.8); S.sound('crackle', { x: clamp((S.P.X(FIRE.x, 0) - S.cam) / S.cols, 0, 1) }); }
     // Out there it blows now and then; in here one only hears it
     if ((S.stormNext -= dt) <= 0) { S.stormTo = S.stormTo ? 0 : 0.6 + 0.4 * S.rand(); S.stormNext = S.stormTo ? 9 + S.rand() * 14 : 45 + S.rand() * 130; if (S.stormTo) S.wind.gust(S.rand() < 0.5 ? -0.9 : 0.9, 9); }
     S.storm += (S.stormTo - S.storm) * damp(0.8, dt);
     breathe(S);
     if (S.job) lightOn(S, 3.5);
-    updateView(S); updateTune(S); updateTwo(S); updatePets(S);
+    updateView(S); updateTune(S);
+    if (S.paste) { S.paste.u += dt / 0.7; S.relit = -1; if (S.paste.u > 1.15) S.paste = null; }
+    // While she looks at a wall the others have a rest: nobody would see them
+    if (S.view === 'room') { updateTwo(S); updatePets(S); }
   }
 
   function drawRoom(fb, t, S) {
@@ -1731,10 +2103,11 @@
     setup, update,
     layers: [
       { name: 'room', draw: drawRoom },
-      { name: 'fire', draw: drawFire },
-      { name: 'folk', draw: drawFolk },
-      { name: 'air', draw(fb, t, S) { drawSparks(fb, S); drawHalos(fb, S); if (S.glow) drawGlow(fb, S); drawMotes(fb, S); } },
-      { name: 'hand', draw(fb, t, S) { drawPicked(fb, S); drawGhost(fb, S); }, when: S => S.still }
+      { name: 'fire', draw: drawFire, when: S => S.view === 'room' || S.view === 'back' },
+      { name: 'folk', draw: drawFolk, when: S => S.view === 'room' },
+      { name: 'air', draw(fb, t, S) { const flat = S.view === 'room' || S.view === 'back'; if (flat) drawSparks(fb, S); drawHalos(fb, S); if (S.glow && flat) drawGlow(fb, S); drawMotes(fb, S); } },
+      { name: 'hand', draw(fb, t, S) { if (!S.last || S.last.n !== fb.n) S.last = new FrameBuffer(fb.cols, fb.rows, S.atlas); S.last.copyFrom(fb); drawPicked(fb, S); drawGhost(fb, S); }, when: S => S.still },
+      { name: 'turn', draw(fb, t, S) { drawTurn(fb, S); }, when: S => !!S.film }
     ],
 
     hot: (S, x, y) => !S.still && !!under(S, x, y),

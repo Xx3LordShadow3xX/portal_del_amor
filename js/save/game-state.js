@@ -16,9 +16,17 @@
    THINGS   GameState.count_(id)  how many she owns     GameState.owns(id)
             GameState.give(id, n)      GameState.buy(id) -> 'ok' | 'poor' | 'full' | 'unknown'
             GameState.redeem(code) -> { say, items: [ids], hearts } or null; 'used' if it was opened before
-   CABIN    GameState.placed() -> a copy of the list, or null while she never changed the room
-            GameState.place(list)      [{ id, x, y, layer, flip, turn, ... }] whatever the cabin needs
-            GameState.resetRoom()
+   ROOMS    room: 'house/room' as in js/data/rooms.js. Leave it out for the living room, 'nieve/sala'
+            GameState.placed(room) -> a copy of the list, or null while she never changed the room
+            GameState.place(list, room)      what a placed thing looks like: js/data/rooms.js
+            GameState.covers(room) -> { back, left, right, floor, trim }     ids from the shop, or null for the house's own
+            GameState.cover(part, id | null, room)
+            GameState.arrange({ placed, covers }, room)      both at once (undo, styles)
+            GameState.resetRoom(room)
+            GameState.spare(id, room)  how many of it are left for this room: hers, minus what stands in the others
+            GameState.isPlaced(id)     somewhere in one of her rooms
+            GameState.styles(room) -> [style | null, x3]     { name, placed, covers }
+            GameState.setStyle(n, style | null, room)
    LOOKS    GameState.look(who, context) -> { slot: itemId } what she chose, or null
             GameState.setLook(who, context, slots | null)     null = back to the original
             GameState.sameLook(who) / GameState.setSameLook(who, true|false)
@@ -62,9 +70,28 @@ const GameState = (function () {
   const WHO = ['him', 'her'].concat(typeof PETS === 'undefined' ? ['cat', 'dog', 'pup', 'luna', 'saga'] : PETS), CONTEXTS = ['default', 'hot', 'cold', 'rain', 'night'], MOST = 99, RICH = 999999;
   const E = typeof ECONOMY === 'undefined' ? { start: 0, rewards: {}, achievements: [], runner: {} } : ECONOMY;
 
+  const PARTS = ['back', 'left', 'right', 'floor', 'trim'], STYLES = 3;
+  const emptyRoom = o => Object.assign({ open: false, lock: 0, placed: null, covers: {}, styles: [null, null, null] }, o);
+  const things = l => Array.isArray(l) ? l.filter(p => plain(p) && typeof p.id === 'string').slice(0, 400) : null;
+  const papers = c => { const o = {}; if (plain(c)) for (const k of PARTS) if (typeof c[k] === 'string') o[k] = c[k]; return o; };
+  const tidyStyle = s => plain(s) && Array.isArray(s.placed) ? Object.assign({}, s, { name: String(s.name || '').slice(0, 24), placed: things(s.placed), covers: papers(s.covers) }) : null;
+  function tidyHouses(from, f) {
+    const out = {};
+    for (const h of new Set([...Object.keys(f), ...Object.keys(plain(from) ? from : {})])) {
+      const a = plain(from) && plain(from[h]) ? from[h] : {}, rooms = plain(a.rooms) ? a.rooms : {}, b = f[h] ? f[h].rooms : {};
+      out[h] = Object.assign({}, a, { rooms: {} });
+      for (const r of new Set([...Object.keys(b), ...Object.keys(rooms)])) {
+        const q = plain(rooms[r]) ? rooms[r] : {}, base = b[r] || emptyRoom();
+        out[h].rooms[r] = Object.assign({}, base, q, { open: q.open === undefined ? base.open : !!q.open, lock: whole(q.lock, 0, RICH, 0), placed: things(q.placed), covers: papers(q.covers), styles: Array.from({ length: STYLES }, (_, i) => tidyStyle(Array.isArray(q.styles) ? q.styles[i] : null)) });
+      }
+    }
+    return out;
+  }
+
   function fresh() {
     return {
-      v: SaveFile.VERSION, hearts: whole(E.start, 0, RICH, 0), owned: {}, placed: null, looks: {},
+      v: SaveFile.VERSION, hearts: whole(E.start, 0, RICH, 0), owned: {}, looks: {},
+      casas: { nieve: { rooms: { sala: emptyRoom({ open: true }), dormitorio: emptyRoom({ open: true, gift: true }) } } }, letters: { dormitorio: 'new' }, granted: {}, flags: {},
       runner: { best: 0, byTheme: {}, runs: 0, metres: 0 }, found: {}, counters: {}, paid: {}, day: { date: '', paid: {} },
       done: {}, codes: {}, settings: {}
     };
@@ -80,7 +107,7 @@ const GameState = (function () {
     o.hearts = whole(d.hearts, 0, RICH, f.hearts);
     o.owned = {};
     if (plain(d.owned)) for (const k in d.owned) { const n = whole(d.owned[k], 0, MOST, 0); if (n) o.owned[k] = n; }
-    o.placed = Array.isArray(d.placed) ? d.placed.filter(p => plain(p) && typeof p.id === 'string').slice(0, 400) : null;
+    o.casas = tidyHouses(d.casas, f.casas);
     o.looks = {};
     if (plain(d.looks)) for (const who of WHO) {
       const from = d.looks[who];
@@ -91,7 +118,7 @@ const GameState = (function () {
     const r = plain(d.runner) ? d.runner : {};
     o.runner = Object.assign({}, r, { best: whole(r.best, 0, 1e9, 0), runs: whole(r.runs, 0, 1e9, 0), metres: whole(r.metres, 0, 1e9, 0), byTheme: {} });
     if (plain(r.byTheme)) for (const k in r.byTheme) o.runner.byTheme[k] = whole(r.byTheme[k], 0, 1e9, 0);
-    for (const k of ['counters', 'paid', 'done', 'codes', 'settings']) o[k] = plain(d[k]) ? d[k] : f[k];
+    for (const k of ['counters', 'paid', 'done', 'codes', 'settings', 'letters', 'granted', 'flags']) o[k] = plain(d[k]) ? d[k] : f[k];
     o.found = {};
     if (plain(d.found)) for (const k in d.found) if (plain(d.found[k])) o.found[k] = d.found[k];
     o.day = plain(d.day) && typeof d.day.date === 'string' ? { date: d.day.date, paid: plain(d.day.paid) ? d.day.paid : {} } : f.day;
@@ -187,11 +214,47 @@ const GameState = (function () {
     return { say: g.say || '', items, hearts: g.hearts || 0 };
   };
 
-  /* ---------- The cabin ---------- */
+  /* ---------- Her rooms ---------- */
 
-  G.placed = () => copy(D.placed);
-  G.place = function (list) { D.placed = copy(list); D.counters.placed = Math.max(whole(D.counters.placed, 0, 1e6, 0), list ? list.length : 0); changed('placed'); awards(); };
-  G.resetRoom = function () { D.placed = null; changed('placed', { reset: true }); };
+  const HOME = 'nieve/sala';
+  function roomOf(name) {
+    const [h, r] = (name || HOME).split('/'), house = D.casas[h] || (D.casas[h] = { rooms: {} });
+    return house.rooms[r] || (house.rooms[r] = emptyRoom());
+  }
+  const everyRoom = () => { const out = []; for (const h in D.casas) for (const r in D.casas[h].rooms) out.push([h + '/' + r, D.casas[h].rooms[r]]); return out; };
+  function placedNow() {
+    const n = everyRoom().reduce((n, [, q]) => n + (q.placed ? q.placed.length : 0), 0);
+    D.counters.placed = Math.max(whole(D.counters.placed, 0, 1e6, 0), n);
+  }
+  G.placed = room => copy(roomOf(room).placed);
+  G.place = function (list, room) { roomOf(room).placed = copy(list); placedNow(); changed('placed', { room: room || HOME }); awards(); };
+  G.covers = room => { const c = roomOf(room).covers, o = {}; for (const k of PARTS) o[k] = c[k] && G.owns(c[k]) ? c[k] : null; return o; };
+  G.cover = function (part, id, room) {
+    if (!PARTS.includes(part)) return;
+    if (id) roomOf(room).covers[part] = id; else delete roomOf(room).covers[part];
+    changed('placed', { room: room || HOME, cover: part });
+  };
+  G.arrange = function (o, room) { const q = roomOf(room); q.placed = copy(o.placed); q.covers = papers(o.covers); placedNow(); changed('placed', { room: room || HOME, cover: true }); awards(); };
+  G.resetRoom = room => { const q = roomOf(room); q.placed = null; q.covers = {}; changed('placed', { room: room || HOME, reset: true, cover: true }); };
+  G.spare = (id, room) => { let n = G.count_(id); for (const [name, q] of everyRoom()) if (name !== (room || HOME) && q.placed) for (const p of q.placed) if (p.id === id) n--; return Math.max(0, n); };
+  G.isPlaced = id => everyRoom().some(([name, q]) => {
+    if (q.placed) return q.placed.some(p => p.id === id);
+    const [h, r] = name.split('/'), R = typeof HOUSES !== 'undefined' && HOUSES[h] && HOUSES[h].rooms[r];
+    return !!R && R.home.some(p => p.id === id);
+  });
+  G.styles = room => copy(roomOf(room).styles);
+  G.setStyle = function (n, style, room) { if (!(n >= 0 && n < STYLES)) return; roomOf(room).styles[n] = tidyStyle(copy(style)); changed('placed', { room: room || HOME, style: n }); };
+
+  // Presents of the house: each one is given a single time, whatever happens afterwards
+  function grants() {
+    const list = typeof STARTERS === 'undefined' ? {} : STARTERS;
+    for (const k in list) {
+      if (D.granted[k]) continue;
+      D.granted[k] = today();
+      for (const id in list[k]) if (Catalog.get(id)) D.owned[id] = Math.max(D.owned[id] || 0, whole((D.owned[id] || 0) + list[k][id], 0, Catalog.get(id).most || MOST, 1));
+      save();
+    }
+  }
 
   /* ---------- Clothes ---------- */
 
@@ -246,7 +309,7 @@ const GameState = (function () {
   G.setting = (name, or) => D.settings[name] === undefined ? or : copy(D.settings[name]);
   G.set = function (name, value) { D.settings[name] = copy(value); changed('settings', { name }); };
 
-  const everything = () => { for (const t of ['hearts', 'owned', 'placed', 'looks', 'runner', 'found', 'settings']) for (const fn of ears[t] || []) { try { fn({ all: true }, t); } catch (e) { console.error(e); } } (ears['*'] || []).forEach(fn => fn({ all: true }, '*')); };
+  const everything = () => { grants(); for (const t of ['hearts', 'owned', 'placed', 'looks', 'runner', 'found', 'settings']) for (const fn of ears[t] || []) { try { fn({ all: true }, t); } catch (e) { console.error(e); } } (ears['*'] || []).forEach(fn => fn({ all: true }, '*')); };
   G.exportCode = () => SaveFile.pack(D);
   const inside = text => {
     const d = SaveFile.unpack(text);
@@ -256,11 +319,12 @@ const GameState = (function () {
   G.peekCode = text => { const d = inside(text); return { hearts: d.hearts, things: Object.values(d.owned).reduce((a, n) => a + n, 0) }; };
   G.importCode = function (text) {
     D = inside(text);
-    save(); SaveFile.flush(); everything();
+    save(); everything(); SaveFile.flush();
   };
-  G.wipe = function () { D = fresh(); save(); SaveFile.flush(); everything(); };
+  G.wipe = function () { D = fresh(); save(); everything(); SaveFile.flush(); };
   SaveFile.onOther = d => { D = clean(d); everything(); };
 
+  grants();
   G.CONTEXTS = CONTEXTS;
   return G;
 })();

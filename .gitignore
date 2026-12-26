@@ -24,6 +24,9 @@
 *.[mM][oO][vV]
 *.[mM][pP]4
 
+# Notes that are nobody else's business
+/private/
+
 # Her saved progress, if someone downloads it into this folder
 portal-del-amor-progreso*.json
 

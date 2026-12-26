@@ -4,7 +4,7 @@
    up is shown large beside them, and she can take it home for hearts.
 
      Panels.open('shop')                        where she was last
-     Panels.open('shop', { tab: 'her' })        furniture | decor | plants | cozy | pets | her | him | effects | gift
+     Panels.open('shop', { tab: 'her' })        furniture | decor | plants | cozy | covers | pets | her | him | effects | gift
      Panels.open('shop', { id: 'lamp-paper' })  with this thing in her hand
 
    Everything comes from js/data/items.js and js/data/outfits.js, the pictures
@@ -15,7 +15,7 @@
 
 (function () {
   const { glyph, Color } = WOL;
-  const TABS = [['furniture', 'Muebles'], ['decor', 'Adornos'], ['plants', 'Plantas'], ['cozy', 'Calorcito'], ['pets', 'Mascotas'], ['her', 'Para ti'], ['him', 'Para él'], ['effects', 'Efectos'], ['gift', 'Regalo']];
+  const TABS = [['furniture', 'Muebles'], ['decor', 'Adornos'], ['plants', 'Plantas'], ['cozy', 'Calorcito'], ['covers', 'Papeles y suelos'], ['pets', 'Mascotas'], ['her', 'Para ti'], ['him', 'Para él'], ['effects', 'Efectos'], ['gift', 'Regalo']];
   const HEART = '♥\uFE0E', KISS = glyph('♥'), LAST = glyph('♡');
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -171,8 +171,7 @@
       const on = GameState.setting(it.kind, null) === it.id, where = it.kind === 'trail' ? on ? 'Ya va detrás de ti.' : 'Está guardado.' : on ? 'Puesto. Se ve dentro de la cabaña.' : 'Está guardado.';
       return [where, button(on ? 'Quitarlo' : 'Ponerlo', !on, () => { Effect.toggle(it.id); deal(true); })];
     }
-    const room = GameState.placed();
-    return [(room ? room.some(p => p.id === it.id) : it.free) ? 'Está en la cabaña.' : 'Está en la cabaña, esperando su lugar.', awayFromHome() ? button('Ir a la cabaña', false, home) : Weather.current === 'cabin' ? button('Acomodarlo', false, () => { Panels.close(); if (Cabin.decorate) Cabin.decorate(true); }) : null];
+    return [GameState.isPlaced(it.id) ? 'Está en la cabaña.' : 'Está en la cabaña, esperando su lugar.', awayFromHome() ? button('Ir a la cabaña', false, home) : Weather.current === 'cabin' ? button('Acomodarlo', false, () => { Panels.close(); if (Cabin.decorate) Cabin.decorate(true, it.id); }) : null];
   }
 
   function deal(focus) {

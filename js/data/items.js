@@ -2,7 +2,9 @@
    ITEMS: everything for the cabin, plus effects. Clothes: js/data/outfits.js
 
    { id, name (Spanish), en, about (Spanish, one short line for the shop), category, price | free, tags, ... }
-     category   furniture | decor | plants | cozy | pets | effects
+     category   furniture | decor | plants | cozy | pets | covers | effects
+     cover      only for category 'covers': wall | floor | trim. She buys it once and can use it on
+                every wall and in every room. Its pattern is in js/engine/covers.js, under the same id
      price      hearts
      free       1: she has one from the start (she can buy more if there is a price)
      w, h       size in centimetres. He is 175 tall, so real sizes look right. Very
@@ -130,6 +132,33 @@ const ITEMS = [
   { id: 'dog-toys', name: 'Pelota y huesito', en: 'ball and bone', about: 'Tírala otra vez. Y otra.', category: 'pets', price: 12, tags: ['dog', 'toy'], w: 66, h: 28, on: ['floor'], use: 'toy' },
   { id: 'dog-house', name: 'Casita de perro', en: 'dog house', about: 'Su propia cabañita.', category: 'pets', price: 85, tags: ['dog', 'big'], w: 122, h: 118, on: ['floor'], pet: { who: 'dog', x: 61, y: 114, pose: 'lying' } },
   { id: 'fish-tank', name: 'Pecera', en: 'fish tank', about: 'La televisión favorita del gato.', category: 'pets', price: 68, tags: ['light'], w: 76, h: 56, on: ['table', 'floor'], light: { x: 38, y: 28, color: '#7fd4e0', reach: 110, power: 0.45, flicker: 0.05 }, fps: 6, use: 'lamp' },
+
+  /* ---------- Papers and floors. The patterns: js/engine/covers.js ---------- */
+  { id: 'paper-stripes', name: 'Rayas de dulcería', en: 'candy stripes', about: 'Como la bolsita de una dulcería.', category: 'covers', cover: 'wall', price: 20, tags: ['paper'], most: 1, w: 96, h: 74 },
+  { id: 'paper-hearts', name: 'Corazoncitos', en: 'little hearts', about: 'Por si a la pared le faltaba cariño.', category: 'covers', cover: 'wall', price: 28, tags: ['paper'], most: 1, w: 96, h: 74 },
+  { id: 'paper-panel', name: 'Madera y verde', en: 'wooden panels with quiet green above', about: 'Seria abajo, tranquila arriba.', category: 'covers', cover: 'wall', price: 36, tags: ['paper'], most: 1, w: 96, h: 74 },
+  { id: 'paper-floral', name: 'Flores del jardín', en: 'garden flowers', about: 'Un jardín que no hay que regar.', category: 'covers', cover: 'wall', price: 32, tags: ['paper'], most: 1, w: 96, h: 74 },
+  { id: 'paper-night', name: 'Noche estrellada', en: 'night sky with gold stars', about: 'Para dormirse contando estrellas.', category: 'covers', cover: 'wall', price: 38, tags: ['paper'], most: 1, w: 96, h: 74 },
+  { id: 'paper-sun', name: 'Amarillo solecito', en: 'sunny yellow with dots', about: 'Aquí siempre es de mañana.', category: 'covers', cover: 'wall', price: 22, tags: ['paper'], most: 1, w: 96, h: 74 },
+  { id: 'paper-mint', name: 'Cuadritos menta', en: 'mint gingham', about: 'Fresquita, como mantel de picnic.', category: 'covers', cover: 'wall', price: 24, tags: ['paper'], most: 1, w: 96, h: 74 },
+  { id: 'paper-scallop', name: 'Abanicos', en: 'teal and gold fans', about: 'Elegante, para brindar con chocolate.', category: 'covers', cover: 'wall', price: 40, tags: ['paper'], most: 1, w: 96, h: 74 },
+  { id: 'paper-tiles', name: 'Azulejos', en: 'blue painted tiles', about: 'Pintados a mano, uno por uno.', category: 'covers', cover: 'wall', price: 34, tags: ['paper'], most: 1, w: 96, h: 74 },
+  { id: 'paper-leaves', name: 'Enredaderas', en: 'climbing leaves', about: 'Hojas que suben despacito.', category: 'covers', cover: 'wall', price: 26, tags: ['paper'], most: 1, w: 96, h: 74 },
+  { id: 'paper-brick', name: 'Ladrillo claro', en: 'pale brick', about: 'Como una cafetería escondida.', category: 'covers', cover: 'wall', price: 30, tags: ['paper'], most: 1, w: 96, h: 74 },
+  { id: 'paper-clouds', name: 'Nubecitas', en: 'clouds', about: 'El cielo, pero adentro.', category: 'covers', cover: 'wall', price: 28, tags: ['paper'], most: 1, w: 96, h: 74 },
+  { id: 'floor-honey', name: 'Duela de miel', en: 'honey coloured boards', about: 'Dorada y calientita.', category: 'covers', cover: 'floor', price: 24, tags: ['floor'], most: 1, w: 96, h: 74 },
+  { id: 'floor-white', name: 'Duela clara', en: 'pale boards', about: 'Hace la casa más grande.', category: 'covers', cover: 'floor', price: 26, tags: ['floor'], most: 1, w: 96, h: 74 },
+  { id: 'floor-walnut', name: 'Duela de nogal', en: 'dark walnut boards', about: 'Oscura, como el chocolate.', category: 'covers', cover: 'floor', price: 30, tags: ['floor'], most: 1, w: 96, h: 74 },
+  { id: 'floor-herring', name: 'Espiga', en: 'herringbone parquet', about: 'Tablitas en zigzag, muy de salón.', category: 'covers', cover: 'floor', price: 42, tags: ['floor'], most: 1, w: 96, h: 74 },
+  { id: 'floor-checker', name: 'Tablero', en: 'checkered tiles', about: 'Se puede jugar a no pisar las rayas.', category: 'covers', cover: 'floor', price: 36, tags: ['floor'], most: 1, w: 96, h: 74 },
+  { id: 'floor-tile', name: 'Mosaico azulito', en: 'light blue tiles', about: 'Fresco para los pies descalzos.', category: 'covers', cover: 'floor', price: 32, tags: ['floor'], most: 1, w: 96, h: 74 },
+  { id: 'floor-clay', name: 'Barro cocido', en: 'clay tiles', about: 'De casa de abuelita.', category: 'covers', cover: 'floor', price: 28, tags: ['floor'], most: 1, w: 96, h: 74 },
+  { id: 'floor-rush', name: 'Petate', en: 'woven rush', about: 'Tejido, suave y sin ruido.', category: 'covers', cover: 'floor', price: 20, tags: ['floor'], most: 1, w: 96, h: 74 },
+  { id: 'floor-hex', name: 'Panalito', en: 'small hexagons', about: 'Como un panal, sin abejas.', category: 'covers', cover: 'floor', price: 44, tags: ['floor'], most: 1, w: 96, h: 74 },
+  { id: 'floor-carpet', name: 'Alfombra de pared a pared', en: 'wall to wall carpet', about: 'Para andar siempre en calcetines.', category: 'covers', cover: 'floor', price: 50, tags: ['floor'], most: 1, w: 96, h: 74 },
+  { id: 'trim-white', name: 'Zócalo blanco', en: 'white skirting', about: 'El detallito que lo termina todo.', category: 'covers', cover: 'trim', price: 15, tags: ['trim'], most: 1, w: 96, h: 74 },
+  { id: 'trim-gold', name: 'Zócalo dorado', en: 'gold skirting', about: 'Un hilito de oro alrededor.', category: 'covers', cover: 'trim', price: 15, tags: ['trim'], most: 1, w: 96, h: 74 },
+  { id: 'trim-wood', name: 'Zócalo de madera', en: 'wooden skirting', about: 'Madera oscura en la orilla.', category: 'covers', cover: 'trim', price: 15, tags: ['trim'], most: 1, w: 96, h: 74 },
 
   /* ---------- Effects: what follows the cursor ---------- */
   { id: 'trail-hearts', name: 'Estela de corazones', en: 'hearts behind the cursor', about: 'Corazoncitos por donde pases.', category: 'effects', kind: 'trail', price: 30, tags: ['trail', 'love'], most: 1, trail: { glyphs: '♥♥♡·', colors: ['#ff5c8a', '#ff8fb3', '#ffc2d4', '#ff7a7a'], life: [0.7, 1.4], rate: 0.5, gravity: -2.5, drift: 5, spread: 1.6, glow: 0.8 } },

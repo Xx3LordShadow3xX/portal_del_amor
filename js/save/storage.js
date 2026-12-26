@@ -18,12 +18,22 @@
    ======================================== */
 
 const SaveFile = (function () {
-  const KEY = 'portal-del-amor', SPARE = KEY + ':spare', VERSION = 1, MARK = 'AMOR1.';
+  const KEY = 'portal-del-amor', SPARE = KEY + ':spare', VERSION = 2, MARK = 'AMOR1.';
 
   /* MIGRATIONS[n] takes data of version n and returns version n + 1. Example:
-       1: d => { d.garden = []; return d; }        (and VERSION = 2)            */
+       2: d => { d.garden = []; return d; }        (and VERSION = 3)            */
   const MIGRATIONS = {
-    0: d => d                                        // before versions existed
+    0: d => d,                                       // before versions existed
+    // One room with one list becomes a house with rooms. Her list is the living room, thing by thing
+    1: d => {
+      if (isData(d.casas)) return d;
+      const list = Array.isArray(d.placed) ? d.placed.filter(isData) : null, FACE = { floor: 'floor', rug: 'floor', wall: 'back', window: 'back', ceiling: 'ceiling' };
+      const face = p => { if (p.layer !== 'on') return FACE[p.layer] || 'floor'; const host = list.find(q => q.key === p.host && q.layer !== 'on'); return host ? FACE[host.layer] || 'floor' : 'back'; };
+      d.casas = { nieve: { rooms: { sala: { open: true, placed: list && list.map(p => Object.assign({}, p, { surface: face(p) })) }, dormitorio: { open: true, gift: true } } } };
+      d.letters = Object.assign({ dormitorio: 'new' }, d.letters);
+      delete d.placed;
+      return d;
+    }
   };
 
   const T = { VERSION, KEY, works: true, onOther: null };

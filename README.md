@@ -21,7 +21,7 @@ No framework, no build step, no server: open `index.html` in a browser.
 - **Misi and Luna** (cats), **Haru, Saga and Bambi** (dogs; Haru and Saga are sisters) turn up in every weather. They like to be petted.
 - **Corre conmigo**: a gentle runner through all seven weathers. One life, or three in the slower mode "Más tranqui". No hearts are ever lost.
 - **Hearts** come from finding things, never from pressure. The **Tiendita** has furniture, plants, toys and clothes for them.
-- **The cabin** in Cabaña Nevada can be entered, furnished and lived in. Click the house.
+- **The cabin** in Cabaña Nevada can be entered, furnished and lived in. Click the house. "Decorar" (or `D`) shows every wall straight on and the floor from above, with wallpapers, floors, three saved styles and 20 steps of undo.
 - **Armario**: what everybody wears, for each kind of weather.
 - **Photo mode** hides everything but the picture and saves it. Sometimes there is a **rainbow** in Día Soleado.
 
@@ -35,14 +35,14 @@ css/      fonts.css (embedded handwriting), styles.css, one file per panel
 docs/     how to add notes, clothes, things and gift codes
 js/
   engine/   noise, color, ascii-renderer, raster, physics, composer, interactive, couple, looks,
-            companions, rainbow, mini, item-art
+            companions, rainbow, mini, item-art, covers
   weather.js    the stage: one canvas, one loop, one scene at a time
   themes/   one file per weather, and the inside of the cabin
   ui/       shell, loader, weather-menu, music-visualizer, song-pulse, heart-burst, ambient-sound, love-notes,
             dock, panels, shop, wardrobe, progress, rewards, cabin, photo-mode
   game/     the runner
   save/     storage (versions, export, import) and game-state (hearts, things, outfits, records)
-  data/     love-notes, characters, outfits, items, economy, gifts
+  data/     love-notes, characters, outfits, items, rooms, economy, gifts
   song-store.js downloads each song completely before it plays
   music.js      the player
   main.js       puts it all together

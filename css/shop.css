@@ -14,7 +14,8 @@
   grid-template: auto minmax(0, 1fr) / minmax(0, 1fr) 318px;
   gap: 12px 26px;
 }
-.shop .tabs { grid-column: 1 / -1; }
+.shop .tabs { grid-column: 1 / -1; gap: 1px; }
+.shop .chip { padding-inline: .72em; }
 .shelves {
   overflow: hidden auto;
   overscroll-behavior: contain;

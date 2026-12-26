@@ -11,6 +11,8 @@
 | add **clothes** | `js/data/outfits.js` | [outfit-guide.md](outfit-guide.md) |
 | change **what is worn in which weather** | `js/data/outfits.js` | `THEME_CONTEXT` |
 | add a **thing for the cabin** | `js/data/items.js` and `js/engine/item-art.js` | one entry, and one drawing under the same id |
+| add a **wallpaper, floor or trim** | `js/data/items.js` and `js/engine/covers.js` | one entry with `category: 'covers'` and `cover: 'wall'`, `'floor'` or `'trim'`, and one small function `C.define(id, (a, b, o) => ...)` that says which colour is at a point, in cm |
+| change the **size of a room**, its window, door or first furniture | `js/data/rooms.js` | centimetres, explained at the top of the file |
 | change **prices, rewards, achievements** | `js/data/economy.js`, prices next to each thing | plain numbers |
 | send her a **gift code** | `js/data/gifts.js` | one line per code; it works once |
 | add **reference photos** | `reference-photos/` | private, ignored by git, see the README there |

@@ -1,0 +1,71 @@
+/* ========================================
+   ROOMS: the houses and what each room is like when nobody touched it yet.
+
+   HOUSES.<house> = { name, rooms: { <room>: { ... } } }
+     name      shown to her (Spanish)
+     w, d      width and depth in cm. He is 175 tall
+     eave      height of the side walls. ridge: height of the roof in the middle
+               (the same number for both: a flat ceiling)
+     fire      the fireplace: { x, half, open, high, z, mantel, over }, x from the middle
+     window    { x, half, y0, y1 }      door { x, half, high }      beam { z, y0, y1 }
+     home      the things that stand there on the first visit
+
+   A PLACED THING
+     { id, key, surface, x, y, layer, flip?, host? }
+       surface   'floor' | 'back' | 'left' | 'right' | 'ceiling'
+       layer     'floor' | 'rug'    x = its middle, y = distance from the back wall
+                 'wall'             back: x = its middle, y = height of its lower edge
+                                    left, right: x = distance of its middle from the
+                                    back wall, y = height of its lower edge
+                 'ceiling'          x = its middle; it hangs from the beam
+                 'window'           no place needed
+                 'on'               stands on `host` (key of another thing, or
+                                    'mantel' | 'sill'); x = cm from the host's middle
+       key       its name in this room, so that others can stand on it
+   All positions are in cm, so a layout fits any screen.
+   ======================================== */
+
+const HOUSES = {
+  nieve: {
+    name: 'Casa de la Nieve',
+    rooms: {
+      sala: {
+        name: 'Sala', w: 696, d: 300, eave: 220, ridge: 400,
+        fire: { x: -112, half: 98, open: 60, high: 90, z: 36, mantel: 128, over: 112 },
+        window: { x: 104, half: 75, y0: 74, y1: 224 },
+        door: { x: -286, half: 48, high: 204 },
+        beam: { z: 100, y0: 250, y1: 272 },
+        // Free starters, arranged so that the first visit already looks like a home
+        home: [
+          { id: 'curtains-cream', key: 'h1', surface: 'back', layer: 'window', x: 0, y: 0 },
+          { id: 'rug-round', key: 'h2', surface: 'floor', layer: 'rug', x: -66, y: 158 },
+          { id: 'sofa-rose', key: 'h3', surface: 'floor', layer: 'floor', x: 142, y: 104 },
+          { id: 'cushion-heart', key: 'h4', surface: 'floor', layer: 'on', host: 'h3', x: 52, y: 0 },
+          { id: 'table-round', key: 'h5', surface: 'floor', layer: 'floor', x: 292, y: 122 },
+          { id: 'lamp-bedside', key: 'h6', surface: 'floor', layer: 'on', host: 'h5', x: 8, y: 0 },
+          { id: 'shelf-wood', key: 'h7', surface: 'back', layer: 'wall', x: 288, y: 140 },
+          { id: 'books', key: 'h8', surface: 'back', layer: 'on', host: 'h7', x: -22, y: 0 },
+          { id: 'plant-fern', key: 'h9', surface: 'floor', layer: 'floor', x: -312, y: 92 },
+          { id: 'frame-hills', key: 'h10', surface: 'back', layer: 'wall', x: -112, y: 158 },
+          { id: 'fairy-lights', key: 'h11', surface: 'ceiling', layer: 'ceiling', x: -8, y: 0 },
+          { id: 'cat-bed', key: 'h12', surface: 'floor', layer: 'floor', x: 2, y: 66 },
+          { id: 'dog-bed', key: 'h13', surface: 'floor', layer: 'floor', x: -232, y: 196 }
+        ]
+      }
+    }
+  }
+};
+
+/* Presents of the house, given once to everybody: { mark: { id: how many } }.
+   They wait in the storage box. A new line with a new mark is a new present. */
+const STARTERS = {
+  starter: {
+    'table-low': 1, 'stool-wood': 1, 'shelf-wood': 2, 'rug-sheep': 1, 'cushions-soft': 1, 'blanket-knit': 1, 'teddy': 1, 'books': 1, 'basket-wood': 1,
+    'frame-moon': 1, 'frame-heart': 1, 'photo-string': 1, 'mirror-round': 1, 'bunting': 1,
+    'lamp-paper': 1, 'fairy-lights': 1, 'candles': 1, 'lantern-iron': 1,
+    'plant-cactus': 1, 'pot-lavender': 1, 'vase-tulips': 1, 'plant-hanging': 1,
+    'tea-set': 1, 'cocoa': 1, 'cookies': 1,
+    'pet-bowls': 1, 'yarn': 1, 'cat-box': 1, 'dog-toys': 1,
+    'paper-stripes': 1, 'paper-leaves': 1, 'paper-night': 1, 'floor-honey': 1, 'floor-white': 1, 'floor-clay': 1
+  }
+};

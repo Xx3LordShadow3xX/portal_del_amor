@@ -10,7 +10,8 @@
         o: { t seconds (only for things with fps), on (lamps: lit or not), S,
              thumb (true in the shop: things that need a background bring one) }
 
-     WOL.ItemArt.sprite(S, id, k, { flip, t, on }) -> { fb, dx, dy, w, h } or null
+     WOL.ItemArt.sprite(S, id, k, { flip, t, on, thin, high }) -> { fb, dx, dy, w, h } or null
+        thin, high: squeezed sideways or upwards by that much (1 = as it is)
         k = cells per centimetre (his scale / 175). fb is a FrameBuffer that is
         kept and reused; blit it with its top left at (x + dx, y + dy), where
         x, y in cells is the top left of the item's box.
@@ -34,12 +35,13 @@
   function render(painter, id, item, cols, rows, k, x0, y0, o) {
     return painter.paint(c => {
       c.save(); c.translate(x0, y0);
-      if (o.flip) { c.translate(item.w * k, 0); c.scale(-1, 1); }
-      c.scale(k, k * (o.high || 1)); c.lineCap = c.lineJoin = 'round';
+      const thin = o.thin || 1;
+      if (o.flip) { c.translate(item.w * k * thin, 0); c.scale(-1, 1); }
+      c.scale(k * thin, k * (o.high || 1)); c.lineCap = c.lineJoin = 'round';
       arts[id](c, item.w, item.h, o);
       c.restore();
       if (o.over) o.over(c, cols, rows * painter.atlas.ch / painter.atlas.cw);
-    }, !o.thumb && arts[id].paint || { fill: 0.9, ink: 1.2 });
+    }, (!o.thumb || item.cover) && arts[id].paint || { fill: 0.9, ink: 1.2 });
   }
 
   // One store per scene, so nothing outlives a switch
@@ -47,16 +49,31 @@
     const item = Catalog.get(id);
     if (!item || !arts[id] || !item.w) return null;
     o = Object.assign({ t: 0, on: true, flip: false }, o);
+    const high = o.high || 1, thin = o.thin || 1;
     const store = S.itemSprites || (S.itemSprites = new Map()), frame = item.fps ? Math.floor(o.t * item.fps) : 0;
-    const key = id + '|' + k.toFixed(4) + '|' + (o.flip ? 1 : 0) + (o.on ? 1 : 0);
+    const key = id + '|' + k.toFixed(4) + '|' + (o.flip ? 1 : 0) + (o.on ? 1 : 0) + '|' + thin.toFixed(2) + '|' + high.toFixed(2);
     let s = store.get(key);
     if (s && s.frame === frame) return s;
-    const cols = Math.ceil(item.w * k) + PAD * 2, rows = Math.ceil(item.h * k / S.aspect) + PAD * 2;
-    if (!s) { s = { painter: S.painter(cols, rows), dx: -PAD, dy: 0, w: item.w * k, h: item.h * k / S.aspect }; s.dy = Math.round(s.h) - rows + PAD; store.set(key, s); }
+    const cols = Math.ceil(item.w * k * thin) + PAD * 2, rows = Math.ceil(item.h * k * high / S.aspect) + PAD * 2;
+    if (!s) { s = { painter: S.painter(cols, rows), dx: -PAD, dy: 0, w: item.w * k * thin, h: item.h * k * high / S.aspect }; s.dy = Math.round(s.h) - rows + PAD; store.set(key, s); }
     // Feet rest on a full row
-    s.fb = render(s.painter, id, item, cols, rows, k, PAD, (rows - PAD) * S.aspect - item.h * k, Object.assign({ S }, o));
+    s.fb = render(s.painter, id, item, cols, rows, k, PAD, (rows - PAD) * S.aspect - item.h * k * high, Object.assign({ S }, o));
     s.frame = frame;
     return s;
+  };
+
+  // The plain drawing at `q` pixels per centimetre, for whoever bends it (the side walls of a room)
+  A.canvas = function (S, id, q, o) {
+    const it = Catalog.get(id); if (!it || !arts[id]) return null;
+    const store = S.itemPlates || (S.itemPlates = new Map()), t = o.t || 0, frame = it.fps ? Math.floor(t * it.fps) : 0, key = id + (o.flip ? 1 : 0) + (o.on ? 1 : 0);
+    let p = store.get(key);
+    if (p && p.frame === frame) return p.canvas;
+    if (!p) { p = { canvas: document.createElement('canvas') }; p.canvas.width = Math.ceil(it.w * q); p.canvas.height = Math.ceil(it.h * q); store.set(key, p); }
+    const c = p.canvas.getContext('2d'); p.frame = frame;
+    c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, p.canvas.width, p.canvas.height); c.save();
+    if (o.flip) { c.translate(p.canvas.width, 0); c.scale(-1, 1); }
+    c.scale(q, q); c.lineCap = c.lineJoin = 'round'; arts[id](c, it.w, it.h, Object.assign({ S }, o, { t })); c.restore();
+    return p.canvas;
   };
 
   A.thumb = function (mini, id, o) {
@@ -120,6 +137,10 @@
   const fade = (hex, a) => { const c = Color.hex(hex); return 'rgba(' + c.map(v => Math.round(v * 255)).join(',') + ',' + a + ')'; };
   function grad(c, x0, y0, x1, y1, ...cols) { const g = c.createLinearGradient(x0, y0, x1, y1); cols.forEach((q, i) => g.addColorStop(i / (cols.length - 1), q)); return g; }
   function round(c, x, y, r, ...cols) { const g = c.createRadialGradient(x, y, 0, x, y, r); cols.forEach((q, i) => g.addColorStop(i / (cols.length - 1), q)); return g; }
+
+  // A piece of every wallpaper, floor and skirting
+  const PATTERN = { fill: 0.96, ink: 0.72 };                        // few characters: it is the pattern one wants to see
+  for (const it of Catalog.all(i => i.cover)) A.define(it.id, (c, w, h) => WOL.Covers.piece(it.id, c, w, h), PATTERN);
 
   // Something with four corners: light upper left, shade lower right
   function box(c, x, y, w, h, r, col, k) {
