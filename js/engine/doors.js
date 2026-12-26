@@ -119,7 +119,7 @@
     const high = F.h * (1 - Math.min(0.8, Math.abs(k) * 0.9)); arch(F.x + 1, F.y, F.w - 2, high); c.fillStyle = '#7c4f38'; c.fill(); c.strokeStyle = '#a87350'; c.lineWidth = 3; c.stroke();
     if (high > 34) { c.fillStyle = '#ffd9a0'; const x = F.x + F.w / 2, y = F.y + high * 0.56; c.beginPath(); c.ellipse(x, y + 4, 6.5, 5.4, 0, 0, TAU); c.fill(); for (const [a, b] of [[-8, -3], [-3, -8], [3, -8], [8, -3]]) { c.beginPath(); c.arc(x + a, y + b, 2.6, 0, TAU); c.fill(); } }
   }
-  D.flapArt = flap;
+  D.flapArt = flap; D.lockArt = lock; D.clothArt = cloth;
   // "Ocupado": a small board on a string over the handle. The room writes the word
   function sign(c) {
     const q = SIGN; c.strokeStyle = '#f0d9ae'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(q.x + 8, q.y + 2); c.lineTo(q.x + q.w / 2, q.y - 17); c.lineTo(q.x + q.w - 8, q.y + 2); c.stroke();

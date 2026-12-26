@@ -1639,7 +1639,7 @@
     for (const kind of WOL.Household.inside(FACE).filter(u => PETS.includes(u))) {
       const o = newPet(S, kind);
       const list = placesOfPets(S, o), p = list.sort((a, b) => b.like - a.like)[0] || stroll(S, o);
-      o.spot = p; o.A.X = p.x; o.A.Z = p.z; put(S, o, p.x, p.z, p.h); o.A.pose(p.pose, { seconds: 0 }); if (p.look) o.A.face(p.look, 0);
+      o.spot = p; o.A.X = p.x; o.A.Z = p.z; put(S, o, p.x, p.z, p.h); o.A.pose(p.pose, { seconds: 0 }); if (p.look) o.A.face(p.look, 0); if (WOL.Household.goal(kind)) o.left = 0.5 + S.rand() * 3;
     }
   }
   function newPet(S, kind) {
@@ -2233,10 +2233,13 @@
   /* Through a door into another room. The last picture of this one dissolves
      into the first of the next; everything that belongs to a room is made anew,
      the hour, the fire and the weather outside go on */
-  function visit(S, name) {
-    if (!S.leaf || name === FACE) return false;
-    const old = S.leaf, H = WOL.Household, late = [];
+  // guest: whom she follows; they come in through the door
+  function visit(S, name, guest) {
+    const old = S.leaf || S.film && S.film.from;
+    if (!old || name === FACE) return false;
+    const H = WOL.Household, late = [];
     for (const [u, q, t] of [['two', S.two, S.two.place]].concat(S.solo.map(o => [o.who, o, o.place]), S.pets.map(o => [o.kind, o, o.to]))) if (q.mode === 'through' && !q.gone) { late.push([u, FACE, t.door.to]); H.move(u, t.door.to); }
+    if (guest && WOL.Household.where(guest) === name && !late.some(l => l[0] === guest)) late.push([guest, FACE, name]);
     useRoom(name); WOL.CabinRoom.where = name;
     SKIN = papers(GameState.covers(FACE)); S.plans = {}; S.shells = {}; S.film = S.last = null; S.alb = null; S.tune = null; WOL.CabinRoom.tune = null; S.ghost = S.picked = null; S.lifted.clear(); S.bent = null; S.itemPlates = null;
     enter(S, 'room'); effects(S); hours(S); breathe(S);
@@ -2244,7 +2247,7 @@
     const near = H.units.filter(u => H.where(u) !== name).sort(() => S.rand() - 0.5); S.late = null;
     near.slice(0, 2 + S.rand() * 2 | 0).forEach((u, i) => H.call(u, name, 2 + i * 3 + S.rand() * 3));
     S.off = offOf(); S.entries = wanted(); furnish(S, true); S.cast = []; S.pets = [];
-    S.solo = []; setupTwo(S); setupPets(S);
+    S.map = null; S.solo = []; setupTwo(S); setupPets(S);
     // They were just coming through that door
     for (const [u, from, to] of late) if (to === name && DOORS.some(d => d.to === from)) { if (u === 'two') S.two.gone = true; S.solo = S.solo.filter(o => o.who !== u); S.pets = S.pets.filter(o => o.kind !== u); comeIn(S, u, from); }
     S.film = { from: old, t: 0, dx: 0, dy: 0 };
@@ -2290,7 +2293,17 @@
       sync() { S.entries = wanted(); if (S.picked && !S.entries.some(e => e.key === S.picked)) S.picked = null; const dressed = dressRoom(S, GameState.covers(FACE)); again(dressed); },
       get room() { return FACE; },
       get name() { return ROOMQ.name; },
-      visit: name => visit(S, name),
+      // Who is on the way out through a door, and who was touched last: somebody one may follow
+      get leaver() {
+        const out = (q, t) => !!t && !!t.door && (q.mode === 'walk' || q.mode === 'through' || q.mode === 'rise'); if (!S.two.gone && out(S.two, S.two.mode === 'through' ? S.two.place : S.two.to)) return 'two';
+        const o = S.solo.find(o => out(o, o.to)) || S.pets.find(o => out(o, o.to)); return o ? o.who || o.kind : null;
+      },
+      get touched() { const u = S.touched; S.touched = null; return u || null; },
+      small: (name, cols, rows) => small(S, name, cols, rows),
+      // The room gives way to the night around the house, and comes back
+      get map() { return !!S.map; },
+      set map(on) { const from = S.leaf || S.film && S.film.from; if (on === !!S.map || !from) return; S.film = { from, t: 0, dx: 0, dy: 0 }; S.leaf = null; S.map = on ? {} : null; S.motes = []; S.relit = -1; S.skyNext = 0; },
+      visit: (name, guest) => visit(S, name, guest),
       doors: () => DOORS,
       doorBox: key => { const T = S.things.find(T => T.key === key), q = T && T.box; return q ? { x: q.left - S.cam, y: q.top, w: q.wide, h: q.tall } : null; },
       get view() { return S.view; },
@@ -2322,6 +2335,50 @@
   }
 
   WOL.CabinRoom = { roofAt, itemOf, locate, boxOf, order, lit, wanted, useRoom, get DOOR() { return DOOR; }, get HOME() { return HOME; }, get DEEP() { return DEEP; }, get HALF() { return HALF; } };
+
+  /* ---------- Small ----------
+     Another room of the house, painted once in a small picture with everything she
+     put there, for the map (js/ui/house-map.js). It lives on a scene of its own that
+     knows whatever the big one knows.
+       q = small(S, 'nieve/cocina', cols, rows)
+       q.box = { x, y, w, h }     the inside of the room in that picture, in cells
+       q.live(dt) -> FrameBuffer  the same with whoever is there now, a moment later */
+  function small(S, name, cols, rows) {
+    const inside = fn => { const was = FACE, skin = SKIN, where = WOL.CabinRoom.where, tune = WOL.CabinRoom.tune; try { return fn(); } finally { useRoom(was); SKIN = skin; WOL.CabinRoom.where = where; WOL.CabinRoom.tune = tune; } };
+    const q = Object.assign(Object.create(S), {
+      cols, rows, W: cols, H: rows * S.aspect, sub: new SubBuffer(cols, rows, S.atlas), shake: [0, 0], sound() {}, note() {}, mood: {}, foot: 0, wind: { x: 0, at: () => 0, gust() {} }, painter: S.painter, dt: 0.1,
+      itemSprites: new Map(), props: null, itemPlates: null, bent: null, leaf: null, alb: null, tmp: null, map: false, tiny: true, still: false
+    });
+    const base = new FrameBuffer(cols, rows, S.atlas), out = new FrameBuffer(cols, rows, S.atlas), here = () => WOL.Household.inside(name).join(); let who = here();
+    inside(() => { WOL.CabinRoom.where = name; setup(q); q.arrive = 0; breathe(q); q.relit = -1; q.skyNext = -1; drawRoom(base, q.t, q); if (!FIRE.none) { for (let i = 0; i < 30; i++) burn(q, q.t + i / 24); drawFire(base, q.t, q); } });
+    const P = q.P, D = HOUSES[name.split('/')[0]].rooms[name.split('/')[1]], z = D.d, x0 = Math.max(0, Math.round(P.X(-D.w / 2, z))), x1 = Math.min(cols, Math.round(P.X(D.w / 2, z))), y0 = Math.max(0, Math.round(P.Y(D.eave + (D.ridge - D.eave) * 0.4, z) / P.a)), y1 = Math.min(rows, Math.round(P.Y(0, z) / P.a));
+    return {
+      box: { x: x0, y: y0, w: x1 - x0, h: y1 - y0 }, base,
+      get empty() { return !here(); },
+      live(dt) {
+        out.copyFrom(base);
+        inside(() => {
+          useRoom(name); q.dt = dt; q.t += dt; const now = here();
+          if (now !== who) { who = now; setupTwo(q); setupPets(q); }
+          if (!who) return;
+          if (!q.two.gone) q.couple.update(dt); for (const o of q.solo) o.A.update(dt); for (const o of q.pets) o.A.update(dt);
+          drawFolk(out, q.t, q);
+        });
+        return out;
+      }
+    };
+  }
+  /* The house from outside, behind the map: only the sky and the falling snow */
+  function outside(S) {
+    const n = S.cols * S.rows, q = Object.assign(Object.create(S), { cam: 0, frost: null, sky: new FrameBuffer(S.cols, S.rows, S.atlas), M: { kind: new Uint8Array(n), nz: new Float32Array(n) }, alb: { cov: new Float32Array(n), lov: new Float32Array(n) }, skyNext: 0 });
+    q.P = { k: S.W / 268, cols: S.cols, rows: S.rows, a: S.aspect, ground: S.H * 0.8, pane: [0, 1, -999, -999] };
+    return q;
+  }
+  function drawOutside(fb, t, S) {
+    const q = S.map && S.map.n === fb.n ? S.map : (S.map = Object.assign(outside(S), { n: fb.n })); q.dt = S.dt; q.t = S.t; q.wish = S.wish; q.storm = S.storm;
+    if (t >= q.skyNext) { q.skyNext = t + 1 / 12; paintSky(q, t); }
+    fb.copyFrom(q.sky); drawFlakes(fb, q);
+  }
 
   /* ---------- The stage ---------- */
 
@@ -2410,18 +2467,19 @@
     grade: { bloom: 0.9, vignette: 0.36, gain: 1.05, smooth: 0.72, grain: 0.02, glassTint: [0.075, 0.045, 0.04] },
     setup, update,
     layers: [
-      { name: 'room', draw: drawRoom },
-      { name: 'fire', draw: drawFire, when: S => S.view === 'room' || S.view === 'back' },
-      { name: 'folk', draw: drawFolk, when: S => S.view === 'room' },
-      { name: 'air', draw(fb, t, S) { const flat = S.view === 'room' || S.view === 'back'; if (flat) drawSparks(fb, S); drawHalos(fb, S); if (S.glow && flat) drawGlow(fb, S); drawMotes(fb, S); } },
+      { name: 'room', draw(fb, t, S) { (S.map ? drawOutside : drawRoom)(fb, t, S); } },
+      { name: 'fire', draw: drawFire, when: S => !S.map && (S.view === 'room' || S.view === 'back') },
+      { name: 'folk', draw: drawFolk, when: S => !S.map && S.view === 'room' },
+      { name: 'air', when: S => !S.map, draw(fb, t, S) { const flat = S.view === 'room' || S.view === 'back'; if (flat) drawSparks(fb, S); drawHalos(fb, S); if (S.glow && flat) drawGlow(fb, S); drawMotes(fb, S); } },
       { name: 'hand', draw(fb, t, S) { if (!S.last || S.last.n !== fb.n) S.last = new FrameBuffer(fb.cols, fb.rows, S.atlas); S.last.copyFrom(fb); drawPicked(fb, S); drawGhost(fb, S); }, when: S => S.still },
       { name: 'turn', draw(fb, t, S) { drawTurn(fb, S); }, when: S => !!S.film },
       { name: 'leaf', draw(fb, t, S) { if (!S.leaf || S.leaf.n !== fb.n) S.leaf = new FrameBuffer(fb.cols, fb.rows, S.atlas); S.leaf.copyFrom(fb); }, when: S => S.view === 'room' && !S.still && !S.film }
     ],
 
-    hot: (S, x, y) => !S.still && !!under(S, x, y),
+    hot: (S, x, y) => !S.still && !S.map && !!under(S, x, y),
     click(S, x, y) {
-      const u = under(S, x, y); if (!u) return;
+      const u = S.map ? null : under(S, x, y); if (!u) return;
+      if (u.what === 'pet' || u.what === 'two' || u.what === 'one') S.touched = u.what === 'two' ? 'two' : u.o.who || u.o.kind;
       if (u.what === 'pet') u.o.A.touch(x, y);
       else if (u.what === 'two') sweet(S);
       else if (u.what === 'one') { hearts(S, 4, u.o.A); if (u.o.mode === 'stay' && !u.o.A.busy) u.o.A.laugh(1.4); }

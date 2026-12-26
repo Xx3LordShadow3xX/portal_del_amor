@@ -22,6 +22,13 @@
 .in-cabin .dock-toast { top: auto; bottom: calc(clamp(14px, 4.4vh, 40px) + 50px + 12px); }
 .decorating .dock-toast { top: 74px; bottom: auto; }
 
+.cabin-key[hidden] { display: none; }
+/* Somebody to go after: over the keys */
+.cabin-follow { position: fixed; left: var(--edge); bottom: calc(clamp(14px, 4.4vh, 40px) + 60px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 7px; opacity: 0; visibility: hidden; background: rgba(42, 11, 34, .66); font-size: 14px; }
+.cabin-follow:hover, .cabin-follow:focus-visible { background: rgba(74, 24, 58, .82); }
+.cabin-follow[aria-pressed="true"] { background: var(--paper); color: var(--ink); text-shadow: none; }
+.cabin-follow svg { width: 20px; margin: -3px 0 -3px -4px; }
+
 /* ---------- At a closed door ---------- */
 
 .cabin-lock { position: fixed; width: min(312px, calc(100vw - 24px)); padding: 16px 20px 18px; border-radius: 22px; opacity: 0; visibility: hidden; text-shadow: 0 1px 6px rgba(20, 4, 24, .6); }

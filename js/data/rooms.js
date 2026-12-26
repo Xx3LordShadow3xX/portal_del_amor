@@ -4,6 +4,9 @@
    HOUSES.<house> = { name, start, floors, doors, rooms: { <room>: { ... } } }
      start     the room behind the front door
      floors    the rooms as they lie in the house, from the top floor down, left to right
+     map       the house cut open, for "Mapa de la casa": { wide, chimney, at: { <room>: [left, width] } },
+               in units of which a storey is 128 high. A room lies on the storey it has in `floors`;
+               the last storey is under the ground
      doors     every door once: { a: [room, wall, at], b: [room, wall, at], stairs? }
                  wall   'left' | 'back' | 'right'
                  at     back: x from the middle. left, right: distance from the back wall
@@ -51,6 +54,10 @@ const HOUSES = {
       ['cocina', 'sala', 'pasillo', 'bano', 'musica'],
       ['cine', 'sotano', 'spa', 'sauna']
     ],
+    map: { wide: 1270, chimney: 452, ground: 2, at: {
+      dormitorio: [310, 244], altillo: [560, 264], vestidor: [830, 226], estudio: [1062, 208],
+      cocina: [0, 224], sala: [230, 324], pasillo: [560, 264], bano: [830, 204], musica: [1040, 230],
+      cine: [300, 254], sotano: [560, 264], spa: [830, 244], sauna: [1080, 190] } },
     doors: [
       { a: ['sala', 'left', 214], b: ['cocina', 'right', 236] },
       { a: ['sala', 'right', 214], b: ['pasillo', 'left', 170] },

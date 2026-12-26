@@ -11,6 +11,8 @@
 
    Decorating works with the mouse, with a finger and with the keyboard:
      D starts it, Escape is done
+     M opens the map of the house (js/ui/house-map.js), [ and ] go to the room
+     before and after
      the arrows, A / D or Q / E go to the next wall; down: the floor, up: back
      drag a thing; or click one in the box and click where it goes; or choose
      it with Enter and use the arrows (Shift: farther), R turns it, Delete
@@ -60,9 +62,11 @@ const Cabin = (function () {
   /* ---------- Doors ----------
      An open one leads on. A closed one shows its lock, and takes hearts */
 
-  const asks = { door: null, seen: 0 };
-  C.go = function (name) {
-    const R = room(); if (!R || film || C.decorating || !R.visit(name)) return false;
+  const asks = { door: null, seen: 0, later: null, wait: 0 };
+  C.go = function (name, following) {
+    const R = room(); if (!R || film || C.decorating || !R.visit(name, following ? hers.unit : null)) return false;
+    if (!following) hers.on = false;
+    if (mapOn) { mapOn = false; HouseMap.close(); keys(); }
     shut(); el.views.querySelector('[data-view="room"]').lastChild.textContent = R.name; return true;
   };
   C.knock = function (door) {
@@ -71,7 +75,49 @@ const Cabin = (function () {
     if (!q.locked) { C.go(door.to); return; }
     asks.door = door; lockCard(true); placeCard();
   };
-  function shut() { asks.door = null; }
+  function shut() { asks.door = null; asks.later = null; }
+
+  /* ---------- The map of the house ---------- */
+
+  let mapOn = false;
+  function keys() { el.deco.hidden = mapOn; el.map_.lastChild.textContent = mapOn ? 'Volver' : 'Mapa'; el.map_.setAttribute('aria-pressed', mapOn); }
+  C.map = function (on) {
+    const R = room(); if (!R || film || C.decorating || on === mapOn) return;
+    shut(); R.map = on; if (R.map !== on) return;
+    mapOn = on; keys(); sound('paper', 0.5);
+    if (on) { HouseMap.open(R, choose_); focusSoon = null; aimAt = byKey ? R.room : ''; byKey = false; } else { HouseMap.close(); el.map_.focus({ preventScroll: true }); }
+  };
+  // She picks a room. Is it closed, she gets to its door
+  function choose_(name) {
+    const R = room(), L = GameState.lock(name), H = HOUSES[R.room.split('/')[0]], r = name.split('/')[1], open = L.open && L.built, to = open ? name : R.room.split('/')[0] + '/' + H.doors.find(q => q.b[0] === r).a[0];
+    HouseMap.dive(name); mapOn = false; keys(); hers.on = false; if (to === R.room) R.map = false; else { R.visit(to); el.views.querySelector('[data-view="room"]').lastChild.textContent = R.name; }
+    sound('door', 0.5); if (!open) { asks.later = WOL.Doors.of(to).find(d => d.to === name); asks.wait = 0.75; } el.map_.focus({ preventScroll: true });
+  }
+  // The room before or after this one, among those that are open
+  function stroll(d) {
+    const R = room(), h = R.room.split('/')[0], all = [].concat(...HOUSES[h].floors).map(r => h + '/' + r).filter(n => { const L = GameState.lock(n); return L.open && L.built; });
+    C.go(all[(all.indexOf(R.room) + d + all.length) % all.length]);
+  }
+
+  /* ---------- Going after somebody ----------
+     Whoever is touched, or walks to a door, can be followed. Then the picture
+     goes from room to room with them, until she has seen enough */
+
+  const hers = { unit: null, on: false, left: 0 }, THEM = { two: 'los dos', he: 'él', she: 'ella' };
+  const callThem = u => THEM[u] || CHARACTERS[u].name;
+  function watch(dt) {
+    const R = room(); if (!R || C.decorating || film || mapOn) { want.follow = 0; return; }
+    const H = WOL.Household, t = R.touched, out = R.leaver;
+    if (hers.on) {
+      let u = hers.unit; if (!H.where(u)) u = hers.unit = u === 'two' ? 'he' : 'two';                // they parted, or found each other again
+      const at = H.where(u); if (at !== R.room && !asks.door) C.go(at, true);
+    } else {
+      if (t) { hers.unit = t; hers.left = 6; } else if (out && (hers.left <= 0 || hers.unit === out)) { hers.unit = out; hers.left = 4.5; }
+      hers.left -= dt;
+    }
+    want.follow = hers.on || hers.left > 0 ? 1 : 0; if (!want.follow) return;
+    const text = (hers.on ? 'Siguiendo a ' : 'Seguir a ') + callThem(hers.unit); if (el.follow.lastChild.textContent !== text) { el.follow.lastChild.textContent = text; el.follow.setAttribute('aria-pressed', hers.on); el.follow.title = hers.on ? 'Quedarse aquí' : ''; }
+  }
   // The little card at a closed door
   function lockCard(focus) {
     const d = asks.door, L = GameState.lock(d.to), left = L.need - L.has, much = Math.min(left, GameState.hearts);
@@ -94,11 +140,12 @@ const Cabin = (function () {
     el.lock.style.left = Math.round(clamp(x, 12, innerWidth - w - 12)) + 'px'; el.lock.style.top = Math.round(clamp((q.y + q.h * 0.5) * py - h / 2, 12, innerHeight - h - 90)) + 'px';
   }
 
-  let viewNow = 'room';
+  let viewNow = 'room', byKey = false, aimAt = '';
   function arrive() {
     const again = C.inside;
     C.inside = true;
     if (!held) hold({ dock: true, sound: true }); else if (!again && Shell.holder() === 'cabin') hold({ dock: true, sound: true });
+    if (again && mapOn) { mapOn = false; HouseMap.close(); keys(); }
     if (!again) { document.body.classList.add('in-cabin'); listen(true); GameState.reward('cabin'); }
     // The window changed its size: the room was built again
     if (C.decorating) { carry = press = null; const R = room(); R.still(true); if (viewNow !== 'room') look(viewNow, true); R.pick(chosen); fill(); say(); }
@@ -106,7 +153,7 @@ const Cabin = (function () {
   function gone() {
     if (!C.inside) return;
     if (C.decorating) C.decorate(false);
-    C.inside = false; carry = press = null; shut();
+    C.inside = false; carry = press = null; shut(); mapOn = false; HouseMap.close(); keys(); hers.on = false; hers.left = 0;
     document.body.classList.remove('in-cabin');
     listen(false);
   }
@@ -177,6 +224,8 @@ const Cabin = (function () {
   /* ---------- Buttons and the box of things ---------- */
 
   const ICON = {
+    map: '<path d="M3.8 11 12 4.4l8.2 6.6M5.8 9.6v9.6h12.4V9.6M5.8 14.4h12.4M12 9.8v9.4"/>',
+    follow: '<path d="M8.4 5.2c1.3 0 2 1.4 1.9 3-.1 1.4-.8 2.4-1.8 2.4s-1.9-1-2-2.4c-.1-1.6.6-3 1.9-3ZM7 13.2l2.6.2c.1 1.4-.4 2.2-1.3 2.2S7 14.6 7 13.2ZM15.6 8.4c1.3 0 2 1.4 1.9 3-.1 1.4-.8 2.4-1.8 2.4s-1.9-1-2-2.4c-.1-1.6.6-3 1.9-3ZM14.2 16.4l2.6.2c.1 1.4-.4 2.2-1.3 2.2s-1.3-1-1.3-2.4Z"/>',
     leave: '<path d="M13.5 4.5H6.8a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h6.7M10.5 12h9M16.2 8.6l3.4 3.4-3.4 3.4"/>',
     decorate: '<path d="M4 11.2 12 4.6l8 6.6M6.2 9.6v9.2h11.6V9.6M12 16.4c-1.9-1.3-2.7-2.1-2.7-3.1a1.4 1.4 0 0 1 2.7-.5 1.4 1.4 0 0 1 2.7.5c0 1-.8 1.8-2.7 3.1Z"/>',
     box: '<path d="M4.5 8.5h15v10h-15zM4.5 8.5l2-3.5h11l2 3.5M12 5v3.5M9.8 12h4.4"/>',
@@ -201,15 +250,18 @@ const Cabin = (function () {
   const SLIM = Object.assign({}, SWIPE, { back: 'Con el teléfono de lado se ve la pared entera.' });
   const coarse = window.matchMedia('(pointer: coarse)');
   const el = {};
-  const seen = { bar: 0, tray: 0, views: 0, shelf: 0, lock: 0 };       // opacity of each, driven by the clock of the stage
-  const want = { bar: 0, tray: 0, views: 0, shelf: 0, lock: 0 };
+  const seen = { bar: 0, tray: 0, views: 0, shelf: 0, lock: 0, map: 0, follow: 0 };       // opacity of each, driven by the clock of the stage
+  const want = { bar: 0, tray: 0, views: 0, shelf: 0, lock: 0, map: 0, follow: 0 };
   let open = 'box', chosen = null, carry = null, press = null, asking = false, keysOn = false, fresh = false, told = '', tab = 'all', lately = null;
 
   function build() {
     el.bar = document.createElement('div'); el.bar.className = 'cabin-bar'; el.bar.dataset.ui = '';
     el.leave = button('cabin-key', 'leave', 'Salir', () => C.leave());
     el.deco = button('cabin-key', 'decorate', 'Decorar', () => C.decorate(true));
-    el.bar.append(el.leave, el.deco);
+    el.map_ = button('cabin-key', 'map', 'Mapa', () => C.map(!mapOn)); el.map_.setAttribute('aria-pressed', 'false');
+    el.bar.append(el.leave, el.map_, el.deco);
+    el.follow = button('pill cabin-follow', 'follow', '', () => { hers.on = !hers.on; hers.left = 3; if (!hers.on) want.follow = 0; }); el.follow.dataset.ui = '';
+    el.map = HouseMap.el; document.body.append(el.map, el.follow); el.follow.inert = true;
 
     el.tray = document.createElement('section'); el.tray.className = 'cabin-tray'; el.tray.dataset.ui = ''; el.tray.setAttribute('aria-label', 'Decorar la cabaña');
     el.say = document.createElement('p'); el.say.className = 'hint cabin-say'; el.say.setAttribute('aria-live', 'polite');
@@ -270,10 +322,10 @@ const Cabin = (function () {
   function show(dt) {
     const mine = C.inside && !film && Shell.holder() === 'cabin' && Weather.current === 'cabin', panel = 1 - Shell.value('panel');
     want.bar = mine && !C.decorating ? 1 : 0; want.tray = want.views = mine && C.decorating ? 1 : 0; want.shelf = want.tray && open && !carry && !asking ? 1 : 0;
-    want.lock = mine && asks.door && !C.decorating ? 1 : 0;
+    want.lock = mine && asks.door && !C.decorating ? 1 : 0; want.map = mine && mapOn ? 1 : 0; if (!mine) want.follow = 0;
     for (const k in seen) {
       const v = seen[k];
-      seen[k] = still.matches ? want[k] : want[k] > v ? Math.min(want[k], v + dt / 0.3) : Math.max(want[k], v - dt / 0.2);
+      seen[k] = still.matches ? want[k] : want[k] > v ? Math.min(want[k], v + dt / 0.3) : Math.max(want[k], v - dt / (k === 'map' ? 0.5 : 0.2));
       const o = seen[k] * (k === 'shelf' ? 1 : panel), node = k === 'shelf' ? el.drawer : el[k];
       if (node.shown === o) continue;
       node.shown = o; node.style.opacity = o; node.style.visibility = o < 0.01 ? 'hidden' : 'visible'; node.inert = want[k] < 1 || o < 0.5;
@@ -599,7 +651,13 @@ const Cabin = (function () {
       if (e.target.matches && e.target.matches('input')) { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.target.blur(); el.style.focus({ preventScroll: true }); } return; }
       if (C.decorating && !asking && (letter === 'z' || letter === 'y' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); if (e.shiftKey || letter === 'y') travel(future, past); else travel(past, future); return; }
       if (e.ctrlKey || e.metaKey) return;
-      if (letter === 'd' && !C.decorating && C.inside) { e.preventDefault(); C.decorate(true); return; }
+      if (!C.decorating && C.inside) {
+        if (letter === 'm') { e.preventDefault(); byKey = true; C.map(!mapOn); return; }
+        if (letter === '[' || letter === ']') { e.preventDefault(); stroll(letter === ']' ? 1 : -1); return; }
+        const way = mapOn && { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (way) { e.preventDefault(); HouseMap.step(way[0], way[1]); return; }
+        if (mapOn && e.key === 'Escape') { e.preventDefault(); C.map(false); return; }
+      }
+      if (letter === 'd' && !C.decorating && C.inside && !mapOn) { e.preventDefault(); C.decorate(true); return; }
       if (e.key === 'Escape') {
         e.preventDefault();
         if (carry) cancel(); else if (asking) { asking = false; say(); } else if (chosen) choose(null); else if (open === 'styles') { open = 'box'; shelf(); el.style.focus({ preventScroll: true }); } else if (C.decorating) C.decorate(false); else if (asks.door) { shut(); el.deco.focus({ preventScroll: true }); } else if (roomNow() !== 'nieve/sala') C.go('nieve/sala'); else C.leave();
@@ -627,6 +685,9 @@ const Cabin = (function () {
 
   build();
   Weather.onChange(id => { if (id === 'cabin') arrive(); else gone(); });
+  // What the little windows of the map show has to be painted again
+  GameState.on('placed', d => HouseMap.changed(d.all || !d.room ? null : d.room)); GameState.on('doors', () => HouseMap.changed());
+  GameState.on('settings', d => { if (d.all || ['fire', 'glow', 'frost'].includes(d.name)) HouseMap.changed(); else if (d.name === 'cabin-off') HouseMap.changed(roomNow()); });
   for (const t of ['placed', 'owned', 'settings']) GameState.on(t, d => {
     const R = room(); if (!R || mine) return;
     if (t === 'settings') { if (d.all || ['fire', 'glow', 'frost'].includes(d.name)) R.effects(); return; }
@@ -641,7 +702,8 @@ const Cabin = (function () {
       if (!C.inside && !film && !held && !seen.bar && !seen.tray) return;
       steps(S.dt);
       if (held && !film && !C.inside && Shell.holder() === 'cabin') letGo();
-      show(S.dt);
+      watch(S.dt); show(S.dt); if (C.inside && !film) HouseMap.tick(S.dt); if (aimAt && !el.map.inert) { HouseMap.focus(aimAt); aimAt = ''; }
+      if (asks.later && (asks.wait -= S.dt) <= 0) { const d = asks.later; asks.later = null; C.knock(d); }
       if (focusSoon && !focusSoon.closest('[inert]')) { if (document.activeElement === document.body || !document.activeElement || document.activeElement.closest('[inert]')) focusSoon.focus({ preventScroll: true }); focusSoon = null; }
       if (!C.decorating) return;
       viewNow = room() ? room().view : viewNow;
