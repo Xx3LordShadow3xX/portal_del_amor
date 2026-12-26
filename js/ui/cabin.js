@@ -28,6 +28,7 @@ const Cabin = (function () {
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   const room = () => C.inside && Weather.scene && Weather.scene.S.cabin || null;
+  const roomNow = () => { const R = room(); return R ? R.room : 'nieve/sala'; };
   const cell = (x, y) => Weather.renderer.toCells(x, y);
 
   /* ---------- In and out ----------
@@ -40,7 +41,7 @@ const Cabin = (function () {
 
   C.enter = function () {
     if (film || C.inside || !WOL.themes.cabin || !Weather.scene) return;
-    back = Weather.current;
+    back = Weather.current; WOL.CabinRoom.where = 'nieve/sala';
     hold({});
     if (Weather.current !== 'love-snow' || still.matches) { Weather.start('cabin'); return; }
     film = { kind: 'in', t: 0, long: WALK, creak: false };
@@ -56,6 +57,43 @@ const Cabin = (function () {
   function hold(keep) { held = true; Shell.takeOver('cabin', keep); }
   function letGo() { if (held) { held = false; Shell.giveBack('cabin'); } }
 
+  /* ---------- Doors ----------
+     An open one leads on. A closed one shows its lock, and takes hearts */
+
+  const asks = { door: null, seen: 0 };
+  C.go = function (name) {
+    const R = room(); if (!R || film || C.decorating || !R.visit(name)) return false;
+    shut(); el.views.querySelector('[data-view="room"]').lastChild.textContent = R.name; return true;
+  };
+  C.knock = function (door) {
+    if (film || C.decorating) return;
+    const q = WOL.Doors.state(door), S = Weather.scene.S; S.sound('door', { x: 0.5 });
+    if (!q.locked) { C.go(door.to); return; }
+    asks.door = door; lockCard(true); placeCard();
+  };
+  function shut() { asks.door = null; }
+  // The little card at a closed door
+  function lockCard(focus) {
+    const d = asks.door, L = GameState.lock(d.to), left = L.need - L.has, much = Math.min(left, GameState.hearts);
+    el.lockName.textContent = L.secret ? '???' : d.name;
+    el.lockText.textContent = !L.built ? (L.secret ? 'Algo se está preparando aquí adentro. Todavía no se puede ver.' : 'Todavía la están arreglando. Muy pronto.') : L.secret ? 'Nadie sabe cuántos corazones pide.' : 'Tiene ' + L.has + ' de ' + L.need + ' corazones.' + (GameState.hearts ? '' : ' Ahora no te queda ninguno.');
+    el.lockBar.hidden = !L.built; el.lockBar.firstChild.style.width = Math.round(L.has / Math.max(1, L.need) * 100) + '%';
+    el.lockSome.hidden = !L.built || much <= 10; el.lockAll.hidden = !L.built || much < 1;
+    el.lockAll.lastChild.textContent = L.secret ? 'Poner ' + much : much >= left ? 'Llenar el candado (' + much + ')' : 'Poner los ' + much;
+    if (focus) (el.lockAll.hidden ? el.lockShut : el.lockAll).focus({ preventScroll: true });
+  }
+  function give(n) {
+    const d = asks.door; if (!d || !GameState.fill(n, d.to)) return;
+    sound('cup', 0.5);
+    if (GameState.lock(d.to).open) { shut(); sound('shake', 0.5); el.deco.focus({ preventScroll: true }); } else lockCard();
+  }
+  // It stands beside its door, on the side where there is room
+  function placeCard() {
+    const R = room(), S = Weather.scene.S, r = Weather.renderer, q = R && R.doorBox(asks.door.key); if (!q) return;
+    const px = r.cw / r.dpr, py = r.ch / r.dpr, w = el.lock.offsetWidth, h = el.lock.offsetHeight, right = (q.x + q.w) * px + 14, x = right + w < innerWidth - 12 ? right : q.x * px - w - 14;
+    el.lock.style.left = Math.round(clamp(x, 12, innerWidth - w - 12)) + 'px'; el.lock.style.top = Math.round(clamp((q.y + q.h * 0.5) * py - h / 2, 12, innerHeight - h - 90)) + 'px';
+  }
+
   let viewNow = 'room';
   function arrive() {
     const again = C.inside;
@@ -68,7 +106,7 @@ const Cabin = (function () {
   function gone() {
     if (!C.inside) return;
     if (C.decorating) C.decorate(false);
-    C.inside = false; carry = press = null;
+    C.inside = false; carry = press = null; shut();
     document.body.classList.remove('in-cabin');
     listen(false);
   }
@@ -99,7 +137,7 @@ const Cabin = (function () {
   // Where the door is and how close one can get, in units of the running scene
   function door(S) {
     const P = S.P;
-    if (Weather.current === 'cabin') { const R = WOL.CabinRoom.DOOR; return { x: P.X(R.x, 0) - S.cam, y: P.Y(R.high * 0.5, 0), z: 2.1 }; }
+    if (Weather.current === 'cabin') { const R = WOL.CabinRoom.DOOR; if (R.none) return { x: S.W / 2, y: S.H * 0.5, z: 1.5 }; return { x: P.X(R.x, 0) - S.cam, y: P.Y(R.high * 0.5, 0), z: 2.1 }; }
     if (!P || !P.door) return { x: S.W / 2, y: S.H / 2, z: 5 };
     const D = P.door, high = D.b[1] - D.a[1];
     return { x: (D.a[0] + D.b[0]) / 2 + high * 0.2, y: (D.a[1] + D.b[1]) / 2, z: clamp(S.H * 0.52 / high, 3.5, 9) };
@@ -163,8 +201,8 @@ const Cabin = (function () {
   const SLIM = Object.assign({}, SWIPE, { back: 'Con el teléfono de lado se ve la pared entera.' });
   const coarse = window.matchMedia('(pointer: coarse)');
   const el = {};
-  const seen = { bar: 0, tray: 0, views: 0, shelf: 0 };       // opacity of each, driven by the clock of the stage
-  const want = { bar: 0, tray: 0, views: 0, shelf: 0 };
+  const seen = { bar: 0, tray: 0, views: 0, shelf: 0, lock: 0 };       // opacity of each, driven by the clock of the stage
+  const want = { bar: 0, tray: 0, views: 0, shelf: 0, lock: 0 };
   let open = 'box', chosen = null, carry = null, press = null, asking = false, keysOn = false, fresh = false, told = '', tab = 'all', lately = null;
 
   function build() {
@@ -186,7 +224,7 @@ const Cabin = (function () {
     el.turn = button('pill', 'turn', 'Voltear', () => turn());
     el.keep = button('pill', 'keep', 'Guardar', () => putAway());
     el.again = button('pill', 'again', 'Volver a empezar', () => { asking = true; say(); el.yes.focus({ preventScroll: true }); });
-    el.yes = button('pill main', '', 'Sí, de nuevo', () => { asking = false; chosen = null; room().pick(null); change(() => GameState.resetRoom()); say(); sound('place', 0.5); el.done.focus({ preventScroll: true }); });
+    el.yes = button('pill main', '', 'Sí, de nuevo', () => { asking = false; chosen = null; room().pick(null); change(() => GameState.resetRoom(roomNow())); say(); sound('place', 0.5); el.done.focus({ preventScroll: true }); });
     el.no = button('pill', '', 'Mejor no', () => { asking = false; say(); el.done.focus({ preventScroll: true }); });
     el.done = button('pill main', '', 'Listo', () => C.decorate(false));
     el.acts.append(el.undo, el.redo, el.walls, el.turn, el.move, el.keep, el.back, el.again, el.style, el.boxed, el.yes, el.no, el.done);
@@ -208,6 +246,12 @@ const Cabin = (function () {
     el.views = document.createElement('nav'); el.views.className = 'cabin-views'; el.views.dataset.ui = ''; el.views.setAttribute('aria-label', 'Qué parte de la sala ver');
     const arrow = (icon, name, d) => { const b = button('cabin-step', icon, '', () => turnWall(d)); b.setAttribute('aria-label', name); return b; };
     el.views.append(arrow('before', 'Pared anterior', -1)); for (const [id, name] of VIEWS) { const b = button('cabin-view', '', name, () => look(id)); b.dataset.view = id; el.views.append(b); } el.views.append(arrow('after', 'Pared siguiente', 1));
+    el.lock = document.createElement('section'); el.lock.className = 'cabin-lock'; el.lock.dataset.ui = ''; el.lock.setAttribute('role', 'dialog'); el.lock.setAttribute('aria-label', 'La puerta');
+    el.lockName = document.createElement('h2'); el.lockText = document.createElement('p'); el.lockText.setAttribute('aria-live', 'polite'); el.lockBar = document.createElement('div'); el.lockBar.className = 'cabin-lock-bar'; el.lockBar.append(document.createElement('i'));
+    const row = document.createElement('div'); row.className = 'cabin-lock-row';
+    el.lockAll = button('pill main', '', '', () => give(1e6)); el.lockSome = button('pill', '', 'Poner 10', () => give(10)); el.lockShut = button('pill', '', 'Ahora no', () => { shut(); el.deco.focus({ preventScroll: true }); });
+    row.append(el.lockAll, el.lockSome, el.lockShut); el.lock.append(el.lockName, el.lockText, el.lockBar, row); el.lock.inert = true; document.body.append(el.lock);
+    Shell.pane({ el: el.lock, name: 'cabin-lock', radius: 22, alpha: () => seen.lock * (1 - Shell.value('panel')) }, [-0.06, -0.08, -0.035], 0.2);
     el.more = button('cabin-thing more', '', 'Buscar más cositas en la tiendita', () => Panels.open('shop'));
     el.tray.append(el.drawer, el.keys, el.say, el.acts);
     document.body.append(el.bar, el.views, el.tray);
@@ -226,6 +270,7 @@ const Cabin = (function () {
   function show(dt) {
     const mine = C.inside && !film && Shell.holder() === 'cabin' && Weather.current === 'cabin', panel = 1 - Shell.value('panel');
     want.bar = mine && !C.decorating ? 1 : 0; want.tray = want.views = mine && C.decorating ? 1 : 0; want.shelf = want.tray && open && !carry && !asking ? 1 : 0;
+    want.lock = mine && asks.door && !C.decorating ? 1 : 0;
     for (const k in seen) {
       const v = seen[k];
       seen[k] = still.matches ? want[k] : want[k] > v ? Math.min(want[k], v + dt / 0.3) : Math.max(want[k], v - dt / 0.2);
@@ -246,7 +291,7 @@ const Cabin = (function () {
     const used = {}, out = [];
     for (const e of room().entries) used[e.id] = (used[e.id] || 0) + 1;
     if (carry && carry.old) for (const e of [carry.old]) used[e.id] = used[e.id] || 1;
-    for (const it of Catalog.all(i => i.cover ? WOL.Covers.has(i.id) : i.on && WOL.CabinRoom.itemOf(i.id))) { const n = GameState.spare(it.id) - (it.cover ? 0 : used[it.id] || 0); if (n > 0) out.push([it, n]); }
+    for (const it of Catalog.all(i => i.cover ? WOL.Covers.has(i.id) : i.on && WOL.CabinRoom.itemOf(i.id))) { const n = GameState.spare(it.id, roomNow()) - (it.cover ? 0 : used[it.id] || 0); if (n > 0) out.push([it, n]); }
     return out;
   }
   // What can go to the wall she is looking at
@@ -276,7 +321,7 @@ const Cabin = (function () {
     if (!has(tab)) tab = 'all';
     for (const b of el.chips.children) { b.hidden = !has(b.dataset.kind); b.setAttribute('aria-pressed', b.dataset.kind === tab); }
     const list = here.filter(q => tab === 'all' || q[0].category === tab), now = list.map(([it, n]) => { const q = card(it); if (q.n !== n) { q.n = n; q.count.textContent = n > 1 ? '×' + n : ''; } q.el.setAttribute('aria-label', it.name + (n > 1 ? ', ' + n : '')); return q.el; });
-    const worn = GameState.covers(), all = [...((tab === 'covers' || tab === 'all') && bare().some(k => worn[k]) ? tab === 'covers' ? [el.wood, ...now] : [...now, el.wood] : now), el.more];
+    const worn = GameState.covers(roomNow()), all = [...((tab === 'covers' || tab === 'all') && bare().some(k => worn[k]) ? tab === 'covers' ? [el.wood, ...now] : [...now, el.wood] : now), el.more];
     if (all.length !== el.shelf.children.length || all.some((n, i) => el.shelf.children[i] !== n)) { const x = el.shelf.scrollLeft; el.shelf.replaceChildren(...all); el.shelf.scrollLeft = x; }
     { const n = all_.reduce((n, q) => n + (q[0].cover ? 0 : q[1]), 0); el.boxed.lastChild.textContent = 'Trastero' + (n ? ' · ' + n : ''); }
     for (const b of el.views.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === room().view);
@@ -303,7 +348,7 @@ const Cabin = (function () {
       else if (carry && carry.cover) line = carry.over ? 'Suéltalo aquí si cambias de idea.' : carry.part ? nameIn(carry.part) : carry.cover === 'floor' ? 'Llévalo al piso.' : 'Llévalo a la pared que quieras.';
       else if (carry) line = carry.over ? 'Suéltalo aquí para guardarlo.' : !carry.spot || carry.spot.ok ? 'Suéltalo donde más te guste.' : carry.spot.near ? 'Ahí no cabe. Prueba un poquito más allá.' : HOME[room().surfaces(carry.id)[0]] || '';
       else if (it) line = keysOn ? it + ': flechas para mover, R voltea, Supr guarda.' : it;
-      else if (open === 'styles') line = 'Guarda cómo está la sala y vuelve cuando quieras.';
+      else if (open === 'styles') line = 'Guarda cómo está todo y vuelve cuando quieras.';
       else line = coarse.matches && (room().slim ? SLIM : SWIPE)[room().view] || LINES[room().view];
     }
     if (line !== told) { told = line; el.say.textContent = line; }
@@ -311,7 +356,7 @@ const Cabin = (function () {
     const e = chosen && entry(chosen), item = e && Catalog.get(e.id);
     on(el.yes, asking); on(el.no, asking); on(el.done, !asking); on(el.boxed, !asking && !carry); on(el.style, !asking && !carry && !item); on(el.move, !asking && !carry && !!item && item.on[0] !== 'window');
     const plain = !asking && !carry && !item; on(el.undo, !asking && !carry); on(el.redo, !asking && !carry); on(el.walls, plain && !!lately && open !== 'styles'); on(el.back, plain && open === 'styles' && !!before && JSON.stringify(snap()) !== JSON.stringify(before));
-    on(el.turn, !asking && !carry && !!item && item.flip !== false && item.on[0] !== 'window'); on(el.keep, !asking && !carry && !!item); on(el.again, plain && open === 'styles' && (!!GameState.placed() || WALLS.concat('floor', 'trim').some(k => GameState.covers()[k]))); on(el.keys, !asking && !carry);
+    on(el.turn, !asking && !carry && !!item && item.flip !== false && item.on[0] !== 'window'); on(el.keep, !asking && !carry && !!item); on(el.again, plain && open === 'styles' && (!!GameState.placed(roomNow()) || WALLS.concat('floor', 'trim').some(k => GameState.covers(roomNow())[k]))); on(el.keys, !asking && !carry);
   }
   const entry = key => { const R = room(); return R ? R.entries.find(e => e.key === key) : null; };
   const nameOf = key => { const e = entry(key), it = e && Catalog.get(e.id); return it ? it.name : ''; };
@@ -321,7 +366,7 @@ const Cabin = (function () {
 
   let mine = false;
   function save(list, tag) {
-    change(() => { room().set(list); mine = true; GameState.place(list); mine = false; }, tag);
+    change(() => { room().set(list); mine = true; GameState.place(list, roomNow()); mine = false; }, tag);
     lately = null; fill();
   }
 
@@ -329,8 +374,8 @@ const Cabin = (function () {
      with the arrows counts as one step while she keeps pressing */
   const STEPS = 20, past = [], future = [];
   let before = null, lastTag = '', lastAt = 0;
-  const snap = () => ({ placed: GameState.placed(), covers: GameState.covers() });
-  function apply(q) { chosen = null; room().pick(null); GameState.arrange(q); }          // the room hears of it like of any other change
+  const snap = () => ({ placed: GameState.placed(roomNow()), covers: GameState.covers(roomNow()) });
+  function apply(q) { chosen = null; room().pick(null); GameState.arrange(q, roomNow()); }          // the room hears of it like of any other change
   function change(fn, tag) {
     const was = snap(), now = performance.now(), same = tag && tag === lastTag && now - lastAt < 1200; fn(); lastTag = tag || ''; lastAt = now;
     if (!same && JSON.stringify(was) !== JSON.stringify(snap())) { past.push(was); if (past.length > STEPS) past.shift(); }
@@ -355,10 +400,10 @@ const Cabin = (function () {
   const nameIn = part => ({ left: 'En la pared izquierda.', back: 'En la pared del fondo.', right: 'En la pared derecha.', floor: 'En todo el piso.', trim: 'Alrededor de toda la sala.' })[part];
   // Paper on some walls, or a floor. null: the wood of the house again
   function wear(id, parts) {
-    const was = GameState.covers();
+    const was = GameState.covers(roomNow());
     if (parts.every(k => (was[k] || null) === id)) return;
-    change(() => { mine = true; for (const k of parts) GameState.cover(k, id); mine = false; });
-    room().dress(GameState.covers()); lately = null; sound('paper', 0.5); fill(); say();
+    change(() => { mine = true; for (const k of parts) GameState.cover(k, id, roomNow()); mine = false; });
+    room().dress(GameState.covers(roomNow())); lately = null; sound('paper', 0.5); fill(); say();
   }
   // The parts that are in sight now
   const bare = () => { const v = room().view; return v === 'room' ? [...WALLS, 'floor', 'trim'] : v === 'floor' ? ['floor'] : [v, 'trim']; };
@@ -369,17 +414,17 @@ const Cabin = (function () {
   const NAMES = ['Mañana', 'Navidad', 'Mi favorito'];
   let sure = -1;
   function styles() {
-    const list = GameState.styles();
+    const list = GameState.styles(roomNow());
     el.styles.replaceChildren(...NAMES.map((name, n) => {
       const q = list[n], box = document.createElement('div'), input = document.createElement('input'), text = document.createElement('p'), row = document.createElement('div');
       box.className = 'cabin-style'; row.className = 'cabin-style-row';
       input.type = 'text'; input.maxLength = 24; input.value = q && q.name || GameState.setting('style-names', {})[n] || name; input.setAttribute('aria-label', 'Nombre del estilo ' + (n + 1)); input.spellcheck = false; input.autocomplete = 'off';
-      input.addEventListener('change', () => { const v = input.value.trim() || name; input.value = v; GameState.set('style-names', Object.assign({}, GameState.setting('style-names', {}), { [n]: v })); if (q) GameState.setStyle(n, Object.assign(q, { name: v })); });
+      input.addEventListener('change', () => { const v = input.value.trim() || name; input.value = v; GameState.set('style-names', Object.assign({}, GameState.setting('style-names', {}), { [n]: v })); if (q) GameState.setStyle(n, Object.assign(q, { name: v }), roomNow()); });
       const papers = q ? Object.values(q.covers).filter(Boolean).length : 0, count = q ? q.placed.length : 0;
       text.textContent = !q ? 'Vacío todavía.' : count + (count === 1 ? ' cosa' : ' cosas') + (papers ? ' y ' + papers + (papers === 1 ? ' papel' : ' papeles') : '');
       const use = button('pill', '', 'Poner', () => { useStyle(n); }), keep = button('pill', '', !q ? 'Guardar así' : sure === n ? '¿Cambiarlo?' : 'Guardar así', () => {
         if (q && sure !== n) { sure = n; styles(); el.styles.children[n].querySelector('.keep').focus({ preventScroll: true }); return; }
-        sure = -1; GameState.setStyle(n, { name: input.value.trim() || name, placed: room().entries, covers: GameState.covers() }); sound('place', 0.5); styles(); el.styles.children[n].querySelector('.keep').focus({ preventScroll: true }); say('«' + (input.value.trim() || name) + '» está guardado.');
+        sure = -1; GameState.setStyle(n, { name: input.value.trim() || name, placed: room().entries, covers: GameState.covers(roomNow()) }, roomNow()); sound('place', 0.5); styles(); el.styles.children[n].querySelector('.keep').focus({ preventScroll: true }); say('«' + (input.value.trim() || name) + '» está guardado.');
       });
       keep.classList.add('keep'); use.hidden = !q; row.append(use, keep); box.append(input, text, row);
       return box;
@@ -387,10 +432,10 @@ const Cabin = (function () {
   }
   // What she no longer has that many of is left out; what is not needed waits in the box
   function useStyle(n) {
-    const q = GameState.styles()[n]; if (!q) return;
+    const q = GameState.styles(roomNow())[n]; if (!q) return;
     const left = {}, keys = new Set(['mantel', 'sill']), list = [];
     for (const e of q.placed.slice().sort((a, b) => (a.layer === 'on') - (b.layer === 'on'))) {
-      if (left[e.id] === undefined) left[e.id] = GameState.spare(e.id);
+      if (left[e.id] === undefined) left[e.id] = GameState.spare(e.id, roomNow());
       if (left[e.id] < 1 || e.layer === 'on' && e.host && !keys.has(e.host)) continue;
       left[e.id]--; keys.add(e.key); list.push(e);
     }
@@ -431,7 +476,7 @@ const Cabin = (function () {
     aim(); carry = null; R.ghost(null);
     if (q.cover) {
       R.tryOn(null);
-      if (q.part) { wear(q.id, [q.part]); if (WALLS.includes(q.part) && WALLS.some(k => GameState.covers()[k] !== q.id)) lately = { id: q.id }; }
+      if (q.part) { wear(q.id, [q.part]); if (WALLS.includes(q.part) && WALLS.some(k => GameState.covers(roomNow())[k] !== q.id)) lately = { id: q.id }; }
       say(); fresh = true; if (lately) { fill(); say(); } return;
     }
     if (q.spot.ok) {
@@ -485,6 +530,7 @@ const Cabin = (function () {
 
   C.decorate = function (on, id) {
     if (on === C.decorating || on && (!C.inside || film)) return;
+    shut();
     if (!on) { cancel(); }
     const R = room();
     C.decorating = on; asking = false; chosen = null; press = null; told = '';
@@ -516,6 +562,7 @@ const Cabin = (function () {
       const R = room(), [x, y] = cell(e.clientX, e.clientY), touch = e.pointerType === 'touch';
       if (carry && carry.sticky) { carry.x = e.clientX; carry.y = e.clientY; aim(); carry.sticky = false; press = { from: 'hand', touch, pointer: e.pointerId }; return; }
       const key = C.decorating ? R.at(x, y) : null;
+      if (asks.door) { shut(); if (!C.decorating) return; }
       press = { from: key ? 'thing' : 'room', key, x: e.clientX, y: e.clientY, last: e.clientX, touch, pointer: e.pointerId, cell: [x, y] };
     },
     pointermove(e) {
@@ -555,7 +602,7 @@ const Cabin = (function () {
       if (letter === 'd' && !C.decorating && C.inside) { e.preventDefault(); C.decorate(true); return; }
       if (e.key === 'Escape') {
         e.preventDefault();
-        if (carry) cancel(); else if (asking) { asking = false; say(); } else if (chosen) choose(null); else if (open === 'styles') { open = 'box'; shelf(); el.style.focus({ preventScroll: true }); } else if (C.decorating) C.decorate(false); else C.leave();
+        if (carry) cancel(); else if (asking) { asking = false; say(); } else if (chosen) choose(null); else if (open === 'styles') { open = 'box'; shelf(); el.style.focus({ preventScroll: true }); } else if (C.decorating) C.decorate(false); else if (asks.door) { shut(); el.deco.focus({ preventScroll: true }); } else if (roomNow() !== 'nieve/sala') C.go('nieve/sala'); else C.leave();
         return;
       }
       if (!C.decorating || asking) return;

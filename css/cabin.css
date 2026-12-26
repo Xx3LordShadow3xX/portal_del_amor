@@ -22,6 +22,17 @@
 .in-cabin .dock-toast { top: auto; bottom: calc(clamp(14px, 4.4vh, 40px) + 50px + 12px); }
 .decorating .dock-toast { top: 74px; bottom: auto; }
 
+/* ---------- At a closed door ---------- */
+
+.cabin-lock { position: fixed; width: min(312px, calc(100vw - 24px)); padding: 16px 20px 18px; border-radius: 22px; opacity: 0; visibility: hidden; text-shadow: 0 1px 6px rgba(20, 4, 24, .6); }
+.cabin-lock h2 { margin: 0 0 2px; font: 300 24px/1.3 var(--hand); }
+.cabin-lock p { margin: 0; line-height: 1.5; }
+.cabin-lock-bar { height: 10px; margin: 12px 0 0; border-radius: 5px; background: rgba(20, 4, 24, .45); overflow: hidden; }
+.cabin-lock-bar i { display: block; height: 100%; border-radius: 5px; background: #ff6f98; transition: width .5s cubic-bezier(.2, .7, .2, 1); }
+.cabin-lock-row { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 14px; }
+.cabin-lock-bar[hidden], .cabin-lock .pill[hidden] { display: none; }
+.cabin-lock .pill { padding: .48em 1em .54em; font-size: 14px; white-space: nowrap; }
+
 /* ---------- The tray ---------- */
 
 .cabin-tray { left: 0; right: 0; margin-inline: auto; width: min(1080px, calc(100vw - 32px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); min-height: 58px; padding: 8px 9px 8px 22px; border-radius: 24px; display: flex; align-items: center; gap: 14px; }
@@ -118,4 +129,4 @@
   .cabin-style p { font-size: 11.5px; }
   .cabin-style-row .pill { padding: .2em .9em .26em; font-size: 12px; }
 }
-.no-stage .cabin-views, .no-stage .cabin-bar, .no-stage .cabin-tray { display: none; }
+.no-stage .cabin-lock, .no-stage .cabin-views, .no-stage .cabin-bar, .no-stage .cabin-tray { display: none; }

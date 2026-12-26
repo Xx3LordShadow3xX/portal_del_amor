@@ -1562,7 +1562,7 @@
   /* ---------- Things that answer ---------- */
 
   const across = (S, x, z) => S.P.view === 'room' ? clamp((S.P.X(x, z || 0) - S.cam) / S.cols, 0, 1) : 0.5;      // for the stereo place of a sound
-  const remember = S => { if (typeof GameState === 'undefined') return; const keep = {}; for (const e of S.entries) if (S.off[e.key]) keep[e.key] = 1; GameState.set('cabin-off', keep); };
+  const remember = S => { if (typeof GameState === 'undefined') return; const was = GameState.setting('cabin-off', {}), keep = {}; for (const k in was) if (FACE === 'nieve/sala' ? k.includes(':') : !k.startsWith(FACE + ':')) keep[k] = 1; for (const T of S.things) if (S.off[T.key]) keep[offKey(T.key)] = 1; GameState.set('cabin-off', keep); };
 
   // Loose characters in the air: notes, steam, snow, hearts. x, y in cells
   function mote(S, o) { if (S.motes.length < 90 && S.P.view === 'room') S.motes.push(Object.assign({ vx: 0, vy: -2, k: 1, life: 1.6, sway: 1.4, s: S.rand() * 99, glow: 0.3, wait: 0 }, o)); }
@@ -1999,6 +1999,19 @@
     S.motes = []; S.pan = { x: S.cam, v: 0, hold: 0, speed: 0 }; S.skyNext = 0; S.trial = S.paste = null; S.job = null;
     setupPit(S);
   }
+  /* Through a door into another room. The last picture of this one dissolves
+     into the first of the next; everything that belongs to a room is made anew,
+     the hour, the fire and the weather outside go on */
+  function visit(S, name) {
+    if (!S.leaf || name === FACE) return false;
+    const old = S.leaf; useRoom(name); WOL.CabinRoom.where = name;
+    SKIN = papers(GameState.covers(FACE)); S.plans = {}; S.shells = {}; S.film = S.last = null; S.alb = null; S.tune = null; WOL.CabinRoom.tune = null; S.ghost = S.picked = null; S.lifted.clear(); S.bent = null; S.itemPlates = null;
+    enter(S, 'room'); effects(S); hours(S); breathe(S);
+    S.off = offOf(); S.entries = wanted(); furnish(S, true); S.cast = []; S.pets = [];
+    setupTwo(S); setupPets(S);
+    S.film = { from: old, t: 0, dx: 0, dy: 0 };
+    return true;
+  }
   const ROUND = ['left', 'back', 'right'];
   // foot: how much of the lower edge is covered, in cells
   function turnTo(S, view, o) {
@@ -2025,6 +2038,10 @@
     } else for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) if (0.5 + 0.42 * noise2(c * 0.03, r * 0.06) + 0.12 * (hash2(c, r) - 0.5) > e * 1.3 - 0.1) fb.copyCell(i, A, i);
   }
 
+  // Which lamps are off. The living room keeps its old names, the others carry the room in front
+  const offKey = k => FACE === 'nieve/sala' ? k : FACE + ':' + k;
+  function offOf() { const all = typeof GameState !== 'undefined' ? GameState.setting('cabin-off', {}) : {}, out = {}, own = FACE === 'nieve/sala' ? '' : FACE + ':'; for (const k in all) if (own ? k.startsWith(own) : !k.includes(':')) out[k.slice(own.length)] = 1; return out; }
+
   // What js/ui/cabin.js may do with the room
   function handle(S) {
     const again = now => { furnish(S, now); if (S.view === 'room') refolk(S); };
@@ -2034,6 +2051,10 @@
       // Everything from the save file again: after a purchase, an import, a change in another tab
       sync() { S.entries = wanted(); if (S.picked && !S.entries.some(e => e.key === S.picked)) S.picked = null; const dressed = dressRoom(S, GameState.covers(FACE)); again(dressed); },
       get room() { return FACE; },
+      get name() { return ROOMQ.name; },
+      visit: name => visit(S, name),
+      doors: () => DOORS,
+      doorBox: key => { const T = S.things.find(T => T.key === key), q = T && T.box; return q ? { x: q.left - S.cam, y: q.top, w: q.wide, h: q.tall } : null; },
       get view() { return S.view; },
       show(view, o) { turnTo(S, view, o); },
       // Papers: which wall is there, how one would look, and which ones are up
@@ -2072,7 +2093,7 @@
     S.plans = {}; S.shells = {}; S.film = S.last = S.tmp = null; enter(S, 'room');
     S.now = { f1: 0.5, f2: 0.5, power: 1, candle: 1, fire: [1.6, 0.8, 0.3], moon: [0, 0, 0], air: [0, 0, 0], land: [1, 1, 1], dark: 1, wash: 1 };
     S.skyLut = new Float32Array(768); S.hourAt = 0; S.arrive = 1; S.storm = 0; S.stormTo = 0; S.stormNext = 40 + S.rand() * 90; S.wish = 0;
-    S.off = Object.assign({}, typeof GameState !== 'undefined' ? GameState.setting('cabin-off', {}) : {});
+    S.off = offOf();
     S.lifted = new Set(); S.tune = null; S.ghost = S.picked = null;
     effects(S); setupFire(S); setupSky(S); hours(S); breathe(S);
     S.entries = wanted(); furnish(S, true);
@@ -2154,7 +2175,8 @@
       { name: 'folk', draw: drawFolk, when: S => S.view === 'room' },
       { name: 'air', draw(fb, t, S) { const flat = S.view === 'room' || S.view === 'back'; if (flat) drawSparks(fb, S); drawHalos(fb, S); if (S.glow && flat) drawGlow(fb, S); drawMotes(fb, S); } },
       { name: 'hand', draw(fb, t, S) { if (!S.last || S.last.n !== fb.n) S.last = new FrameBuffer(fb.cols, fb.rows, S.atlas); S.last.copyFrom(fb); drawPicked(fb, S); drawGhost(fb, S); }, when: S => S.still },
-      { name: 'turn', draw(fb, t, S) { drawTurn(fb, S); }, when: S => !!S.film }
+      { name: 'turn', draw(fb, t, S) { drawTurn(fb, S); }, when: S => !!S.film },
+      { name: 'leaf', draw(fb, t, S) { if (!S.leaf || S.leaf.n !== fb.n) S.leaf = new FrameBuffer(fb.cols, fb.rows, S.atlas); S.leaf.copyFrom(fb); }, when: S => S.view === 'room' && !S.still && !S.film }
     ],
 
     hot: (S, x, y) => !S.still && !!under(S, x, y),
@@ -2162,6 +2184,7 @@
       const u = under(S, x, y); if (!u) return;
       if (u.what === 'pet') u.o.A.touch(x, y);
       else if (u.what === 'two') sweet(S);
+      else if (u.what === 'thing' && u.o.door) { if (typeof Cabin !== 'undefined') Cabin.knock(u.o.door); }
       else if (u.what === 'thing') useThing(S, u.o);
       else if (u.what === 'fire') stoke(S);
       else if (u.what === 'window') blow(S);
