@@ -2118,6 +2118,22 @@
     return false;
   }
 
+  /* What hung there before the house got a door in that place moves over: to the
+     nearest free part of the same wall, with everything that stands on it.
+     Without one it goes back into the storage box. Nothing is ever lost. */
+  function makeWay(S) {
+    S.entries = wanted(); furnish(S, true);
+    const inDoor = e => e.layer === 'wall' && DOORS.some(d => d.wall === faceOf(e) && Math.abs(e.x - d.at) < 57 + itemOf(e.id).w / 2 && e.y < WOL.Doors.H), list = S.entries.filter(inDoor);
+    if (!list.length) return;
+    for (const e of list) {
+      const it = itemOf(e.id), x = e.x, y = e.y, hold = edges(S, e, it); let ok = false;
+      for (let r = 6; !ok && r <= HALF * 2; r += 6) for (const [dx, dy] of [[-r, 0], [r, 0], [-r, 24], [r, 24], [-r, -24], [r, -24]]) { e.x = x + dx; e.y = y + dy; hold(e); if (fits(S, e, it)) { ok = true; break; } }
+      if (!ok) S.entries = S.entries.filter(o => o !== e && !(o.layer === 'on' && o.host === e.key));
+      furnish(S, true);
+    }
+    if (typeof GameState !== 'undefined' && GameState.placed(FACE)) GameState.place(S.entries.map(e => Object.assign({}, e)), FACE);
+  }
+
   /* Things on a wall like to be in line: with the middle of the wall, with the
      edges and middles of what hangs there already. Otherwise they keep to steps
      of 5 cm. Returns the lines they found, to be shown while she holds it */
@@ -2342,7 +2358,7 @@
     // Whoever was on the way between two rooms is there now, and some of them come along
     const near = H.units.filter(u => H.where(u) !== name).sort(() => S.rand() - 0.5); S.late = null;
     near.slice(0, 2 + S.rand() * 2 | 0).forEach((u, i) => H.call(u, name, 2 + i * 3 + S.rand() * 3));
-    S.off = offOf(); S.entries = wanted(); furnish(S, true); S.cast = []; S.pets = [];
+    S.off = offOf(); makeWay(S); S.cast = []; S.pets = [];
     S.map = S.show = null; S.solo = []; setupTwo(S); setupPets(S);
     // They were just coming through that door
     for (const [u, from, to] of late) if (to === name && DOORS.some(d => d.to === from)) { if (u === 'two') S.two.gone = true; S.solo = S.solo.filter(o => o.who !== u); S.pets = S.pets.filter(o => o.kind !== u); comeIn(S, u, from); const o = S.pets.find(o => o.kind === u); if (o && u === guest) o.first = o.eager = true; }
@@ -2490,7 +2506,7 @@
     S.off = offOf();
     S.lifted = new Set(); S.tune = null; S.ghost = S.picked = null;
     effects(S); setupFire(S); setupSky(S); hours(S); breathe(S);
-    S.entries = wanted(); furnish(S, true);
+    makeWay(S);
     S.cast = []; S.pets = []; S.solo = []; S.still = false;
     setupTwo(S); setupPets(S);
     S.cabin = handle(S);
