@@ -47,7 +47,7 @@
   D.room = busy => busy < CROWD;
   D.forget = () => { for (const k in past) delete past[k]; dear = -1e9; };
   // What the tag says
-  D.doing = (unit, act) => { const a = ACTIVITIES[act]; return a ? a.doing[unit === 'he' ? 0 : unit === 'she' ? 1 : 2] || a.name.toLowerCase() : ''; };
+  D.doing = (unit, act, sun) => { const a = ACTIVITIES[act]; return a ? (sun && a.sun || a.doing)[unit === 'he' ? 0 : unit === 'she' ? 1 : 2] || a.name.toLowerCase() : ''; };
 
   WOL.Director = D;
 })(window);

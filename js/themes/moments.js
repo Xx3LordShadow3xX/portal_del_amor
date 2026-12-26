@@ -106,6 +106,8 @@
 
   /* ---------- Tools for every moment ---------- */
 
+  // For the water: the one she put on last, or the one that hangs ready in the tent
+  const swimwear = k => { if (typeof Catalog === 'undefined' || typeof GameState === 'undefined') return 'home-swim-' + k; const l = Catalog.all(o => o.swim && !o.home && o.who === k && GameState.owns(o.id)), on = l.find(o => ['sunny-bliss', 'default'].some(c => (GameState.look(k, c) || {}).dress === o.id)); return (on || l[l.length - 1] || { id: 'home-swim-' + k }).id; };
   const tools = {
     GL: G, hex: H,
     go(m, p, x, z, then, fast) {
@@ -120,7 +122,7 @@
       if (!A.sits || o.pose) A.pose(o.pose || 'sitting', { sit: true, seconds: m.fast ? 0 : 1.1, look: o.look });
       this.slide(m, p, { x: o.x === undefined ? p.X : o.x, z: o.z === undefined ? p.Z : o.z }, 1, then);
     },
-    getUp(m, p, then) { const r = p.rise || [p.X, p.Z + 22]; p.A.pose('standing', { seconds: m.fast ? 0 : 0.9 }); this.slide(m, p, { x: r[0], z: r[1] }, 0.9, q => { q.seat = null; if (then) then(q); }); },
+    getUp(m, p, then) { const r = p.rise || [p.X, p.Z + 22]; p.A.pose('standing', { seconds: m.fast ? 0 : 0.9 }); this.slide(m, p, { x: r[0], z: r[1], h: 0 }, 0.9, q => { q.seat = null; if (then) then(q); }); },
     lie(m, p, o, then) { p.rise = [o.outX === undefined ? p.X : o.outX, o.outZ === undefined ? p.Z : o.outZ]; p.lieTo = o.side; p.A.face(o.facing || 'front', m.fast ? 0 : 0.6); p.A.pose('standing', { seconds: m.fast ? 0 : 0.8, look: 'out' }); this.slide(m, p, { x: o.x, z: o.z, h: o.h, lie: o.side }, 1.5, then); },
     rise(m, p, then) { p.lieTo = 0; p.A.pose('standing', { seconds: 0.5 }); this.slide(m, p, { x: p.rise[0], z: p.rise[1], h: 0, lie: 0 }, 1.3, then); },
     pose(m, p, name, o) { (p.A || p).pose(name, Object.assign({}, m.fast ? { seconds: 0 } : {}, o)); },
@@ -153,7 +155,7 @@
     // One animal onto something: a bed, a lap, a table
     perch(S, kind, o) { const q = S.pets.find(q => q.kind === kind); if (S.tiny || !q || q.mode !== 'stay' || q.A.busy || WOL.Household.goal(q.kind) || q.spot && q.spot.key === o.key) return false; this.wakePet(S, q, Object.assign({ pose: 'sleeping', long: 60 }, o)); return true; },
     // What each of them wears: their own things (null), 'robe' or 'pajamas'
-    wear(A, who, kind) { const k = who === 'he' ? 'him' : 'her'; A.dress(kind ? { [k]: kind === 'robe' ? { outer: 'home-robe-' + k, shoes: 'home-slippers' } : { dress: 'home-pajamas-' + k, shoes: 'home-slippers' } } : null); A.house = kind || ''; }
+    wear(A, who, kind) { const k = who === 'he' ? 'him' : 'her'; if (kind === 'swim') { A.dress({ [k]: { dress: swimwear(k), shoes: 'home-bare' } }); A.house = 'swim'; return; } A.dress(kind ? { [k]: kind === 'robe' ? { outer: 'home-robe-' + k, shoes: 'home-slippers' } : { dress: 'home-pajamas-' + k, shoes: 'home-slippers' } } : null); A.house = kind || ''; }
   };
 
   /* ---------- Small drawings, in cm ---------- */

@@ -655,7 +655,7 @@
     S.own.fill(0); S.em.fill(0); S.gate.fill(0); S.moving = [];
     list.forEach((T, n) => {
       const it = T.it;
-      if (!T.show) return;
+      if (!T.show || S.away && S.away[T.key]) return;                // away: somebody has it in their hands, or sits on it (see js/themes/moments-sun.js)
       if (T.show === 'ghost') { hint(S, T); return; }
       if (WOL.Stage[it.id] !== undefined || it.fps && (lit(S, T) || !it.light) || it.use === 'toy' || it.use === 'shake' || T.door) { T.under = null; S.moving.push(T); }
       stampThing(S, T, n + 1, true);
@@ -907,11 +907,11 @@
   for (const k in MOODS) MOODS[k].ramp = Color.ramp(MOODS[k].sky);
 
   function hours(S) {
-    const h = ROOMQ.hour === undefined ? S.hour() : ROOMQ.hour, L = SUN ? HOURS_SUN : HOURS; let i = 0;
+    const h = S.dusk ? S.dusk.h : ROOMQ.hour === undefined ? S.hour() : ROOMQ.hour, L = SUN ? HOURS_SUN : HOURS; let i = 0;
     while (i < L.length - 2 && h >= L[i + 1][0]) i++;
     const A = MOODS[L[i][1]], B = MOODS[L[i + 1][1]], t = smooth(L[i][0], L[i + 1][0], h), N = S.now;
     if (SUN && !OPEN && !GLASS) N.air = N.air.map((v, k) => v * lerp(1.95, 1, N.dark) * (ROOMQ.wood ? 0.8 : 1) + (1 - N.dark) * ([0.15, 0.10, 0.02][k] + (B.gold || A.gold ? lerp(A.gold || 0, B.gold || 0, t) : 0) * [0.20, 0.09, -0.02][k]));
-    N.gold = lerp(A.gold || 0, B.gold || 0, t); N.lamps = SUN ? 0.3 + 0.7 * smooth(0, 0.6, lerp(A.dark, B.dark, t)) : 1;
+    N.gold = lerp(A.gold || 0, B.gold || 0, t); N.sun = clamp((20 - h) / 2.6, 0, 1); N.lamps = SUN ? 0.3 + 0.7 * smooth(0, 0.6, lerp(A.dark, B.dark, t)) : 1;
     N.dark = lerp(A.dark, B.dark, t); N.land = mix3(A.land, B.land, t); N.moon = mix3(A.moon, B.moon, t); N.air = mix3(A.air, B.air, t);
     for (let k = 0; k < 768; k++) S.skyLut[k] = lerp(A.ramp.lut[k], B.ramp.lut[k], t);
     S.mood.night = N.dark;
@@ -1189,7 +1189,7 @@
     for (let j = 0; j < GZ; j++) for (let i = 0; i < GX; i++) {
       const x = cellX(i), z = cellZ(j);
       let shut = Math.abs(x - FIRE.x) < FIRE.half + 14 && z < FIRE.z + 40 || !!POOL && x > POOL.x0 - 16 && x < POOL.x1 + 16 && z > POOL.z0 - 8 && z < POOL.z1 + 14;
-      for (const T of S.things) if (T.layer === 'floor' && T.it.h > 14 && Math.abs(x - T.x) < T.it.w * 0.47 + wide && z > T.z - Math.min(46, 12 + T.it.w * 0.2) - 6 && z < T.z + 13) { shut = true; break; }
+      for (const T of S.things) if (T.layer === 'floor' && T.it.h > 14 && Math.abs(x - T.x) < (T.it.foot || T.it.w) * 0.47 + wide && z > T.z - Math.min(46, 12 + (T.it.foot || T.it.w) * 0.2) - 6 && z < T.z + 13) { shut = true; break; }
       for (const q of living) if (Math.pow((x - q.x) / (q.r + wide * 0.8 + 5), 2) + Math.pow((z - q.z) / (q.r * 0.4 + 16), 2) < 1) shut = true;
       m[j * GX + i] = shut ? 1 : 0;
     }
@@ -1359,9 +1359,14 @@
       const d = T.it.does; if (!d || T.key === S.recital || T.it.sit || used && used(T.key)) continue; const side = T.flip ? -1 : 1;
       if (T.layer === 'floor' && T.it.stand && (two ? T.it.pair : true)) { const x = T.x + side * (T.it.stand.x - T.it.w / 2), z = Math.max(64, T.z + (T.it.stand.z || 26)); S.overlook = true; const ok = free(S, x, z, two ? 14 : 0, me); S.overlook = false; if (ok) out.push({ name: 'busy', kind: d, key: T.key, x, z, facing: T.it.stand.facing || 'away', like: 3 }); continue; }
       if (T.layer === 'floor' && T.it.around) { const x = T.x, z = Math.min(DEEP - 12, T.z + T.it.around); if (Math.abs(x) < HALF - 60 && free(S, x, z, 8, me)) out.push({ name: 'around', kind: d, key: T.key, x, z, facing: 'front', like: 2.6 }); continue; }
+      // Something that swims: from the edge of the water
+      if (T.it.swims) { if (!POOL) continue; for (const dx of [0, -70, 70, -130, 130]) { const x = clamp(T.x + dx, POOL.x0 + 20, POOL.x1 - 20), z = POOL.z0 - 22; if (free(S, x, z, two ? 10 : 0, me)) { out.push({ name: 'busy', kind: d, key: T.key, x, z, facing: 'front', like: 3 }); break; } } continue; }
       // To the side of it, on the floor, where one sees it well
       if (T.it.beside) for (const s of [1, -1]) { const x = T.x + s * ((T.host ? T.host.it.w : T.it.w) / 2 + T.it.beside), z = Math.max(84, (T.host ? T.host.z : T.z) + 24); if (free(S, x, z, 6, me)) { out.push({ name: 'beside', kind: d, key: T.key, x, z, seat: 0, facing: 'front', like: 2 }); break; } }
     }
+    // What the place itself has: the edge of the pool, the railing with the view
+    if (POOL && !(used && used('edge'))) for (const dx of [16, -60, 90, -130, 160]) { const x = (POOL.x0 + POOL.x1) / 2 + dx, z = POOL.z0 - 22; if (free(S, x, z, two ? 10 : 0, me)) { out.push({ name: 'edge', kind: 'edge', key: 'edge', x, z, facing: 'front', like: 2.6 }); break; } }
+    if (OPEN && OPEN.back.kind === 'rail' && !(used && used('rail'))) for (const x of [166, -200, 130, -230, 0]) if (free(S, x, 66, two ? 14 : 4, me)) { out.push({ name: 'rail', kind: 'rail', key: 'rail', x, z: 62, facing: 'away', like: 2.6 }); break; }
     return out;
   }
 
@@ -1369,7 +1374,8 @@
      can hold it. And the time and the weather it decides by. */
   const nowOf = S => { const d = new Date().getDay(); return { t: WOL.Household.clock, hour: S.hour(), weekend: d === 0 || d === 6, storm: S.storm > 0.3 }; };
   const has = (S, what) => !what || S.things.some(T => T.it.gives === what);
-  const actsAt = (S, p, unit) => Object.keys(ACTIVITIES).filter(a => ACTIVITIES[a].at.includes(p.kind) && has(S, ACTIVITIES[a].needs) && WOL.Director.fits(a, unit) && (a === 'dance') === (p.name === 'dance'));
+  const intime = (a, h) => !a.only || (a.only.from <= a.only.to ? h >= a.only.from && h < a.only.to : h >= a.only.from || h < a.only.to);
+  const actsAt = (S, p, unit) => Object.keys(ACTIVITIES).filter(a => intime(ACTIVITIES[a], S.hour()) && ACTIVITIES[a].at.includes(p.kind) && has(S, ACTIVITIES[a].needs) && WOL.Director.fits(a, unit) && (a === 'dance') === (p.name === 'dance'));
   const offers = (S, places, unit) => [].concat(...places.map(p => actsAt(S, p, unit).map(act => ({ act, place: p }))));
   function decide(S, unit, places) {
     const o = WOL.Director.pick(unit, offers(S, places, unit), nowOf(S), S.rand); return o ? Object.assign({}, o.place, { act: o.act }) : places[0];
@@ -1537,12 +1543,14 @@
   }
 
   const LC = [0, 0, 0];
-  function shineOn(S, A, x, z, h) {
+  function shineOn(S, A, x, z, h, animal) {
     const P = S.P, c = lightAt(S, x, h, z, LC), N = S.now, F = N.fire, m = Math.max(F[0], F[1], F[2]), d = Math.hypot(x - FIRE.x, z - FIRE.z);
     if (!A.warmth) A.warmth = { x: 0, y: 0 };
     A.warmth.x = P.X(FIRE.x, FIRE.z) - S.cam; A.warmth.y = P.Y(48, FIRE.z) / P.a;
+    // Under the open sky the light comes from everywhere: clothes show their colours
+    const day = SUN && !animal ? (1 - N.dark) * (OPEN || GLASS ? 1 : 0.6) : 0, b = 0.36 + 0.07 * day, d2 = 0.2 + 0.08 * day;
     A.light({
-      body: [Math.min(1, c[0] * 0.36), Math.min(1, c[1] * 0.36), Math.min(1, c[2] * 0.36)], shade: [c[0] * 0.2, c[1] * 0.2, c[2] * 0.22], show: 0.86,
+      body: [Math.min(1, c[0] * b), Math.min(1, c[1] * b), Math.min(1, c[2] * b)], shade: [Math.min(1, c[0] * d2), Math.min(1, c[1] * d2), Math.min(1, c[2] * (d2 + 0.02))], show: 0.86,
       rim: [Math.min(1.1, F[0] / m), F[1] / m * 1.1, F[2] / m * 1.15], rimSide: x > FIRE.x ? -1 : 1, rimPower: clamp(0.85 - d / 700, 0.2, 0.8) * N.power,
       warm: 0.62 * N.power, warmAt: A.warmth, warmReach: 3.4, warmColor: [Math.min(1, F[0] / m), F[1] / m, F[2] / m]
     });
@@ -1664,7 +1672,7 @@
   // Somebody who moves on their own in a moment for two
   function drawPuppet(fb, S, u, p) {
     const A = p.A, K = WOL.RoomKit, m = u.m; if (!A.sits && !p.h && !p.lieTo && !(p.fade < 1)) footShadow(fb, S, p.X, p.Z, 24, 0.5);
-    if (m.d.back) m.d.back(K, fb, S, u, m, p); if (p.fade === undefined || p.fade > 0.03) A.draw(fb, p.fade < 1 ? { alpha: p.fade } : undefined);
+    if (m.d.back) m.d.back(K, fb, S, u, m, p); const wet = POOL && p.h < -14 && WOL.Sunny.dip(fb, S, A, Math.max(p.Z, POOL.z0 + 3)); if (p.fade === undefined || p.fade > 0.03) A.draw(fb, p.fade < 1 ? { alpha: p.fade } : undefined); if (wet) WOL.Sunny.dipped(fb, S, wet);
     if (Math.abs(p.lieAt) < 0.3) { const w = A.at.scale * 0.6; cover(fb, S, Math.floor(A.at.x - w), Math.floor(A.at.y - A.at.scale / S.P.a * 1.2), Math.ceil(A.at.x + w), Math.ceil(A.at.y + 2), p.Z + (A.sits ? 5 : 3)); }
     if (m.d.front) m.d.front(K, fb, S, u, m, p);
   }
@@ -1947,14 +1955,14 @@
       } else if (o.mode === 'rise') {
         put(S, o, A.X, A.Z, o.h);
         if (o.clock > 1.5 && !A.busy || o.clock > 4) {
-          if (o.h > 6 || o.spot && o.spot.order) { o.mode = 'down'; o.clock = 0; o.from = [A.X, A.Z, o.h]; o.goal = [A.X, Math.min(DEEP - 8, o.spot.base), 0]; A.pose('jumping', { seconds: 0.2 }); } else walk(S, o);
+          if (o.h > 6 || o.spot && (o.spot.order || o.spot.swim)) { o.mode = 'down'; o.clock = 0; o.from = [A.X, A.Z, o.h]; o.goal = [o.spot.fx === undefined ? A.X : o.spot.fx, Math.min(DEEP - 8, o.spot.base), 0]; if (o.spot.swim) WOL.Sunny.leave(S, o); A.pose('jumping', { seconds: 0.2 }); } else walk(S, o);
         }
       } else if (o.mode === 'down' || o.mode === 'up') {
         // A leap: up in a bow, down in a bow
         const u = Math.min(1, o.clock / (0.42 + Math.abs(o.goal[2] - o.from[2]) / 420)), e = u, h = lerp(o.from[2], o.goal[2], e) + Math.sin(u * Math.PI) * (12 + Math.abs(o.goal[2] - o.from[2]) * 0.16);
         put(S, o, lerp(o.from[0], o.goal[0], e), lerp(o.from[1], o.goal[1], e), h); A.fly = u < 1 ? Math.cos(u * Math.PI) : null;
         o.air = o.mode === 'up' ? o.to.order : o.spot && o.spot.order;
-        if (u >= 1) { if (o.mode === 'down') { A.pose('standing', { seconds: 0.25 }); walk(S, o); } else arrive(S, o); }
+        if (u >= 1) { if (o.mode === 'down') { A.pose('standing', { seconds: 0.25 }); if (o.spot && o.spot.swim) WOL.Sunny.shake(S, o); walk(S, o); } else arrive(S, o); }
       } else if (o.mode === 'walk') {
         const W = o.way, wait = ahead(S, o, W.x, W.z, W.dx, W.dz, girth(o)), there = follow(S, W, dt, wait && !(o.held > 2.5));
         o.held = wait ? (o.held || 0) + dt : Math.max(0, (o.held || 0) - dt * 2);
@@ -1966,7 +1974,7 @@
           A.face(o.to.facing, 0.3); o.clock = 0;
           if (WOL.Household.shut(o.to.door.to, o.kind)) { o.mode = 'wait'; o.patience = 14 + R() * 18; o.next = 1.2 + R() * 2; A.pose('sitting', { seconds: 0.6 }); } else { o.mode = 'through'; A.low = !!o.to.low; }
         }
-        else if (there) { const t = o.to; if (t.order || t.h > 6) { o.mode = 'up'; o.clock = 0; o.from = [A.X, A.Z, 0]; o.goal = [t.x, t.z, t.h]; A.pose('jumping', { seconds: 0.2 }); } else arrive(S, o); }
+        else if (there) { const t = o.to; if (t.order || t.h > 6 || t.swim) { o.mode = 'up'; o.clock = 0; o.from = [A.X, A.Z, 0]; o.goal = [t.x, t.z, t.h]; A.pose('jumping', { seconds: 0.2 }); } else arrive(S, o); }
       }
       if (o.mode === 'wait') {
         // Occupied. One sits down before the door and says so now and then
@@ -1983,13 +1991,13 @@
           seenAgain(A); const on = WOL.Household.goal(o.kind) && wayOut(S, o.kind), list = placesOfPets(S, o); const bed = o.first && list.find(p => S.byKey.get(p.key) && /^bed/.test(S.byKey.get(p.key).it.id)); o.first = false; o.to = o.order || bed || on || called(S, o.kind, o) || (list.length && R() < 0.8 ? choose(S, list.map(p => [p, p.like])) : stroll(S, o)); walk(S, o);
         }
       }
-      if ((o.shine -= dt) <= 0) { o.shine = 1 / 12; shineOn(S, A, A.X, A.Z, o.h + 18); }
+      if ((o.shine -= dt) <= 0) { o.shine = 1 / 12; shineOn(S, A, A.X, A.Z, o.h + 18, true); }
       A.update(dt);
     }
     if (S.pets.some(o => o.gone)) S.pets = S.pets.filter(o => !o.gone);
   }
   function walk(S, o) {
-    const A = o.A, t = o.to, z = clamp(t.base, 60, DEEP - 6), wide = girth(o) * 0.5, pts = wayTo(S, A.X, A.Z, t.x, z, wide, o) || wayTo(S, A.X, A.Z, t.x, z, 4) || [[A.X, A.Z], [t.x, z]], quick = t.key === 'romp' || o.eager || (isCat(o.kind) ? S.rand() < 0.15 : S.rand() < (o.kind === 'pup' ? 0.6 : 0.45));
+    const A = o.A, t = o.to, tx = t.fx === undefined ? t.x : t.fx, z = clamp(t.base, 60, DEEP - 6), wide = girth(o) * 0.5, pts = wayTo(S, A.X, A.Z, tx, z, wide, o) || wayTo(S, A.X, A.Z, tx, z, 4) || [[A.X, A.Z], [tx, z]], quick = t.key === 'romp' || o.eager || (isCat(o.kind) ? S.rand() < 0.15 : S.rand() < (o.kind === 'pup' ? 0.6 : 0.45));
     o.spot = null; o.air = null; o.way = journey(pts, quick ? (o.kind === 'pup' ? 92 : 105) : BIG(o.kind) ? 62 : o.kind === 'pup' ? 50 : 48); o.mode = 'walk'; o.headed = ''; A.pose(quick ? 'trotting' : 'walking', { seconds: 0.3 });
   }
   function arrive(S, o) {
@@ -1997,7 +2005,7 @@
     if (o.order) { const to = o.order; o.order = null; o.mode = 'stay'; wakePet(S, o, to); return; }
     o.held = 0; o.round = false; if (p.look) A.face(p.look, 0.3);
     o.eager = false; o.box = 0; o.mode = 'stay'; o.clock = 0; o.left = WOL.Household.goal(o.kind) ? 1 + R() * 2 : p.long ? p.long * (0.7 + 0.6 * R()) : p.brief ? 6 + R() * 10 : 26 + R() * 44; o.next = 4 + R() * 8;   // expected somewhere else: only a short rest
-    put(S, o, p.x, p.z, p.h);
+    put(S, o, p.x, p.z, p.h); if (p.swim) { o.next = 1e9; WOL.Sunny.enter(S, o); }
     A.pose(p.pose === 'sleeping' ? 'sitting' : p.pose, p.pose === 'sleeping' ? { then: [1.5 + R() * 2, 'lying', 2 + R() * 3, 'sleeping'] } : {});
   }
   const depthOf = o => o.air || o.spot && o.mode !== 'down' && o.spot.order || o.A.Z;
@@ -2010,7 +2018,7 @@
       if (b && !(A.veil < 0.5) && Math.abs(A.X + side * (girth(o) + 30)) < HALF + 10) blitLit(fb, b.fb, xb - b.fb.cols / 2, P.Y(0, Math.max(zb, 0)) / P.a - b.fb.rows + 1, c.map(v => clamp(v, 0.72, 1.15)), 1);
     }
     if (o.h < 3 && !A.beyond) footShadow(fb, S, A.X, A.Z, { dog: 34, saga: 34, pup: 24, luna: 25 }[o.kind] || 22, 0.42);
-    A.draw(fb, A.veil < 1 ? { alpha: A.veil } : undefined);
+    const wet = POOL && o.h < -8 && A.Z > POOL.z0 && WOL.Sunny.dip(fb, S, A, A.Z); A.draw(fb, A.veil < 1 ? { alpha: A.veil } : undefined); if (wet) WOL.Sunny.dipped(fb, S, wet);
     const w = A.width || 14, h = A.height || 6;
     if (A.beyond) { behindWall(fb, S, A, w, h * 1.8); return; }
     cover(fb, S, Math.floor(A.at.x - w), Math.floor(A.at.y - h * 1.6), Math.ceil(A.at.x + w), Math.ceil(A.at.y + 2), z + (o.spot && o.spot.order ? 0.2 : 3));
@@ -2564,14 +2572,14 @@
     const H = WOL.Household, late = [];
     for (const [u, q, t] of [['two', S.two, S.two.place]].concat(S.solo.map(o => [o.who, o, o.place]), S.pets.map(o => [o.kind, o, o.to]))) if (q.mode === 'through' && !q.gone) { late.push([u, FACE, t.door.to]); H.move(u, t.door.to); }
     if (guest && WOL.Household.where(guest) === name && !late.some(l => l[0] === guest)) late.push([guest, FACE, name]);
-    WOL.Stage = {}; S.hush = false; useRoom(name); WOL.CabinRoom.where = name;
+    WOL.Stage = {}; S.hush = false; useRoom(name); WOL.CabinRoom.where = name; S.bed = SUN ? 'casa-sol' : null;
     SKIN = papers(GameState.covers(FACE)); S.plans = {}; S.shells = {}; S.film = S.last = null; S.alb = null; S.tune = null; WOL.CabinRoom.tune = null; S.ghost = S.picked = null; S.lifted.clear(); S.bent = null; S.itemPlates = null;
     enter(S, 'room'); effects(S); hours(S); breathe(S);
     // Whoever was on the way between two rooms is there now, and some of them come along
     const near = H.units.filter(u => H.where(u) !== name).sort(() => S.rand() - 0.5); S.late = null;
     near.slice(0, 2 + S.rand() * 2 | 0).forEach((u, i) => H.call(u, name, 2 + i * 3 + S.rand() * 3));
     S.off = offOf(); makeWay(S); S.cast = []; S.pets = [];
-    S.map = S.show = null; S.fogged = null; S.says = []; S.after = []; S.sel = S.asked = null; S.coming = {}; S.solo = []; S.found = true; setupTwo(S); setupPets(S);          // she finds them in the middle of something
+    S.map = S.show = null; S.away = S.dusk = null; S.rings = []; S.fogged = null; S.says = []; S.after = []; S.sel = S.asked = null; S.coming = {}; S.solo = []; S.found = true; setupTwo(S); setupPets(S);          // she finds them in the middle of something
     // They were just coming through that door
     for (const [u, from, to] of late) if (to === name && DOORS.some(d => d.to === from)) { if (u === 'two') S.two.gone = true; S.solo = S.solo.filter(o => o.who !== u); S.pets = S.pets.filter(o => o.kind !== u); comeIn(S, u, from); const o = S.pets.find(o => o.kind === u); if (o && u === guest) o.first = o.eager = true; }
     S.film = { from: old, t: 0, dx: 0, dy: 0 };
@@ -2624,11 +2632,11 @@
     const q = recordOf(S, (u === 'he' || u === 'she') && !S.two.gone ? 'two' : u), D = WOL.Director; if (!q) return '';
     if (q.kind) return q.mode === 'wait' ? PET_DOING.waiting : q.mode !== 'stay' && q.to && q.to.door ? 'saliendo' : PET_DOING[q.A.name] || (q.mode === 'stay' ? 'mirándolo todo' : 'dando una vuelta');
     if (q.mode !== 'stay') return q.to && q.to.door ? 'saliendo' : 'caminando'; if (WOL.Household.tray === q.who && q.who) return 'llevando el desayuno';
-    return D.doing(q.who || 'two', q.act);
+    return D.doing(q.who || 'two', q.act, SUN);
   }
   function targets(S, u) {
     const out = [], pet = PETS.includes(u), me = recordOf(S, u) || (u === 'he' || u === 'she' ? { who: u } : null); if (!me) return out;
-    const mark = (p, o) => { const T = p.key && S.byKey.get(p.key), own = p.key && ((me.place || !me.A && S.two.place || {}).key === p.key), at = own && T.box ? { x: T.box.left - S.cam + T.box.wide * 0.5, y: T.box.top + T.box.tall + 2.4 } : T ? topOf(S, T) : { x: S.P.X(p.x, p.z) - S.cam, y: S.P.Y(p.name === 'window' ? 190 : 62, p.z) / S.P.a }; return Object.assign({ place: p, key: (p.key || p.name) + '', T: T || null, x: at.x, y: at.y, acts: [] }, o); };
+    const mark = (p, o) => { const T = p.key && S.byKey.get(p.key), own = p.key && ((me.place || !me.A && S.two.place || {}).key === p.key), at = own && T && T.box ? { x: T.box.left - S.cam + T.box.wide * 0.5, y: T.box.top + T.box.tall + 2.4 } : T ? topOf(S, T) : { x: S.P.X(p.x, p.z) - S.cam, y: S.P.Y(p.name === 'window' ? 190 : 62, p.z) / S.P.a }; return Object.assign({ place: p, key: (p.key || p.name) + '', T: T || null, x: at.x, y: at.y, acts: [] }, o); };
     if (pet) {
       for (const p of placesForPets(S, me)) if (!me.spot || me.spot.key !== p.key) out.push(mark(p, { acts: ['pet'], glyph: p.pose === 'sleeping' ? 'z' : p.pose === 'playing' ? '•' : '○', name: p.key === 'fire' ? 'Junto al fuego' : p.key === 'beside' ? 'Al ladito' : S.byKey.get(p.key) ? S.byKey.get(p.key).it.name : '' }));
       for (const T of S.things) if (T.it.use === 'toy' && T.layer === 'floor' && T.it.tags.includes(CHARACTERS[u].kind)) { const s = (me.A ? me.A.X : 0) > T.x ? 1 : -1, x = T.x + s * (T.it.w / 2 + 16), z = clamp(T.z + 2, 60, DEEP - 6); if (free(S, x, z, 0, me)) out.push(mark({ key: T.key, x, z, h: 0, pose: 'playing', base: z, order: null, brief: true, look: s > 0 ? 'left' : 'right' }, { acts: ['pet'], glyph: '•', name: T.it.name })); }
@@ -2791,7 +2799,7 @@
   // The brushes of the room, for js/themes/moments.js and everything else that happens in it
   WOL.RoomKit = {
     stand, prop, blitLit, rowLit, mote, cloud, hearts, lightAt, shineOn, footShadow, cover, free, wakePet, shoo, useThing, topOf, across, order, refresh: S => furnish(S), seat(S, o, p) { o.spot = p; o.to = null; o.mode = 'stay'; o.clock = 0; o.left = p.long || 20; put(S, o, p.x, p.z, p.h); o.A.pose(p.pose, { seconds: 0 }); if (p.look) o.A.face(p.look, 0); }, PINKS, STEAM, NOTES,
-    get FIRE() { return FIRE; }, get WINDOW() { return WINDOW; }, get HALF() { return HALF; }, get DEEP() { return DEEP; }, get EAVE() { return EAVE; }, get room() { return FACE; }, get DOORS() { return DOORS; },
+    get FIRE() { return FIRE; }, get WINDOW() { return WINDOW; }, get HALF() { return HALF; }, get DEEP() { return DEEP; }, get EAVE() { return EAVE; }, get room() { return FACE; }, get DOORS() { return DOORS; }, get POOL() { return POOL; }, get SUN() { return SUN; }, get OPEN() { return OPEN; },
     glow(fb, x, y, r, c, a) {
       const A = fb.rows && WOL.RoomKit.aspect || 1.9, y0 = Math.max(0, Math.floor(y - r / A)), y1 = Math.min(fb.rows - 1, Math.ceil(y + r / A)), x0 = Math.max(0, Math.floor(x - r)), x1 = Math.min(fb.cols - 1, Math.ceil(x + r));
       for (let l = y0; l <= y1; l++) for (let k = x0; k <= x1; k++) { const d = Math.hypot(k - x, (l - y) * A) / r; if (d >= 1) continue; const v = a * (1 - d) * (1 - d), i = l * fb.cols + k; fb.br[i] += c[0] * v; fb.bg[i] += c[1] * v; fb.bb[i] += c[2] * v; fb.lr[i] += c[0] * v; fb.lg[i] += c[1] * v; fb.lb[i] += c[2] * v; if (fb.gl[i]) { fb.ir[i] += c[0] * v * 0.8; fb.ig[i] += c[1] * v * 0.8; fb.ib[i] += c[2] * v * 0.8; } }
@@ -2849,7 +2857,7 @@
   function setup(S) {
     useRoom(WOL.CabinRoom.where || 'nieve/sala');
     SKIN = papers(typeof GameState !== 'undefined' ? GameState.covers(FACE) : {});
-    S.plans = {}; S.shells = {}; S.film = S.last = S.tmp = null; S.after = []; S.says = []; S.sel = S.asked = null; enter(S, 'room');
+    S.plans = {}; S.shells = {}; S.film = S.last = S.tmp = null; S.after = []; S.says = []; S.sel = S.asked = null; enter(S, 'room'); S.bed = SUN ? 'casa-sol' : null;
     S.now = { f1: 0.5, f2: 0.5, power: 1, candle: 1, fire: [1.6, 0.8, 0.3], moon: [0, 0, 0], air: [0, 0, 0], land: [1, 1, 1], dark: 1, wash: 1 };
     S.skyLut = new Float32Array(768); S.hourAt = 0; S.arrive = 1; S.storm = 0; S.stormTo = 0; S.stormNext = 40 + S.rand() * 90; S.wish = 0;
     S.off = offOf();
@@ -2864,6 +2872,8 @@
   function update(S) {
     const dt = S.dt, q = S.hearth;
     S.arrive *= Math.exp(-dt * 1.1); S.wish *= Math.exp(-dt * 0.5);
+    // An evening that passes in half a minute, while they watch it (`dusk`), and then the real hour again
+    if (S.dusk) { const D = S.dusk, real = S.hour(), to = D.end ? real : D.to, v = (D.end ? 0.9 : D.v) * dt; D.h += clamp(to - D.h, -v, v); S.hourAt = Math.min(S.hourAt, 0.12); if (D.end && Math.abs(D.h - real) < 0.02) S.dusk = null; }
     if ((S.hourAt -= dt) <= 0) { S.hourAt = 20; hours(S); }
     q.flare *= Math.exp(-dt * 1.5);
     if (!FIRE.none && (q.next -= dt) <= 0) { q.next = 5 + S.rand() * S.rand() * 30; q.flare = Math.max(q.flare, 0.18 + 0.2 * S.rand()); spark(S, 2 + S.rand() * 4 | 0, 0.8); S.sound('crackle', { x: clamp((S.P.X(FIRE.x, 0) - S.cam) / S.cols, 0, 1) }); }

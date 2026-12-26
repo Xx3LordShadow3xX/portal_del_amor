@@ -40,6 +40,15 @@
     bubble(bed, at, x, o) { const P = bed.voice({ x, g: o.low ? 0.03 : 0.013, wet: 0.5 }), g = P.gain(0, P.out), f = o.low ? between(110, 190) : between(420, 900), s = P.osc('sine', f, g, at); s.frequency.setValueAtTime(f, at); s.frequency.exponentialRampToValueAtTime(f * 1.9, at + 0.09); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1, at + 0.012); g.gain.linearRampToValueAtTime(0, at + (o.low ? 0.2 : 0.1)); P.until(at + 0.25); },
     splash(bed, at, x) { air(bed, at, x, 0.1, 900, 2600, 0.7, 0.35, 0.4); air(bed, at + 0.1, x, 0.05, 300, 180, 0.5, 0.5); for (let i = 0; i < 7; i++) A.EVENTS.bubble(bed, at + 0.25 + R() * 0.9, x, {}); },
     brush(bed, at, x) { for (let i = 0; i < 2; i++) air(bed, at + i * 0.16, x, 0.012, 3800, 3000, 0.12, 0.8, 0.1); },
+    // Outside
+    creak(bed, at, x, o) { bed.sample('creak', at, { x, g: 0.05 * (o.power || 1), speed: between(0.7, 0.95), wet: 0.35, cut: 1700 }); },
+    breeze(bed, at, x) { air(bed, at, x, 0.035, 480, 900, 2.6, 0.5, 0.4); air(bed, at + 0.6, x, 0.014, 3200, 4200, 2, 0.5, 0.4); },
+    leaves(bed, at, x) { for (let i = 0; i < 4; i++) air(bed, at + i * 0.22 + R() * 0.1, x + between(-0.1, 0.1), 0.016, 3000, 4800, between(0.3, 0.6), 0.6, 0.4); },
+    twinkle(bed, at, x) { tones(bed, at, x, 0.018, [[0, 31, 1.4], [0.09, 36, 1.4], [0.2, 40, 2]]); },
+    chirp(bed, at, x) { if (A.bird) A.bird(bed, at, ['tit', 'robin', 'trill'][R() * 3 | 0], 0.3, 1.2); else tones(bed, at, x, 0.014, [[0, 40, 0.2], [0.12, 43, 0.2]]); },
+    // A telephone: what one hears while it rings on the other side, somebody answers, and it is put down
+    ringing(bed, at, x) { const P = bed.voice({ x, g: 0.02, wet: 0.3, cut: 2600 }), g = P.gain(0, P.out); for (const f of [440, 480]) P.osc('sine', f, g, at); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(0.7, at + 0.05); g.gain.setValueAtTime(0.7, at + 0.85); g.gain.linearRampToValueAtTime(0, at + 0.95); P.until(at + 1.1); },
+    dial(bed, at, x) { for (let i = 0; i < 6; i++) { const P = bed.voice({ x, g: 0.012, wet: 0.2 }), g = P.gain(0, P.out), k = R() * 3 | 0; for (const f of [[697, 1209], [770, 1336], [852, 1477]][k]) P.osc('sine', f, g, at + i * 0.1); g.gain.setValueAtTime(0, at + i * 0.1); g.gain.linearRampToValueAtTime(0.6, at + i * 0.1 + 0.01); g.gain.setValueAtTime(0.6, at + i * 0.1 + 0.06); g.gain.linearRampToValueAtTime(0, at + i * 0.1 + 0.075); P.until(at + i * 0.1 + 0.1); } },
     // Soft things
     sleep(bed, at, x) { air(bed, at, x, 0.018, 320, 560, 1.5, 0.6, 0.3); air(bed, at + 1.8, x, 0.015, 520, 260, 1.7, 0.6, 0.3); },
     cloth(bed, at, x) { for (let i = 0; i < 3; i++) air(bed, at + i * 0.17, x, 0.02, between(900, 1500), between(1800, 2600), 0.24, 0.5); },
@@ -72,6 +81,6 @@
     bell(bed, at, x) { const P = bed.voice({ x, g: 0.034, wet: 1 }); for (let i = 0; i < 7; i++) ring(P, at + i * 0.11, i % 2 ? 1760 : 1568, 0.45, 0.9, 0.9); P.until(at + 2.4); },
     whistle(bed, at, x) { const P = bed.voice({ x, g: 0.026, wet: 0.7 }); for (const [t, a, b, d] of [[0, 1500, 2300, 0.2], [0.27, 1700, 2700, 0.16], [0.43, 2700, 1500, 0.24]]) { const g = P.gain(0, P.out), s = P.osc('sine', a, g, at + t); s.frequency.setValueAtTime(a, at + t); s.frequency.exponentialRampToValueAtTime(b, at + t + d); g.gain.setValueAtTime(0, at + t); g.gain.linearRampToValueAtTime(1, at + t + 0.03); g.gain.linearRampToValueAtTime(0, at + t + d); } P.until(at + 0.9); }
   });
-  Object.assign(A.LOUD, { hiss: 2.2, whir: 2.6, piano: 2.4, string: 2.4, sing: 2.2, pen: 2.6, sizzle: 3, flip: 2.4, pour: 2.4, munch: 2.6, fork: 2.2, clink: 2, match: 2.4, fridge: 2.4, water: 2.6, steam: 2.4, bubble: 2.4, splash: 2.4, brush: 2.4, sleep: 2.6, cloth: 2.4, page: 2.6, piece: 2.6, win: 2, telly: 2.6, hey: 2.6, hum: 2.4, giggle: 2.4, yawn: 2.4, cough: 2.4, clap: 2.4, bell: 1.8, whistle: 1.8 });
-  Object.assign(A.APART, { hiss: 0.6, whir: 1.2, piano: 1e-6, string: 1e-6, sing: 1e-6, pen: 1, sizzle: 1.1, water: 1.1, sleep: 3, telly: 2, hum: 2, hey: 0.3 });
+  Object.assign(A.LOUD, { creak: 2.6, breeze: 2.4, leaves: 2.6, twinkle: 2.2, chirp: 2.2, ringing: 2.4, dial: 2.2, hiss: 2.2, whir: 2.6, piano: 2.4, string: 2.4, sing: 2.2, pen: 2.6, sizzle: 3, flip: 2.4, pour: 2.4, munch: 2.6, fork: 2.2, clink: 2, match: 2.4, fridge: 2.4, water: 2.6, steam: 2.4, bubble: 2.4, splash: 2.4, brush: 2.4, sleep: 2.6, cloth: 2.4, page: 2.6, piece: 2.6, win: 2, telly: 2.6, hey: 2.6, hum: 2.4, giggle: 2.4, yawn: 2.4, cough: 2.4, clap: 2.4, bell: 1.8, whistle: 1.8 });
+  Object.assign(A.APART, { creak: 0.4, breeze: 3, leaves: 1.5, hiss: 0.6, whir: 1.2, piano: 1e-6, string: 1e-6, sing: 1e-6, pen: 1, sizzle: 1.1, water: 1.1, sleep: 3, telly: 2, hum: 2, hey: 0.3 });
 })();

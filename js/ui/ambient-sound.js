@@ -661,7 +661,7 @@ const AmbientSound = (function () {
   /* ---------- When it plays ---------- */
 
   // Other files may add sounds of their own: AmbientSound.EVENTS.purr = (bed, at, x, o) => {...}
-  const A = { Studio, BEDS, EVENTS, LOUD, APART, tone };
+  const A = { Studio, BEDS, EVENTS, LOUD, APART, tone, birds, bird, rustle };
   const STORE = 'portal-ambiente';
   let studio = null, level = NORMAL, muted = false, silent = 0, wokeAt = -1e9;
 
@@ -702,7 +702,7 @@ const AmbientSound = (function () {
     if (!studio.ready) { studio.prepare(1); return; }
     silent = audible() ? 0 : silent + S.dt;
     if (silent > 0.9) { silent = 0; sleep(); return; }
-    if (audible()) studio.go(BEDS[Weather.current] ? Weather.current : null);
+    const id = S.bed || Weather.current; if (audible()) studio.go(BEDS[id] ? id : null);          // S.bed: a scene with more than one place in it
     studio.update(S.dt, { wind: S.wind.x, night: S.mood ? S.mood.night : 0, playing: Weather.music.playing });
   }
 

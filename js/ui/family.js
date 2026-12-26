@@ -134,7 +134,7 @@ const Family = (function () {
   function speak(R, px, py) {
     const now = R ? R.says : [];
     for (const s of now) { let b = bubbles.get(s); if (!b) { b = make('p', 'family-bubble', s.text); b.setAttribute('role', 'status'); document.body.append(b); bubbles.set(s, b); }
-      let x = innerWidth / 2, y = innerHeight * 0.3; if (s.unit.startsWith('door:')) { const q = R.doorBox(s.unit.slice(5)); if (q) { x = (q.x + q.w / 2) * px; y = (q.y + q.h * 0.3) * py; } } else if (s.unit !== 'bell') { const h = R.head(s.unit); if (h) { x = h.x * px; y = h.y * py; } }
+      let x = innerWidth / 2, y = innerHeight * 0.3; if (s.at) { x = s.at.x * px; y = s.at.y * py; } else if (s.unit.startsWith('door:')) { const q = R.doorBox(s.unit.slice(5)); if (q) { x = (q.x + q.w / 2) * px; y = (q.y + q.h * 0.3) * py; } } else if (s.unit !== 'bell') { const h = R.head(s.unit); if (h) { x = h.x * px; y = h.y * py; } }
       const w = b.offsetWidth; if (now.length > 1 && (s.unit === 'he' || s.unit === 'she')) x += (s.unit === 'he' ? -1 : 1) * w * 0.55; if (seen.tag > 0.1 && s.unit !== 'bell') { const q = el.tag.getBoundingClientRect(); if (x + w / 2 > q.left && x - w / 2 < q.right && y - 14 > q.top - 6 && y - b.offsetHeight - 14 < q.bottom + 6) y = q.top + 6; } put(b, x, y, w, b.offsetHeight, 14); b.style.opacity = Math.min(1, s.left * 4); }
     for (const [s, b] of bubbles) if (!now.includes(s)) { b.remove(); bubbles.delete(s); }
   }

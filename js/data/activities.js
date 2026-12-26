@@ -14,6 +14,8 @@
      hours     { from, to, more }   between these hours of the day `more` times as often
      weekend   more on Saturday and Sunday
      storm     more while it storms outside
+     only      { from, to }   never at another hour
+     sun       another `doing` for the sunny house
      dear      true: one of the romantic ones. They stay rare, so they stay special
      glyph     the sign above the furniture that can be used for it
    TASTES      for each of them, how much more (or less) than the others. Animals
@@ -22,11 +24,11 @@
    ======================================== */
 
 const ACTIVITIES = {
-  cuddle: { name: 'Acurrucarse', doing: ['', '', 'acurrucados'], at: ['sofa', 'hearth'], who: 'two', like: 1.9, last: [16, 34], hours: { from: 19, to: 2, more: 1.6 }, storm: 1.8, glyph: '♥' },
-  read: { name: 'Leer', doing: ['leyendo', 'leyendo', 'leyendo juntos'], at: ['sofa', 'chair', 'bed'], who: 'any', like: 1.7, last: [22, 46], hours: { from: 15, to: 23, more: 1.3 }, glyph: '≡' },
+  cuddle: { name: 'Acurrucarse', doing: ['', '', 'acurrucados'], at: ['sofa', 'nest', 'hearth'], who: 'two', like: 1.9, last: [16, 34], hours: { from: 19, to: 2, more: 1.6 }, storm: 1.8, glyph: '♥' },
+  read: { name: 'Leer', doing: ['leyendo', 'leyendo', 'leyendo juntos'], at: ['sofa', 'nest', 'chair', 'bed'], who: 'any', like: 1.7, last: [22, 46], hours: { from: 15, to: 23, more: 1.3 }, glyph: '≡' },
   tea: { name: 'Tomar algo calientito', doing: ['tomando chocolate', 'tomando té', 'tomando algo calientito'], at: ['sofa', 'chair', 'hearth'], who: 'any', like: 1.3, last: [16, 30], hours: { from: 6, to: 11, more: 1.7 }, storm: 1.6, glyph: '~' },
-  talk: { name: 'Platicar', doing: ['', '', 'platicando'], at: ['sofa', 'hearth'], who: 'two', like: 1, last: [14, 28], glyph: '°' },
-  look: { name: 'Mirar por la ventana', doing: ['mirando la nieve', 'mirando la nieve', 'mirando la nieve'], at: ['window'], who: 'any', like: 1.1, last: [12, 24], storm: 1.8, glyph: '✻' },
+  talk: { name: 'Platicar', doing: ['', '', 'platicando'], at: ['sofa', 'nest', 'hearth'], who: 'two', like: 1, last: [14, 28], glyph: '°' },
+  look: { name: 'Mirar por la ventana', doing: ['mirando la nieve', 'mirando la nieve', 'mirando la nieve'], sun: ['mirando el campo', 'mirando el campo', 'mirando el campo'], at: ['window'], who: 'any', like: 1.1, last: [12, 24], storm: 1.8, glyph: '✻' },
   hug: { name: 'Abrazarse', doing: ['', '', 'abrazados'], at: ['window', 'floor'], who: 'two', like: 0.7, last: [9, 16], dear: true, glyph: '♥' },
   dance: { name: 'Bailar', doing: ['', '', 'bailando'], at: ['dance'], who: 'two', like: 0.9, last: [20, 36], hours: { from: 18, to: 24, more: 1.4 }, dear: true, glyph: '♪' },
   rest: { name: 'Sentarse un rato', doing: ['descansando', 'descansando', 'descansando'], at: ['sofa', 'chair', 'bed', 'hearth'], who: 'any', like: 0.6, last: [10, 20], glyph: '•' },
@@ -54,6 +56,18 @@ const ACTIVITIES = {
   cinema: { name: 'Ver una película', doing: ['viendo una película', 'viendo una película', 'viendo una película'], at: ['cinema'], who: 'any', like: 2.6, last: [44, 64], hours: { from: 18, to: 1, more: 1.6 }, storm: 1.4, glyph: '▀' },
   spa: { name: 'Meter los pies en la tina', doing: ['con los pies en la tina', 'con los pies en la tina', 'en pleno spa'], at: ['spa'], who: 'any', like: 2.4, last: [36, 52], glyph: 'o' },
   sauna: { name: 'Entrar al sauna', doing: ['en el sauna', 'en el sauna', 'en el sauna'], at: ['sauna'], who: 'any', like: 2.4, last: [44, 56], storm: 1.4, glyph: '~' },
+  // The sunny house
+  float: { name: 'Meterse a la alberca', doing: ['flotando', 'flotando', 'flotando en la alberca'], at: ['float'], needs: 'changing', who: 'any', like: 3, last: [46, 60], hours: { from: 11, to: 19, more: 1.6 }, glyph: '≈' },
+  edge: { name: 'Mojarse los pies', doing: ['con los pies en el agua', 'con los pies en el agua', 'con los pies en el agua'], at: ['edge'], who: 'any', like: 2, last: [28, 42], glyph: '~' },
+  grill: { name: 'Hacer carne asada', doing: ['echándose una carne asada', 'echándose una carne asada', ''], at: ['grill'], who: 'one', like: 2.4, last: [34, 44], hours: { from: 12, to: 20, more: 1.6 }, weekend: 1.6, glyph: '~' },
+  hammock: { name: 'Echarse en la hamaca', doing: ['en la hamaca', 'en la hamaca', 'juntitos en la hamaca'], at: ['hammock'], who: 'any', like: 2.4, last: [40, 56], hours: { from: 13, to: 18, more: 1.5 }, glyph: 'z' },
+  water: { name: 'Regar las plantas', doing: ['regando las plantas', 'regando las plantas', ''], at: ['water'], needs: 'can', who: 'one', like: 1.8, last: [30, 42], hours: { from: 7, to: 11, more: 1.7 }, glyph: "'" },
+  fetch: { name: 'Jugar a la pelota', doing: ['jugando con Haru y Saga', 'jugando con Haru y Saga', 'jugando con Haru y Saga'], at: ['fetch'], who: 'any', like: 1.8, last: [34, 46], glyph: 'o' },
+  sunset: { name: 'Ver el atardecer', doing: ['viendo el atardecer', 'viendo el atardecer', 'viendo el atardecer'], at: ['rail'], who: 'any', like: 2.4, last: [40, 48], only: { from: 7, to: 20.6 }, hours: { from: 17, to: 20, more: 2 }, dear: true, glyph: '☼' },
+  stars: { name: 'Buscar estrellas', doing: ['buscando estrellas', 'buscando estrellas', 'buscando estrellas'], at: ['rail'], who: 'any', like: 2.2, last: [28, 40], only: { from: 20.6, to: 5.6 }, glyph: '✦' },
+  scope: { name: 'Ver por el telescopio', doing: ['viendo por el telescopio', 'viendo por el telescopio', ''], at: ['telescope'], who: 'one', like: 2, last: [20, 32], hours: { from: 20, to: 5, more: 2 }, glyph: '✦' },
+  draw: { name: 'Dibujar', doing: ['dibujando', 'dibujando', ''], at: ['draw'], who: 'one', like: 2, last: [30, 40], glyph: '✎' },
+  nest: { name: 'Mirar desde arriba', doing: ['mirando desde arriba', 'mirando desde arriba', 'escondidos en la casita'], at: ['nest'], who: 'any', like: 2.6, last: [30, 46], glyph: '♥' },
   pet: { name: 'Hacer cariñitos', doing: ['haciendo cariñitos', 'haciendo cariñitos', 'haciendo cariñitos'], at: ['pet'], who: 'any', like: 1.5, last: [10, 20], glyph: '♥' },
   stand: { name: 'Quedarse ahí', doing: ['pensando', 'pensando', 'juntitos'], at: ['floor'], who: 'any', like: 0.35, last: [6, 12], glyph: '•' }
 };
@@ -62,8 +76,8 @@ const ACTIVITIES = {
 const PET_DOING = { sleeping: 'durmiendo', loaf: 'hecha un pan', lying: 'descansando', sitting: 'mirándolo todo', grooming: 'lavándose', playing: 'jugando', walking: 'dando una vuelta', trotting: 'corriendo', waiting: 'esperando en la puerta' };
 
 const TASTES = {
-  he: { piano: 1.6, guitar: 1.7, study: 1.2, paint: 0.8, cook: 1.7, tea: 1.2, snack: 1.6, look: 0.9, read: 0.8 },
-  she: { paint: 1.7, vanity: 1.3, tryon: 1.4, read: 1.7, look: 1.4, freshen: 1.3, tea: 1.2, cook: 0.8 },
+  he: { grill: 2, fetch: 1.3, piano: 1.6, guitar: 1.7, study: 1.2, paint: 0.8, cook: 1.7, tea: 1.2, snack: 1.6, look: 0.9, read: 0.8 },
+  she: { water: 1.5, draw: 1.5, hammock: 1.2, paint: 1.7, vanity: 1.3, tryon: 1.4, read: 1.7, look: 1.4, freshen: 1.3, tea: 1.2, cook: 0.8 },
   two: {},
   // Animals: kinds of places. high: a shelf, a table, a sill. Soft: a bed, a cushion
   cat: { high: 2.2, window: 2, fire: 1.2, soft: 1, sofa: 1, beside: 0.8, rug: 0.7 },

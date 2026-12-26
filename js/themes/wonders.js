@@ -69,7 +69,7 @@
     if (!S.prints) return; const K = kit(); for (const p of S.prints) { const a = 0.55 * smooth(16, 9, S.t - p.t), q = K.at(S, p.x, 0, p.z), X = Math.round(q.x), Y = Math.round(q.y - 0.4); for (let i = 0; i < 2; i++) if (fb.inside(X + i, Y)) { const j = Y * fb.cols + X + i; fb.back(j, 0.34, 0.52, 0.7, a * 0.5); fb.ink(j, K.GL[i ? '•' : 'o'] || K.GL.o, 0.72, 0.9, 1, a, 0); } }
   }
 
-  W.back = function (fb, S) { if (HOUSES[S.cabin.room.split('/')[0]].rooms[S.cabin.room.split('/')[1]].pool) WOL.Sunny.water(fb, S, S.t); const g = glass(S); if (g) shadows(fb, S, g); else S.shadow = null; prints(fb, S); };
+  W.back = function (fb, S) { if (HOUSES[S.cabin.room.split('/')[0]].rooms[S.cabin.room.split('/')[1]].pool) { WOL.Sunny.water(fb, S, S.t); if (S.bow || S.plume) WOL.Sunny.spray(fb, S); } const g = glass(S); if (g) shadows(fb, S, g); else S.shadow = null; prints(fb, S); };
   W.front = function (fb, S) { const g = glass(S); if (g) beam(fb, S, g); steam(fb, S); };
   W.use = function (S, T, use, x) {
     const K = kit(), R = S.rand;

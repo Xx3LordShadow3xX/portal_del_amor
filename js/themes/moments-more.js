@@ -42,11 +42,13 @@
 
   const robed = p => p.A.house === 'robe';
   // One after the other they change behind the screen. then(p): out again
-  function change(K, S, m, p, B, wait, then) {
-    if (!B || robed(p)) { if (B || m.fast) { if (!robed(p)) K.wear(p.A, p.who, 'robe'); then(p); return; } then(p); return; } if (m.fast) { K.wear(p.A, p.who, 'robe'); then(p); return; }
+  function change(K, S, m, p, B, wait, then, kind) {
+    const on = kind || 'robe', robed = p => p.A.house === on;
+    if (!B || robed(p)) { if (B || m.fast) { if (!robed(p)) K.wear(p.A, p.who, on); then(p); return; } then(p); return; } if (m.fast) { K.wear(p.A, p.who, on); then(p); return; }
     const x = K.across(S, B.x, B.z), col = M.coloursOf(p.A, p.who), over = (n, draw, w, high) => { S.sound('flip', { x }); K.toss(m, { name: n + p.who + col[0], draw, w, high, x: B.x + (S.rand() - 0.5) * 20, z: B.z + 16, h: 170, vx: -(16 + S.rand() * 30), vh: 170 + S.rand() * 60, g: 420, spin: 5, life: 8, rest: high * 0.3 }); };
-    K.slide(m, p, {}, wait, () => K.go(m, p, B.x + (p.who === 'he' ? -12 : 14), Math.max(26, B.z - 20), () => { K.face(m, p, 'front'); S.sound('cloth', { x }); K.slide(m, p, {}, 0.7, () => { over('shirt', D.shirt(col[0]), 34, 32); K.slide(m, p, {}, 0.7, () => { over('pants', D.pants(col[1]), 26, 38); K.wear(p.A, p.who, 'robe'); K.slide(m, p, {}, 0.5, () => { const h = p.A.anchor('heads'); K.love(S, h.x, h.y - 2, 3); then(p); }); }); }); }));
+    K.slide(m, p, {}, wait, () => K.go(m, p, B.x + (p.who === 'he' ? -12 : 14), Math.max(26, B.z - 20), () => { K.face(m, p, 'front'); S.sound('cloth', { x }); K.slide(m, p, {}, 0.7, () => { over('shirt', D.shirt(col[0]), 34, 32); K.slide(m, p, {}, 0.7, () => { over('pants', D.pants(col[1]), 26, 38); K.wear(p.A, p.who, on); K.slide(m, p, {}, 0.5, () => { const h = p.A.anchor('heads'); K.love(S, h.x, h.y - 2, 3); then(p); }); }); }); }));
   }
+  M.change = change;
   M.define('spa', {
     cast: true, calm: true, firm: true,
     begin(K, S, u, m) {

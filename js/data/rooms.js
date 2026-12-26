@@ -264,13 +264,14 @@ const HOUSES = {
       jardin: { name: 'Jardín', carving: 'leaf', w: 900, d: 520, eave: 330, ridge: 330, open: { floor: 'grass', back: { kind: 'fence', h: 128 }, left: { kind: 'house', h: 262, win: [420] }, right: { kind: 'hedge', h: 150, bloom: 0.1 }, paths: [[-430, -354, 176, 250]] }, home: [
           { id: 'tree-shade', key: 'h1', surface: 'floor', layer: 'floor', x: -86, y: 86 },
           { id: 'hammock', key: 'h2', surface: 'floor', layer: 'floor', x: 110, y: 196 },
-          { id: 'grill', key: 'h3', surface: 'floor', layer: 'floor', x: 308, y: 170 },
+          { id: 'grill', key: 'h3', surface: 'floor', layer: 'floor', x: 346, y: 180 },
           { id: 'flowerbed', key: 'h4', surface: 'floor', layer: 'floor', x: 30, y: 40 },
           { id: 'flowerbed', key: 'h5', surface: 'floor', layer: 'floor', x: 188, y: 40 },
           { id: 'flowerbed', key: 'h6', surface: 'floor', layer: 'floor', x: -356, y: 60 },
           { id: 'watering-can', key: 'h7', surface: 'floor', layer: 'floor', x: -60, y: 250 },
           { id: 'parasol', key: 'h8', surface: 'floor', layer: 'floor', x: 392, y: 300 },
-          { id: 'string-bulbs', key: 'h9', surface: 'ceiling', layer: 'ceiling', x: 160, y: 0 }
+          { id: 'string-bulbs', key: 'h9', surface: 'ceiling', layer: 'ceiling', x: 160, y: 0 },
+          { id: 'ball-beach', key: 'h10', surface: 'floor', layer: 'floor', x: -190, y: 330 }
         ] },
       piscina: { name: 'Piscina', carving: 'waves', w: 800, d: 500, eave: 330, ridge: 330, open: { floor: 'stone', back: { kind: 'hedge', h: 142, bloom: 0.14 }, left: { kind: 'fence', h: 128 }, right: { kind: 'hedge', h: 150, bloom: 0.06 } }, pool: { x0: -236, x1: 250, z0: 168, z1: 380 }, home: [
           { id: 'lounger', key: 'h1', surface: 'floor', layer: 'floor', x: -120, y: 88 },
@@ -279,7 +280,7 @@ const HOUSES = {
           { id: 'float-bed', key: 'h4', surface: 'floor', layer: 'floor', x: -90, y: 300 },
           { id: 'float-flamingo', key: 'h5', surface: 'floor', layer: 'floor', x: 138, y: 248 },
           { id: 'towel-pool', key: 'h6', surface: 'floor', layer: 'floor', x: 208, y: 90 },
-          { id: 'pot-geranium', key: 'h7', surface: 'floor', layer: 'floor', x: -322, y: 60 }
+          { id: 'cabana', key: 'h7', surface: 'floor', layer: 'floor', x: -300, y: 66 }
         ] },
       invernadero: { name: 'Invernadero', carving: 'leaf', glass: true, w: 480, d: 360, eave: 300, ridge: 300, home: [
           { id: 'bench-potting', key: 'h1', surface: 'floor', layer: 'floor', x: -96, y: 48 },

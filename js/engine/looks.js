@@ -116,7 +116,7 @@
     if (legs) { W.leg = hex(legs.color); W.legTo = legs.to === undefined ? legs.cut === 'shorts' ? 0.42 : 1 : legs.to; W.legPrint = print(legs.print); }
     else if (skirtOf || she) W.leg = [body.skin[0], body.skin[1] * 0.974, body.skin[2]];
     else W.leg = hex('#384575');
-    W.shoe = hex(shoes ? shoes.color : '#4d332e'); W.high = shoes && shoes.high || 0; W.sole = col(shoes && shoes.sole);
+    W.shoe = shoes && shoes.bare ? [body.skin[0], body.skin[1] * 0.974, body.skin[2]] : hex(shoes ? shoes.color : '#4d332e'); W.high = shoes && shoes.high || 0; W.sole = col(shoes && shoes.sole);
     W.gloves = col(gloves && gloves.color);
     W.scarf = col(scarf && scarf.color); W.stripe = col(scarf && scarf.stripe);
     // Under something without sleeves one sees the sleeves of what is below

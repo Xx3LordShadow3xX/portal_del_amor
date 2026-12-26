@@ -17,6 +17,7 @@
 (function () {
   'use strict';
   const { Noise, Color, clamp, lerp, smooth, glyph } = WOL, { noise2, noise3, fbm2, hash1, hash2 } = Noise, H = Color.hex, W = WOL.Sunny = {};
+  const TAU = Math.PI * 2, DIP = 13;
   const G = {}; for (const c of "·.:'~≈-=*+✦•∙°o") G[c] = glyph(c);
   const PANE = 1, LAND = 2, BACK = 3, FLOOR = 4, SIDE = 5, CEIL = 6, CUT = 7, SLAB = 11, DOORK = 12, FRAME = 13, WATER = 17;
 
@@ -177,7 +178,7 @@
     if (!clouds) heaps(); const { P, cols, rows, sky: fb, M } = S, N = S.now, a = P.a, L = S.skyLut, gold = N.gold || 0, Y1 = P.ground, Y0 = Math.min(-6, Y1 - rows * a * 0.7), wy0 = P.pane[0], wy1 = P.pane[1], day = 1 - N.dark;
     fb.gl.fill(0); fb.ia.fill(0); fb.glow.fill(0);
     const lit = [lerp(1, 1, gold) * (0.3 + 0.7 * day), lerp(1, 0.80, gold) * (0.34 + 0.66 * day), lerp(1, 0.62, gold) * (0.5 + 0.5 * day)], low = [lerp(0.76, 0.80, gold) * (0.24 + 0.76 * day), lerp(0.84, 0.50, gold) * (0.3 + 0.7 * day), lerp(0.93, 0.62, gold) * (0.46 + 0.54 * day)];
-    const sx = (o.open ? cols * 0.7 : P.pane[2] + 6 * (P.k || 1)) - S.cam * 0, sy = o.open ? Y1 - (4 + 40 * (1 - gold)) * (P.k || 1) : wy0 + (wy1 - wy0) * (0.24 + 0.24 * gold), sr = 3.2 * (P.k || 1), warm = gold * (1 - N.dark * 0.8), drift = t * 0.9 + S.cam * 0.3;
+    const sx = (o.open ? cols * 0.7 : P.pane[2] + 6 * (P.k || 1)) - S.cam * 0, sy = o.open ? Y1 - (9 + 20 * (N.sun || 0)) * (P.k || 1) : wy0 + (wy1 - wy0) * (0.24 + 0.24 * gold), sr = (o.open ? 4.4 : 3.2) * (P.k || 1), warm = gold * (1 - N.dark * 0.8), drift = t * 0.9 + S.cam * 0.3;
     for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
       const j = r * P.cols + c + S.cam, kind = M.kind[j]; if (kind > PANE && S.alb.cov[j] > 0.98 && S.alb.lov[j] > 0.98) continue;
       const i = r * cols + c, pane = !o.open && (kind === PANE || M.nz[j] === 1); let mr = 0, mg = 0, mb = 0;
@@ -216,5 +217,40 @@
       }
       const h = hash2(c, r); fb.ink(i, hi > 0.62 ? G['≈'] || G['~'] : hi > 0.3 ? G['~'] : h < 0.4 ? G['-'] : G['·'], Math.min(1, mr * 1.2 + 0.05), Math.min(1, mg * 1.14 + 0.05), Math.min(1, mb * 1.1 + 0.05), 0.5 + 0.4 * Math.min(1, hi), 0.10 * hi + 0.10 * lamp);
     }
+  };
+
+  /* ---------- In the water ----------
+     Whoever stands in it is seen above the surface; below it only a shimmer.
+     dip() keeps the water of this picture, dipped() lays it over them again. */
+
+  W.dip = function (fb, S, A, z) {
+    const P = S.P, w = Math.ceil((A.width || A.at.scale * 0.6)) + 3, x0 = Math.max(0, Math.floor(A.at.x - w)), x1 = Math.min(fb.cols - 1, Math.ceil(A.at.x + w)), y0 = Math.max(0, Math.round(P.Y(-DIP, z) / P.a)), y1 = Math.min(fb.rows - 1, Math.ceil(A.at.y + 3)); if (x1 < x0 || y1 < y0) return null;
+    const c = x1 - x0 + 1, r = y1 - y0 + 1; let K = S.dipped; if (!K || K.cols < c || K.rows < r) K = S.dipped = new WOL.FrameBuffer(Math.max(c, 80), Math.max(r, 40), S.atlas);
+    for (let y = 0; y < r; y++) for (let x = 0; x < c; x++) K.copyCell(y * K.cols + x, fb, (y0 + y) * fb.cols + x0 + x);
+    return { K, x0, y0, c, r, A };
+  };
+  W.dipped = function (fb, S, q) {
+    const { K, x0, y0, c, r, A } = q, t = S.t, half = Math.max(4, (A.width || A.at.scale * 0.24) * 0.8);
+    for (let y = 0; y < r; y++) for (let x = 0; x < c; x++) {
+      const i = (y0 + y) * fb.cols + x0 + x, j = y * K.cols + x, wave = 0.55 * Math.sin((x0 + x) * 0.8 + t * 2.6); if (y === 0 && wave > 0.2) continue; const k = 0.30 * Math.exp(-y * 0.28), mr = fb.br[i], mg = fb.bg[i], mb = fb.bb[i], lr = fb.lr[i], lg = fb.lg[i], lb = fb.lb[i];
+      fb.copyCell(i, K, j); fb.br[i] += (mr - fb.br[i]) * k; fb.bg[i] += (mg - fb.bg[i]) * k; fb.bb[i] += (mb - fb.bb[i]) * k; fb.lr[i] += (lr - fb.lr[i]) * k; fb.lg[i] += (lg - fb.lg[i]) * k; fb.lb[i] += (lb - fb.lb[i]) * k;
+      // A line of foam where they come out of it
+      const d = Math.abs(x0 + x + 0.5 - A.at.x) / half; if (y < 2 && d < 1.25) fb.ink(i, G['~'], 0.95, 1, 1, (0.85 - y * 0.35) * smooth(1.25, 0.8, d), 0.15);
+    }
+  };
+  const drops = (S, x, h, z, n, v) => { const K = WOL.Moments.kit(), R = S.rand, q = K.at(S, x, h, z); for (let i = 0; i < n; i++) { const a = R() * TAU, k = 0.4 + R() * 0.6; K.mote(S, { x: q.x + Math.cos(a) * 2, y: q.y, vx: Math.cos(a) * 11 * v * k, vy: -(3 + 7 * R()) * v, life: 0.5 + R() * 0.6, g: G[["'", '·', '°', '∙'][R() * 4 | 0]], c: [0.82, 0.96, 1], glow: 0.35 }); } };
+  // Somebody lands in it. big: 1 a person who jumps
+  W.plunge = function (S, x, z, big, bow) { const K = WOL.Moments.kit(); W.splash(S, x, z, 1.6 * big); S.after.push([0.18, () => W.splash(S, x + 12, z, 1.1 * big)], [0.4, () => W.splash(S, x - 10, z + 4, 0.7 * big)]); drops(S, x, 0, z, Math.round(26 * big), 0.8 + 0.5 * big); S.plume = { x, z, t: S.t, big }; if (bow) S.bow = { x, z, t: S.t }; S.sound('splash', { x: K.across(S, x, z), power: big }); };
+  W.drops = drops;
+  // An animal goes in, comes out, and shakes itself
+  W.enter = function (S, o) { const big = o.kind === 'dog' || o.kind === 'saga'; W.plunge(S, o.A.X, o.A.Z, big ? 1.25 : 0.7, big); };
+  W.leave = function (S, o) { drops(S, o.A.X, 10, o.A.Z, 9, 0.7); W.splash(S, o.A.X, o.A.Z, 0.8); };
+  W.shake = function (S, o) { const K = WOL.Moments.kit(); for (let i = 0; i < 3; i++) S.after.push([0.25 + i * 0.32, () => { drops(S, o.A.X, 34, o.A.Z, 9, 1); S.sound('cloth', { x: K.across(S, o.A.X, o.A.Z) }); }]); WOL.Wonders.wet(S, o.kind, 45); };
+
+  // What stands in the air for a moment: a crown of water, and a rainbow in the spray
+  W.spray = function (fb, S) {
+    const K = WOL.Moments.kit(), t = S.t, p = S.plume, b = S.bow;
+    if (p) { const a = t - p.t; if (a > 0.9) S.plume = null; else { const q = K.at(S, p.x, -DIP, p.z), up = 74 * p.big * q.s * Math.sin(Math.min(1, a / 0.9) * Math.PI), wide = (26 + 60 * a) * p.big * q.s; for (let x = Math.floor(-wide); x <= wide; x++) { const u = x / wide, n = 0.5 + 0.5 * noise2(x * 0.9 + p.t, a * 3), h = up * (0.35 + 0.65 * u * u) * (0.35 + 0.8 * n) * smooth(1.05, 0.8, Math.abs(u)) / S.aspect; for (let y = 0; y < h; y++) { const X = Math.round(q.x + x), Y = Math.round(q.y - y); if (!fb.inside(X, Y)) continue; const i = Y * fb.cols + X, k = (1 - y / (h + 1)) * smooth(0.9, 0.5, a); fb.back(i, 0.86, 0.97, 1, 0.62 * k); fb.ink(i, G[["'", ':', '|', '·'][(X * 7 + Y * 3) & 3]] || G[':'], 1, 1, 1, 0.8 * k, 0.2); } } } }
+    if (b) { const a = t - b.t; if (a > 6) S.bow = null; else { const q = K.at(S, b.x, -DIP, b.z), R0 = 150 * q.s, A = 0.62 * smooth(0.2, 1.2, a) * smooth(6, 3.4, a) * (1 - 0.7 * S.now.dark), cols = [[1, 0.36, 0.36], [1, 0.66, 0.3], [1, 0.94, 0.42], [0.42, 0.92, 0.5], [0.4, 0.7, 1], [0.72, 0.5, 1]], as = S.aspect; for (let y = 0; y < R0 / as + 2; y++) for (let x = -Math.ceil(R0) - 1; x <= R0 + 1; x++) { const d = (R0 - Math.hypot(x + 0.5, (y + 0.5) * as)) / (1.5 * Math.max(1, q.s * 1.2)); if (d < 0 || d >= 6) continue; const X = Math.round(q.x + x), Y = Math.round(q.y - y); if (!fb.inside(X, Y)) continue; const c = cols[d | 0], k = A * (0.7 + 0.3 * noise2(x * 0.2, y * 0.3 + t)) * smooth(0, 5, y); fb.back(Y * fb.cols + X, c[0], c[1], c[2], k * 0.75); fb.ink(Y * fb.cols + X, G['·'], c[0], c[1], c[2], k, 0.25); } } }
   };
 })();

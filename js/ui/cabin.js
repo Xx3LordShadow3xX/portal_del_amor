@@ -849,6 +849,19 @@ const Cabin = (function () {
       };
     } };
 
+    // The sunny house: windows open, leaves, birds by day and crickets in the evening. At the pool the water laps
+    A.BEDS['casa-sol'] = { wind: 0.65, gain: 3.2, build(bed) {
+      const warm = bed.air('lowpass', 380, 0.3), breeze = bed.air('bandpass', 720, 0.5), brook = bed.air('bandpass', 900, 1.1), leaves = A.rustle(bed, 3900), song = A.birds(bed, 2.6, 10, ['tit', 'robin', 'trill', 'dove', 'robin'], 1.1), play = player(bed);
+      const lap = bed.often(2.2, at => bed.sample('plip', at, { x: between(0.2, 0.8), g: 0.005 + 0.02 * Math.pow(R(), 2.5), speed: between(0.35, 0.8), wet: 0.4 })); bed.addCrickets([[0.12, 0.5], [0.5, 0.85], [0.88, 0.35]]);
+      const drift = (k, s, n) => WOL.Noise.noise2(k.t * s, n);
+      return k => {
+        const w = k.gust, a = drift(k, 0.13, 1), [h, r] = WOL.CabinRoom.where.split('/'), Q = HOUSES[h].rooms[r], out = Q.open ? 1 : 0.5, pool = Q.pool ? 1 : 0;
+        warm.to(360 + 150 * w, 0.10 * out * (0.45 + 0.75 * w + 0.3 * a), 0.8); breeze.to(700 + 330 * w, 0.05 * out * (0.4 + w), 0.6);
+        brook.to(860 + 240 * drift(k, 0.8, 3), 0.022 * pool * (0.7 + 0.5 * drift(k, 0.6, 4)), 0.4); leaves(clamp(w + 0.12, 0, 1), 0.05 * out); if (pool) lap(1);
+        song(1 - k.night); bed.sing((0.35 + 0.35 * out) * smooth(0.4, 1, k.night)); play();
+      };
+    } };
+
     const knock = (bed, at, x, g, speed, cut) => bed.sample('tap', at, { x, g, speed, wet: 0.3, cut });
     const rush = (bed, at, x, g, from, to, T) => { const P = bed.voice({ x, g, wet: 0.35 }), v = P.gain(0, P.out), f = P.filter('bandpass', from, 0.6, v); f.frequency.setValueAtTime(from, at); f.frequency.exponentialRampToValueAtTime(to, at + T); v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(1, at + T * 0.2); v.gain.linearRampToValueAtTime(0, at + T); P.noise(f, at); P.until(at + T + 0.05); };
     Object.assign(A.EVENTS, {
