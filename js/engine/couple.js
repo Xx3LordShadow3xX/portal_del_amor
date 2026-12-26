@@ -21,14 +21,19 @@
      pose      'standing'   where they start, without a transition
      facing    'away'       'away' (seen from behind) | 'front' | 'left' | 'right'
      mirror    false        true puts her on the left and him on the right
-     outfit    'summer'     'summer' dress and shirt | 'rain' coats | 'winter' coats,
-                            scarves, her hat | 'evening' long gown and suit
-     dress     '#hex'       another colour for her dress or coat
+     context                which clothes: 'default' | 'hot' | 'cold' | 'rain' | 'night'. Leave it
+                            out in a weather: js/data/outfits.js knows. What she picks in the
+                            wardrobe shows up here by itself (js/engine/looks.js)
+     outfit                 'summer' | 'rain' | 'winter' | 'evening', only used when neither
+                            the context nor the weather is known
+     wear      { him, her } slots to wear no matter what she picked: { dress: 'her-gown-orchid' }.
+                            Also any time: S.couple.dress({ her: {...} }), S.couple.dress(null) = back
      seat      0            height of the seat above y, in units (0.2 of scale is a bench).
                             0 = on the ground. S.couple.seat can be set later; it does
                             not grow by itself with at.scale
      hang      false        legs dangle below the seat (cliff, pier). Happens by
                             itself when the seat is higher than a knee
+     form      false        true: without a head, like in a shop window (WOL.wearThumb)
      only      'he' | 'she'  one of them alone; x is then the middle of that person, and
                             `facing` is where they skate. To part a pair: two of these at
                             pair.at.x -/+ pair.P.gap * scale, and do not draw the pair
@@ -61,6 +66,10 @@
      'reaching'          on skates, arms open towards the other } (see only)
      'spiral'            a long glide on one leg, the other stretched out behind (alone)
      'sit-spin'          low on one leg, the other ahead. Spin it with twirl() (alone)
+     'jumping'           in the air, knees up, arms wide. Lift at.y yourself   } alone, for the
+     'ducking'           runs on, bent low                                      } runner game
+     'tumbled'           sat down on the ground, surprised. No harm done        }
+     'cheering'          both arms up, on tiptoes (alone)
      sit: true  does any of them (not walking, running or skating) without getting up:
                 pose('arm-around', { sit: true }), pose('kiss', { sit: true })
      look       'up' | 'each' | 'out' | 'down' | 'at'. Also on its own: S.couple.look('up')
@@ -84,6 +93,9 @@
                 called when the hand opens, with its place in cells
      S.couple.travel(heights)         steps for a way that at.x does not show (into the depth)
      S.couple.repaint()               paint them anew in this frame
+
+   CLIMATE Where the context is 'cold' their breath shows now and then, and in the 'rain'
+           coats shine a little. S.couple.breath = false turns the breath off.
 
    HOLD    S.couple.hold('umbrella', { tilt, size })   leans into the wind by itself unless
                  tilt is given. size 1 = 1.4 heights wide. S.couple.prop.tilt can be set any time (null = the wind again).
@@ -155,7 +167,7 @@
   const PEL = 0, WST = 3, CHE = 6, NEK = 9, HED = 12, SH = 15, EL = 21, HA = 27, HJ = 33, KN = 39, AN = 45, JN = 51;
 
   // What a hand can do
-  const SIDE = 0, MEET = 1, HANDLE = 2, LANTERN = 3, SHOULDER = 4, WAIST = 5, BACK = 6, NECK = 7, CHEST = 8, UP = 9, OUT = 10, LAP = 11, ARM = 12, TOSS = 13, POINT = 14, MOUTH = 15, LINE = 16, HAIRS = 17, HALO = 18, WALTZ = 19, OPEN = 20, WING = 21;
+  const SIDE = 0, MEET = 1, HANDLE = 2, LANTERN = 3, SHOULDER = 4, WAIST = 5, BACK = 6, NECK = 7, CHEST = 8, UP = 9, OUT = 10, LAP = 11, ARM = 12, TOSS = 13, POINT = 14, MOUTH = 15, LINE = 16, HAIRS = 17, HALO = 18, WALTZ = 19, OPEN = 20, WING = 21, HIGH = 22;
 
   /* gap: half the distance between them. turn: 0 as they face, 1 towards each
      other. lean, roll: sideways, positive towards the other one. fwd: forward.
@@ -185,21 +197,16 @@
     'gliding': { gap: 0.23, turn: 0, lean: [0, 0], fwd: [0.24, 0.2], roll: [0, 0], arms: [OUT, OUT, OUT, OUT], look: 'out', seconds: 1, gait: 2 },
     'reaching': { gap: 0.23, turn: 0, lean: [0, 0], fwd: [0.2, 0.17], roll: [0, 0], arms: [OPEN, OPEN, OPEN, OPEN], look: 'out', seconds: 0.8, gait: 2 },
     'spiral': { gap: 0.23, turn: 0, lean: [0, 0], fwd: [1.12, 1.18], roll: [0, 0], arms: [WING, WING, WING, WING], look: 'up', seconds: 1.3 },
-    'sit-spin': { gap: 0.23, turn: 0, lean: [0, 0], fwd: [0.62, 0.55], roll: [0, 0], arms: [OPEN, OPEN, OPEN, OPEN], look: 'out', seconds: 0.9, hip: [0.52, 0.52] }
+    'sit-spin': { gap: 0.23, turn: 0, lean: [0, 0], fwd: [0.62, 0.55], roll: [0, 0], arms: [OPEN, OPEN, OPEN, OPEN], look: 'out', seconds: 0.9, hip: [0.52, 0.52] },
+    'jumping': { gap: 0.23, turn: 0, lean: [0, 0], fwd: [0.16, 0.14], roll: [0, 0], arms: [WING, WING, WING, WING], look: 'out', seconds: 0.18 },
+    'ducking': { gap: 0.23, turn: 0, lean: [0, 0], fwd: [1.0, 0.96], roll: [0, 0], arms: [SIDE, SIDE, SIDE, SIDE], look: 'out', seconds: 0.16, gait: 3, low: 0.66 },
+    'tumbled': { gap: 0.23, turn: 0, lean: [0, 0], fwd: [-0.16, -0.14], roll: [0, 0], arms: [OPEN, OPEN, OPEN, OPEN], look: 'up', seconds: 0.35, hip: [0.2, 0.2] },
+    'cheering': { gap: 0.23, turn: 0, lean: [0, 0], fwd: [-0.05, -0.05], roll: [0, 0], arms: [HIGH, HIGH, HIGH, HIGH], look: 'up', seconds: 0.5 }
   };
 
-  // Clothes. hem: how far the skirt or coat reaches down the leg (1 = knee, 2 = ankle)
-  const OUTFITS = {
-    summer: { he: { top: [0.80, 0.86, 0.98], leg: [0.22, 0.27, 0.46], shoe: [0.3, 0.2, 0.18], hem: 0.12, flare: 0.004 },
-      she: { top: [1, 0.36, 0.48], leg: [1, 0.74, 0.62], shoe: [0.9, 0.3, 0.36], hem: 0.98, flare: 0.052 } },
-    rain: { he: { top: [0.30, 0.32, 0.56], leg: [0.16, 0.16, 0.28], shoe: [0.12, 0.1, 0.14], hem: 0.62, flare: 0.012, coat: 1 },
-      she: { top: [0.95, 0.28, 0.42], leg: [0.28, 0.16, 0.26], shoe: [0.5, 0.12, 0.2], hem: 0.92, flare: 0.04, coat: 1 } },
-    winter: { he: { top: [0.22, 0.34, 0.62], leg: [0.16, 0.17, 0.28], shoe: [0.2, 0.13, 0.1], hem: 0.5, flare: 0.012, coat: 1, scarf: [0.95, 0.72, 0.3] },
-      she: { top: [0.98, 0.42, 0.50], leg: [0.3, 0.2, 0.28], shoe: [0.5, 0.3, 0.2], hem: 0.85, flare: 0.036, coat: 1, scarf: [1, 0.94, 0.9], hat: [1, 0.94, 0.9] } },
-    evening: { he: { top: [0.24, 0.27, 0.50], leg: [0.16, 0.18, 0.34], shoe: [0.1, 0.08, 0.1], hem: 0.2, flare: 0.006 },
-      she: { top: [0.86, 0.34, 0.72], leg: [0.9, 0.66, 0.58], shoe: [0.7, 0.3, 0.5], hem: 1.8, flare: 0.042 } }
-  };
-  const SKIN = [1, 0.76, 0.62], HAIR = [[0.20, 0.12, 0.12], [0.46, 0.22, 0.16]], STEEL = [0.9, 0.95, 1];
+  // Clothes and features are data: js/data/outfits.js and js/data/characters.js, made ready by looks.js
+  const { Looks } = WOL, WHO = ['him', 'her'], CONTEXT = { summer: 'default', rain: 'rain', winter: 'cold', evening: 'night' };
+  const STEEL = [0.9, 0.95, 1], PLAIN = [1, 0.76, 0.62];        // PLAIN: for things with a painter of their own
 
   const LIGHT = { body: '#5a3a66', shade: '#24132f', rim: '#ffd0c0', rimSide: 1, rimPower: 0.8, show: 0.4, warm: 0, warmAt: null, warmReach: 0.92, warmColor: '#ffb060', glow: 0 };
   const COLORS = ['body', 'shade', 'rim', 'warmColor'];
@@ -235,7 +242,7 @@
       this.x0 = this.y0 = 1e9; this.x1 = this.y1 = -1; this.n = 0;
       // Light of the moment, set by the rig before it paints
       this.amb = new Float32Array(this.h * 3); this.lum = new Float32Array(this.h);
-      this.show = 0.4; this.side = 1; this.warm = 0; this.wx = 0; this.wy = 0; this.wr = 1; this.wc = new Float32Array(3);
+      this.show = 0.4; this.side = 1; this.warm = 0; this.print = null; this.skin = null; this.fold = 0; this.deep = 0.17; this.turn = 0; this.gloss = 0; this.wave = 0; this.shine = new Float32Array(3); this.wx = 0; this.wy = 0; this.wr = 1; this.wc = new Float32Array(3);
     }
     clear() {
       for (let y = Math.max(0, this.y0); y <= this.y1; y++) {
@@ -247,7 +254,7 @@
     /* Fill the outline in QX, QY (n points). m = the material's own colour,
        tone = brightness, who and layer for the edges, shader for painted things */
     fill(n, m, tone, who, layer, shader, glow) {
-      const { w, h, row } = this;
+      const { w, h, row } = this, cloth = this.print && !shader ? m : null, fold = shader ? 0 : this.fold, gloss = shader ? 0 : this.gloss;
       let ya = 1e9, yb = -1e9;
       for (let i = 0; i < n; i++) { if (QY[i] < ya) ya = QY[i]; if (QY[i] > yb) yb = QY[i]; }
       ya = Math.max(0, Math.floor(ya)); yb = Math.min(h - 1, Math.floor(yb));
@@ -271,14 +278,19 @@
           }
         }
         if (hi <= lo) continue;
-        const p = lo | 0, q = Math.min(w - 1, hi | 0), half = Math.max(0.5, (hi - lo) / 2), mid = (hi + lo) / 2;
+        const p = lo | 0, q = Math.min(w - 1, hi | 0), half = Math.max(0.5, (hi - lo) / 2), mid = (hi + lo) / 2, wet = gloss ? gloss * clamp(0.62 + 0.75 * Noise.noise2(y * 0.17, this.wave), 0.12, 1) : 0;
         for (let x = p, i = y * w + p; x <= q; x++, i++) {
           const cov = Math.min(1, row[x]); row[x] = 0;
           if (cov < 0.04) continue;
           let r, g, b;
+          const nx = (x + 0.5 - mid) / half;
           if (shader) { shader(x + 0.5, y + 0.5, this); r = OUTC[0]; g = OUTC[1]; b = OUTC[2]; }
           else {
-            const k = y * 3, nx = (x + 0.5 - mid) / half, t = tone * (1 + 0.24 * nx * this.side), sh = m === SKIN ? Math.max(this.show, 0.8 * Math.sqrt(this.show)) : this.show, L = this.lum[y] * sh;
+            if (cloth) { const p = this.print.dye(x + 0.5, y + 0.5), c = this.print.color; if (p <= 0) m = cloth; else { for (let j = 0; j < 3; j++) MIXED[j] = cloth[j] + (c[j] - cloth[j]) * p; m = MIXED; } }
+            const k = y * 3;
+            let t = tone * (1 + 0.24 * nx * this.side);
+            if (fold) t *= 1 + this.deep * Math.cos(Math.asin(nx < -1 ? -1 : nx > 1 ? 1 : nx) * fold + this.turn);
+            const sh = m === this.skin ? Math.max(this.show, 0.8 * Math.sqrt(this.show)) : this.show, L = this.lum[y] * sh;
             r = (this.amb[k] * (1 - sh) + m[0] * L) * t; g = (this.amb[k + 1] * (1 - sh) + m[1] * L) * t; b = (this.amb[k + 2] * (1 - sh) + m[2] * L) * t;
             if (this.warm > 0) {
               const dx = this.wx - x, dy = this.wy - y, d = Math.sqrt(dx * dx + dy * dy) / this.wr;
@@ -288,6 +300,8 @@
               }
             }
           }
+          // Wet or waxed cloth: a streak of light that breaks up and wanders
+          if (wet > 0) { const e = (nx * this.side - 0.4) / 0.24, k = wet * Math.exp(-e * e), z = this.shine; r += (z[0] - r) * k; g += (z[1] - g) * k; b += (z[2] - b) * k; }
           const a = this.a[i];
           if (cov > 0.96 || a <= 0) { this.r[i] = r; this.g[i] = g; this.b[i] = b; this.a[i] = Math.max(cov > 0.96 ? 1 : cov, 0); }
           else { const o = a + (1 - a) * cov, u = cov / o; this.r[i] += (r - this.r[i]) * u; this.g[i] += (g - this.g[i]) * u; this.b[i] += (b - this.b[i]) * u; this.a[i] = o; }
@@ -391,7 +405,7 @@
       return fb;
     }
   }
-  const C4 = new Float32Array(4), R4 = new Float32Array(4), G4 = new Float32Array(4), B4 = new Float32Array(4), OUTC = new Float32Array(3);
+  const C4 = new Float32Array(4), R4 = new Float32Array(4), G4 = new Float32Array(4), B4 = new Float32Array(4), OUTC = new Float32Array(3), MIXED = new Float32Array(3);
 
   /* Turn m stations (LX, LY, LW = half width) into a smooth outline in QX, QY.
      cut 1 leaves the first end square, 2 the last, 3 both. */
@@ -431,7 +445,7 @@
     for (let i = tail - 2; i >= 0; i -= 2) { QX[k] = T[i]; QY[k++] = T[i + 1]; }
     return k;
   }
-  const QT = new Float32Array(MAXP * 2);
+  const QT = new Float32Array(MAXP * 2), SX = new Float32Array(12), SY = new Float32Array(12), SW = new Float32Array(12);
 
   /* Two bones from a to t: writes the joint in between and the end that can really
      be reached. The joint points to px, py, pz. With a memory (three numbers of M
@@ -473,7 +487,7 @@
     const w = hh * 0.8, c = Math.cos(tilt), s = Math.sin(tilt);
     lampX = x; lampY = y; lampW = w; lampH = hh; lampLit = lit; lampC = c; lampS = s;
     for (let i = 0; i < 8; i++) { const u = LAMPX[i] * w, v = LAMPY[i] * hh; QX[i] = x + u * c - v * s; QY[i] = y + u * s + v * c; }
-    ink.fill(8, SKIN, 1, 3, layer, paper, 0.75 * lit);
+    ink.fill(8, PLAIN, 1, 3, layer, paper, 0.75 * lit);
   }
   const LAMPX = [-0.62, 0.62, 0.98, 0.96, 0.6, -0.6, -0.96, -0.98], LAMPY = [-1, -1, -0.5, 0.35, 1, 1, 0.35, -0.5];
 
@@ -514,7 +528,7 @@
 
   class Person {
     constructor(she) {
-      this.she = she; this.h = she ? 0.9 : 1; this.side = she ? 1 : -1;
+      this.she = she; this.h = Looks.body(she ? 'her' : 'him').height; this.side = she ? 1 : -1;
       this.from = new Float32Array(CH); this.to = new Float32Array(CH); this.c = new Float32Array(CH);
       this.J = new Float32Array(JN);
       this.kind = [SIDE, SIDE]; this.elbow = new Float32Array(6); this.hold = new Float32Array(6);       // where the hands were, seen from the chest
@@ -539,9 +553,7 @@
       this.at = { x: o.x === undefined ? S.cols / 2 : o.x, y: o.y === undefined ? S.rows : o.y, scale: o.scale || 30 };
       this.tilt = 0; this.mirror = !!o.mirror; this.facing = o.facing || 'away';
       this.seat = o.seat || 0; this.hang = !!o.hang;
-      const fit = OUTFITS[o.outfit] || OUTFITS.summer;
-      this.wear = [fit.he, fit.she];
-      if (o.dress) { const c = [0, 0, 0]; setColor(c, o.dress); this.wear = [fit.he, Object.assign({}, fit.she, { top: c })]; }
+      this.own = o.wear || null; this.wear = [null, null]; this.clothed();
       this.lit = { rimSide: 1, rimPower: 0.8, show: 0.4, warm: 0, warmAt: null, glow: 0 };
       for (const k of COLORS) this.lit[k] = new Float32Array(3);
       this.light(LIGHT); if (o.lighting) this.light(o.lighting);
@@ -556,12 +568,29 @@
       this.only = o.only === 'he' ? 0 : o.only === 'she' ? 1 : -1; this.whirl = 0; this.spin = null; this.skates = !!o.skates; this.keep = [new Float32Array(JN), new Float32Array(JN)];
       this.target = null; this.who = null; this.lookAt = 0; this.pointer = [false, false]; this.mirth = 0; this.mirthTo = 0; this.fit = 0; this.throws = [null, null]; this.flick = 0; this.fresh = 0;
       this.marks = {}; this.age = 0; this.dt = 0;
+      this.fog = null; this.nextFog = [0.8 + S.rand() * 3, 1.6 + S.rand() * 4];
       this.ink = null; this.px = 0; this.py = 0; this.ix = 0; this.iy = 0;
       this.K = new Float32Array(20); this.ORD = new Uint8Array(20);
       this.pose(o.pose || 'standing', { seconds: 0, look: o.look, sit: o.sit });
       if (o.hold) this.hold(o.hold, o.holding);
       this.update(0);
     }
+
+    /* ---------- Clothes ---------- */
+
+    // Which outfit belongs here. Clear Sky dresses for the hour, so it is asked again now and then
+    clothed() {
+      const S = this.S, o = this.o, own = this.own;
+      this.context = o.context || Looks.context(S.id, S.hour ? S.hour() : 12) || CONTEXT[o.outfit] || 'default';
+      this.dressed = Looks.version; this.nextLook = 5;
+      for (let k = 0; k < 2; k++) {
+        const who = WHO[k];
+        this.wear[k] = own && own[who] ? Looks.compile(who, own[who]) : Looks.wear(who, this.context);
+        if (this.two) this.two[k].h = this.wear[k].body.height;
+      }
+      this.dirty = true;
+    }
+    dress(wear, context) { this.own = wear || null; if (context !== undefined) this.o.context = context; this.clothed(); if (this.P) this.aim(); return this; }
 
     get busy() { return this.p < 1 || this.queue.length > 0 || this.wait > 0; }
 
@@ -733,6 +762,9 @@
           else { fw = near ? -0.03 : 0.03; }
         } else if (this.name === 'spiral') { if (near) { fw = -0.4; up = 0.66; toe = 1.3; out = 0.03; } else { fw = 0; out = 0.01; }
         } else if (this.name === 'sit-spin') { if (near) { fw = 0.36; up = 0.12; toe = -0.5; out = 0.03; } else { fw = 0.02; out = 0.01; }
+        } else if (this.name === 'jumping') { fw = a ? -0.17 : 0.13; up = a ? 0.23 : 0.17; toe = a ? 1.0 : 0.25; out = 0.03;
+        } else if (this.name === 'tumbled') { fw = 0.34 + 0.05 * a; up = 0.06 + 0.05 * a; toe = -0.7; out = 0.05;
+        } else if (this.name === 'cheering') { up = 0.05; toe = 0.35;
         } else if (this.name === 'lifting' && k) { fw = near ? -0.2 : -0.13; up = c[HIP] - (near ? 0.3 : 0.37) * h; toe = 1.1; out = 0.03;
         } else if (this.name === 'hugging' && k) { up = 0.055; toe = 0.4;
         } else if (this.name === 'release' && k) { up = 0.062; toe = 0.45; }
@@ -762,9 +794,9 @@
         if (waltz) { const e = Math.sin((phi + a * 0.5) * TAU); fw = 0.035 * e * (k ? -1 : 1); out = 0.042; up = ANKLE + 0.022 * Math.max(0, e); toe = 0.35 * Math.max(0, e); }
         c[f] = c[X] + (fz * s * out + fx * fw) * h; c[f + 1] = up; c[f + 2] = c[Z] + (-fx * s * out + fz * fw) * h; c[f + 3] = toe;
       }
-      const b = Math.cos(phi * TAU * 2);
+      const b = Math.cos(phi * TAU * 2), low = this.P.low || 1;
       if (waltz) { c[HIP] = (STAND - 0.008 + 0.006 * b) * h; c[LS] = 0.05 * Math.sin(phi * TAU); return; }
-      c[HIP] = run ? (0.492 - 0.022 * Math.cos((phi - 0.12) * TAU * 2)) * h : skate ? (0.455 + 0.014 * b) * h : (STAND - 0.012 + 0.009 * b) * h;
+      c[HIP] = run ? (0.492 - 0.022 * Math.cos((phi - 0.12) * TAU * 2)) * h * low : skate ? (0.455 + 0.014 * b) * h : (STAND - 0.012 + 0.009 * b) * h;
       if (skate) c[LS] = 0.045 * Math.sin(phi * TAU);
     }
 
@@ -772,7 +804,8 @@
 
     update(dt) {
       const S = this.S, at = this.at;
-      this.t += dt; this.age += dt; this.dt = dt;
+      this.t += dt; this.age += dt; this.dt = dt; this.nextLook -= dt;
+      if (this.dressed !== Looks.version || this.nextLook <= 0) { const was = this.wear.slice(), h = this.two[1].h; this.clothed(); if (was[0].body !== this.wear[0].body || h !== this.two[1].h) this.aim(); }
       // Travelled since the last frame, in heights: feet, hair and skirt follow it
       const mir = this.mirror ? -1 : 1, go = (at.x - this.lastX) / at.scale * mir; this.lastX = at.x; this.lastY = at.y;
       if (dt > 0) this.speed += (go / dt - this.speed) * damp(6, dt);
@@ -799,6 +832,7 @@
         this.endGlance = l; this.nextGlance = l + 3 + S.rand() * 8;
       }
       if (this.endGlance <= 0) this.glanceTo[0] = this.glanceTo[1] = 0;
+      if (this.context === 'cold' || this.fog) this.breathe(dt);
       this.nextNestle -= dt;
       if (this.nextNestle <= 0) { this.nestleTo = this.nestleTo ? 0 : 0.5 + S.rand() * 0.5; this.nextNestle = this.nestleTo ? 2.5 + S.rand() * 4 : 6 + S.rand() * 12; }
       this.nestle += (this.nestleTo - this.nestle) * damp(1.3, dt);
@@ -957,6 +991,7 @@
         case UP: { const w = this.prop && this.prop.name === 'lantern' ? this.prop.size * 0.42 : 0.06; x = q.side * (w + 0.012 * a); y = (this.prop ? 1.06 - w * 0.55 : 1.035) + 0.02 * (a ? 1 : 0) + (this.sits ? this.two[0].to[HIP] - STAND : 0); z = a === (q.she ? 0 : 1) ? 0.03 : -0.03; break; }
         case OUT: { const w = Math.sin(this.phase * TAU + (q.she ? 0.4 : 0)) * 0.07; x += lx * 0.13 * h - fx * (0.13 - w) * h; y -= (0.2 + 0.02 * a) * h; z += lz * 0.13 * h - fz * (0.13 - w) * h; break; }
         case WING: x += lx * 0.25 * h - fx * 0.12 * h; y += 0.03 * h + 0.012 * Math.sin(this.t * 1.7 + a); z += lz * 0.25 * h - fz * 0.12 * h; break;
+        case HIGH: x += lx * 0.1 * h + fx * 0.02; y += (0.3 + 0.02 * Math.sin(this.t * 9 + a)) * h; z += lz * 0.1 * h + 0.02; break;
         case OPEN: x += fx * 0.24 * h + lx * 0.09 * h; y -= 0.015 * h; z += fz * 0.24 * h + lz * 0.09 * h; break;
         case WALTZ: { const m = this.two; x = (m[0].J[CHE] + m[1].J[CHE]) / 2; y = m[0].J[CHE + 1] - 0.005 + 0.01 * Math.sin(this.phase * TAU); z = (m[0].J[CHE + 2] + m[1].J[CHE + 2]) / 2 + 0.24; break; }
         case HALO: { const m = this.two[1].J, e = this.halo; x = lerp(x + lx * 0.12, m[HED] + (this.only >= 0 ? s * 0.02 : 0), e); y = lerp(y - 0.1, m[HED + 1] + 0.155, e); z = lerp(z + 0.05, m[HED + 2], e); if (this.only === 0) { x = J[HED] + s * 0.02; y = J[HED + 1] + 0.15; z = J[HED + 2]; } break; }
@@ -1007,7 +1042,7 @@
           x = ax + (x - ax) * e + fx * out; y = ay + (y - ay) * e; z = az + (z - az) * e + fz * out;
         }
         // Elbows hang down and a little out; behind the other one's back they point back
-        const wrap = k === SHOULDER || k === WAIST || k === BACK || k === HAIRS, up = k === UP ? 0.35 : k === NECK ? 0.1 : 0;
+        const wrap = k === SHOULDER || k === WAIST || k === BACK || k === HAIRS, up = k === UP || k === HIGH ? 0.35 : k === NECK ? 0.1 : 0;
         const back = wrap ? 0.5 : k === UP ? -0.6 : k === HANDLE ? -0.15 : 0.35;
         const px = lx * 0.4 - fx * back, py = k === SHOULDER ? -0.1 : -1 + up * 2, pz = lz * 0.4 - fz * back;
         bend(J, SH + a * 3, EL + a * 3, HA + a * 3, UPPER * h, FORE * h, x, y, z, px, py, pz, q.elbow, a * 3, q.wet && this.dt > 0 ? damp(9, this.dt) : 1);
@@ -1061,7 +1096,7 @@
     room() {
       const S = this.S, sc = this.at.scale, um = this.prop && this.prop.name === 'umbrella';
       const hang = this.hang || this.seat > 0.27 * sc;
-      const wide = this.name === 'pointing' || this.name === 'running' || this.name === 'feeding' || this.name === 'dancing' || this.name === 'gliding' || this.name === 'reaching' || this.name === 'spiral' || this.name === 'sit-spin' || (this.ink && this.far), cols = Math.ceil(sc * (um ? 1.95 : wide ? 1.55 : 1.24)) + 4, up = Math.ceil(sc * ((um ? 1.72 : 1.34) + (this.seat / sc) * 0.6) / S.aspect) + 2, down = Math.ceil(sc * (hang ? 0.34 : 0.1) / S.aspect) + 2;
+      const wide = this.name === 'pointing' || this.name === 'running' || this.name === 'feeding' || this.name === 'dancing' || this.name === 'gliding' || this.name === 'reaching' || this.name === 'spiral' || this.name === 'sit-spin' || this.only >= 0 || (this.ink && this.far), cols = Math.ceil(sc * (um ? 1.95 : wide ? 1.55 : 1.24)) + 4, up = Math.ceil(sc * ((um ? 1.72 : 1.34) + (this.seat / sc) * 0.6) / S.aspect) + 2, down = Math.ceil(sc * (hang ? 0.34 : 0.1) / S.aspect) + 2;
       if (!this.ink || cols > this.ink.cols || up > this.up || down > this.down || um !== this.um) {
         const g = this.ink && um === this.um ? 1.15 : 1;
         this.far = !um && wide; this.up = Math.ceil(up * g); this.down = Math.ceil(down * g); this.um = um;
@@ -1102,7 +1137,8 @@
         ink.lum[y] = (ink.amb[k] * 0.35 + ink.amb[k + 1] * 0.45 + ink.amb[k + 2] * 0.2) * 2.7 + 0.03;
       }
       const side = (L.rimSide < 0 ? -1 : 1);
-      ink.show = L.show; ink.side = side; ink.warm = L.warm;
+      ink.show = L.show; ink.side = side; ink.warm = L.warm; ink.wave = this.t * 0.55;
+      for (let i = 0; i < 3; i++) ink.shine[i] = Math.min(1, 0.3 + L.rim[i] * 0.62 * Math.min(1.1, 0.45 + L.rimPower * 0.55));
       const pr = this.prop, lamp = pr && pr.name === 'lantern';
       if (lamp) { const f = 0.86 + 0.14 * Noise.noise2(this.t * 2.6, 3) + 0.08 * Noise.noise2(this.t * 7, 8); this.fresh = smooth(0, 0.7, this.t - pr.born); this.flick = f * pr.lit * this.fresh; ink.warm = Math.max(ink.warm, 0.9 * pr.lit * this.fresh) * f; }
       if (ink.warm > 0) {
@@ -1150,12 +1186,40 @@
     }
 
     arm(ink, q, a, part) {
-      const J = q.J, s = SH + a * 3, e = EL + a * 3, h = HA + a * 3, W = this.wear[q.she ? 1 : 0], k = q.h * (q.she ? 0.86 : 1.06), who = q.she ? 2 : 1, coat = W.coat ? 1.18 : 1;
-      const bare = q.she && !W.coat;                     // short sleeves
-      if (part === 0) { this.joint(0, J, s, 0.031 * k * coat); this.joint(1, J, e, 0.027 * k * coat); ink.fill(loft(2, 0, 1), bare ? SKIN : W.top, 1.05, who, this.layer | 1); }
-      else if (part === 1) { this.joint(0, J, e, 0.027 * k * coat); this.joint(1, J, h, (W.coat ? 0.025 : 0.019) * k); ink.fill(loft(2, 0, 1), bare ? SKIN : W.top, 1.08, who, this.layer | 1); }
-      else { this.dot(J[h], J[h + 1], J[h + 2]); this.disc(ink, this.sx, this.sy, Math.max(this.thin * 0.9, 0.021 * k * this.kx), SKIN, 1.05, who, this.layer | 1); }
+      const J = q.J, s = SH + a * 3, e = EL + a * 3, h = HA + a * 3, W = this.wear[q.she ? 1 : 0], B = W.body, k = q.h * (q.she ? 0.86 : 1.06) * B.build, who = q.she ? 2 : 1, coat = W.coat && !W.sleeve ? 1.18 : 1, cloth = W.sleeve || W.top, ly = this.layer | 1;
+      const sl = W.sleeves, P = W.sleeve ? W.sleevePrint : W.arms || W.print, gloss = this.wet(W) * 0.8;
+      ink.skin = B.skin;
+      if (part === 0) {
+        this.joint(0, J, s, 0.031 * k * coat); this.joint(1, J, e, 0.027 * k * coat);
+        this.dyed(ink, sl > 1 ? P : null, q); ink.gloss = sl > 1 ? gloss : 0; ink.fill(loft(2, 0, 1), sl > 1 ? cloth : B.skin, 1.05, who, ly); ink.gloss = 0;
+        this.dyed(ink, sl === 1 ? P : null, q);
+        if (sl === 1 && W.puff) { this.joint(0, J, s, 0.036 * k); this.st_(1, lerp(J[s], J[e], 0.24), lerp(J[s + 1], J[e + 1], 0.24), lerp(J[s + 2], J[e + 2], 0.24), 0.047 * k); this.st_(2, lerp(J[s], J[e], 0.46), lerp(J[s + 1], J[e + 1], 0.46), lerp(J[s + 2], J[e + 2], 0.46), 0.033 * k); ink.fill(loft(3, 2, 2), cloth, 1.08, who, ly); }
+        else if (sl === 1) { this.joint(0, J, s, 0.034 * k); this.st_(1, lerp(J[s], J[e], 0.55), lerp(J[s + 1], J[e + 1], 0.55), lerp(J[s + 2], J[e + 2], 0.55), 0.034 * k); ink.fill(loft(2, 2, 1), cloth, 1.05, who, ly); }
+        ink.print = null;
+      } else if (part === 1) {
+        this.joint(0, J, e, 0.027 * k * coat); this.joint(1, J, h, (W.coat && !W.sleeve ? 0.025 : 0.019) * k);
+        this.dyed(ink, sl > 1 ? P : null, q); ink.gloss = sl > 1 ? gloss : 0; ink.fill(loft(2, 0, 1), sl > 1 ? cloth : B.skin, 1.08, who, ly); ink.print = null; ink.gloss = 0;
+        if (sl > 1 && W.trim) { this.st_(0, lerp(J[e], J[h], 0.8), lerp(J[e + 1], J[h + 1], 0.8), lerp(J[e + 2], J[h + 2], 0.8), 0.026 * k); this.joint(1, J, h, 0.026 * k); ink.fill(loft(2, 3, 1), W.trim, 1.08, who, ly); }
+      } else { this.dot(J[h], J[h + 1], J[h + 2]); this.disc(ink, this.sx, this.sy, Math.max(this.thin * 0.9, (W.gloves ? 0.024 : 0.021) * k * this.kx), W.gloves || B.skin, 1.05, who, ly);
+        if (W.wrist && a === 0 && this.at.scale >= 18) { this.st_(0, lerp(J[h], J[e], 0.17), lerp(J[h + 1], J[e + 1], 0.17), J[h + 2], 0.022 * k); this.st_(1, lerp(J[h], J[e], 0.25), lerp(J[h + 1], J[e + 1], 0.25), J[h + 2], 0.022 * k); ink.fill(loft(2, 3, 1), W.wrist, 1.15, who, ly);
+          if (W.watch) { this.dot(lerp(J[h], J[e], 0.21), lerp(J[h + 1], J[e + 1], 0.21), J[h + 2] + 0.02); this.disc(ink, this.sx, this.sy, Math.max(0.6, 0.0125 * this.kx), W.watch, 1.2, who, ly); } }
+      }
     }
+
+    /* A pattern woven into the next fills. It hangs on the hips of its owner,
+       so it moves with the body. Small figures would only flicker with it. */
+    dyed(ink, print, q) {
+      if (!print || this.at.scale < 17) { ink.print = null; return; }
+      this.dot(q.J[PEL], q.J[PEL + 1], q.J[PEL + 2]);
+      Object.assign(WEAVE, { x: this.sx, y: this.sy, u: Math.max(4.2, this.kx * 0.056) * print.size, v: Math.max(4.2, this.ky * 0.056) * print.size, kind: print.kind, color: print.color, r: print.r || 0.26, t: this.t });
+      ink.print = WEAVE;
+    }
+
+    // How much the outermost cloth shines. A coat in the rain is never quite dry
+    wet(W) { return this.at.scale < 14 ? 0 : this.context === 'rain' ? Math.max(W.gloss, W.coat ? 0.24 : 0) : W.gloss * 0.62; }
+
+    // Folds run down the cloth and turn with the body
+    folds(ink, n, deep, turn) { ink.fold = this.at.scale < 20 ? 0 : n * 2; ink.deep = deep * smooth(19, 28, this.at.scale); ink.turn = turn * n; }
 
     disc(ink, x, y, r, m, tone, who, layer, shader, glow) {
       for (let i = 0; i < 10; i++) { const a = i / 10 * TAU; QX[i] = x + Math.cos(a) * r; QY[i] = y + Math.sin(a) * r; }
@@ -1166,69 +1230,328 @@
     wide(w, d, c, s) { return Math.sqrt(w * w * c * c + d * d * s * s); }
 
     body(ink, q) {
-      const J = q.J, k = q.she ? 1 : 0, h = q.h, W = this.wear[k], who = k + 1, ly = this.layer & 254, c = q.fz, s = q.fx, pc = q.gz, ps = q.gx, wide = this.wide;
-      const back = Math.cos(q.yaw) < 0.25;                       // her hair hangs on our side
-      if (q.she && !back) this.mane(ink, q, who, ly);
+      const J = q.J, k = q.she ? 1 : 0, h = q.h, W = this.wear[k], B = W.body, who = k + 1, ly = this.layer & 254, c = q.fz, s = q.fx, pc = q.gz, ps = q.gx, wide = this.wide;
+      const back = Math.cos(q.yaw) < 0.25, hood = W.hood === 'up', mane = B.style in MANES && !hood && !this.o.form;     // long hair hangs on our side; a hood keeps it in
+      ink.skin = B.skin;
+      if (mane && !back) this.mane(ink, q, W, who, ly);
+      if (W.bag) this.bag(ink, q, W, who, ly, false);
       // Legs, the farther one first
       const first = J[KN + 2] + J[AN + 2] <= J[KN + 5] + J[AN + 5] ? 0 : 1;
-      const seat = q.seat, low = seat > 0.5;
-      if (!low || q.she) { this.leg(ink, q, first, W, who, ly); this.leg(ink, q, 1 - first, W, who, ly); }
-      // Skirt or coat: from the waist along the thighs, then hanging down
-      const kx = (J[KN] + J[KN + 3]) / 2, ky = (J[KN + 1] + J[KN + 4]) / 2, kz = (J[KN + 2] + J[KN + 5]) / 2, ax = (J[AN] + J[AN + 3]) / 2, ay = (J[AN + 1] + J[AN + 4]) / 2, az = (J[AN + 2] + J[AN + 5]) / 2;
-      const hipW = q.she ? 0.077 * h : 0.074 * h, hipD = q.she ? 0.066 * h : 0.06 * h;
-      const spread = Math.min(0.06, Math.abs(J[AN] - J[AN + 3]) * 0.24 + Math.abs(J[KN] - J[KN + 3]) * 0.2);
-      if (q.she || !low) {
-        const u = W.hem, hx = q.hem * Math.min(1.6, u), f = W.flare * h;
-        this.st_(0, J[WST], J[WST + 1], J[WST + 2], wide(q.she ? 0.054 * h : 0.076 * h, 0.05 * h, pc, ps));
-        this.st_(1, J[PEL], J[PEL + 1] + 0.012, J[PEL + 2], wide(hipW, hipD, pc, ps) + f * 0.12);
-        const t1 = Math.min(1, u), m = 0.55 * t1;
-        this.st_(2, J[PEL] + (kx - J[PEL]) * m + hx * 0.3, J[PEL + 1] + (ky - J[PEL + 1]) * m, J[PEL + 2] + (kz - J[PEL + 2]) * m, wide(hipW, hipD, pc, ps) + f * 0.55 * t1 + spread * 0.4);
-        this.st_(3, J[PEL] + (kx - J[PEL]) * t1 + hx * 0.75, J[PEL + 1] + (ky - J[PEL + 1]) * t1, J[PEL + 2] + (kz - J[PEL + 2]) * t1, wide(hipW, hipD, pc, ps) + f * t1 + spread);
-        let n = 4;
-        if (u > 1) { const t2 = u - 1; this.st_(4, kx + (ax - kx) * t2 + hx * 1.1, ky + (ay - ky) * t2, kz + (az - kz) * t2, wide(hipW, hipD, pc, ps) + f * 1.5 + spread * 0.8); n = 5; }
-        else if (q.she && u > 0.7 && seat > 0.05) {
-          // Over the knees the hem hangs down
-          const x = LX[3], y = LY[3], wd = LW[3];
-          this.st_(4, kx + ps * 0.012 + hx * 0.5, ky - 0.06, kz + pc * 0.012, wide(hipW, 0.035 * h, pc, ps)); n = 5;
-          LX[4] = x + (LX[4] - x) * seat; LY[4] = y + 0.5 + (LY[4] - y - 0.5) * seat; LW[4] = wd + (LW[4] - wd) * seat;
-        }
-        const behind = seat * smooth(0.75, 0.5, Math.abs(ps)) * (pc < 0 ? 1 : 0);
-        // Seated and seen from behind: the skirt spreads on the seat, the thighs are out of sight
-        if (behind > 0) for (let i = 2; i < (u > 1 ? 4 : n); i++) {
-          const x = LX[i], y = LY[i], wd = LW[i];
-          this.st_(i, J[PEL] + hx * 0.2 * (i - 1), J[PEL + 1] - 0.012 - 0.014 * i, J[PEL + 2], hipW + f * (0.25 + 0.07 * i));
-          LX[i] = x + (LX[i] - x) * behind; LY[i] = y + (LY[i] - y) * behind; LW[i] = wd + (LW[i] - wd) * behind;
-        }
-        ink.fill(loft(n, 3, this.fine), W.top, 0.94, who, ly);
-      }
+      const seat = q.seat, low = seat > 0.5, skirted = q.she && Math.max(W.hem, W.under ? W.under.hem : 0) > 0.4;
+      if (!low || skirted) { this.leg(ink, q, first, W, who, ly); this.leg(ink, q, 1 - first, W, who, ly); }
+      const hipW = (q.she ? 0.077 * h : 0.074 * h) * B.build, hipD = (q.she ? 0.066 * h : 0.06 * h) * B.build;
+      if (W.under) this.skirt(ink, q, W.under.hem, W.under.flare, W.under.color, W.under.print, W.under.trim, hipW, hipD, who, ly, W.under.pleats, 0);
+      if (skirted || !low) this.skirt(ink, q, W.hem, W.flare, W.skirt || W.top, W.skirtPrint || (W.coat ? W.print : null), W.trim, hipW, hipD, who, ly, W.pleats, this.wet(W), W.inner && W.hem > 0.35 ? W.under ? W.under.color : W.leg : null, W.ruffles);
       // Torso
-      const fat = W.coat ? 1.1 : 1, bust = q.she ? 0.010 * h : 0.004;
+      const fat = W.coat ? 1.1 : 1, bust = q.she ? 0.010 * h : 0.004, g = B.build;
       const P = 0.5, mx = J[WST] + (J[CHE] - J[WST]) * P, my = J[WST + 1] + (J[CHE + 1] - J[WST + 1]) * P, mz = J[WST + 2] + (J[CHE + 2] - J[WST + 2]) * P;
       this.st_(0, J[PEL], J[PEL + 1] - (low ? 0.03 : 0), J[PEL + 2], wide(hipW, hipD, pc, ps) * fat);
-      this.st_(1, J[WST], J[WST + 1], J[WST + 2], wide(q.she ? 0.054 * h : 0.075 * h, q.she ? 0.045 * h : 0.053 * h, c, s) * fat);
-      this.st_(2, mx + s * bust, my, mz + c * bust, wide(q.she ? 0.072 * h : 0.096 * h, q.she ? 0.060 * h : 0.062 * h, c, s) * fat);
-      this.st_(3, J[CHE] + s * bust * 0.3, J[CHE + 1] - 0.024 * h, J[CHE + 2], wide(q.she ? 0.078 * h : 0.11 * h, q.she ? 0.05 * h : 0.058 * h, c, s) * fat);
-      this.st_(4, J[CHE], J[CHE + 1] + 0.02 * h, J[CHE + 2], wide(q.she ? 0.036 * h : 0.048 * h, 0.032 * h, c, s) * fat);
-      ink.fill(loft(5, 3, this.fine), W.top, 1, who, ly);
-      if (low && !q.she) { this.leg(ink, q, first, W, who, ly); this.leg(ink, q, 1 - first, W, who, ly); }
+      this.st_(1, J[WST], J[WST + 1], J[WST + 2], wide(q.she ? 0.054 * h : 0.075 * h, q.she ? 0.045 * h : 0.053 * h, c, s) * fat * g);
+      this.st_(2, mx + s * bust, my, mz + c * bust, wide(q.she ? 0.072 * h : 0.096 * h, q.she ? 0.060 * h : 0.062 * h, c, s) * fat * g);
+      this.st_(3, J[CHE] + s * bust * 0.3, J[CHE + 1] - 0.024 * h, J[CHE + 2], wide(q.she ? 0.078 * h : 0.11 * h, q.she ? 0.05 * h : 0.058 * h, c, s) * fat * g);
+      this.st_(4, J[CHE], J[CHE + 1] + 0.02 * h, J[CHE + 2], wide(q.she ? 0.036 * h : 0.048 * h, 0.032 * h, c, s) * fat * g);
+      this.dyed(ink, W.print, q); ink.gloss = this.wet(W); if (W.knit) this.folds(ink, 7, 0.09, q.yaw);
+      ink.fill(loft(5, 3, this.fine), W.top, 1, who, ly); ink.print = null; ink.gloss = ink.fold = 0;
+      if (W.crop) {
+        const at = (i, t, k) => this.st_(i, lerp(J[PEL], J[WST], t), lerp(J[PEL + 1], J[WST + 1], t), lerp(J[PEL + 2], J[WST + 2], t), lerp(wide(hipW, hipD, pc, ps), wide(q.she ? 0.055 * h : 0.076 * h, q.she ? 0.046 * h : 0.054 * h, c, s) * g, t) * k);
+        at(0, 0.5, 1.01); at(1, 1.12, 1.01); ink.fill(loft(2, 3, 1), B.skin, 1, who, ly);
+        at(0, -0.3, 1.03); at(1, 0.56, 1.03); ink.fill(loft(2, 3, 1), W.crop, 1, who, ly);
+      }
+      this.chest(ink, q, W, mx, my, mz, fat * g, who, ly);
+      // An open jacket shows what is under it
+      if (W.inner && c > 0.15) {
+        const e = c * 0.026 * h;
+        this.st_(0, J[PEL] + s * 0.05 * h, J[PEL + 1] - 0.02, J[PEL + 2], e * 1.25); this.st_(1, mx + s * 0.055 * h, my, mz, e); this.st_(2, J[CHE] + s * 0.04 * h, J[CHE + 1] + 0.012 * h, J[CHE + 2], e * 1.15);
+        ink.fill(loft(3, 3, 2), W.inner, 1.02, who, ly);
+        // The two halves of its zip
+        if (W.zip && this.at.scale >= 20) for (let a = -1; a <= 1; a += 2) {
+          this.st_(0, J[PEL] + s * 0.05 * h + a * e * 1.25, J[PEL + 1] - 0.02, J[PEL + 2], 0.003, 0.3); this.st_(1, mx + s * 0.055 * h + a * e, my, mz, 0.003, 0.3); this.st_(2, J[CHE] + s * 0.04 * h + a * e * 1.15, J[CHE + 1] + 0.012 * h, J[CHE + 2], 0.003, 0.3);
+          ink.fill(loft(3, 3, 2), W.zip, 1.1, who, ly);
+        }
+      }
+      if (W.bib) this.bib(ink, q, W, who, ly);
+      if (W.front) this.buttons(ink, q, W, mx, my, mz, who, ly);
+      if (W.zip && !W.inner && c > 0.12) {
+        const f = 0.058 * h * s, t = W.crop ? 0.7 : 0.05;
+        this.st_(0, lerp(J[PEL], J[WST], t) + f * 0.95, lerp(J[PEL + 1], J[WST + 1], t), J[PEL + 2], 0.004, 0.36); this.st_(1, mx + f * 1.05, my, mz, 0.004, 0.36); this.st_(2, J[CHE] + f * 0.7, J[CHE + 1] + 0.01 * h, J[CHE + 2], 0.004, 0.36);
+        ink.fill(loft(3, 3, 2), W.zip, 1.1, who, ly);
+      }
+      if (W.henley && c > 0.12 && this.at.scale >= 24) for (let i = 0; i < 3; i++) { const t = 0.92 - i * 0.24; this.dot(lerp(mx, J[CHE], t) + s * 0.05 * h, lerp(my, J[CHE + 1], t), lerp(mz, J[CHE + 2], t)); this.disc(ink, this.sx, this.sy, Math.max(0.5, 0.0075 * this.kx), W.henley, 1.25, who, ly); }
+      if (W.cord && c > 0.15 && this.at.scale >= 24) for (let a = -1; a <= 1; a += 2) { const x = J[PEL] + ps * 0.05 * h, y = J[PEL + 1] - 0.012; this.st_(0, x + a * 0.006, y, J[PEL + 2], 0.003, 0.34); this.st_(1, x + a * 0.014 + q.hem * 0.12, y - 0.05 * h, J[PEL + 2], 0.003, 0.34); ink.fill(loft(2, 0, 1), W.cord, 1.15, who, ly); }
+      if (W.motif && c > 0.1) this.motif(ink, q, W, mx + s * 0.06 * h, my + 0.012 * h, mz + c * 0.05, c, who, ly);
+      if (W.collar) {
+        // A shirt collar: two points in front, a band behind
+        const x = J[CHE] + s * 0.03 * h, y = J[CHE + 1] + 0.02 * h, w = wide(0.05 * h, 0.034 * h, c, s);
+        this.st_(0, x - w, y, J[CHE + 2], 0.013 * h, 0.55); this.st_(1, x + w, y, J[CHE + 2], 0.013 * h, 0.55); ink.fill(loft(2, 0, 1), W.collar, 1.1, who, ly);
+        if (c > 0.15) for (let e = -1; e <= 1; e += 2) { this.st_(0, x + e * 0.036 * h * c, y - 0.004, J[CHE + 2], 0.013 * h, 0.5); this.st_(1, x + e * 0.022 * h * c + s * 0.01, y - 0.036 * h, J[CHE + 2], 0.006 * h, 0.34); ink.fill(loft(2, 0, 1), W.collar, 1.12, who, ly); }
+      }
+      if (W.mark && c > 0.12) { this.dot(mx + s * 0.062 * h + W.mark.side * 0.075 * h * c, my + 0.018 * h + W.mark.side * 0.02 * h, mz + c * 0.06 * h); this.shape(ink, W.mark.shape, this.sx, this.sy, Math.max(0.9, W.mark.r * h * this.kx * (0.55 + 0.45 * c)), W.mark.color, who, ly); }
+      if (W.belt) {
+        const up = W.beltAt, u = lerp(J[PEL + 1], J[WST + 1], up), e = (W.buckle ? 0.016 : 0.011) * h, t = wide(q.she ? 0.059 * h : 0.077 * h, 0.052 * h, c, s) * fat * g * (up < 0.5 ? 1.16 : 1), bx = lerp(J[PEL], J[WST], up), bz = lerp(J[PEL + 2], J[WST + 2], up);
+        this.st_(0, bx, u - e, bz, t * 1.04); this.st_(1, bx, u + e, bz, t); ink.fill(loft(2, 3, 1), W.belt, 1, who, ly);
+        if (W.buckle) {
+          // Studs all around, and the buckle in front
+          if (this.at.scale >= 26) for (let i = 0; i < 12; i++) { const a = i / 12 * TAU + 0.26, z = Math.cos(a) * c - Math.sin(a) * s; if (z < 0.1) continue; this.dot(bx + (Math.sin(a) * c + Math.cos(a) * s) * t, u, bz); this.disc(ink, this.sx, this.sy, 0.42, W.buckle, 1.05, who, ly); }
+          if (c > 0.1) { this.dot(bx + s * t * 0.9, u, bz + 0.03); const w = Math.max(0.8, 0.018 * h * this.kx) * (0.5 + 0.5 * c), d = Math.max(0.8, 0.02 * h * this.kx); QX[0] = this.sx - w; QY[0] = this.sy - d; QX[1] = this.sx + w; QY[1] = this.sy - d; QX[2] = this.sx + w; QY[2] = this.sy + d; QX[3] = this.sx - w; QY[3] = this.sy + d; ink.fill(4, W.buckle, 1.25, who, ly); }
+        }
+      }
+      if (W.bag) this.bag(ink, q, W, who, ly, true);
+      if (low && !skirted) { this.leg(ink, q, first, W, who, ly); this.leg(ink, q, 1 - first, W, who, ly); }
+      if (W.hood === 'down') this.hoodDown(ink, q, W, who, ly);
+      const curtain = B.style === 'curtain' && !hood && !this.o.form, behind = Math.cos(q.yaw) < -0.05;
+      if (curtain && !behind) { this.skull(q, W); this.nape(ink, q, W, who, ly); }
       // Neck
       this.st_(0, J[CHE], J[CHE + 1] + 0.008, J[CHE + 2], 0.03 * h); this.st_(1, J[HED], J[HED + 1] - HR * h * 0.5, J[HED + 2], 0.027 * h);
-      ink.fill(loft(2, 3, 1), W.coat ? W.top : SKIN, 0.86, who, ly);
+      ink.fill(loft(2, 3, 1), W.coat || W.neck ? W.top : B.skin, 0.86, who, ly);
+      if (W.tie) this.tie(ink, q, W, mx, my, mz, who, ly);
+      this.chain(ink, q, W, who, ly);
       if (W.scarf) this.scarf(ink, q, W, who, ly);
+      if (this.o.form) return;
       this.head(ink, q, W, who, ly);
-      if (q.she && back) this.mane(ink, q, who, ly);
-      if (q.she && W.hat) this.hat(ink, q, W, who, ly);
+      if (curtain && behind) this.nape(ink, q, W, who, ly);
+      if (mane && B.parted) this.locks(ink, q, W, who, ly);
+      if (mane && back) this.mane(ink, q, W, who, ly);
+      this.headwear(ink, q, W, who, ly);
+    }
+
+    /* ---------- Details of the clothes ----------
+       Each of them lies on the front or the back of the chest and gets narrower
+       as it turns out of sight, so nothing pops up or disappears. */
+
+    // Bands across the chest, a neckline
+    chest(ink, q, W, mx, my, mz, fat, who, ly) {
+      const J = q.J, h = q.h, c = q.fz, s = q.fx, wide = this.wide, B = W.body;
+      if (W.bare) {
+        // Thin straps or none at all: skin from the neckline up, in front and behind
+        const t = 0.42, lx = lerp(mx, J[CHE], t) + s * 0.004, lyy = lerp(my, J[CHE + 1], t), lz = lerp(mz, J[CHE + 2], t), wd = k => wide(k * h, k * 0.66 * h, c, s) * fat;
+        this.st_(0, lx, lyy, lz, wd(0.077)); this.st_(1, J[CHE], J[CHE + 1] - 0.022 * h, J[CHE + 2], wd(0.079)); this.st_(2, J[CHE], J[CHE + 1] + 0.02 * h, J[CHE + 2], wd(0.038));
+        ink.fill(loft(3, 3, this.fine), B.skin, 1, who, ly);
+        if (W.bare === 'straps') for (let e = -1; e <= 1; e += 2) { const x = e * 0.044 * h * Math.abs(c) + s * 0.012; this.st_(0, lx + x, lyy - 0.004, lz, 0.004, 0.36); this.st_(1, J[CHE] + x * 0.9, J[CHE + 1] + 0.006 * h, J[CHE + 2], 0.004, 0.36); ink.fill(loft(2, 3, 1), W.top, 1, who, ly); }
+        if (W.edge) { this.st_(0, lx, lyy - 0.007, lz, wd(0.076), 0.4); this.st_(1, lx, lyy + 0.003, lz, wd(0.077), 0.4); ink.fill(loft(2, 3, 1), W.edge, 1.25, who, ly); }
+        if (W.lace) {
+          this.st_(0, lx, lyy - 0.016, lz, wd(0.073), 0.4); this.st_(1, lx, lyy + 0.001, lz, wd(0.076), 0.4); ink.fill(loft(2, 3, 1), W.lace, 1.05, who, ly);
+          if (c > 0.15) { this.dot(lx + s * 0.06 * h, lyy - 0.022, lz + 0.03); this.shape(ink, 'bow', this.sx, this.sy, Math.max(0.9, 0.019 * h * this.kx * (0.5 + 0.5 * c)), W.lace, who, ly); }
+        }
+      }
+      if (W.chest) {
+        const a = wide(q.she ? 0.074 * h : 0.099 * h, q.she ? 0.06 * h : 0.064 * h, c, s) * fat, up = (t, w) => [lerp(mx, J[CHE], t), lerp(my, J[CHE + 1], t), lerp(mz, J[CHE + 2], t), w];
+        this.st_(0, ...up(-0.15, a)); this.st_(1, ...up(0.42, a * 1.05));
+        if (this.at.scale >= 24) this.dyed(ink, { kind: 'zigzag', color: W.top, size: 0.8 }, q);
+        ink.fill(loft(2, 3, 1), W.chest, 1, who, ly); ink.print = null;
+      }
+      if (W.low > 0 && c > 0.05) {
+        const w = (0.03 + 0.024 * W.low) * h * c, d = (0.03 + 0.035 * W.low) * h, ox = s * 0.03 * h;
+        this.st_(0, J[CHE] + ox * 0.4, J[CHE + 1] + 0.021 * h, J[CHE + 2], w * 0.9, 0.3); this.st_(1, J[CHE] + ox, J[CHE + 1] + 0.004 * h, J[CHE + 2], w, 0.3); this.st_(2, J[CHE] + ox * 1.5, J[CHE + 1] + 0.012 * h - d, J[CHE + 2], w * 0.34, 0.2);
+        ink.fill(loft(3, 3, 2), B.skin, 1.06, who, ly);
+      }
+    }
+
+    /* A picture on the chest, x and y from -1 to 1. From afar it is a spot of
+       colour, in the mirror one can see what it is. */
+    motif(ink, q, W, x, y, z, c, who, ly) {
+      this.dot(x, y, z);
+      const M = W.motif, X0 = this.sx, Y0 = this.sy, r = 0.062 * q.h * this.kx, rx = r * c * (this.mirror ? -1 : 1), ry = r * this.ky / this.kx;
+      const poly = (color, tone, ...p) => { const n = p.length / 2; for (let i = 0; i < n; i++) { QX[i] = X0 + p[i * 2] * rx; QY[i] = Y0 - p[i * 2 + 1] * ry; } ink.fill(n, color, tone, who, ly); };
+      const line = (color, w, ...p) => { const n = p.length / 2; for (let i = 0; i < n; i++) { LX[i] = X0 + p[i * 2] * rx; LY[i] = Y0 - p[i * 2 + 1] * ry; LW[i] = Math.max(0.3, w * r); } ink.fill(loft(n, 3, 1), color, 1.05, who, ly); };
+      if (M.kind === 'deer') {
+        const B = M.back || W.top.map(v => v * 1.4 + 0.08);
+        if (r > 2.6) for (const [u, k] of [[-0.82, 0.8], [0.86, 0.95], [0.1, 1.15]]) poly(B, 0.95, u - 0.34, -0.6, u, k, u + 0.34, -0.6);
+        poly(M.color, 1.12, -0.7, 0.05, -0.5, 0.22, 0.2, 0.2, 0.42, 0.62, 0.86, 0.6, 0.6, 0.3, 0.44, -0.12, 0.38, -0.3, -0.62, -0.3);
+        if (r > 2) { line(M.color, 0.09, -0.52, -0.2, -0.58, -0.95); line(M.color, 0.09, 0.28, -0.2, 0.32, -0.95); }
+        if (r > 2.6) { line(M.color, 0.06, 0.42, 0.6, 0.2, 1.05); line(M.color, 0.06, 0.52, 0.6, 0.66, 1.1); }
+      } else if (M.kind === 'oars') {
+        for (const e of [-1, 1]) { line(M.color, 0.09, e * -0.72, -0.86, e * 0.5, 0.5); poly(M.color, 1.1, e * 0.4, 0.56, e * 0.62, 0.36, e * 0.98, 0.78, e * 0.78, 1.0); }
+      } else if (M.kind === 'ball') {
+        // A mirror ball: small panes that catch the light one after the other
+        const B = M.back || W.top, n = 12;
+        line(B, 0.07, 0, 0.7, 0, 1.25);
+        for (let i = 0; i < n; i++) { const a = i / n * TAU; QX[i] = X0 + Math.sin(a) * rx * 0.74; QY[i] = Y0 - Math.cos(a) * ry * 0.74; } ink.fill(n, M.color, 1, who, ly);
+        if (r > 2) for (let i = 0; i < 9; i++) {
+          const u = (i % 3 - 1) * 0.42, v = ((i / 3 | 0) - 1) * 0.42, l = Noise.noise2(this.t * (0.35 + 0.1 * i) + i * 7, i * 31);
+          this.disc(ink, X0 + u * rx, Y0 - v * ry, Math.max(0.4, 0.17 * r), l > 0 ? GLINT : M.color, l > 0 ? 1 + 0.5 * l : 0.72, who, ly);
+        }
+      } else if (M.kind === 'star') {
+        // In two worn rings
+        const ring = (k, color, tone) => { for (let i = 0; i < 16; i++) { const a = i / 16 * TAU; QX[i] = X0 + Math.sin(a) * rx * k; QY[i] = Y0 - Math.cos(a) * ry * k; } ink.fill(16, color, tone, who, ly); };
+        if (r > 2) { ring(1.12, (M.back || M.color).map((v, i) => lerp(W.top[i], v, 0.86)), 1.05); ring(0.88, M.color.map((v, i) => lerp(W.top[i], v, 0.8)), 1); ring(0.78, W.top, 1); }
+        const p = []; for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, d = i & 1 ? 0.36 : 0.9; p.push(Math.sin(a) * d, Math.cos(a) * d); } poly(M.color, 1.15, ...p);
+      } else {
+        // Washed out, as after many summers
+        const f = M.color.map((v, i) => lerp(W.top[i], v, 0.62));
+        poly(f, 1, -0.9, 0.3, -0.3, 0.75, 0.4, 0.62, 0.92, 0.22, 0.7, -0.5, 0, -0.72, -0.74, -0.46);
+        if (r > 2.4) { poly(M.color, 1, -0.5, 0.1, 0, 0.5, 0.5, 0.1, 0.2, -0.3, -0.24, -0.34); line(W.top, 0.07, -0.7, -0.08, 0.7, -0.02); }
+      }
+    }
+
+    // A line down the front, and buttons on it when they are large enough
+    buttons(ink, q, W, mx, my, mz, who, ly) {
+      const J = q.J, h = q.h, c = q.fz, s = q.fx;
+      if (c < 0.12) return;
+      const f = 0.058 * h * s, x0 = J[PEL] + f * 0.95, x1 = mx + f * 1.05, x2 = J[CHE] + f * 0.7, y0 = J[PEL + 1] - (W.coat ? 0.04 : 0.02), y2 = J[CHE + 1] + 0.01 * h;
+      this.st_(0, x0, y0, J[PEL + 2], 0.004, 0.32); this.st_(1, x1, my, mz, 0.004, 0.32); this.st_(2, x2, y2, J[CHE + 2], 0.004, 0.32);
+      ink.fill(loft(3, 3, 2), W.front.map((v, i) => lerp(W.top[i], v, 0.55)), 0.92, who, ly);
+      if (this.at.scale < 26) return;
+      for (let i = 0; i < 4; i++) {
+        const t = 0.24 + i * 0.52, k = t % 1;
+        if (t < 1) this.dot(lerp(x0, x1, k), lerp(y0, my, k), lerp(J[PEL + 2], mz, k)); else this.dot(lerp(x1, x2, k), lerp(my, y2, k), lerp(mz, J[CHE + 2], k));
+        this.disc(ink, this.sx, this.sy, Math.max(0.55, 0.008 * this.kx), W.front, 1.25, who, ly);
+      }
+    }
+
+    tie(ink, q, W, mx, my, mz, who, ly) {
+      const J = q.J, h = q.h, c = q.fz, s = q.fx;
+      if (c < 0.05) return;
+      const x = J[CHE] + s * 0.04 * h, y = J[CHE + 1] + 0.012 * h, k = 0.45 + 0.55 * c;
+      const sway = q.hem * 0.25, w = 0.013 * h * k;
+      this.st_(0, x, y, J[CHE + 2], w * 0.75, 0.55); this.st_(1, lerp(x, mx + s * 0.06 * h, 0.6), lerp(y, my, 0.6), mz, w, 0.6); this.st_(2, lerp(J[PEL], J[WST], 0.7) + s * 0.055 * h + sway, lerp(J[PEL + 1], J[WST + 1], 0.55), J[WST + 2], w * 1.25, 0.7);
+      ink.fill(loft(3, 0, 2), W.tie.color, 1.1, who, ly);
+    }
+
+    // Dungarees: a square on the chest, straps over the shoulders
+    bib(ink, q, W, who, ly) {
+      const J = q.J, h = q.h, c = q.fz, s = q.fx, front = c > 0, k = Math.abs(c), o = s * (front ? 0.045 : -0.035) * h, y0 = J[PEL + 1] - 0.02, y1 = J[CHE + 1] - 0.062 * h, w = 0.044 * h * k;
+      if (front && k > 0.06) { this.st_(0, lerp(J[PEL], J[WST], 0.2) + o * 0.6, y0, J[PEL + 2], w * 1.25); this.st_(1, lerp(J[WST], J[CHE], 0.66) + o, y1, J[CHE + 2], w); ink.fill(loft(2, 3, 1), W.bib, 1.04, who, ly); }
+      if (this.at.scale < 18) return;
+      for (let a = -1; a <= 1; a += 2) {
+        const u = a * w * 0.86;
+        this.st_(0, front ? lerp(J[WST], J[CHE], 0.66) + o + u : J[WST] + o + u * 0.3, front ? y1 : J[WST + 1] - 0.03 * h, J[WST + 2], 0.004, 0.42); this.st_(1, J[CHE] + o * 0.5 + u, J[CHE + 1] + 0.012 * h, J[CHE + 2], 0.004, 0.42);
+        ink.fill(loft(2, 3, 1), W.bib, 0.94, who, ly);
+      }
+    }
+
+    // A hood that is not needed lies on the back, around the neck
+    hoodDown(ink, q, W, who, ly) {
+      const J = q.J, h = q.h, c = q.fz, s = q.fx, w = this.wide(0.056 * h, 0.03 * h, c, s), x = J[NEK] - s * 0.045 * h, y = J[NEK + 1] - (c < 0 ? 0.02 : 0.006) * h, z = J[NEK + 2];
+      if (W.fur) { this.st_(0, x - w * 0.72, y + 0.012 * h, z, 0.026 * h); this.st_(1, x + w * 0.72, y + 0.012 * h, z, 0.026 * h); ink.fill(loft(2, 0, 1), W.fur, 1.05, who, ly); }
+      this.st_(0, x - w * 0.7, y, z, 0.026 * h); this.st_(1, x, y - Math.max(0, -c) * 0.022 * h, z, 0.03 * h); this.st_(2, x + w * 0.7, y, z, 0.026 * h);
+      ink.fill(loft(3, 0, 2), W.top, 0.88, who, ly);
+    }
+
+    /* A bag over the shoulder hangs at the left hip, a backpack on the back.
+       Called twice: before the body for what is behind it, and after. */
+    bag(ink, q, W, who, ly, front) {
+      const b = W.bag, J = q.J, h = q.h, c = q.fz, s = q.fx;
+      if (b.kind === 'back') {
+        const near = c < 0.02, bx = -s * 0.082 * h;
+        if (near === front) {
+          const w = this.wide(0.07 * h, 0.036 * h, c, s) * b.size, at = (i, t, dy, wd, k) => this.st_(i, lerp(J[WST], J[CHE], t) + bx * (k || 1), lerp(J[WST + 1], J[CHE + 1], t) + dy * h, lerp(J[WST + 2], J[CHE + 2], t), w * wd);
+          at(0, 0, -0.035, 0.94); at(1, 0.4, 0, 1.05); at(2, 1, -0.012, 0.86, 0.9); ink.fill(loft(3, 0, 2), b.color, 1, who, ly);
+          if (b.flap) { at(0, 0.52, 0, 1.02); at(1, 1, -0.008, 0.86, 0.9); ink.fill(loft(2, 1, 1), b.flap, 1.02, who, ly); }
+        }
+        // Its straps, from in front
+        if (front && c > 0.1 && this.at.scale >= 16) for (let a = -1; a <= 1; a += 2) {
+          const x = a * (q.she ? 0.05 : 0.066) * h * c + s * 0.05 * h;
+          this.st_(0, J[WST] + x, J[WST + 1] + 0.02 * h, J[WST + 2], 0.007, 0.5); this.st_(1, J[CHE] + x * 0.95, J[CHE + 1] + 0.004 * h, J[CHE + 2], 0.007, 0.5);
+          ink.fill(loft(2, 3, 1), b.flap || b.color, 1, who, ly);
+        }
+        return;
+      }
+      const far = SH + 3, out = q.gz, z = -q.gx, near = z > -0.35, r = 0.036 * h * b.size, sway = q.hem * 0.35;
+      const x = J[PEL] + out * (0.082 * h + r * 0.35), y = J[PEL + 1] - 0.028 * h + q.seat * 0.05 * h, bz = J[PEL + 2] + z * 0.08;
+      if (front && this.at.scale >= 16) {
+        this.st_(0, lerp(J[far], J[CHE], 0.42), J[CHE + 1] + 0.006 * h, J[CHE + 2], 0.005, 0.44); this.st_(1, lerp(J[WST], x, 0.36), lerp(J[WST + 1], y, 0.1), J[WST + 2], 0.005, 0.44); this.st_(2, lerp(J[PEL], x, 0.86), y + r * 0.8, bz, 0.005, 0.44);
+        ink.fill(loft(3, 3, 2), b.flap || b.color, 0.95, who, ly);
+      }
+      if (near !== front) return;
+      const w = this.wide(r * 1.12, r * 0.62, out, z);
+      this.st_(0, x + sway, y - r * 1.25, bz, w * 1.08); this.st_(1, x + sway * 0.7, y - r * 0.2, bz, w * 1.1); this.st_(2, x, y + r * 0.7, bz, w * 0.94);
+      ink.fill(loft(3, 3, 2), b.color, 1.02, who, ly);
+      if (b.flap) { this.st_(0, x + sway * 0.8, y - r * 0.35, bz, w * 1.06); this.st_(1, x, y + r * 0.74, bz, w * 0.96); ink.fill(loft(2, 1, 1), b.flap, 1.05, who, ly); }
+    }
+
+    // Skirt or coat: from the waist along the thighs, then hanging down
+    skirt(ink, q, u, flare, color, print, trim, hipW, hipD, who, ly, pleats, gloss, open, ruffles) {
+      const J = q.J, h = q.h, pc = q.gz, ps = q.gx, wide = this.wide, seat = q.seat;
+      const kx = (J[KN] + J[KN + 3]) / 2, ky = (J[KN + 1] + J[KN + 4]) / 2, kz = (J[KN + 2] + J[KN + 5]) / 2, ax = (J[AN] + J[AN + 3]) / 2, ay = (J[AN + 1] + J[AN + 4]) / 2, az = (J[AN + 2] + J[AN + 5]) / 2;
+      const spread = Math.min(0.06, Math.abs(J[AN] - J[AN + 3]) * 0.24 + Math.abs(J[KN] - J[KN + 3]) * 0.2) * lerp(0.16, 1, smooth(0.1, 0.5, u));     // a shirt does not follow the legs
+      const hx = q.hem * Math.min(1.6, u), f = flare * h;
+      this.st_(0, J[WST], J[WST + 1], J[WST + 2], wide(q.she ? 0.054 * h : 0.076 * h, 0.05 * h, pc, ps));
+      this.st_(1, J[PEL], J[PEL + 1] + 0.012, J[PEL + 2], wide(hipW, hipD, pc, ps) + f * 0.12);
+      const t1 = Math.min(1, u), m = 0.55 * t1;
+      this.st_(2, J[PEL] + (kx - J[PEL]) * m + hx * 0.3, J[PEL + 1] + (ky - J[PEL + 1]) * m, J[PEL + 2] + (kz - J[PEL + 2]) * m, wide(hipW, hipD, pc, ps) + f * 0.55 * t1 + spread * 0.4);
+      this.st_(3, J[PEL] + (kx - J[PEL]) * t1 + hx * 0.75, J[PEL + 1] + (ky - J[PEL + 1]) * t1, J[PEL + 2] + (kz - J[PEL + 2]) * t1, wide(hipW, hipD, pc, ps) + f * t1 + spread);
+      let n = 4;
+      if (u > 1 && u < 1.3) { const t2 = u - 1; this.st_(3, kx + (ax - kx) * t2 + hx, ky + (ay - ky) * t2, kz + (az - kz) * t2, wide(hipW, hipD, pc, ps) + f * u + spread); }
+      else if (u > 1) { const t2 = u - 1; this.st_(4, kx + (ax - kx) * t2 + hx * 1.1, ky + (ay - ky) * t2, kz + (az - kz) * t2, wide(hipW, hipD, pc, ps) + f * 1.5 + spread * 0.8); n = 5; }
+      else if (q.she && u > 0.7 && seat > 0.05) {
+        // Over the knees the hem hangs down
+        const x = LX[3], y = LY[3], wd = LW[3];
+        this.st_(4, kx + ps * 0.012 + hx * 0.5, ky - 0.06, kz + pc * 0.012, wide(hipW, 0.035 * h, pc, ps)); n = 5;
+        LX[4] = x + (LX[4] - x) * seat; LY[4] = y + 0.5 + (LY[4] - y - 0.5) * seat; LW[4] = wd + (LW[4] - wd) * seat;
+      }
+      const behind = seat * smooth(0.75, 0.5, Math.abs(ps)) * (pc < 0 ? 1 : 0);
+      // Seated and seen from behind: the skirt spreads on the seat, the thighs are out of sight
+      if (behind > 0) for (let i = 2; i < (u > 1 ? Math.min(4, n) : n); i++) {
+        const x = LX[i], y = LY[i], wd = LW[i];
+        this.st_(i, J[PEL] + hx * 0.2 * (i - 1), J[PEL + 1] - 0.012 - 0.014 * i, J[PEL + 2], hipW + f * (0.25 + 0.07 * i));
+        LX[i] = x + (LX[i] - x) * behind; LY[i] = y + (LY[i] - y) * behind; LW[i] = wd + (LW[i] - wd) * behind;
+      }
+      // The band along the hem is the last fifth of the last piece
+      if (ruffles) for (let i = 0; i < n; i++) { SX[i] = LX[i]; SY[i] = LY[i]; SW[i] = LW[i]; }
+      const x1 = LX[n - 1], y1 = LY[n - 1], w1 = LW[n - 1], x0 = lerp(LX[n - 2], x1, 0.78), y0 = lerp(LY[n - 2], y1, 0.78), w0 = lerp(LW[n - 2], w1, 0.8);
+      this.dyed(ink, print, q); ink.gloss = gloss || 0; if (pleats) this.folds(ink, pleats, 0.2, Math.atan2(ps, pc) + q.hem * 2);
+      ink.fill(loft(n, 3, this.fine), color, 0.94, who, ly); ink.print = null; ink.gloss = ink.fold = 0;
+      // Ruffles: short flounces one above the other, wider than what they hang on
+      for (let j = (ruffles || 0) - 1; j >= 0; j--) {
+        const e1 = n - 1 - j * 0.62 + 0.12, e0 = e1 - 0.6, at = (i, e, wd) => { const b = clamp(Math.floor(e), 0, n - 2), f = e - b; LX[i] = lerp(SX[b], SX[b + 1], f); LY[i] = lerp(SY[b], SY[b + 1], f); LW[i] = lerp(SW[b], SW[b + 1], f) + wd * h * this.kx; };
+        at(0, e0, 0.001); at(1, (e0 + e1) / 2, 0.007); at(2, e1, 0.013);
+        this.dyed(ink, print, q); this.folds(ink, 7, 0.26, Math.atan2(ps, pc) + j * 0.5 + q.hem * 2); ink.fill(loft(3, 3, 2), color, 1.02 + 0.16 * (ruffles - j) / ruffles, who, ly); ink.fold = 0; ink.print = null;
+        // The shadow under each of them
+        if (this.at.scale >= 24) { at(0, e1 - 0.05, 0.012); at(1, e1, 0.013); ink.fill(loft(2, 3, 1), color, 0.6, who, ly); }
+      }
+      if (open && pc > 0.15) {
+        // An open coat stays open down to its hem
+        const e = 0.022 * h * pc * this.kx;
+        for (let i = 0; i < 4; i++) { const j = i === 3 ? n - 1 : i; LX[i] = LX[j] + ps * 0.045 * h * this.kx * (this.mirror ? -1 : 1); LY[i] = LY[j]; LW[i] = e * (1 + 0.45 * i); }
+        ink.fill(loft(4, 3, 2), open, 0.9, who, ly);
+      }
+      if (trim) { LX[0] = x0; LY[0] = y0; LW[0] = w0; LX[1] = x1; LY[1] = y1; LW[1] = w1; ink.fill(loft(2, 3, 1), trim, 1, who, ly); }
     }
 
     leg(ink, q, a, W, who, ly) {
       const J = q.J, h = q.h, m = q.she ? 0.8 : 1, i = a * 3, tone = a === (q.she ? 0 : 1) ? 1 : 0.88;
       this.joint(0, J, HJ + i, 0.044 * h * m); this.joint(1, J, KN + i, 0.032 * h * m); this.joint(2, J, AN + i, 0.021 * h * m + (q.she ? 0 : 0.004));
-      ink.fill(loft(3, 0, this.fine), W.leg, 0.92 * tone, who, ly);
+      if (W.wide) { LW[0] += 0.004 * h * W.wide * this.kx; LW[1] += 0.013 * h * W.wide * this.kx; LW[2] += 0.02 * h * W.wide * this.kx; }
+      const bare = W.legTo < 0.99;
+      this.dyed(ink, bare ? null : W.legPrint, q); ink.fill(loft(3, 0, this.fine), bare ? W.body.skin : W.leg, 0.92 * tone, who, ly);
+      if (bare) {
+        // Shorts: cloth to somewhere along the leg, a little wider than what is in it
+        const t = W.legTo * 2, a1 = Math.min(1, t), b1 = Math.max(0, t - 1);
+        this.dyed(ink, W.legPrint, q);
+        this.joint(0, J, HJ + i, 0.047 * h * m); this.st_(1, lerp(J[HJ + i], J[KN + i], a1), lerp(J[HJ + i + 1], J[KN + i + 1], a1), lerp(J[HJ + i + 2], J[KN + i + 2], a1), 0.041 * h * m);
+        if (b1 > 0) this.st_(2, lerp(J[KN + i], J[AN + i], b1), lerp(J[KN + i + 1], J[AN + i + 1], b1), lerp(J[KN + i + 2], J[AN + i + 2], b1), 0.033 * h * m);
+        ink.fill(loft(b1 > 0 ? 3 : 2, 2, 1), W.leg, 0.96 * tone, who, ly);
+      }
+      ink.print = null;
+      if (W.pocket && this.at.scale >= 18) {
+        // A flap pocket on the outside of the thigh
+        const s2 = a ? -1 : 1, z = -q.gx * s2, u = q.gz * s2;
+        if (z > -0.55) {
+          const t = Math.min(0.62, W.legTo * 1.1), x = lerp(J[HJ + i], J[KN + i], t) + u * 0.03 * h * m, y = lerp(J[HJ + i + 1], J[KN + i + 1], t), zz = lerp(J[HJ + i + 2], J[KN + i + 2], t), dx = (J[KN + i] - J[HJ + i]) * 0.16, dy = (J[KN + i + 1] - J[HJ + i + 1]) * 0.16, w = this.wide(0.012 * h, 0.022 * h, u, z);
+          this.st_(0, x - dx, y - dy, zz, w); this.st_(1, x + dx, y + dy, zz, w); ink.fill(loft(2, 3, 1), W.pocket, 1.02 * tone, who, ly);
+          this.st_(0, x - dx * 1.1, y - dy * 1.1, zz, w * 1.1); this.st_(1, x - dx * 0.5, y - dy * 0.5, zz, w * 1.1); ink.fill(loft(2, 3, 1), W.pocket, 0.78 * tone, who, ly);
+        }
+      }
+      if (W.high > 0.05) {
+        const t = W.high;
+        this.joint(0, J, AN + i, 0.026 * h * m + 0.002); this.st_(1, lerp(J[AN + i], J[KN + i], t), lerp(J[AN + i + 1], J[KN + i + 1], t), lerp(J[AN + i + 2], J[KN + i + 2], t), (0.024 + 0.011 * t) * h * m + 0.003);
+        ink.gloss = this.context === 'rain' && this.at.scale >= 18 ? 0.35 : 0; ink.fill(loft(2, 3, 1), W.shoe, 0.94 * tone, who, ly); ink.gloss = 0;
+        if (W.cuff) { for (let u = 0; u < 2; u++) { const e = t - 0.05 + u * 0.13; this.st_(u, lerp(J[AN + i], J[KN + i], e), lerp(J[AN + i + 1], J[KN + i + 1], e), lerp(J[AN + i + 2], J[KN + i + 2], e), (0.03 + 0.011 * t) * h * m + 0.003); } ink.fill(loft(2, 0, 1), W.cuff, 1.05 * tone, who, ly); }
+      } else if (W.sock) {
+        this.joint(0, J, AN + i, 0.022 * h * m + 0.002); this.st_(1, lerp(J[AN + i], J[KN + i], 0.2), lerp(J[AN + i + 1], J[KN + i + 1], 0.2), lerp(J[AN + i + 2], J[KN + i + 2], 0.2), 0.024 * h * m + 0.002);
+        ink.fill(loft(2, 3, 1), W.sock, tone, who, ly);
+      }
       // Foot
       const toe = q.c[(a ? FB : FA) + 3], fx = q.gx, fz = q.gz, x = J[AN + i], y = J[AN + i + 1], z = J[AN + i + 2], cs = Math.cos(toe), sn = Math.sin(toe), l = 0.082 * h;
       const hx = x - fx * 0.022 * h * cs, hy = y - 0.014 + 0.02 * sn, tx = x + fx * l * cs, ty = y - 0.017 - l * sn, tz = z + fz * l * cs;
       this.st_(0, hx, hy, z, 0.017 * h); this.st_(1, tx, ty, tz, 0.013 * h);
-      ink.fill(loft(2, 0, 1), W.shoe, 0.9 * tone, who, ly);
+      ink.fill(loft(2, 0, 1), W.sandal ? W.body.skin : W.shoe, 0.9 * tone, who, ly);
+      if (W.sandal) {
+        this.st_(0, hx, hy - 0.011, z, 0.006, 0.45); this.st_(1, tx, ty - 0.009, tz, 0.006, 0.45); ink.fill(loft(2, 3, 1), W.shoe, 0.95, who, ly);
+        this.st_(0, lerp(hx, tx, 0.62), lerp(hy, ty, 0.62) - 0.004, tz, 0.006, 0.5); this.st_(1, lerp(hx, tx, 0.5), lerp(hy, ty, 0.5) + 0.013, tz, 0.006, 0.5); ink.fill(loft(2, 3, 1), W.shoe, 1.05, who, ly);
+      }
+      if (W.heel) { this.st_(0, hx - fx * 0.006, hy - 0.002, z, 0.006, 0.5); this.st_(1, hx - fx * 0.01, hy - 0.018, z, 0.004, 0.42); ink.fill(loft(2, 3, 1), W.shoe, 0.85 * tone, who, ly); }
+      if (W.sole && this.at.scale >= 20) { this.st_(0, hx, hy - 0.013, z, 0.005, 0.4); this.st_(1, tx, ty - 0.01, tz, 0.005, 0.4); ink.fill(loft(2, 3, 1), W.sole, 1, who, ly); }
       if (this.gait === 2 || this.skates) {
         this.st_(0, x - fx * 0.05 * h * cs, ty - 0.012 + 0.05 * sn, z, 0.004, 0.42); this.st_(1, x + fx * 0.1 * h * cs, ty - 0.012, tz, 0.004, 0.42);
         ink.fill(loft(2, 3, 1), STEEL, 1.5, who, ly);
@@ -1238,37 +1561,55 @@
     // Local head coordinates (u right, v up, in half heads) to an outline point
     face_(i, u, v) { const r = this.hr; QX[i] = this.hcx + (u * this.hc * 0.88 + v * this.hs) * r; QY[i] = this.hcy - (v * this.hc - u * this.hs * 0.88) * r * this.ky / this.kx; }
 
-    head(ink, q, W, who, ly) {
-      const J = q.J, k = q.she ? 1 : 0, mir = this.mirror ? -1 : 1;
+    // Place, size and tilt of the head, for everything that is painted with face_
+    skull(q, W) {
+      const J = q.J, mir = this.mirror ? -1 : 1;
       this.dot(J[HED], J[HED + 1], J[HED + 2]);
-      this.hcx = this.sx; this.hcy = this.sy; this.hr = Math.max(1.5, HR * q.h * this.kx) * this.big;
-      const yaw = q.yaw * mir, s = Math.sin(yaw), c = Math.cos(yaw), m = s < 0 ? -1 : 1, S1 = Math.abs(s), side = smooth(0.45, 0.95, S1);
-      const turn = clamp(-q.pitch * s, -0.7, 0.7) + q.roll * mir + this.tilt + Math.atan2(J[NEK] - J[PEL], J[NEK + 1] - J[PEL + 1]) * 0.35 * mir;
+      this.hcx = this.sx; this.hcy = this.sy; this.hr = Math.max(1.5, HR * q.h * this.kx) * this.big * W.body.head;
+      const turn = clamp(-q.pitch * Math.sin(q.yaw * mir), -0.7, 0.7) + q.roll * mir + this.tilt + Math.atan2(J[NEK] - J[PEL], J[NEK + 1] - J[PEL + 1]) * 0.35 * mir;
       this.hc = Math.cos(turn); this.hs = Math.sin(turn);
-      const hair = HAIR[k], up = clamp(q.pitch, -0.6, 0.8) * (1 - side);
+    }
+
+    head(ink, q, W, who, ly) {
+      const mir = this.mirror ? -1 : 1;
+      this.skull(q, W);
+      const yaw = q.yaw * mir, s = Math.sin(yaw), c = Math.cos(yaw), m = s < 0 ? -1 : 1, S1 = Math.abs(s), side = smooth(0.45, 0.95, S1);
+      const B = W.body, hair = B.hair, puff = PUFF[B.style] || 0, up = clamp(q.pitch, -0.6, 0.8) * (1 - side);
       // Skull with hair on it: longer front to back than wide
-      const N = 16, grow = q.she ? 1.09 : 1.05;
+      const hood = W.hood === 'up', full = B.style === 'curtain' ? 0.17 : B.parted ? 0.06 + 0.05 * B.wave : 0, N = B.style === 'curtain' ? 24 : 16, grow = q.she ? 1.09 : 1.05;
+      if (hood) this.hoodUp(ink, q, W, m, side, S1, who, ly);
       for (let i = 0; i < N; i++) {
         const a = i / N * TAU, u = Math.cos(a), v = Math.sin(a), r = grow * (v > 0 ? 1.03 : 0.96);
         // His hair stands up a little at the front
-        const tuft = !q.she && v > 0.45 ? 0.1 * (1 + u * m * S1 * 0.7) : 0;
-        this.face_(i, u * r * (1 + 0.1 * side) - m * 0.1 * side, v * (r + tuft) + 0.02 - (u * m < 0 && v < 0 ? 0.06 * side : 0));
+        let tuft = !q.she && B.style === 'short' && v > 0.45 ? 0.1 * (1 + u * m * S1 * 0.7) : B.style === 'swept' && v > 0.3 ? 0.17 * (1 + u * m * S1 * 0.8) : 0;
+        // Parted in the middle: it rises beside the parting and is full at the temples
+        if (B.style === 'curtain') { const d = u - s * 0.3, cut = Math.exp(-d * d / 0.06) * (0.3 + 0.7 * Math.abs(c)); tuft = W.hat ? 0 : v > 0 ? 0.27 * Math.min(1, v * 1.5) * (1 - 1.3 * cut) : 0; }
+        if (puff) tuft += v > -0.5 ? puff * (1 + (i & 1 ? 0.35 : -0.1)) : 0;
+        this.face_(i, u * r * (1 + (puff ? tuft * 0.8 : 0)) * (1 + 0.1 * side) * (full ? 1 + full * (1 - 0.5 * Math.abs(v)) : 1) - m * 0.1 * side, v * (r + tuft) + 0.02 - (u * m < 0 && v < 0 ? 0.06 * side : 0));
       }
-      ink.fill(N, hair, 1, who, ly);
+      if (!hood) ink.fill(N, hair, 1, who, ly);
+      if (B.roots && !hood && !W.hat) this.roots(ink, W, s, side, who, ly);
       // The face slides around the head like a mask on a ball
-      const half = q.she ? 1.22 : 1.42, hy = Math.atan2(S1, c), l = Math.max(-HALF, hy - half), rr = Math.min(HALF, hy + half);
+      if (hood) this.lining(ink, q, W, S1, c, m, side, up, who, ly);
+      const half = hood ? 1.08 : q.she ? 1.22 : 1.42, hy = Math.atan2(S1, c), l = Math.max(-HALF, hy - half), rr = Math.min(HALF, hy + half);
       if (l < HALF - 0.12) {
-        const xl = Math.sin(l), xr = Math.sin(rr), n = FV.length, brow = q.she ? 0.4 : 0.46;
+        const xl = Math.sin(l), xr = Math.sin(rr), n = FV.length, brow = B.style === 'curtain' && !hood ? 0.6 : q.she || hood ? 0.4 : 0.46;
         for (let i = 0; i < n; i++) {
-          const v = Math.min(FV[i], brow), ov = Math.sqrt(Math.max(0, 1 - v * v * 0.94)) * (v < -0.35 ? 1 + (v + 0.35) * 0.28 : 1);
+          const v = Math.min(FV[i], B.fringe ? brow - 0.2 : brow), ov = Math.sqrt(Math.max(0, 1 - v * v * 0.94)) * (v < -0.35 ? 1 + (v + 0.35) * 0.28 : 1);
           this.face_(i, m * lerp(Math.min(xr, ov * 0.97), FX_[i], side), v + up * 0.18);
         }
-        const inner = [brow, 0.1, -0.45, -0.84];
+        const inner = [B.fringe ? brow - 0.2 : brow, 0.1, -0.45, -0.84];
         for (let i = 3; i >= 0; i--) {
           const v = inner[i], ov = Math.sqrt(Math.max(0, 1 - v * v * 0.94));
           this.face_(n + 3 - i, m * Math.max(-ov * 0.97, xl + (i === 3 ? 0.12 : i === 0 ? 0.1 : 0) * side), v + up * 0.18 - (i === 3 ? 0.03 * side : 0));
         }
-        ink.fill(n + 4, SKIN, 1.24, who, ly);
+        ink.fill(n + 4, B.skin, 1.24, who, ly);
+        if (B.parted && !hood && c > -0.2) {
+          // The hair opens above the forehead
+          this.ball(0, -0.62, 0.36, 1, yaw); this.ball(1, -0.26, 0.6, 1, yaw); this.ball(2, 0, 0.76, 1, yaw); this.ball(3, 0.26, 0.6, 1, yaw); this.ball(4, 0.62, 0.36, 1, yaw);
+          ink.fill(5, B.skin, 1.2, who, ly);
+        }
+        this.features(ink, q, B, yaw, up, m, side, who, ly);
         // Eyes only where there is room for them
         if (this.at.scale >= 27 && this.name !== 'kiss') {
           const e = Math.max(0.5, this.hr * 0.11);
@@ -1276,46 +1617,305 @@
             const a = yaw + i * 0.42, u = Math.sin(a);
             if (Math.cos(a) < 0.25) continue;
             this.face_(0, u * 0.94, 0.03 + up * 0.25); const x = QX[0], y = QY[0];
-            this.disc(ink, x, y, e, EYE, 0.7, who, ly);
+            this.disc(ink, x, y, e, B.eyes, 0.7, who, ly);
           }
         }
       }
+      if (B.style === 'curtain' && !hood) this.curtains(ink, q, W, yaw, up, who, ly);
     }
 
-    // Her long hair, from the crown down the back
-    mane(ink, q, who, ly) {
+    /* His hair: two waves that fall from the parting to the ears and leave the
+       forehead open like a tent, and loose curls down to the collar. */
+    curtains(ink, q, W, yaw, up, who, ly) {
+      const B = W.body, lift = up * 0.14, sway = this.lag(q), F = CURTAIN;
+      for (let e = -1; e <= 1; e += 2) {
+        if (Math.cos(yaw + e * 0.62) < -0.42) continue;
+        const at = (i, lon, v, r) => { const a = clamp(yaw + e * lon, -HALF, HALF), g = Math.max(0.42, Math.sqrt(Math.max(0, 1 - v * v))); this.face_(i, Math.sin(a) * r * g + sway * Math.max(0, 0.3 - v) * 0.4, v + lift); };
+        for (let i = 0; i < F.length; i++) at(i, F[i][0], F[i][1], F[i][2]);
+        ink.fill(F.length, B.hair, 1.22, who, ly);
+        if (this.at.scale < 26) continue;
+        // Strands that catch the light, and one in the shade
+        for (let j = 0; j < 2; j++) {
+          for (let i = 0; i < 5; i++) { const p = F[i + 1], o = 0.24 + j * 0.3; at(0, p[0] + o, p[1] + 0.06 + 0.08 * j, 1.08); LX[i] = QX[0]; LY[i] = QY[0]; LW[i] = Math.max(0.34, this.hr * 0.05); }
+          ink.fill(loft(5, 0, 2), B.hair, j ? 0.72 : 1.75, who, ly);
+        }
+      }
+    }
+    // How far loose hair trails behind the head, in half heads
+    lag(q) { return clamp((q.hx[2] - q.hx[0] + q.fx * 0.02) / (HR * q.h) * 0.4, -0.45, 0.45) * (this.mirror ? -1 : 1); }
+
+    // The part of it that lies on the neck. Seen from in front it is painted before the neck
+    nape(ink, q, W, who, ly) {
+      const B = W.body, yaw = q.yaw * (this.mirror ? -1 : 1), s = Math.sin(yaw), m = s < 0 ? -1 : 1, S1 = Math.abs(s), fr = smooth(0.25, 0.85, Math.cos(yaw)), sway = this.lag(q), w = B.wave;
+      // Seen from in front it ends at the jaw and flicks out: hair below the chin would look like a beard
+      const end = -(0.44 + 2.2 * B.length) * (1 - 0.42 * fr);
+      const f = lerp(1.14, 0.2, smooth(0.3, 0.95, S1)), b = 1.14 + 0.14 * S1, low = 0.5, V = NAPE;
+      let n = 0;
+      const put = (x, v) => { const d = Math.max(0, low - v); this.face_(n++, m * x * (1 + 0.2 * fr * smooth(0.5, 1.2, d)) + sway * d * 0.5 + w * 0.06 * Math.sin(v * 7 + q.seed) * Math.min(1, d), v); };
+      for (let i = 0; i < V.length; i++) put(f * V[i][1], lerp(low, end, V[i][0]));                                       // down in front, flicked out at the ear
+      for (let i = 1; i < 6; i++) { const t = i / 6; put(lerp(f * 0.98, -b * 0.98, t), end + (i === 5 ? 0.02 : i & 1 ? 0.34 - 0.08 * (i % 4 === 1 ? 1 : 0) : -0.06)); }        // the curls at the end
+      for (let i = V.length - 1; i >= 0; i--) if (i < V.length - 1) put(-b * Math.min(V[i][1], i > 5 ? 0.94 : 2), lerp(low, end, V[i][0]) + (i > 5 ? 0.1 : 0));
+      ink.fill(n, B.hair, 1, who, ly);
+      if (this.at.scale < 26) return;
+      const lit = Math.cos(yaw) < 0.2 ? 5 : 0;
+      for (let j = 0; j < lit; j++) {
+        const x = lerp(-b * 0.82, f * 0.82, (j + 0.5) / lit);
+        for (let i = 0; i < 5; i++) { const v = lerp(0.75, end + 0.16, i / 4); n = 0; put(x * (1 + 0.1 * i / 4) + 0.11 * w * Math.sin(i * 1.9 + j * 2.3), v); LX[i] = QX[0]; LY[i] = QY[0]; LW[i] = Math.max(0.34, this.hr * 0.05); }
+        ink.fill(loft(5, 0, 2), B.hair, j & 1 ? 0.7 : 1.6, who, ly);
+      }
+    }
+
+    // Darker hair at the parting that melts into the colour
+    roots(ink, W, s, side, who, ly) {
+      const B = W.body, x = s * 0.1;
+      for (let j = 0; j < 3; j++) {
+        const a = 0.86 - j * 0.24, h = 0.42 - j * 0.1, mix = B.hair.map((v, i) => lerp(v, B.roots[i], [0.38, 0.7, 1][j]));
+        for (let i = 0; i < 12; i++) { const t = i / 12 * TAU, u = Math.cos(t) * a * (1 + 0.15 * side) + x * (1 - side), v = Math.sin(t); this.face_(i, u, 0.72 + j * 0.07 + (v > 0 ? v * (0.36 - j * 0.05) * Math.sqrt(Math.max(0, 1 - u * u * 0.6)) : v * h)); }
+        ink.fill(12, mix, 1, who, ly);
+      }
+    }
+
+    // Her hair in front of the shoulders: two wavy locks from the temples to the chest
+    locks(ink, q, W, who, ly) {
+      const B = W.body, J = q.J, h = q.h, w = B.wave, r = HR * h * lerp(1, this.big, 0.5), lag = clamp(q.hx[3] - q.hx[0] + q.fx * 0.03, -0.12, 0.12), yaw = q.yaw;
+      for (let e = -1; e <= 1; e += 2) {
+        const a = yaw + e * 1.28, z = Math.cos(a), show = smooth(-0.45, 0.1, z);
+        if (show <= 0.02) continue;
+        const x0 = J[HED] + Math.sin(a) * r * 0.98, y0 = J[HED + 1] + r * 0.25, x1 = J[CHE] + q.fz * e * 0.052 * h + q.fx * 0.05 * h, y1 = J[CHE + 1] - 0.155 * h * B.length, m = 7;
+        for (let i = 0; i < m; i++) {
+          const t = i / (m - 1), k = smooth(0.12, 0.75, t);
+          this.st_(i, lerp(x0, x1, k) + lag * t * t * 0.7 + w * 0.011 * h * Math.sin(i * 1.9 + e) * t, lerp(y0, y1, t), J[CHE + 2] + 0.05, 0.019 * h * show * [0.8, 1.05, 1.15, 1.2, 1.15, 0.95, 0.4][i] * (1 + 0.22 * w * (i & 1 ? 1 : -0.5)));
+          SX[i] = LX[i]; SY[i] = LY[i];
+        }
+        ink.fill(loft(m, 0, 2), B.hair, 1.08, who, ly);
+        if (this.at.scale < 26) continue;
+        for (let i = 0; i < m; i++) { LX[i] = SX[i] + e * 0.005 * this.kx; LY[i] = SY[i]; LW[i] = 0.36 * show; }
+        ink.fill(loft(m - 1, 0, 2), B.hair, 1.5, who, ly);
+      }
+    }
+
+    // The hood itself: rounder than a head, with a soft tip behind
+    hoodUp(ink, q, W, m, side, S1, who, ly) {
+      const N = 18;
+      for (let i = 0; i < N; i++) {
+        const a = i / N * TAU, u = Math.cos(a), v = Math.sin(a), b = -u * m * S1;             // b: 1 at the back of the head
+        const r = 1.24 + (v > 0.2 ? 0.1 : 0) + Math.max(0, b) * 0.14 * (v > -0.2 ? 1 : 0.3);
+        this.face_(i, u * r - m * 0.06 * side, v * r * (v < 0 ? 1.02 : 0.98) + 0.03);
+      }
+      ink.gloss = this.wet(W); ink.fill(N, W.top, 1.02, who, ly); ink.gloss = 0;
+    }
+    // The opening: its edge, and the hair that shows inside
+    lining(ink, q, W, S1, c, m, side, up, who, ly) {
+      const hy = Math.atan2(S1, c), rings = [[1.3, W.fur || W.top.map(v => v * 0.62), W.fur ? 1.14 : 1.04], [1.16, W.body.hair, 0.99]];
+      for (const [half, color, big] of rings) {
+        const l = Math.max(-HALF, hy - half), rr = Math.min(HALF, hy + half), n = 9;
+        if (l > HALF - 0.1) continue;
+        const xl = Math.sin(l), xr = Math.sin(rr);
+        for (let i = 0; i < n; i++) { const v = lerp(0.74, -0.94, i / (n - 1)), o = Math.sqrt(Math.max(0, 1 - v * v * 0.86)) * big; this.face_(i, m * Math.min(xr * big, o), v * big + up * 0.18); }
+        for (let i = 0; i < n; i++) { const v = lerp(-0.94, 0.74, i / (n - 1)), o = Math.sqrt(Math.max(0, 1 - v * v * 0.86)) * big; this.face_(n + i, m * Math.max(-o, xl * big + 0.1 * side * Math.abs(v)), v * big + up * 0.18); }
+        ink.fill(n * 2, color, 1.02, who, ly);
+      }
+    }
+
+    // A point on the ball of the head: lon in radians from the nose, v height, r distance. False when it is behind
+    ball(i, lon, v, r, yaw) {
+      const a = yaw + lon, g = Math.sqrt(Math.max(0, 1 - Math.min(1, v * v)));
+      this.face_(i, Math.sin(a) * (r || 1) * Math.max(0.35, g), v);
+      return Math.cos(a) > -0.12;
+    }
+
+    // What is on a face: beard, cheeks, freckles
+    features(ink, q, B, yaw, up, m, side, who, ly) {
+      const lift = up * 0.18;
+      if (B.beard) {
+        const f = B.beard.full, top = -0.62 + 0.36 * f, n = 7, mix = B.beard.color.map((c, i) => lerp(B.skin[i], c, 0.45 + 0.5 * f));
+        for (let i = 0; i < n; i++) { const a = lerp(-1.25, 1.25, i / (n - 1)); this.ball(i, a, top + 0.22 * Math.abs(a) / 1.25 + lift, 0.99, yaw); }
+        for (let i = 0; i < n; i++) { const a = lerp(1.1, -1.1, i / (n - 1)); this.ball(n + i, a, -1.0 - 0.1 * f + 0.34 * Math.pow(Math.abs(a) / 1.1, 2) + lift, 1.02, yaw); QX[n + i] = QX[n + i]; }
+        ink.fill(n * 2, mix, 1, who, ly);
+      }
+      const dots = this.at.scale >= 27 && this.name !== 'kiss';
+      if (B.moustache) { this.ball(0, -0.36, -0.36 + lift, 1, yaw); this.ball(1, 0, -0.26 + lift, 1.03, yaw); this.ball(2, 0.36, -0.36 + lift, 1, yaw); this.ball(3, 0, -0.42 + lift, 1.03, yaw); ink.fill(4, B.moustache, 1, who, ly); }
+      if (!dots) return;
+      if (B.lips && Math.cos(yaw) > -0.05) {
+        const v = -0.5 + lift, w = 0.3;
+        this.ball(0, -w, v + 0.02, 0.98, yaw); this.ball(1, -w * 0.4, v + 0.1, 1.02, yaw); this.ball(2, w * 0.4, v + 0.1, 1.02, yaw); this.ball(3, w, v + 0.02, 0.98, yaw); this.ball(4, 0, v - 0.12, 1.02, yaw);
+        ink.fill(5, B.lips, 1.1, who, ly);
+      }
+      if (B.mole && this.ball(0, B.mole.lon * PI / 180 * (this.mirror ? -1 : 1), B.mole.v + lift, 0.96, yaw)) this.disc(ink, QX[0], QY[0], Math.max(0.42, this.hr * 0.05), [B.skin[0] * 0.42, B.skin[1] * 0.3, B.skin[2] * 0.26], 1, who, ly);
+      for (let s = -1; s <= 1; s += 2) {
+        if (B.blush > 0 && this.ball(0, s * 0.62, -0.2 + lift, 0.94, yaw)) this.disc(ink, QX[0], QY[0], this.hr * 0.16, [B.skin[0], B.skin[1] * (1 - 0.3 * B.blush), B.skin[2] * (1 - 0.22 * B.blush)], 1.2, who, ly);
+        if (B.freckles) for (let i = 0; i < 2; i++) if (this.ball(0, s * (0.42 + 0.26 * i), -0.1 - 0.07 * i + lift, 0.95, yaw)) this.disc(ink, QX[0], QY[0], Math.max(0.4, this.hr * 0.045), [B.skin[0] * 0.8, B.skin[1] * 0.62, B.skin[2] * 0.5], 1.1, who, ly);
+      }
+    }
+
+    // Long hair, from the crown down the back
+    mane(ink, q, W, who, ly) {
+      const B = W.body, HAIR = B.hair, D = MANES[B.style], long = D.long * (B.style === 'long' ? B.length : 1);
       const J = q.J, h = q.h, side = Math.abs(Math.sin(q.yaw)), w = HR * h * (1 - 0.34 * smooth(0.4, 1, side)) * lerp(1, this.big, 0.5), z = J[HED + 2] - q.fz * 0.05;
       const top = J[HED + 1] + HR * h * 0.35, gx = Math.sin(q.yaw);
+      if (B.style === 'ponytail' || B.style === 'bun') {
+        // Tied up: a knot at the back of the crown, and a tail that swings from it
+        const kx = J[HED] - gx * HR * h * 0.95, ky = J[HED + 1] + HR * h * (B.style === 'bun' ? 1.0 : 0.62), kz = J[HED + 2] - Math.cos(q.yaw) * HR * h;
+        if (B.style === 'bun') { this.dot(kx + gx * HR * h * 0.55, ky, kz); this.disc(ink, this.sx, this.sy, this.hr * 0.46, HAIR, 1.05, who, ly); return; }
+        const dx = kx - q.hx[0], dy = ky - q.hy[0];
+        this.st_(0, kx, ky, kz, w * 0.34);
+        for (let i = 1; i < 5; i++) { const e = 1 - i / 6; this.st_(i, q.hx[i] + dx * e, q.hy[i] + dy * e, z, w * [0.3, 0.44, 0.46, 0.36, 0.16][i]); }
+        ink.fill(loft(5, 0, this.fine), HAIR, 1.05, who, ly);
+        return;
+      }
       this.st_(0, J[HED] - gx * HR * h * 0.34, top, z, w * 0.94);
       this.st_(1, q.hx[0], q.hy[0], z, w * 1.02);
-      for (let i = 1; i < 5; i++) this.st_(i + 1, q.hx[i], q.hy[i], z, w * MANE[i]);
-      ink.fill(loft(6, 0, this.fine), HAIR[1], 1.04, who, ly);
+      for (let i = 1; i < 5; i++) {
+        // Shorter hair is the same hair, drawn up along its own line; waves make it swell and narrow
+        const f = i * long, j = Math.min(3, f | 0), e = Math.min(1, f - j), wave = B.wave ? 1 + B.wave * 0.22 * (i & 1 ? 1 : -0.6) : 1;
+        this.st_(i + 1, long === 1 ? q.hx[i] : lerp(q.hx[j], q.hx[j + 1], e), long === 1 ? q.hy[i] : lerp(q.hy[j], q.hy[j + 1], e) - (f > 4 ? (f - 4) * 0.066 * h : 0), z, w * (D.end ? lerp(MANE[i], 1, D.end) : MANE[i]) * wave * (1 + (D.puff || 0)));
+      }
+      if (B.wave) {
+        // It swings from side to side on its way down, and stays full to the ends
+        for (let i = 0; i < 6; i++) { const t = i / 5; LX[i] += B.wave * 0.013 * h * Math.sin(i * 2.2 + 0.6) * t * this.kx; LW[i] *= (1 + 0.12 * B.wave) * (i === 5 ? 1.35 : 1); SX[i] = LX[i]; SY[i] = LY[i]; SW[i] = LW[i]; }
+      }
+      ink.fill(loft(6, 0, B.wave ? Math.max(3, this.fine) : this.fine), HAIR, 1.04, who, ly);
+      if (B.wave && this.at.scale >= 24) for (let j = -2; j <= 2; j++) {
+        // Strands: light and shade that follow the waves
+        for (let i = 0; i < 5; i++) { const o = i + 0.5, a = SX[i], b = SX[i + 1]; LX[i] = (a + b) / 2 + j * 0.36 * (SW[i] + SW[i + 1]) / 2 + B.wave * 0.012 * h * Math.sin(o * 2.5 + j * 1.7) * this.kx; LY[i] = (SY[i] + SY[i + 1]) / 2; LW[i] = Math.max(0.36, 0.005 * this.kx); }
+        ink.fill(loft(5, 0, 2), HAIR, j & 1 ? 1.45 : 0.72, who, ly);
+      }
+      if (long < 0.9) return;
       // A loose strand, only when they are large enough
       if (this.at.scale >= 24) {
         const g = Noise.noise2(this.t * 0.9, 61) * 0.02 + clamp(this.breeze, -1.4, 1.4) * 0.028;
         this.st_(0, q.hx[2] + g * 0.3, q.hy[2], z, 0.016); this.st_(1, q.hx[3] + g, q.hy[3] - 0.01, z, 0.011); this.st_(2, q.hx[4] + g * 2, q.hy[4] + 0.004, z, 0.004, 0.35);
-        ink.fill(loft(3, 0, 2), HAIR[1], 1.16, who, ly);
+        ink.fill(loft(3, 0, 2), HAIR, 1.16, who, ly);
       }
     }
 
     scarf(ink, q, W, who, ly) {
       const J = q.J, h = q.h, w = clamp(this.breeze, -1.4, 1.4), gx = q.fx, y = J[NEK + 1] - 0.004;
-      if (!q.she || Math.abs(gx) > 0.5) {
+      if (!q.she || W.long || Math.abs(gx) > 0.5) {
         const t = w * 0.05 + 0.012 * Noise.noise2(this.t * 1.7, q.seed + 3), bx = J[NEK] - gx * 0.045 * h, k = q.she ? 0.7 : 1;
         this.st_(0, bx, y, J[NEK + 2], 0.02 * k); this.st_(1, bx - gx * 0.016 + t * 0.6, y - 0.07 * k, J[NEK + 2], 0.022 * k); this.st_(2, bx - gx * 0.02 + t * 1.5, y - 0.14 * k + Math.abs(t) * 0.5, J[NEK + 2], 0.021 * k);
         ink.fill(loft(3, 2, 2), W.scarf, 0.95, who, ly);
+        if (W.stripe && W.long && this.at.scale >= 18) for (let i = 0; i < 2; i++) { const e = 0.42 + i * 0.42, v = 0.07; this.st_(0, bx - gx * 0.02 + t * 1.5 * e, y - 0.14 * k * e, J[NEK + 2], 0.0205 * k); this.st_(1, bx - gx * 0.02 + t * 1.5 * (e + v), y - 0.14 * k * (e + v), J[NEK + 2], 0.0205 * k); ink.fill(loft(2, 3, 1), W.stripe, 0.98, who, ly); }
       }
       this.st_(0, J[NEK] - 0.04 * h, y, J[NEK + 2], 0.024 * h); this.st_(1, J[NEK] + 0.04 * h, y, J[NEK + 2], 0.024 * h);
       ink.fill(loft(2, 0, 1), W.scarf, 1.05, who, ly);
+      if (W.stripe && this.at.scale >= 18) { this.st_(0, J[NEK] - 0.045 * h, y - 0.006, J[NEK + 2], 0.006 * h, 0.4); this.st_(1, J[NEK] + 0.045 * h, y - 0.006, J[NEK + 2], 0.006 * h, 0.4); ink.fill(loft(2, 0, 1), W.stripe, 1.05, who, ly); }
     }
 
-    hat(ink, q, W, who, ly) {
-      const s = Math.sin(q.yaw) * (this.mirror ? -1 : 1);
-      for (let i = 0; i < 9; i++) { const a = PI * (i / 8), u = Math.cos(a) * 1.13 - s * 0.08, v = Math.sin(a) * 0.98 + 0.28; this.face_(i, u, v); }
-      this.face_(9, -1.13 - s * 0.08, 0.1); this.face_(10, 1.13 - s * 0.08, 0.1 + 0.0);
-      ink.fill(11, W.hat, 1, who, ly);
-      this.face_(0, -s * 0.2, 1.42); const x = QX[0], y = QY[0];
-      this.disc(ink, x, y, this.hr * 0.3, W.scarf || W.hat, 1.1, who, ly);
+    // A necklace lies on the chest, so it goes under the scarf
+    chain(ink, q, W, who, ly) {
+      for (const p of W.head) {
+        if (!p.chain || W.coat || q.fz < 0.1 || this.at.scale < 18) continue;
+        const J = q.J, h = q.h, d = (p.long || 0.05) * h, x = J[CHE] + q.fx * 0.035 * h, y = J[CHE + 1] + 0.012 * h, w = 0.034 * h * q.fz;
+        const t = p.thick ? 0.62 : 0.4;
+        this.st_(0, x - w, y, J[CHE + 2], 0.003, t); this.st_(1, x, y - d, J[CHE + 2], 0.003, t); this.st_(2, x + w, y, J[CHE + 2], 0.003, t);
+        ink.fill(loft(3, 3, 2), p.chain, 1.5, who, ly);
+        if (p.bead) { const r = (p.r || 0.1) * HR * h; this.dot(x, y - d - 0.004 - r * 0.8, J[CHE + 2]); this.shape(ink, p.shape || 'disc', this.sx, this.sy, Math.max(0.8, r * this.kx), p.bead, who, ly); }
+      }
+    }
+
+    // Small ornaments, r in dots
+    shape(ink, kind, x, y, r, color, who, ly) {
+      const k = this.ky / this.kx;
+      if (kind === 'heart' && r > 1) { for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, s = Math.sin(a); QX[i] = x + s * s * s * r * 1.05; QY[i] = y - (0.8 * Math.cos(a) - 0.33 * Math.cos(2 * a) - 0.12 * Math.cos(3 * a)) * r * k; } ink.fill(14, color, 1.15, who, ly); }
+      else if (kind === 'star' && r > 1) { for (let i = 0; i < 10; i++) { const a = i / 10 * TAU, d = i & 1 ? 0.45 : 1.15; QX[i] = x + Math.sin(a) * r * d; QY[i] = y - Math.cos(a) * r * d * k; } ink.fill(10, color, 1.25, who, ly); }
+      else if (kind === 'flower' && r > 1) { for (let i = 0; i < 5; i++) { const a = i / 5 * TAU; this.disc(ink, x + Math.sin(a) * r * 0.62, y - Math.cos(a) * r * 0.62 * k, r * 0.52, color, 1.12, who, ly); } this.disc(ink, x, y, r * 0.36, CENTRE, 1.2, who, ly); }
+      else if (kind === 'bow' && r > 0.8) { for (let s = -1; s <= 1; s += 2) { QX[0] = x; QY[0] = y - r * 0.16; QX[1] = x + s * r * 1.15; QY[1] = y - r * 0.72 * k; QX[2] = x + s * r * 1.15; QY[2] = y + r * 0.6 * k; QX[3] = x; QY[3] = y + r * 0.16; ink.fill(4, color, s > 0 ? 1.15 : 1, who, ly); } this.disc(ink, x, y, r * 0.3, color, 0.8, who, ly); }
+      else if (kind === 'patch') { QX[0] = x - r * 1.2; QY[0] = y - r * 0.7 * k; QX[1] = x + r * 1.2; QY[1] = QY[0]; QX[2] = QX[1]; QY[2] = y + r * 0.7 * k; QX[3] = QX[0]; QY[3] = QY[2]; ink.fill(4, color, 1.1, who, ly); }
+      else if (kind === 'stone') { for (let i = 0; i < 6; i++) { const a = i / 6 * TAU; this.disc(ink, x + Math.sin(a) * r * 0.66, y - Math.cos(a) * r * 0.66 * k, r * 0.46, color, 1.2, who, ly); } this.disc(ink, x, y, r * 0.56, STONE, 1, who, ly); }
+      else if (kind === 'strawberry') {
+        // Round shoulders, a point below, three leaves and pale seeds
+        for (let i = 0; i < 14; i++) { const a = i / 14 * TAU, u = Math.sin(a), v = Math.cos(a); QX[i] = x + u * r * (v > 0 ? 1.02 : 1.02 * Math.pow(Math.max(0, 1 + v), 0.42)); QY[i] = y + (v > 0 ? -v * 0.62 : -v * 1.35) * r * k; }
+        ink.fill(14, color, 1.2, who, ly, null, 0.1);
+        if (r > 1.4) { QX[0] = x - r * 0.95; QY[0] = y - r * 0.72 * k; QX[1] = x - r * 0.3; QY[1] = y - r * 0.1 * k; QX[2] = x; QY[2] = y - r * 0.42 * k; QX[3] = x + r * 0.3; QY[3] = y - r * 0.1 * k; QX[4] = x + r * 0.95; QY[4] = y - r * 0.72 * k; QX[5] = x; QY[5] = y - r * 1.05 * k; ink.fill(6, LEAF, 1.2, who, ly); }
+        if (r > 2) for (const [u, v] of [[-0.42, 0.2], [0.36, 0.22], [-0.05, 0.62]]) this.disc(ink, x + u * r, y + v * r * k, Math.max(0.34, r * 0.1), CENTRE, 1.1, who, ly);
+      }
+      else if (kind === 'hoop') { for (let i = 0; i < 9; i++) { const a = i / 8 * TAU; LX[i] = x + Math.sin(a) * r * 0.62; LY[i] = y + (0.75 - Math.cos(a)) * r * k; LW[i] = Math.max(0.3, r * 0.16); } ink.fill(loft(9, 3, 1), color, 1.3, who, ly); }
+      else if (kind === 'ear') { QX[0] = x - r * 0.95; QY[0] = y + r * 0.8 * k; QX[1] = x - r * 0.12; QY[1] = y - r * k; QX[2] = x + r * 0.12; QY[2] = y - r * k; QX[3] = x + r * 0.95; QY[3] = y + r * 0.8 * k; ink.fill(4, color, 1.05, who, ly); }
+      else this.disc(ink, x, y, Math.max(0.5, r), color, 1.15, who, ly);
+    }
+
+    // Hats, ribbons, glasses, earrings. The parts are described in js/data/outfits.js
+    headwear(ink, q, W, who, ly) {
+      if (!W.head.length) return;
+      const yaw = q.yaw * (this.mirror ? -1 : 1), s = Math.sin(yaw), c = Math.cos(yaw);
+      for (const p of W.head) {
+        if (p.cap) {
+          const w = p.wide || 1.13, t = p.tall || 0.98, y = p.base === undefined ? 0.28 : p.base;
+          for (let i = 0; i < 9; i++) { const a = PI * (i / 8), f = p.flat ? 1 - 0.45 * p.flat : 1, C = Math.cos(a), D = Math.max(0, Math.sin(a)), u = (p.flat ? Math.sign(C) * Math.pow(Math.abs(C), f) : C) * w - s * 0.08, v = (p.flat ? Math.pow(D, f) : D) * t + y; this.face_(i, u, v); }
+          this.face_(9, -w - s * 0.08, y - 0.18); this.face_(10, w - s * 0.08, y - 0.18);
+          ink.fill(11, p.cap, 1, who, ly);
+          // Leaves and flowers printed on it, turning with the head
+          if (p.flowers) for (let i = 0; i < 34; i++) {
+            const v = 0.36 + 0.66 * Math.pow((i * 0.618) % 1, 1.25), k = yaw + i * 2.4, f = Math.cos(k);
+            if (f < 0.1) continue;
+            this.face_(0, Math.sin(k) * Math.sqrt(Math.max(0, 1 - Math.pow((v - y) / t, 2))) * w * 0.93 - s * 0.08, v);
+            this.disc(ink, QX[0], QY[0], Math.max(0.55, this.hr * (i % 3 ? 0.15 : 0.19) * (0.5 + 0.5 * f)), p.flowers[i % p.flowers.length], 1.1, who, ly);
+          }
+        }
+        if (p.pom) { this.face_(0, -s * 0.2, 1.42); this.disc(ink, QX[0], QY[0], this.hr * 0.3, p.pom, 1.1, who, ly); }
+        if (p.brim) {
+          const y = p.at === undefined ? 0.36 : p.at, w = p.wide || 1.8, d = p.droop || 0;
+          for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; this.face_(i, Math.cos(a) * w, y + Math.sin(a) * (p.deep || 0.27) - d * Math.abs(Math.cos(a))); }
+          // Its shadow falls on the forehead
+          if (c > -0.2) { for (let i = 0; i < 12; i++) QY[i] += this.hr * 0.16; ink.fill(12, p.brim, 0.62, who, ly); for (let i = 0; i < 12; i++) QY[i] -= this.hr * 0.16; }
+          ink.fill(12, p.brim, 1.06, who, ly);
+        }
+        if (p.peak && c > -0.75) {
+          const y = p.at === undefined ? 0.34 : p.at, l = p.long || 0.75, x = s * 0.95, w = 0.3 + 0.62 * Math.abs(c);
+          this.face_(0, x - w, y + 0.12); this.face_(1, x - w * 0.8 + s * l, y - 0.12); this.face_(2, x + w * 0.8 + s * l, y - 0.12); this.face_(3, x + w, y + 0.12);
+          ink.fill(4, p.peak, 0.9, who, ly);
+        }
+        if (p.band) {
+          const y = p.at === undefined ? 0.52 : p.at, t = (p.thick || 0.16) / 2, w = p.wide || 1.08 * Math.sqrt(Math.max(0.1, 1 - y * y * 0.72)) + 0.04;
+          this.face_(0, -w, y - t); this.face_(1, 0, y - t + 0.06); this.face_(2, w, y - t); this.face_(3, w, y + t); this.face_(4, 0, y + t + 0.06); this.face_(5, -w, y + t);
+          ink.fill(6, p.band, 1.08, who, ly);
+        }
+        if (p.beret) {
+          // Soft and round, pulled down to one side, and turned with the head like everything else
+          const a = yaw + 0.62 * (this.mirror ? -1 : 1), o = Math.sin(a) * 0.34, f = Math.cos(a) * 0.05;
+          for (let i = 0; i < 14; i++) { const b = i / 14 * TAU, u = Math.cos(b), v = Math.sin(b); this.face_(i, u * 1.42 + o, 0.86 + v * (v > 0 ? 0.58 : 0.44) - u * o * 0.7 - f); }
+          ink.fill(14, p.beret, 1.04, who, ly);
+          this.face_(0, o * 0.5, 1.48 - f); this.disc(ink, QX[0], QY[0], Math.max(0.5, this.hr * 0.09), p.beret, 0.8, who, ly);
+        }
+        if (p.arc) {
+          const n = 9, w = 1.2, x = Math.max(0.12, Math.abs(c));
+          for (let i = 0; i < n; i++) { const b = PI * i / (n - 1); this.face_(0, Math.cos(b) * w * x, Math.sin(b) * w * 1.02); LX[i] = QX[0]; LY[i] = QY[0]; LW[i] = Math.max(0.55, this.hr * 0.09); }
+          ink.fill(loft(n, 3, 1), p.arc, 1.05, who, ly);
+        }
+        if (p.crown) {
+          // Points along the front of the hair
+          const lift = 0.74;
+          let n = 0;
+          for (let i = 0; i <= 8; i++) { const a = lerp(-1.25, 1.25, i / 8), k = yaw + a; if (Math.cos(k) >= -0.05) this.face_(n++, Math.sin(k) * 0.9, lift + (i & 1 ? 0.52 - 0.16 * Math.abs(a) : 0.12)); }
+          const seen = n;
+          for (let i = 8; i >= 0; i--) { const k = yaw + lerp(-1.25, 1.25, i / 8); if (Math.cos(k) >= -0.05) this.face_(n++, Math.sin(k) * 0.95, lift - 0.12); }
+          if (seen > 1) ink.fill(n, p.crown, 1.3, who, ly, null, 0.16);
+          if (p.gem && c > 0) { this.face_(0, s * 0.95, lift + 0.1); this.disc(ink, QX[0], QY[0], Math.max(0.55, this.hr * 0.13), p.gem, 1.2, who, ly, null, 0.2); }
+        }
+        if (p.wreath) for (let i = 0; i < 12; i++) {
+          const k = yaw + i / 12 * TAU;
+          if (Math.cos(k) < -0.12) continue;
+          this.face_(0, Math.sin(k), (p.at || 0.56) + 0.05 * (i & 1 ? 1 : -1) - 0.1 * Math.cos(k));
+          this.disc(ink, QX[0], QY[0], Math.max(0.8, this.hr * (i % 3 ? 0.2 : 0.26)), p.wreath[i % p.wreath.length], 1.16, who, ly);
+        }
+        if (p.bead && !p.chain) for (let e = 0; e < (p.both ? 2 : 1); e++) {
+          const lon = (p.lon || 0) * PI / 180 * (e ? -1 : 1) * (this.mirror ? -1 : 1);
+          if (p.shape === 'ear' ? (this.face_(0, Math.sin(yaw + lon) * 0.74, p.v), true) : this.ball(0, lon, p.v || 0, 1.06, yaw)) this.shape(ink, p.shape || 'disc', QX[0], QY[0], Math.max(0.5, (p.r || 0.12) * this.hr), p.bead, who, ly);
+        }
+        if (p.frame && this.at.scale >= 20) {
+          const r = (p.r || 0.27) * this.hr, up = clamp(q.pitch, -0.6, 0.8) * (1 - smooth(0.45, 0.95, Math.abs(s)));
+          for (let e = -1; e <= 1; e += 2) {
+            const a = yaw + e * 0.44, f = Math.cos(a);
+            if (f < 0.2) continue;
+            this.face_(0, Math.sin(a) * 0.96, 0.03 + up * 0.25);
+            const x = QX[0], y = QY[0], heart = p.shape === 'heart', n = heart ? 12 : p.square ? 4 : 10, ring = d => { if (heart) { for (let i = 0; i < 12; i++) { const b = i / 12 * TAU, z = Math.sin(b); QX[i] = x + z * z * z * d * 1.15 * (0.45 + 0.55 * f); QY[i] = y - (0.85 * Math.cos(b) - 0.36 * Math.cos(2 * b) - 0.13 * Math.cos(3 * b)) * d; } return; } for (let i = 0; i < n; i++) { const b = (i + (p.square ? 0.5 : 0)) / n * TAU; QX[i] = x + Math.cos(b) * d * (0.45 + 0.55 * f) * (p.square ? 1.25 : 1); QY[i] = y + Math.sin(b) * d; } };
+            ring(r); ink.fill(n, p.frame, 1, who, ly);
+            ring(Math.max(0.4, r - Math.max(0.55, r * 0.22))); ink.fill(n, p.lens || W.body.skin, p.lens ? 1 : 1.24, who, ly);
+            if (!p.lens) this.disc(ink, x, y, Math.max(0.5, this.hr * 0.1), W.body.eyes, 0.7, who, ly);
+          }
+        }
+      }
     }
 
     /* ---------- What they hold ---------- */
@@ -1344,7 +1944,7 @@
       const l = this.lean + this.tilt, c = Math.cos(l), s = Math.sin(l), z = this.prop.size / 17, k = this.kx * z, ky = this.ky * z, X1 = x * (this.mirror ? -1 : 1);
       QX[i] = this.ux + (X1 * c - y * s) * k; QY[i] = this.uy + (X1 * s + y * c) * ky;
     }
-    stroke(ink, n, w, col, layer) { for (let i = 0; i < n; i++) { LX[i] = QX[i]; LY[i] = QY[i]; LW[i] = w; } flat = col; ink.fill(loft(n, 3, 1), SKIN, 1, 3, layer, plain); }
+    stroke(ink, n, w, col, layer) { for (let i = 0; i < n; i++) { LX[i] = QX[i]; LY[i] = QY[i]; LW[i] = w; } flat = col; ink.fill(loft(n, 3, 1), PLAIN, 1, 3, layer, plain); }
     pole(ink) {
       this.dot(this.hand[0], this.hand[1], this.hand[2]); this.ux = this.sx; this.uy = this.sy;
       this.um_(0, 0, -8.6); this.um_(1, 0, 0.9);
@@ -1362,7 +1962,7 @@
       // The light sits a little off the middle of the cloth
       const keepX = QX[0], keepY = QY[0];
       this.um_(0, 2, -12); domeX = QX[0]; domeY = QY[0]; QX[0] = keepX; QY[0] = keepY; domeR = 13 * k; domeC = p.stops;
-      ink.fill(m, SKIN, 1, 3, ly, cloth, 0.06);
+      ink.fill(m, PLAIN, 1, 3, ly, cloth, 0.06);
       const rib = Math.max(0.42, 0.26 * k);
       for (let i = -1; i <= 1; i++) { const x = i * 7.2; for (let j = 0; j <= 5; j++) { const t = j / 5, u = 1 - t; this.um_(j, 2 * u * t * x * 0.75 + t * t * x, u * u * -4.3 + 2 * u * t * -3.4 + t * t * 3 - 11); } this.stroke(ink, 6, rib, p.rib, ly); }
       n = 0; curve(-10.6, 0.2, -7.5, -5.7, 7.5, -5.7, 10.6, 0.2, 14); this.um_(n++, 10.6, 0.2 - 11);
@@ -1392,6 +1992,51 @@
       this.bx = x; this.by = y;
       if (this.prop && this.prop.name === 'lantern' && this.prop.halo) { const p = this.anchor('lantern'), a = o && o.alpha !== undefined ? o.alpha : 1; halo(fb, this.S, p.x, p.y, at.scale * 0.62, this.prop.halo * this.flick * a); }
       fb.blit(this.ink.fb, x, y, o);
+      if (this.fog) this.haze(fb, o && o.alpha !== undefined ? o.alpha : 1);
+    }
+
+    /* Breath in the cold: a small cloud from the mouth that grows, thins out and
+       goes with the wind. It stays where it was breathed out while they move on.
+       Laughing and running let it come more often; close together it stays away. */
+    breathe(dt) {
+      const at = this.at, S = this.S, cold = this.context === 'cold' && this.breath !== false && at.scale >= 13;
+      if (!this.fog) { if (!cold) return; this.fog = [0, 1, 2, 3].map(() => ({ t: 1, s: 1, x: 0, y: 0, vx: 0, r: 0, a: 0, n: 0 })); }
+      let some = false;
+      for (const f of this.fog) if (f.t < 1) {
+        f.t += dt / f.s; some = true;
+        f.vx *= 1 - damp(1.6, dt); f.x += (f.vx + (S.wind ? S.wind.at(f.x, f.y) * 1.6 : 0)) * dt; f.y -= at.scale * 0.022 * dt;
+      }
+      if (!cold) { if (!some) this.fog = null; return; }
+      const close = this.only < 0 && (this.name === 'kiss' || this.name === 'hugging' || this.name === 'lifting');
+      for (let i = 0; i < 2; i++) {
+        this.nextFog[i] -= dt;
+        if (this.nextFog[i] > 0 || this.only === 1 - i) continue;
+        const brisk = this.gait > 1 || this.mirth > 0.5;
+        this.nextFog[i] = brisk ? 1.1 + S.rand() * 1.8 : 2.4 + S.rand() * 4.6;
+        const f = this.fog[i * 2].t >= 1 ? this.fog[i * 2] : this.fog[i * 2 + 1], q = this.two[i], cy = Math.cos(q.yaw), sy = Math.sin(q.yaw);
+        if (close || f.t < 1) continue;
+        mouth(q);
+        const p = this.place(T3[0] + sy * 0.012, T3[1], q.J[HED + 2] + cy * HR * 0.9, SPOT), m = this.mirror ? -1 : 1;
+        f.x = p.x; f.y = p.y; f.t = 0; f.s = 1.5 + S.rand() * 1.1; f.n = S.rand() * 90;
+        f.vx = sy * m * at.scale * (0.05 + S.rand() * 0.05); f.r = at.scale * (0.034 + S.rand() * 0.022);
+        // Seen from behind only a little of it comes out beside the head
+        f.a = (0.2 + S.rand() * 0.14) * (cy < -0.3 ? 0.55 : 1);
+      }
+    }
+    haze(fb, alpha) {
+      const asp = this.S.aspect, L = this.lit, k = 0.62 + 0.38 * clamp(L.rimPower, 0, 1);
+      const r = (0.8 + L.rim[0] * 0.2) * k, g = (0.82 + L.rim[1] * 0.18) * k, b = (0.88 + L.rim[2] * 0.12) * k;
+      for (const f of this.fog) {
+        if (f.t >= 1) continue;
+        const R = f.r * (0.6 + 1.7 * Math.sqrt(f.t)), a = f.a * alpha * Math.min(1, f.t * 7) * (1 - f.t) * (1 - f.t * 0.4);
+        if (a < 0.01) continue;
+        const x0 = Math.max(0, Math.floor(f.x - R * 1.3)), x1 = Math.min(fb.cols - 1, Math.ceil(f.x + R * 1.3)), y0 = Math.max(0, Math.floor(f.y - R / asp)), y1 = Math.min(fb.rows - 1, Math.ceil(f.y + R / asp));
+        const at = (x, y) => { const u = (x + 0.5 - f.x) / (R * 1.25), v = (y - f.y) * asp / R, d = u * u + v * v; if (d >= 1) return 0; const e = 1 - d; return a * e * clamp(0.75 + 0.7 * Noise.noise2(x * 0.32 + f.n, y * asp * 0.32 - f.t * 1.3), 0.2, 1); };
+        for (let y = y0; y <= y1; y++) for (let x = x0; x <= x1; x++) {
+          const up = at(x, y + 0.25), lo = at(x, y + 0.75);
+          if (up > 0.004 || lo > 0.004) fb.halves(y * fb.cols + x, r, g, b, up, r, g, b, lo);
+        }
+      }
     }
 
     // Upside down below row y, as if in water or ice
@@ -1472,7 +2117,42 @@
     }
   }
 
-  const SPOT = { x: 0, y: 0 }, TINT = [0.6, 0.6, 0.66], EYE = [0.1, 0.05, 0.06];
+  const SPOT = { x: 0, y: 0 }, TINT = [0.6, 0.6, 0.66], CENTRE = [1, 0.86, 0.4], LEAF = [0.36, 0.66, 0.3], STONE = [0.17, 0.12, 0.27], GLINT = [0.97, 0.98, 1];
+  // Hair that hangs: how long, how full, how wide at the end. Hair that stands: how far
+  const MANES = { long: { long: 1 }, bob: { long: 0.42, end: 0.8 }, ponytail: { long: 1 }, bun: { long: 0 } }, PUFF = { curly: 0.16, afro: 0.42, buzz: -0.04 };
+  const soft = (d, w, s) => clamp((w - Math.abs(d)) / s + 0.5, 0, 1);
+  // Woven patterns, asked dot by dot
+  const WEAVE = {
+    x: 0, y: 0, u: 1, v: 1, r: 0.26, t: 0, kind: '', color: null,
+    dye(X0, Y0) {
+      // 0..1, soft at the edges: a pattern that moves by half a dot must not flicker
+      const u = (X0 - this.x) / this.u, v = (Y0 - this.y) / this.v, a = u - Math.floor(u) - 0.5, r = Math.floor(v), odd = r & 1, b = v - r - 0.5, su = 1 / this.u, sv = 1 / this.v;
+      switch (this.kind) {
+        case 'stripes': return soft(b - 0.22, 0.24, sv);
+        case 'pinstripes': return soft(a, 0.16, su);
+        case 'plaid': return Math.max(soft(a, 0.17, su), soft(b, 0.17, sv)) * 0.85;
+        case 'zigzag': return soft(b + (Math.abs(a) - 0.25) * 1.2, 0.16, sv);
+        case 'dots': { const c = u + odd * 0.5, d = c - Math.floor(c) - 0.5; return soft(Math.sqrt(d * d + b * b), this.r, su); }
+        case 'hearts': { const c = u * 0.8 + odd * 0.5, d = c - Math.floor(c) - 0.5, e = b + 0.12 - Math.abs(d) * 0.7; return soft(Math.sqrt(d * d * 1.25 + e * e), 0.31, su); }
+        case 'sequins': {
+          // Each one catches the light for a moment, a few at a time
+          const c = u * 1.5 + (Math.floor(v * 1.5) & 1) * 0.5, i = Math.floor(c), j = Math.floor(v * 1.5), h = Noise.hash2(i + 50, j + 80), l = Noise.noise2(this.t * (0.35 + 0.4 * h) + h * 60, h * 90 + i), d = c - i - 0.5, e = v * 1.5 - j - 0.5;
+          return 0.12 * h + 0.88 * smooth(0.2, 0.62, l) * soft(Math.sqrt(d * d + e * e), 0.3, su * 1.5);
+        }
+        case 'stars': {
+          // Few, each with a rhythm of its own
+          const c = u * 0.9 + odd * 0.5, i = Math.floor(c), h = Noise.hash2(i + 70, r + 20), d = c - i - 0.5;
+          return h > 0.55 ? 0 : soft(Math.sqrt(d * d + b * b), 0.17 + 0.12 * h, su) * (0.6 + 0.4 * Noise.noise2(this.t * (0.5 + h), h * 90));
+        }
+        default: { const c = u * 0.8 + odd * 0.5, d = c - Math.floor(c) - 0.5; return Noise.hash2(Math.floor(c) + 40, r + 90) < 0.7 ? soft(Math.sqrt(d * d + b * b), 0.32, su) : 0; }
+      }
+    }
+  };
+  // Half of the parted hair around the forehead: first the edge that frames the face, then back over the head.
+  // lon from the parting, height, distance from the head
+  const CURTAIN = [[0.02, 0.98, 1], [0.2, 0.84, 1.02], [0.42, 0.6, 1.05], [0.64, 0.3, 1.08], [0.8, 0.0, 1.1], [0.96, -0.26, 1.14], [1.3, -0.5, 1.34], [1.62, -0.42, 1.42], [1.8, -0.04, 1.24], [1.7, 0.5, 1.18], [1.1, 0.94, 1.1]];
+  // The outline over the neck: how far down, how wide
+  const NAPE = [[0, 1], [0.2, 1.12], [0.38, 1.28], [0.5, 1.2], [0.66, 0.92], [0.82, 0.9], [0.92, 1.04], [1, 1.16]];
   const MANE = [1, 1.04, 0.98, 0.78, 0.4];
   // A face from brow to chin: height, and how far each point stands out in profile
   const FV = [0.62, 0.34, 0.14, -0.08, -0.2, -0.32, -0.42, -0.52, -0.64, -0.8, -0.98];

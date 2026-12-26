@@ -1,0 +1,195 @@
+/* ========================================
+   UI / PROGRESS ("Mis corazones")
+   Her hearts and where they come from, what she has found so far, small
+   stickers, records, the effects that are switched on, and the way to take
+   everything to another browser.
+
+     Panels.open('progress')                  the heart in the dock does this
+     Panels.open('progress', { at: 'how' })   straight to how hearts come together
+                             { at: 'move' }   straight to taking the progress along
+
+   The numbers and sentences come from js/data/economy.js.
+   ======================================== */
+
+(function () {
+  const HEART = '♥\uFE0E', OPEN = '♡\uFE0E';
+  const esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
+  const weathers = Array.from(document.querySelectorAll('.weather-option'), b => [b.dataset.weather, b.textContent.trim()]);
+  const pet = who => (typeof CHARACTERS !== 'undefined' && CHARACTERS[who] || {}).name || who;
+  const KINDS = [['trail', 'Detrás del cursor', 'Lo de cada clima'], ['frost', 'En la ventana de la cabaña', 'Vidrio limpio'], ['glow', 'En el aire de la cabaña', 'Nada'], ['fire', 'En la chimenea', 'Fuego de siempre']];
+
+  let el = null, mini = null, waiting = [], pending = null;
+
+  /* ---------- Hearts ---------- */
+
+  function ways() {
+    const list = Object.values(ECONOMY.rewards).filter(r => r.how && r.hearts).map(r => [r.hearts, r.how.replace(/\{(cat|dog|pup)\}/g, (_, who) => pet(who))]);
+    if (ECONOMY.runner && ECONOMY.runner.heart) list.push(['', 'Corriendo un ratito: los que recojas en el camino']);
+    return list.map(([n, how]) => '<li><b>' + (n ? '+' + n + ' ' + HEART : HEART) + '</b><span>' + esc(how) + '</span></li>').join('');
+  }
+
+  /* ---------- What she has found ---------- */
+
+  const dots = (n, of) => '<span aria-hidden="true">' + HEART.repeat(Math.min(n, of)) + '<i>' + OPEN.repeat(Math.max(0, of - n)) + '</i></span>';
+  function finds() {
+    const every = ECONOMY.achievements.find(a => a.id === 'all-notes'), all = every ? every.need : 0, out = [];
+    out.push(['Notitas', Math.min(all, GameState.total('notes')), all]);
+    out.push(['Climas', weathers.filter(w => GameState.has('weather', w[0])).length, weathers.length]);
+    const lines = out.map(([name, n, of]) => '<li>' + name + ': <b>' + n + '</b> de ' + of + dots(n, of) + '</li>');
+    for (const who of ['cat', 'dog', 'pup']) {
+      const n = weathers.concat([['cabin']]).filter(w => GameState.has('cameos', who + ':' + w[0])).length;
+      lines.push('<li>' + esc(pet(who)) + ': ' + (n ? 'te encontró en <b>' + n + '</b> ' + (n === 1 ? 'lugar' : 'lugares') : 'anda por ahí, todavía sin aparecer') + '</li>');
+    }
+    return lines.join('');
+  }
+  function records() {
+    const r = GameState.runner, n = v => v.toLocaleString('es');
+    if (!r.runs) return '<li>Todavía no hay carreras. Cuando te den ganas.</li>';
+    const best = weathers.filter(w => r.byTheme[w[0]]).map(w => '<li>' + esc(w[1]) + ': <b>' + n(r.byTheme[w[0]]) + '</b></li>').join('');
+    return '<li>Tu mejor carrera: <b>' + n(r.best) + '</b></li><li>Metros recorridos: <b>' + n(r.metres) + '</b></li>' + best;
+  }
+
+  /* ---------- Stickers ---------- */
+
+  function stickers() {
+    waiting = [];
+    el.stickers.replaceChildren(...ECONOMY.achievements.map(a => {
+      const li = document.createElement('li'), c = document.createElement('canvas'), done = GameState.achieved(a.id), n = Math.min(a.need, GameState.total(a.count));
+      c.setAttribute('aria-hidden', 'true'); c.width = c.height = 0;
+      li.append(c, a.name);
+      if (!done) { li.className = 'later'; const s = document.createElement('small'); s.textContent = n + ' de ' + a.need; li.append(s); }
+      waiting.push([c, 'sticker-' + a.id]);
+      return li;
+    }));
+  }
+
+  /* ---------- Effects ---------- */
+
+  function effects() {
+    const rows = [];
+    for (const [kind, name, none] of KINDS) {
+      const mine = Catalog.all(it => it.kind === kind && GameState.owns(it.id));
+      if (!mine.length) continue;
+      const on = GameState.setting(kind, null), row = document.createElement('div'), h = document.createElement('p');
+      h.className = 'aside'; h.textContent = name; row.className = 'effects-row'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', name);
+      for (const it of [null].concat(mine)) {
+        const b = document.createElement('button'), id = it ? it.id : null;
+        b.type = 'button'; b.className = 'chip'; b.dataset.effect = kind + '/' + (id || ''); b.textContent = it ? it.name : none; b.setAttribute('aria-pressed', on === id || !it && !mine.some(m => m.id === on));
+        b.addEventListener('click', () => { GameState.set(kind, id); const again = el.effects.querySelector('[data-effect="' + b.dataset.effect + '"]'); if (again) again.focus({ preventScroll: true }); });
+        row.append(b);
+      }
+      rows.push(h, row);
+    }
+    if (!rows.length) {
+      const p = document.createElement('p'), b = document.createElement('button');
+      p.className = 'hint'; p.textContent = 'En la tiendita hay estelas para el cursor, y magia para la cabaña.';
+      b.type = 'button'; b.className = 'pill'; b.textContent = 'Ver efectos'; b.style.marginTop = '10px'; b.addEventListener('click', () => Panels.open('shop', { tab: 'effects' }));
+      rows.push(p, b);
+    }
+    el.effects.replaceChildren(...rows);
+  }
+
+  /* ---------- To another browser ---------- */
+
+  function say(text, glad) { el.said.textContent = text; el.said.classList.toggle('glad', !!glad); }
+
+  async function copy() {
+    const code = GameState.exportCode();
+    let ok = false;
+    try { await navigator.clipboard.writeText(code); ok = true; }
+    catch (e) {                                                  // opened as a file, or not allowed: the old way
+      const f = document.createElement('textarea'), at = document.activeElement;
+      f.value = code; f.style.cssText = 'position:fixed;opacity:0'; el.page.append(f); f.select();
+      try { ok = document.execCommand('copy'); } catch (e2) { ok = false; }
+      f.remove(); if (at) at.focus({ preventScroll: true });
+    }
+    if (ok) say('Código copiado. Guárdalo en un mensaje, y pégalo aquí cuando quieras volver.', true);
+    else { ask(null); el.code.value = code; el.code.select(); say('Aquí está tu código. Cópialo y guárdalo.'); }
+  }
+
+  function keep() {
+    const d = new Date(), two = n => String(n).padStart(2, '0'), a = document.createElement('a');
+    const url = URL.createObjectURL(new Blob([JSON.stringify(SaveFile.unpack(GameState.exportCode()), null, 1)], { type: 'application/json' }));
+    a.href = url; a.download = 'portal-del-amor-progreso-' + d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()) + '.json';
+    el.page.append(a); a.click(); a.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 20000);
+    say('Archivo guardado. Ábrelo aquí desde cualquier otro navegador.', true);
+  }
+
+  // Look inside first. What is here is only replaced after a yes
+  function ask(text) {
+    pending = null; el.sure.hidden = true; el.bring.hidden = false;
+    if (text === null) return;
+    if (!String(text).trim()) { say('Pega primero tu código en la cajita.'); el.code.focus(); return; }
+    let inside;
+    try { inside = GameState.peekCode(text); } catch (e) { say(e.message); return; }
+    pending = text;
+    const n = inside.things;
+    say('Ahí hay ' + inside.hearts.toLocaleString('es') + ' ' + HEART + ' y ' + n + (n === 1 ? ' cosa' : ' cosas') + '. Va a quedar en lugar de lo que tienes ahora. ¿Lo traigo?');
+    el.sure.hidden = false; el.bring.hidden = true;
+    el.sure.firstElementChild.focus({ preventScroll: true });
+    el.said.scrollIntoView({ block: 'nearest' });
+  }
+  function bring() {
+    try { GameState.importCode(pending); el.code.value = ''; ask(null); say('¡Listo! Todo está como lo dejaste.', true); }
+    catch (e) { ask(null); say(e.message); }
+    el.code.focus({ preventScroll: true });
+  }
+  async function read(input) {
+    const f = input.files[0];
+    input.value = '';
+    if (!f) return;
+    if (f.size > 3e6) { say('Ese archivo es muy grande para ser tu progreso.'); return; }
+    try { ask(await f.text()); } catch (e) { say('Ese archivo no se pudo leer.'); }
+  }
+
+  /* ---------- The panel ---------- */
+
+  function fill() {
+    el.hearts.textContent = GameState.hearts.toLocaleString('es');
+    el.finds.innerHTML = finds(); el.records.innerHTML = records();
+    stickers(); effects();
+  }
+
+  function build(body) {
+    body.innerHTML =
+      '<section><p class="purse"><i aria-hidden="true">' + HEART + '</i><b></b><span>corazones</span></p><h3 data-at="how">Cómo se juntan</h3><ul class="ways">' + ways() + '</ul></section>' +
+      '<section><h3>Lo que has encontrado</h3><ul class="finds found"></ul><h3 style="margin-top:20px">Corriendo</h3><ul class="finds records"></ul></section>' +
+      '<section class="wholly"><h3>Tus calcomanías</h3><ul class="stickers"></ul></section>' +
+      '<section class="wholly"><h3>Efectos</h3><div class="effects"></div></section>' +
+      '<section class="wholly"><h3 data-at="move">Llevar mi progreso</h3><div class="carry">' +
+        '<div><p class="hint">Todo se guarda solo en este navegador. Con un código o un archivo te lo llevas a otro.</p><div class="deal-row"><button class="pill main" type="button" data-do="copy">Copiar código</button><button class="pill" type="button" data-do="keep">Guardar archivo</button></div></div>' +
+        '<div><textarea class="field" spellcheck="false" autocomplete="off" aria-label="Código de tu progreso" placeholder="Pega aquí un código"></textarea><input type="file" accept=".json,.txt,application/json,text/plain" tabindex="-1" aria-hidden="true">' +
+          '<div class="deal-row bring"><button class="pill" type="button" data-do="bring">Traer progreso</button><button class="pill" type="button" data-do="file">Abrir archivo</button></div>' +
+          '<div class="deal-row sure" hidden><button class="pill main" type="button" data-do="yes">Sí, tráelo</button><button class="pill" type="button" data-do="no">Mejor no</button></div></div>' +
+        '<p class="hint carry-said" role="status"></p></div></section>';
+    const $ = s => body.querySelector(s);
+    el = { page: body, hearts: $('.purse b'), finds: $('.found'), records: $('.records'), stickers: $('.stickers'), effects: $('.effects'), code: $('textarea'), file: $('input[type="file"]'), said: $('.carry-said'), bring: $('.bring'), sure: $('.sure') };
+    const jobs = { copy, keep, bring: () => ask(el.code.value), file: () => el.file.click(), yes: bring, no: () => { ask(null); say('Todo sigue como estaba.'); el.code.focus({ preventScroll: true }); } };
+    body.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) jobs[b.dataset.do](); });
+    el.file.addEventListener('change', () => read(el.file));
+    const again = () => { if (Panels.current === 'progress') fill(); };
+    ['hearts', 'found', 'runner', 'owned'].forEach(k => GameState.on(k, again));
+    GameState.on('settings', d => { if (Panels.current === 'progress' && (d.all || Effect.KINDS.includes(d.name))) effects(); });
+  }
+
+  Panels.define('progress', {
+    title: 'Mis corazones',
+    build,
+    open(body, o) {
+      ask(null); say(''); el.code.value = ''; fill();
+      const at = o && o.at && body.querySelector('[data-at="' + o.at + '"]');
+      // The panel itself scrolls to its top after this
+      this.at = at;
+    },
+    close() { waiting = []; el.stickers.replaceChildren(); },
+    update() {
+      if (this.at) { this.at.scrollIntoView({ block: 'start' }); this.at = null; }
+      for (const end = performance.now() + 3; waiting.length && performance.now() < end;) {
+        const [c, id] = waiting.shift(), m = mini || (mini = new WOL.Mini(document.createElement('canvas'), { cols: 18, rows: 10 }));
+        WOL.ItemArt.thumb(m, id);
+        c.width = m.canvas.width; c.height = m.canvas.height; c.getContext('2d').drawImage(m.canvas, 0, 0);
+      }
+    }
+  });
+})();

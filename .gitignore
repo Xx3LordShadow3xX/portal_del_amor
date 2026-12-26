@@ -1,0 +1,33 @@
+# ---------------------------------------------------------------
+# PRIVATE PHOTOS. This repository is public: nothing in here may
+# ever contain a real photo. Only the drawn characters are shared.
+# ---------------------------------------------------------------
+/reference-photos/**
+!/reference-photos/**/
+!/reference-photos/README.md
+!/reference-photos/**/.gitkeep
+
+# A photo dropped in the wrong folder stays private too
+*.[jJ][pP][gG]
+*.[jJ][pP][eE][gG]
+*.[jJ][fF][iI][fF]
+*.[pP][nN][gG]
+*.[hH][eE][iI][cC]
+*.[hH][eE][iI][fF]
+*.[wW][eE][bB][pP]
+*.[aA][vV][iI][fF]
+*.[gG][iI][fF]
+*.[bB][mM][pP]
+*.[tT][iI][fF]
+*.[tT][iI][fF][fF]
+*.[dD][nN][gG]
+*.[mM][oO][vV]
+*.[mM][pP]4
+
+# Her saved progress, if someone downloads it into this folder
+portal-del-amor-progreso*.json
+
+# System files
+.DS_Store
+Thumbs.db
+desktop.ini

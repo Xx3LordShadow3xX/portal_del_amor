@@ -242,9 +242,24 @@
     S.pair.foot = Math.round(S.hor + (S.floor - S.hor) * (wide ? 0.66 : 0.42));
     S.pair.off = (wide ? 7 : 5) * S.u;
     S.pair.shift = (c, r) => S.waves.at(clamp(c, 0, S.cols - 1), r - S.hor) * (0.6 + (r - S.pair.foot - 1) * 0.16);
-    S.hx = S.glide = S.tx; S.hy = S.ty;
+    S.hx = S.glide = S.tx; S.hy = S.ty; S.bow = null; S.thin = 1;
     bakeHills(S);
     aim(S);
+  }
+
+  /* A moonbow, if the heart is a moon. Every few minutes the rain gets thin for a
+     while and the light of the heart draws a wide bow of roses and violets behind it. */
+  const ROSES = [[0, '#ff9a86'], [0.2, '#ff6f96'], [0.42, '#ffc4c8'], [0.62, '#e58af0'], [0.82, '#9a86ff'], [1, '#6a6af0']];
+  function stepBow(S, dt) {
+    if (!S.bow) {
+      if (!WOL.Rainbow || !S.layout.wide || S.t < 3) return;               // that file may arrive later, the heart has to find its place first, and a phone is too narrow to see a bow around it
+      const y = S.hor * S.aspect;
+      S.bow = new WOL.Rainbow(S, { x: S.hx, y: y + 6, r: y * 0.9, w: 0.16, second: 0.22, power: 0.5, floor: S.hor, drops: 0, colors: ROSES, first: [90, 200], gap: [280, 560], stay: [26, 40] });
+    }
+    const B = S.bow;
+    B.update(dt);
+    S.thin = 1 - 0.6 * (B.on ? smooth(0, 3, B.t) * (B.t < 10 ? 1 : B.shown) : 0);
+    if (B.k > 0.3 && !B.seen && !S.duo.kiss) { B.seen = 1; S.couple.look('up'); S.duo.gaze = 5 + 2 * S.rand(); }
   }
 
   // The couple stands just left of the light on the water, under the heart
@@ -1018,7 +1033,7 @@
   }
 
   function stepRain(S, dt) {
-    const R = S.rand, card = S.layout.card, P = S.pair;
+    const R = S.rand, card = S.layout.card, dry = card && WOL.letter() > 0.5, P = S.pair;      // while the letter is away it rains right through
     for (const L of S.rain) {
       // Always a slight lean, plus the gust. Near drops answer the wind sooner.
       const want = 0.26 + S.wind.x * 0.52;
@@ -1036,7 +1051,7 @@
         }
         let hit = 0, x = d.x;
         if (d.y >= d.g) hit = 1;
-        else if (L.k === 2 && card && x > card.x0 && x < card.x1 && y0 < card.y0 && d.y >= card.y0) hit = 2;
+        else if (L.k === 2 && dry && x > card.x0 && x < card.x1 && y0 < card.y0 && d.y >= card.y0) hit = 2;
         else if (L.k === 1 && Math.abs(x - P.ux) < P.uw && y0 < P.uy + 4) {
           const q = (x - P.ux) / P.uw, top = P.uy + q * q * P.uh;
           if (d.y >= top) { hit = 3; d.y = top; }
@@ -1073,6 +1088,7 @@
     const hand = S.hand.r > 0.6, shocks = S.shocks, base = L.o.a, soft = k * 0.17;
     const G = steep < 0.3 ? G_UP : steep < 0.72 ? G_MIX : slope > 0 ? G_R : G_L;
     for (const d of L.drops) {
+      if (d.s > S.thin) continue;
       const top = Math.max(0, Math.ceil(d.y - d.l)), end = Math.min(rows - 1, Math.floor(Math.min(d.y, d.g)));
       let last = NaN;
       for (let r = top; r <= end; r++) {
@@ -1150,7 +1166,7 @@
           if (Math.abs(d - s.r) < 10) { p.vx += dx / d * 240 * s.k * dt; p.vy += dy / d * 120 * s.k * dt; }
         }
         const foot = p.y + p.size * 0.42 / S.aspect, card = S.layout.card, P = S.pair;
-        if (card && p.depth && p.vy > 0 && p.x > card.x0 && p.x < card.x1 && foot >= card.y0 && foot - p.vy * dt * 2 < card.y0 + 0.5) {
+        if (card && p.depth && WOL.letter() > 0.5 && p.vy > 0 && p.x > card.x0 && p.x < card.x1 && foot >= card.y0 && foot - p.vy * dt * 2 < card.y0 + 0.5) {
           burst(S, p.x, card.y0 - 0.4, p.size, p.color, false); return false;
         }
         if (p.depth === 1 && Math.abs(p.x - P.ux) < P.uw && foot > P.uy && foot < P.uy + 4 && p.vy > 0) {
@@ -1187,6 +1203,18 @@
     const scale = 31.4 * clamp(S.u, 0.62, 1.2);
     S.couple = WOL.placeCouple(S, { x: S.hx, y: S.pair.foot + 1, scale, pose: 'standing', facing: 'away', outfit: 'rain', hold: 'umbrella', holding: { size: 0.92 },
       lighting: { body: '#4a1746', shade: '#1c0824', rim: '#ff94a0', rimSide: 1, rimPower: 0.95, show: 0.34 } });
+  }
+
+  /* Now and then: the cat or the little dog comes to sit under their umbrella, or the dog trots
+     along the street and shakes the rain out of his coat */
+  function pets(S) {
+    const C = S.couple.at, foot = S.pair.foot + 1, wide = S.layout.wide && S.cols > S.rows * 1.5, step = (x, y) => swell(S, x, y, 4 * S.u, 0.9, 0.22);
+    const light = { show: 0.72 };
+    const mirror = p => ({ y: p.at.y, alpha: 0.5, tint: WET, shift: S.pair.shift });
+    return [
+      { kind: 'cat', id: 'umbrella', layer: 'pets', pup: { first: 'begging', acts: ['sitting', 'begging', 'sitting', 'lying'] }, from: wide ? { x: C.x + 24, y: 'below' } : { x: 'right', y: foot + 0.4 }, at: () => ({ x: C.x + C.scale * 0.42, y: foot + 0.6, scale: C.scale }), gait: 'trotting', first: 'sitting', acts: ['sitting', 'sitting', 'grooming', 'loaf'], faces: ['left', 'front', 'left', 'right'], stay: [35, 70], reflect: mirror, step, light },
+      { kind: 'dog', id: 'street', layer: 'pets', pair: 0.35, from: { x: 'left', y: wide ? S.rows - 3 : foot + 0.4 }, at: () => ({ x: wide ? C.x - 38 : Math.max(10, C.x - 23), y: wide ? S.rows - 3.4 : foot + 0.4, scale: C.scale * (wide ? 1.14 : 1) }), gait: 'trotting', arrive: p => p.shakeOff(), stay: [25, 50], reflect: mirror, step, light }
+    ];
   }
 
   const LIT_BY_HEART = { body: [0.29, 0.09, 0.275], shade: [0.11, 0.031, 0.141], rim: [1, 0.58, 0.627], power: 0.95 };
@@ -1325,6 +1353,7 @@
       S.sighs = []; S.nextDrop = 0;
       place(S);
       makePair(S); seat(S);
+      S.pets = WOL.cameos(S, pets);
       S.rain = makeRain(S);
       S.hearts = makeHearts(S);
       // Start in the middle of the storm: spread hearts over the whole fall
@@ -1381,17 +1410,20 @@
       stepPair(S, dt); stepSighs(S, dt);
       lightPair(S);
       S.couple.update(dt);
+      if (S.pets) S.pets.update(dt);
 
+      stepBow(S, dt);
       stepRain(S, dt);
       S.hearts.update(dt);
       stepSplashes(S, dt);
     },
 
     // The cursor becomes a hand over the two of them and over the giant heart
-    hot(S, x, y) { return S.couple.hit(x, y) ? !S.duo.kiss : onHeart(S, x, y); },
+    hot(S, x, y) { return S.pets && S.pets.hot(x, y) || S.couple.hit(x, y) ? !S.duo.kiss : onHeart(S, x, y); },
 
     // The heart answers a click with one strong beat, and the click itself blooms
     click(S, x, y) {
+      if (S.pets && S.pets.click(x, y)) return;
       if (S.couple.hit(x, y)) { kiss(S); return; }
       if (onHeart(S, x, y)) S.note(x, y);              // it also keeps a love note
       if (y > S.hor + 0.5) swell(S, x, y, 26 * S.u, 2, 0.8);
@@ -1409,6 +1441,7 @@
 
     layers: [
       { name: 'sky', draw: drawSky },
+      { name: 'moonbow', draw(fb, t, S) { S.bow.draw(fb); }, when: S => S.bow && S.bow.on },
       { name: 'heart', draw: drawHero },
       { name: 'veil', draw: drawVeil },
       { name: 'pulse', draw: drawPulse },
@@ -1421,6 +1454,7 @@
       { name: 'far rain', draw(fb, t, S) { S.hearts.draw(fb, FAR); drawRain(fb, S, S.rain[0]); } },
       { name: 'rain', draw(fb, t, S) { drawRain(fb, S, S.rain[1]); S.hearts.draw(fb, MID); } },
       { name: 'couple', draw: drawPair },
+      { name: 'pets', draw(fb, t, S) { S.pets.draw(fb, 'pets'); } },
       { name: 'near', draw(fb, t, S) { S.hearts.draw(fb, CLOSE); drawRain(fb, S, S.rain[2]); } },
       { name: 'splashes', draw: drawSplashes }
     ]

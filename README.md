@@ -16,17 +16,33 @@ No framework, no build step, no server: open `index.html` in a browser.
 | Día Soleado (Sunny Bliss) | A picnic among sunflowers and bees, in light that sinks to gold and comes back | Click the two of them. Click a dandelion |
 | Cielo Despejado (Clear Sky) | Ribbons of light that follow the real time of day. The calm one, and the first one you see | Click the two of them. By night, click the moon until it is full, and then once more |
 
+## Things to come back for
+
+- **Misi, Haru and Bambi**, a cat and two dogs, turn up in every weather. They like to be petted.
+- **Corre conmigo**: a gentle runner through all seven weathers. Nobody loses.
+- **Hearts** come from finding things, never from pressure. The **Tiendita** has furniture, plants, toys and clothes for them.
+- **The cabin** in Nieve de Amor can be entered, furnished and lived in. Click its door.
+- **Armario**: what everybody wears, for each kind of weather.
+- **Photo mode** hides everything but the picture and saves it. Sometimes there is a **rainbow** in Día Soleado.
+
+Everything is saved in the browser only. "Mis corazones" (the heart in the strip) makes a code or a file to take it to another device.
+
 ## How it is put together
 
 ```
 index.html
-css/      fonts.css (embedded handwriting), styles.css
+css/      fonts.css (embedded handwriting), styles.css, one file per panel
+docs/     how to add notes, clothes, things and gift codes
 js/
-  engine/   noise, color, ascii-renderer, raster, physics, composer, interactive, couple
+  engine/   noise, color, ascii-renderer, raster, physics, composer, interactive, couple, looks,
+            companions, rainbow, mini, item-art
   weather.js    the stage: one canvas, one loop, one scene at a time
-  themes/   one file per weather
-  ui/       shell, loader, weather-menu, music-visualizer, song-pulse, heart-burst, ambient-sound, love-notes
-  data/     love-notes.js, the hidden notes
+  themes/   one file per weather, and the inside of the cabin
+  ui/       shell, loader, weather-menu, music-visualizer, song-pulse, heart-burst, ambient-sound, love-notes,
+            dock, panels, shop, wardrobe, progress, rewards, cabin, photo-mode
+  game/     the runner
+  save/     storage (versions, export, import) and game-state (hearts, things, outfits, records)
+  data/     love-notes, characters, outfits, items, economy, gifts
   song-store.js downloads each song completely before it plays
   music.js      the player
   main.js       puts it all together
@@ -62,9 +78,10 @@ Scenes own no timers, listeners or page elements. Everything lives on `S`, which
 
 - **Add a song:** put the MP3 in `songs/` and add a line to `playlist` in `js/music.js`. The water in the player follows measured loudness from `js/ui/song-pulse.js`; a song that is not in that table still plays and gets a gentle made-up pulse.
 - **Change the words:** the card is in `index.html`, the hidden notes are in `js/data/love-notes.js`. Both are public once the site is.
+- **Everything else** (clothes, things for the cabin, prices, gift codes, how they look): [docs/HOW-TO.md](docs/HOW-TO.md)
 - **Add a weather:** a new file in `js/themes/`, a script tag and a menu button in `index.html`.
 
-For testing, `index.html?scene=love-snow` opens straight into a weather and `?2d` forces the plain canvas. `?phase=0.6` holds the evening of Rose Petals, Cherry Blossoms and Sunny Bliss at one moment, `?time=21` sets the hour of Clear Sky, `?moon=0.5` its moon (0 new, 0.5 full), `?shapes=cat,heart` what the two of them see in its sky, and `?now` makes rare events come soon.
+For testing, `index.html?scene=love-snow` opens straight into a weather and `?2d` forces the plain canvas. `?phase=0.6` holds the evening of Rose Petals, Cherry Blossoms and Sunny Bliss at one moment, `?time=21` sets the hour of Clear Sky, `?moon=0.5` its moon (0 new, 0.5 full), `?shapes=cat,heart` what the two of them see in its sky, `?pet=cat`, `dog`, `pup` or `both` calls the animals, and `?now` makes rare events come soon. `?scene=cabin` opens inside the cabin.
 
 ## Credits
 

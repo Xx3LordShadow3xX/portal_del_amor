@@ -33,6 +33,9 @@ const Shell = (function () {
   define('menu', 0);
   define('note', 0);    // js/ui/love-notes.js
   define('sound', 0);   // js/ui/ambient-sound.js: 1 when its slider is out
+  define('panel', 0);   // js/ui/panels.js
+  define('solo', 1);    // 0 while something takes the whole screen: letter and weather button
+  define('soloDock', 1); define('soloSound', 1);
 
   Sh.fade = function (name, to, ms) {
     const f = fades[name];
@@ -55,15 +58,20 @@ const Shell = (function () {
   }
 
   Sh.value = value;
-  Sh.cardOpacity = () => value('shown') * value('quiet') * value('cover');
-  Sh.buttonOpacity = () => value('shown') * value('quiet');
+  const rest = () => value('shown') * value('quiet') * (1 - value('panel'));
+  Sh.cardOpacity = () => rest() * value('cover') * value('solo');
+  Sh.buttonOpacity = () => rest() * value('solo');
+  Sh.soundOpacity = () => rest() * value('soloSound');
+  Sh.dockOpacity = () => rest() * value('soloDock') * (1 - value('menu'));
   Sh.menuOpacity = () => value('menu');
 
   function apply() {
     const c = Sh.cardOpacity();
     el.card.style.opacity = c;
     el.card.style.visibility = c < 0.01 ? 'hidden' : '';
-    el.weatherBtn.style.opacity = Sh.buttonOpacity();
+    const b = Sh.buttonOpacity();
+    el.weatherBtn.style.opacity = b;
+    el.weatherBtn.style.visibility = b < 0.01 ? 'hidden' : '';
     el.menu.style.opacity = Sh.menuOpacity();
     glass();
   }
@@ -101,6 +109,37 @@ const Shell = (function () {
     Sh.fade('shown', 1, 1100);
     input();
   };
+
+  /* ---------- The whole screen for one thing ----------
+     The game, the cabin and the photo mode send the interface away and bring
+     it back. They may lie on top of each other (a photo inside the cabin);
+     the latest one decides.
+       Shell.takeOver('cabin', { dock: true, sound: true })    what may stay
+       Shell.giveBack('cabin')                                               */
+
+  const holders = [];
+  Sh.busy = new Set();          // names of things in use: nothing steps back while there is one
+
+  Sh.takeOver = function (name, keep) {
+    Sh.giveBack(name, true);
+    holders.push({ name, keep: keep || {} });
+    if (WeatherMenu.toggle) WeatherMenu.toggle(false);
+    if (typeof LoveNotes !== 'undefined' && LoveNotes.close) LoveNotes.close(true);
+    settle();
+  };
+  Sh.giveBack = function (name, quiet) {
+    const i = holders.findIndex(h => h.name === name);
+    if (i >= 0) holders.splice(i, 1);
+    if (!quiet) settle();
+  };
+  Sh.holder = () => holders.length ? holders[holders.length - 1].name : null;
+  function settle() {
+    const top = holders[holders.length - 1], keep = top ? top.keep : { all: true }, ms = top ? 420 : 700;
+    if (top) Sh.busy.add('stage'); else Sh.busy.delete('stage');
+    Sh.fade('solo', keep.all ? 1 : 0, ms);
+    Sh.fade('soloDock', keep.all || keep.dock ? 1 : 0, ms);
+    Sh.fade('soloSound', keep.all || keep.sound ? 1 : 0, ms);
+  }
 
   /* ---------- Colour ---------- */
 
@@ -158,7 +197,8 @@ const Shell = (function () {
     Sh.fade('quiet', 1, 240);
   }
   function stepBack() {
-    if (Weather.music.playing && !Sh.menuOpen && performance.now() - last > Sh.idleAfter * 1000) Sh.fade('quiet', 0.25, 1800);
+    if (Sh.busy.size) Sh.fade('quiet', 1, 240);
+    else if (Weather.music.playing && !Sh.menuOpen && performance.now() - last > Sh.idleAfter * 1000) Sh.fade('quiet', 0.25, 1800);
     else if (!Weather.music.playing) Sh.fade('quiet', 1, 600);
   }
 
@@ -242,7 +282,11 @@ const Shell = (function () {
       takeAccent(t.accent || '#ff80b3');
     });
     Weather.overlays.push({
-      update() { glass(); stepBack(); },
+      update() {
+        // While the letter is only put aside, a scene keeps its composition
+        Weather.holdLayout = value('panel') > 0 || value('solo') < 1;
+        glass(); stepBack();
+      },
       draw(fb, t, S) { readable(fb, S); }
     });
   };

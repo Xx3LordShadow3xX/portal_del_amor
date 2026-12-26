@@ -10,13 +10,14 @@
      ?shapes=cat,heart  what they see in the sky (Clear Sky)
      ?phase=0.5         hold a day-to-dusk cycle at this point, 0 to 1
      ?now               let the rare things happen right away (add ?scene=...)
+     ?pet=cat           with ?now: which animal comes by, cat or dog
    ======================================== */
 
 (function () {
   const $ = id => document.getElementById(id);
   const query = new URLSearchParams(location.search);
 
-  ['time', 'phase', 'now', 'moon', 'shapes'].forEach(k => { if (query.has(k)) Weather.options[k] = query.get(k) || '1'; });
+  ['time', 'phase', 'now', 'moon', 'shapes', 'pet'].forEach(k => { if (query.has(k)) Weather.options[k] = query.get(k) || '1'; });
 
   // The player comes first and depends on nothing else on the page
   MusicPlayer.init({
@@ -77,6 +78,8 @@
     HeartBurst.init($('heartButton'));
     WeatherMenu.init({ button: $('weatherBtn'), menu: $('weatherMenu'), view: $('weatherView'), now: $('weatherNow'), card: $('card') });
 
+    Panels.init(); Dock.init();
+
     // Nice to have. If one of them fails, the rest of the page does not care
     [
       () => LoveNotes.init(),
@@ -86,12 +89,12 @@
     });
 
     document.body.classList.add('open');              // the canvas may be seen now, under the little heart of index.html
-    const begin = () => Loader.run(() => WeatherMenu.show('clear-sky'), Shell.reveal, () => written);
+    const begin = () => Loader.run(() => WeatherMenu.show('clear-sky'), () => { Shell.reveal(); GameState.visit(); }, () => written);
     const wanted = query.get('scene');
     if (!wanted) begin();
     else allHere.then(() => handwriting).then(() => {
       if (!WOL.themes[wanted]) { begin(); return; }
-      Shell.reveal(); WeatherMenu.show(wanted);
+      Shell.reveal(); WeatherMenu.show(wanted); GameState.visit();
     });
   } catch (e) {
     console.error(e);

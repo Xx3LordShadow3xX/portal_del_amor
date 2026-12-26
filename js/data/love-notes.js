@@ -98,4 +98,26 @@ const LOVE_NOTES = {
     `Eres mi cielo, de día y de noche. <3`,
   ],
 
+  // THE ANIMALS: not letters, only a little thought of theirs now and then, when
+  // somebody pets them. {cat}, {dog} and {pup} become their names
+  'pet-cat': [
+    `{cat} ronronea. Eso significa «un ratito más».`,
+    `{cat} finge que no le gustó. Le encantó.`,
+    `{cat} estaba en una reunión muy importante con su siesta.`,
+    `{cat} acepta la caricia y decide quedarse.`,
+  ],
+  'pet-dog': [
+    `¡{dog} dice guau! O sea: «otra vez».`,
+    `{dog} mueve la cola tan fuerte que casi despega.`,
+    `{dog} te cuida el paisaje. Todo en orden por aquí.`,
+    `{dog} encontró un palito perfecto. Luego te lo enseña.`,
+  ],
+  'pet-pup': [
+    `{pup} pide que la carguen. Dos minutos. O toda la tarde.`,
+    `{pup} es mitad perrita, mitad nube.`,
+    `{pup} se tropezó, pero fue a propósito.`,
+    `{pup} guardó este abrazo para ti.`,
+    `{pup} no ve nada con tanto pelito, pero sabe que eres tú.`,
+  ],
+
 };

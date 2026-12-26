@@ -112,6 +112,10 @@
 
   /* ---------- Piles ---------- */
 
+  /* How much of the letter is there: 1 as usual, 0 while a panel, the menu of a
+     phone or the photo mode has put it aside. Then nothing can lie on it. */
+  const letter = () => typeof Shell === 'undefined' ? 1 : Shell.value('cover') * Shell.value('solo') * (1 - Shell.value('panel'));
+
   /* Surfaces hold a height per column (in rows, fractional). Matter is only
      ever moved between piles and loose grains, so sweeping the cursor through
      a drift scatters exactly what was there, and it all lands again.
@@ -161,10 +165,21 @@
     }
     top(s, x) { const i = clamp(Math.round(x) - s.x0, 0, s.n - 1); return s.y - s.h[i]; }
 
+    // What lies on the letter sinks away with it, is kept, and comes back with it
+    follow() {
+      const k = letter();
+      for (const s of this.surfaces) {
+        if (!s.card || k >= 1 && !s.kept) continue;
+        if (!s.kept) s.kept = s.h.slice();
+        for (let i = 0; i < s.n; i++) s.h[i] = Math.max(0, s.kept[i] * k - 0.4 * (1 - k));
+        if (k >= 1) s.kept = null;
+      }
+    }
+
     land(x, y, dy, amount, r, g, b) {
       const c = Math.round(x);
       for (const s of this.surfaces) {
-        if (c < s.x0 || c >= s.x1) continue;
+        if (s.kept || c < s.x0 || c >= s.x1) continue;
         const top = s.y - s.h[c - s.x0];
         if (y + Math.max(0, dy) >= top && y <= top + 1.5 + Math.max(0, dy)) { this.deposit(s, x, amount, r, g, b); return s; }
       }
@@ -190,7 +205,7 @@
       q.x = x; q.y = y; q.vx = vx; q.vy = vy; q.m = m; q.r = r; q.g = g; q.b = b; q.s = this.S.rand(); q.t = 0;
     }
     settle(q) {
-      const s = this.surfaces.find(k => q.x >= k.x0 && q.x < k.x1 && k.y >= q.y) || this.surfaces[0];
+      const s = this.surfaces.find(k => !k.kept && q.x >= k.x0 && q.x < k.x1 && k.y >= q.y) || this.surfaces[0];
       if (s) this.deposit(s, q.x, q.m, q.r, q.g, q.b);
       q.m = 0;
     }
@@ -199,6 +214,7 @@
       const R = this.S.rand;
       let moved = 0;
       for (const s of this.surfaces) {
+        if (s.kept) continue;
         const a = Math.max(0, Math.ceil(x - radius) - s.x0), b = Math.min(s.n - 1, Math.floor(x + radius) - s.x0);
         for (let i = a; i <= b; i++) {
           if (s.h[i] < 0.04) continue;
@@ -221,10 +237,12 @@
     }
     update(dt) {
       const p = this.S.pointer, o = this.o, w = this.S.wind.x;
+      this.follow();
       if (p.active && p.speed > 6) {
         this.burst(p.x, p.y, o.radius, clamp(p.speed / 130, 0.05, 0.75) * o.force * Math.min(1, dt * 34), p.vx, p.vy);
       }
       for (const s of this.surfaces) {
+        if (s.kept) continue;
         const h = s.h, k = Math.min(0.45, o.settle * dt);
         for (let pass = 0; pass < 2; pass++) {
           const dir = pass ? -1 : 1;
@@ -297,5 +315,5 @@
   const SPARK = glyph('✦'), GRAINS = Array.from('·*•°●').map(glyph);
   const CREST = Array.from('▁▂▃▄▅▆▇█').map(glyph);
 
-  Object.assign(WOL, { Pointer, Trail, Accumulation });
+  Object.assign(WOL, { Pointer, Trail, Accumulation, letter });
 })(window);

@@ -1,0 +1,65 @@
+/* ========================================
+   ECONOMY: every number about hearts, in one place. Change them freely.
+
+   hearts   what she receives
+   once     true: only the first time for each thing (each note, each cameo...)
+   perDay   at most this many times a day (a day in her own time zone)
+   say      the little line shown with the hearts. Leave it out for silence
+   how      how the page "Mis corazones" explains it. Leave it out to keep it a surprise
+
+   How it is balanced: a first visit of ten or fifteen minutes gives about 150
+   hearts without playing the game, enough for three or four small things. A
+   quiet day later on gives 30 to 60, so the dearest thing in the shop
+   (js/data/items.js) is about a week away. A run in the game adds up to 60.
+   ======================================== */
+
+const ECONOMY = {
+  start: 60,                      // hearts on the very first visit
+
+  rewards: {
+    // Coming back. Never a streak: missing a day costs nothing
+    'new-day':     { hearts: 15, perDay: 1, say: 'Qué lindo verte por aquí', how: 'Por venir un día nuevo' },
+
+    // Finding things
+    'note':        { hearts: 8,  once: true, say: 'Encontraste una notita', how: 'Por cada notita que encuentres' },
+    'cameo':       { hearts: 8,  once: true, say: 'Encontraste a {name}', how: 'Por encontrar a {cat}, a {dog} o a {pup} en un lugar nuevo' },
+    'pet':         { hearts: 1,  perDay: 10, how: 'Por hacerles cariños' },
+    'weather':     { hearts: 2,  once: true, say: 'Un cielo nuevo', how: 'Por conocer cada clima' },
+    'scene':       { hearts: 2,  once: true, say: 'Encontraste algo nuevo', how: 'Por tocar lo que se mueve en cada paisaje' },          // first time she touches a thing in a weather
+    'scene-again': { hearts: 1,  perDay: 8 },
+    'rainbow':     { hearts: 10, perDay: 1, say: 'Viste el arcoíris', how: 'Por ver el arcoíris, cuando quiera salir' },
+    'cabin':       { hearts: 12, once: true, say: 'Bienvenida a casa', how: 'Por entrar a la cabaña' },
+    'photo':       { hearts: 2,  perDay: 3, how: 'Por tomar una foto' },
+
+    // Small achievements, see ACHIEVEMENTS below
+    'achievement': { hearts: 0 }
+  },
+
+  runner: {
+    heart: 1,                     // one floating heart
+    bigHeart: 5,
+    milestone: 3,                 // every so many metres, see js/game/runner/
+    record: 10,                   // a new best
+    mostPerRun: 60                // so the shop keeps its magic
+  },
+
+  /* need: how many of `count` she has. Counters are kept by GameState.add(name).
+     The number of notes is counted from js/data/love-notes.js when the page
+     starts, so writing more of them is fine */
+  achievements: [
+    { id: 'first-note',  name: 'La primera notita',      count: 'notes',   need: 1,  hearts: 5 },
+    { id: 'all-notes',   name: 'Todas las notitas',      count: 'notes',   need: 12, hearts: 60 },
+    { id: 'all-weather', name: 'Los siete climas',       count: 'weather', need: 7,  hearts: 20 },
+    { id: 'friends-3',   name: 'Amigos peludos',         count: 'cameos',  need: 3,  hearts: 15 },
+    { id: 'friends-8',   name: 'Siempre los encuentras', count: 'cameos',  need: 8,  hearts: 35 },
+    { id: 'days-3',      name: 'Tres días contigo',      count: 'days',    need: 3,  hearts: 15 },
+    { id: 'days-10',     name: 'Diez días contigo',      count: 'days',    need: 10, hearts: 40 },
+    { id: 'days-30',     name: 'Treinta días contigo',   count: 'days',    need: 30, hearts: 100 },
+    { id: 'home',        name: 'Nuestra casita',         count: 'placed',  need: 5,  hearts: 10 },
+    { id: 'cozy',        name: 'Hogar, dulce hogar',     count: 'placed',  need: 20, hearts: 40 },
+    { id: 'run-1',       name: 'La primera carrera',     count: 'runs',    need: 1,  hearts: 10 },
+    { id: 'run-1000',    name: 'Mil metros juntos',      count: 'metres',  need: 1000, hearts: 30 },
+    { id: 'style',       name: 'Estrenando',             count: 'outfits', need: 1,  hearts: 10 },
+    { id: 'photos',      name: 'Fotógrafa',              count: 'photos',  need: 5,  hearts: 15 }
+  ]
+};

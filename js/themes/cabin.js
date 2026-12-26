@@ -1,0 +1,1750 @@
+/* ========================================
+   THE CABIN, INSIDE
+   A house cut open like a doll's house: one warm room under the roof, the
+   snowy night around it. It is a theme like the others, but not in the menu.
+   js/ui/cabin.js leads in and out and does the decorating.
+
+   How the picture is made
+     surf()      what is behind a point of the screen: which material, and where
+                 in the room it is, in centimetres. Everything else builds on it
+     bakeShell   the empty room, painted once per screen size in neutral light
+     furnish     puts her things on top and works out how much of every lamp
+                 reaches every cell (once per change)
+     relight     18 times a second: neutral picture x light of this moment
+     draw        the sky outside, the lit room, flames, the two and the pets
+
+   Room coordinates, in cm: x from the middle of the room (-348..348), h above
+   the floor, z from the back wall towards us (0..300). Placed things are kept
+   in them, so a layout fits any screen.
+
+   A PLACED THING (GameState.place)
+     { id, key, x, y, layer, flip?, host? }
+       layer 'floor' | 'rug'       x = its middle, y = z on the floor
+             'wall'                x = its middle, y = height of its lower edge
+             'ceiling'             x = its middle; it hangs from the beam
+             'window'              no place needed
+             'on'                  stands on `host` (key of another thing, or
+                                   'mantel' | 'sill'); x = cm from the host's middle
+       key   its name in this room, so that others can stand on it
+
+   S.cabin is what js/ui/cabin.js works with (see the end of setup).
+   ======================================== */
+
+(function () {
+  const { Noise, Color, SubBuffer, FrameBuffer, smooth, clamp, lerp, damp, glyph } = WOL;
+  const { noise2, noise3, fbm2, hash1, hash2 } = Noise;
+  const TAU = Math.PI * 2, G = {}; for (const c of "·.:'*+•∙°✦✧|!-=~○o♥♪♫❄✻▀▄█▌▐") G[c] = glyph(c);
+  const mix3 = (a, b, t) => [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, a[2] + (b[2] - a[2]) * t];
+
+  /* ---------- The room, in centimetres ---------- */
+
+  const HALF = 348, DEEP = 300, EAVE = 220, RIDGE = 400, PITCH = (RIDGE - EAVE) / HALF, EYE = 300, WALL = 24;
+  const FIRE = { x: -112, half: 98, open: 60, high: 90, z: 36, mantel: 128, over: 112 };
+  const WINDOW = { x: 104, half: 75, y0: 74, y1: 224 };
+  const DOOR = { x: -286, half: 48, high: 204 };
+  const BEAM = { z: 100, y0: 250, y1: 272 };
+  const roofAt = x => RIDGE - Math.abs(x) * PITCH;
+
+  // Kinds of surface. Below ROOM nothing is lit by the room: 0 = open sky
+  const SKY = 0, PANE = 1, LAND = 2, ROOM = 3, BACK = 3, FLOOR = 4, SIDE = 5, CEIL = 6, CUT = 7, STONE = 8, MANTEL = 9, BOX = 10, SLAB = 11, DOORK = 12, FRAME = 13, BEAMK = 14, THING = 15;
+
+  // Free starters, arranged so that the first visit already looks like a home
+  const HOME = [
+    { id: 'curtains-cream', key: 'h1', layer: 'window', x: 0, y: 0 },
+    { id: 'rug-round', key: 'h2', layer: 'rug', x: -66, y: 158 },
+    { id: 'sofa-rose', key: 'h3', layer: 'floor', x: 142, y: 104 },
+    { id: 'cushion-heart', key: 'h4', layer: 'on', host: 'h3', x: 52, y: 0 },
+    { id: 'table-round', key: 'h5', layer: 'floor', x: 292, y: 122 },
+    { id: 'lamp-bedside', key: 'h6', layer: 'on', host: 'h5', x: 8, y: 0 },
+    { id: 'shelf-wood', key: 'h7', layer: 'wall', x: 288, y: 140 },
+    { id: 'books', key: 'h8', layer: 'on', host: 'h7', x: -22, y: 0 },
+    { id: 'plant-fern', key: 'h9', layer: 'floor', x: -312, y: 92 },
+    { id: 'frame-hills', key: 'h10', layer: 'wall', x: -112, y: 158 },
+    { id: 'fairy-lights', key: 'h11', layer: 'ceiling', x: -8, y: 0 },
+    { id: 'cat-bed', key: 'h12', layer: 'floor', x: 2, y: 66 },
+    { id: 'dog-bed', key: 'h13', layer: 'floor', x: -232, y: 196 }
+  ];
+
+  /* ---------- Where things are on the screen ----------
+     Units are cells wide. s = units per cm at a depth z. */
+
+  function plan(S) {
+    const W = S.W, H = S.H, slim = W / 268 < 0.62 * H / 148;
+    // On a phone the room keeps its size and is wider than the screen: the view wanders
+    const k = slim ? Math.min(H * 0.79 / 148, W / 74) : Math.min(W / 268, H / 146);
+    const wide = slim ? Math.ceil(2 * (HALF + WALL) * 0.37 * k + 14) : S.cols;
+    const P = { k, slim, cols: Math.max(wide, S.cols), rows: S.rows, a: S.aspect };
+    P.cx = P.cols / 2; P.front = slim ? H * 0.875 : H - 7 * k; P.hor = P.front - 111 * k;
+    P.s = z => 231 / (925 - z) * k;
+    P.X = (x, z) => P.cx + x * P.s(z); P.Y = (h, z) => P.hor + (EYE - h) * P.s(z);
+    P.zOf = Y => 925 - 231 * k * EYE / Math.max(1, Y - P.hor);         // depth of a point of the floor
+    P.s0 = P.s(0); P.s1 = P.s(DEEP);
+    return P;
+  }
+
+  /* ---------- What is behind a point ----------
+     X, Y in units. Fills Q: kind, x, h, z and which way it faces (nx, ny, nz) */
+
+  const Q = { kind: 0, x: 0, h: 0, z: 0, nx: 0, ny: 0, nz: 1, u: 0 };
+  const is = (kind, x, h, z, nx, ny, nz) => { Q.kind = kind; Q.x = x; Q.h = h; Q.z = z; Q.nx = nx; Q.ny = ny; Q.nz = nz; Q.u = 0; };
+  const arch = (d, half, high) => { const top = high - half * 0.42; return h => h < top || Math.pow(d / half, 2) + Math.pow((h - top) / (half * 0.42), 2) < 1; };
+
+  function surf(P, X, Y) {
+    const dx = X - P.cx, s1 = P.s1, x1 = dx / s1, h1 = EYE - (Y - P.hor) / s1, r1 = roofAt(x1);
+    // The cut through walls, roof and ground, right at the front
+    if (h1 < 0 || Math.abs(x1) > HALF || h1 > r1) {
+      const ax = Math.abs(x1), over = h1 - r1;
+      if (h1 < -26 + 10 * fbm2(X * 0.03, 2.2, 3) - Math.max(0, ax - HALF - WALL) * 0.02) return is(LAND, x1, h1, DEEP, 0, 1, 0.4), Q.u = 1, Q;
+      const eaves = HALF + WALL + 26;
+      if (over > 0 && ax < eaves) {
+        const snow = 25 + 9 * noise2(x1 * 0.012, 4) + 4 * noise2(x1 * 0.05, 8), edge = smooth(eaves, eaves - 16, ax);
+        if (over < 15) return is(CUT, x1, over, DEEP, 0, -1, 0.5), Q.u = 1, Q;
+        if (over < 15 + snow * edge) return is(LAND, x1, (over - 15) / (snow * edge + 0.01), DEEP, x1 > 0 ? 0.5 : -0.5, 1, 0.2), Q.u = 2, Q;
+        return Q.kind = SKY, Q;
+      }
+      if (h1 < 0 && ax < HALF + WALL) return is(CUT, x1, -h1, DEEP, 0, 0, 1), Q.u = 3, Q;
+      if (ax < HALF + WALL) return is(CUT, x1, h1, DEEP, 0, 0, 1), Q.u = 2, Q;
+      return Q.kind = SKY, Q;
+    }
+    // The beam across the room, with a post up to the ridge
+    const sb = P.s(BEAM.z), bx = dx / sb, bh = EYE - (Y - P.hor) / sb;
+    if (Math.abs(bx) < HALF && bh < roofAt(bx)) {
+      if (bh > BEAM.y0 && bh < BEAM.y1) return is(BEAMK, bx, bh, BEAM.z, 0, bh < BEAM.y0 + 3 ? -0.8 : 0, 1), Q;
+      if (Math.abs(bx) < 9 && bh >= BEAM.y1) return is(BEAMK, bx, bh, BEAM.z - 2, bx / 9, 0, 1), Q.u = 1, Q;
+      const brace = Math.abs(Math.abs(bx) - (bh - BEAM.y1) * 1.05 - 14);
+      if (bh >= BEAM.y1 && brace < 9) return is(BEAMK, bx, bh, BEAM.z - 4, 0, 0, 1), Q.u = 2, Q;
+    }
+    // The fireplace stands a little into the room
+    const sf = P.s(FIRE.z), fx = dx / sf - FIRE.x, fh = EYE - (Y - P.hor) / sf, af = Math.abs(fx);
+    if (fh >= 0 && fh < roofAt(fx + FIRE.x) + 14) {
+      if (fh > FIRE.mantel - 11 && fh < FIRE.mantel && af < FIRE.over) return is(MANTEL, fx + FIRE.x, fh, FIRE.z + 12, 0, fh > FIRE.mantel - 4 ? 0.7 : 0, 0.8), Q;
+      if (fh < FIRE.mantel ? af < FIRE.half : af < 66 - smooth(FIRE.mantel, 260, fh) * 8) {
+        if (af < FIRE.open && arch(fx, FIRE.open, FIRE.high)(fh)) return is(BOX, fx, fh, 6, 0, 0, 1), Q;
+        return is(STONE, fx + FIRE.x, fh, FIRE.z - (fh < FIRE.mantel ? 0 : 10), 0, 0, 1), Q;
+      }
+    }
+    // The plane of the ceiling, seen from below between back wall and front
+    const sc = (PITCH * Math.abs(dx) + P.hor - Y) / (RIDGE - EYE);
+    const s0 = P.s0, x0 = dx / s0, h0 = EYE - (Y - P.hor) / s0;
+    if (Math.abs(x0) <= HALF && h0 >= 0 && h0 <= roofAt(x0)) {
+      const dxw = Math.abs(x0 - WINDOW.x), dxd = x0 - DOOR.x;
+      if (dxw < WINDOW.half + 9 && h0 > WINDOW.y0 - 9 && h0 < WINDOW.y1 + 9) {
+        const bar = Math.min(Math.abs(dxw), Math.abs(h0 - (WINDOW.y0 + WINDOW.y1) / 2 - 12));
+        if (dxw < WINDOW.half && h0 > WINDOW.y0 && h0 < WINDOW.y1 && bar > 2.6) return Q.kind = PANE, Q.x = x0, Q.h = h0, Q;
+        return is(FRAME, x0, h0, bar <= 2.6 && dxw < WINDOW.half ? 1 : 5, 0, 0, 1), Q;
+      }
+      if (dxw < WINDOW.half + 17 && h0 > WINDOW.y0 - 17 && h0 <= WINDOW.y0 - 9) return is(FRAME, x0, h0, 14, 0, 0.6, 0.8), Q.u = 1, Q;
+      if (Math.abs(dxd) < DOOR.half + 8 && h0 < DOOR.high + 8) {
+        if (Math.abs(dxd) < DOOR.half && h0 < DOOR.high) return is(DOORK, dxd, h0, 3, 0, 0, 1), Q;
+        return is(FRAME, x0, h0, 6, 0, 0, 1), Q;
+      }
+      return is(BACK, x0, h0, 0, 0, 0, 1), Q;
+    }
+    if (Y > P.hor + EYE * s0 - 1e-6) {
+      const z = P.zOf(Y), x = dx / P.s(z);
+      if (Math.abs(x) <= HALF) return Math.abs(x - FIRE.x) < FIRE.half + 12 && z < FIRE.z + 40 ? is(SLAB, x, 0, z, 0, 1, 0) : is(FLOOR, x, 0, z, 0, 1, 0), Q;
+    }
+    const sw = Math.abs(dx) / HALF, hw = EYE - (Y - P.hor) / sw;
+    if (sw > s0 && hw < EAVE) return is(SIDE, dx < 0 ? -HALF : HALF, hw, 925 - 231 * P.k / sw, dx < 0 ? 1 : -1, 0, 0.12), Q;
+    const s = clamp(sc, s0, s1);
+    return is(CEIL, dx / s, EYE - (Y - P.hor) / s, 925 - 231 * P.k / s, dx < 0 ? 0.46 : -0.46, -0.9, 0.2), Q;
+  }
+
+  /* ---------- Materials: colours in plain white light ---------- */
+
+  const C = [0, 0, 0];
+  const set = (c, l) => { C[0] = c[0] * l; C[1] = c[1] * l; C[2] = c[2] * l; };
+  const H = Color.hex, LOG = [H('#ad7f58'), H('#96694a'), H('#bd8f62')], PLANK = [H('#8c5a3c'), H('#7a4c34'), H('#9a6745')], SOFFIT = [H('#7f5340'), H('#8d5f47')], BEAMC = H('#7d5440'), PINE = H('#c99468');
+  const ROCK = [H('#8b8291'), H('#a1959c'), H('#766c80'), H('#97857f')], SOOT = H('#3a2a2c'), TRIM = H('#d9b28c'), TEAL = H('#5d8580'), SNOW = H('#dbe7ff'), SHADE = H('#7f95d8');
+
+  // Stones of different sizes: the nearest of a scattered set of centres, and how far the joint is
+  const ST = { id: 0, edge: 0, dx: 0, dy: 0 };
+  function stones(x, y, w, h) {
+    const v = y / h, j = Math.floor(v); let best = 9, next = 9;
+    for (let r = j - 1; r <= j + 1; r++) {
+      const u = x / w + (r & 1) * 0.5, i = Math.floor(u);
+      for (let c = i - 1; c <= i + 1; c++) {
+        const px = c + 0.5 + (hash2(c * 3 + 1, r) - 0.5) * 0.62, py = r + 0.5 + (hash2(c, r * 3 + 7) - 0.5) * 0.5, ex = u - px, ey = v - py, d = Math.sqrt(ex * ex * 0.9 + ey * ey);
+        if (d < best) { next = best; best = d; ST.id = hash2(c, r); ST.dx = ex; ST.dy = ey; } else if (d < next) next = d;
+      }
+    }
+    ST.edge = next - best;
+  }
+
+  function paint(q, X, Y) {
+    const { x, h, z, u } = q;
+    switch (q.kind) {
+      case BACK: case SIDE: {
+        // Round logs, one on the other
+        const along = q.kind === BACK ? x : z * 1.0 + 900, n = Math.floor(h / 21), v = h / 21 - n, c = LOG[hash1(n * 5 + (q.kind === SIDE ? 40 : 3)) * 3 | 0];
+        const round = 0.5 + 0.56 * Math.pow(Math.sin(Math.PI * clamp(v * 0.94 + 0.03, 0, 1)), 0.55) + 0.12 * (v - 0.5);
+        const grain = 0.1 * noise2(along * 0.018 + n * 9, h * 0.42) + 0.07 * noise2(along * 0.07 + n * 5, h * 1.2);
+        const kx = (along + n * 137) / 120, ki = Math.floor(kx), kd = Math.hypot((kx - ki - 0.2 - 0.6 * hash2(ki, n)) * 120, (v - 0.5) * 34), knot = hash2(ki, n + 50) < 0.35 ? smooth(9, 3, kd) * 0.3 : 0;
+        set(c, (v < 0.085 ? 0.34 : round) * (1 + grain) - knot);
+        break;
+      }
+      case FLOOR: {
+        const n = Math.floor(x / 23), v = x / 23 - n, len = 170, zz = z + hash1(n * 7 + 3) * len, b = Math.floor(zz / len), c = PLANK[hash2(n, b) * 3 | 0];
+        const seam = v < 0.075 || zz - b * len < 3.4 ? 0.5 : 1;
+        set(c, seam * (0.98 + 0.13 * noise2(x * 0.16, z * 0.012 + n * 3) + 0.08 * noise2(x * 0.5, z * 0.03) + 0.1 * (hash2(n, b + 9) - 0.5)));
+        break;
+      }
+      case CEIL: {
+        const up = Math.abs(x), n = Math.floor(up / 19), v = up / 19 - n, raf = ((z + 18) / 78) % 1;
+        if (raf > 0.02 && raf < 0.21) { set(BEAMC, (raf < 0.055 ? 0.62 : 1.06) + 0.12 * noise2(up * 0.03, z)); break; }
+        set(SOFFIT[hash1(n + 9) * 2 | 0], (v < 0.1 ? 0.5 : 0.96) * (raf < 0.32 ? 0.78 : 1) + 0.09 * noise2(up * 0.4, z * 0.02 + n * 3));
+        break;
+      }
+      case BEAMK: {
+        const t = u ? h : x, w = u ? x / 9 : (h - BEAM.y0) / (BEAM.y1 - BEAM.y0) * 2 - 1;
+        if (u === 2) { set(BEAMC, 0.95 + 0.16 * noise2(x * 0.05, h * 0.05)); break; }
+        set(BEAMC, (u ? 0.95 - 0.15 * w * w : 0.96 - 0.3 * smooth(0.5, 0.95, w) + 0.42 * smooth(-0.55, -0.9, w)) + 0.17 * noise2(t * 0.02, w * 2.2 + 7) + 0.08 * noise2(t * 0.11, w * 5));
+        if (!u && Math.abs(Math.abs(x) - 16) < 1.6) set(BEAMC, 0.5);
+        break;
+      }
+      case STONE: {
+        const up = h > FIRE.mantel; stones(x, h, up ? 30 : 32, up ? 17 : 18);
+        const c = ROCK[ST.id * 4 | 0], key = !up && Math.abs(x - FIRE.x) < FIRE.open + 13 && h < FIRE.high + 13;
+        if (key) {
+          // A ring of cut stones around the opening
+          const a = h > FIRE.high - 25 ? Math.atan2(h - FIRE.high + 25, x - FIRE.x) / Math.PI * 9 : h / 18, f = a - Math.floor(a);
+          set(ROCK[1], (f < 0.1 ? 0.45 : 1.02) + 0.14 * noise2(x * 0.09, h * 0.09)); break;
+        }
+        set(c, ST.edge < 0.09 ? 0.4 : (0.92 - ST.dx * 0.28 + ST.dy * 0.36) * (0.95 + 0.16 * noise2(x * 0.14, h * 0.14) + 0.1 * (ST.id * 7 % 1 - 0.5)));
+        break;
+      }
+      case BOX: {
+        // Sooty bricks; darker towards the edges, which lie in front
+        const r = Math.floor(h / 10), b = (x + (r & 1) * 12) / 24, f = b - Math.floor(b), v = h / 10 - r, rim = Math.min(FIRE.open - Math.abs(x), FIRE.high - h);
+        set(SOOT, (f < 0.07 || v < 0.13 ? 0.55 : 1) * (0.35 + 0.75 * smooth(0, 20, rim)) * (1.1 - h / 150));
+        break;
+      }
+      case SLAB: { const n = Math.floor((x - FIRE.x + 110) / 44), v = (x - FIRE.x + 110) / 44 - n; set(ROCK[(n * 7 + 12) % 4], (v < 0.05 || z > FIRE.z + 36.5 ? 0.52 : 1) + 0.15 * noise2(x * 0.06, z * 0.1)); break; }
+      case MANTEL: set(PINE, (h > FIRE.mantel - 4 ? 1.08 : 0.82) + 0.14 * noise2(x * 0.025, h * 0.5)); break;
+      case FRAME: { const side = Math.abs(x - (x < -100 ? DOOR.x : WINDOW.x)); set(TRIM, (u ? 1 : 0.86 + 0.08 * (side % 4 > 2 ? 1 : 0)) + 0.1 * noise2(x * 0.1, h * 0.1)); break; }
+      case DOORK: {
+        // Painted boards, two iron bands, a small round window high up
+        const n = Math.floor((x + DOOR.half) / 16), v = (x + DOOR.half) / 16 - n, eye = Math.hypot(x, h - 158);
+        if (eye < 15) { q.kind = Math.abs(x) < 1.6 || Math.abs(h - 158) < 1.6 ? DOORK : PANE; q.x = x + DOOR.x; q.h = h; if (q.kind === DOORK) set(TRIM, 0.9); break; }
+        if (eye < 20) { set(TRIM, 0.95 + 0.012 * (h - 158)); break; }
+        if (Math.hypot(x - 36, h - 98) < 4.4) { set(H('#f0c26a'), 1.15); break; }
+        const band = Math.abs(h - 48) < 5 || Math.abs(h - 122) < 5;
+        if (band && x < 28) { set(H('#54505e'), (Math.abs(x % 16) < 2.5 ? 1.5 : 1)); break; }
+        set(TEAL, (v < 0.09 ? 0.55 : 0.95) + 0.13 * noise2(x * 0.3, h * 0.02 + n * 5) - (h < 14 ? 0.14 : 0));
+        break;
+      }
+      case CUT: {
+        if (u === 1) { set(PINE, h < 1.6 || h > 13 ? 0.55 : 0.9 + 0.14 * noise2(x * 0.04, h * 0.3)); break; }           // the roof, sawn through
+        if (u === 3) { if (h < 12) { const n = x / 23; set(PINE, (n - Math.floor(n) < 0.08 ? 0.5 : 0.92) * (h < 1.4 ? 1.15 : 0.9)); } else { stones(x, h, 40, 17); set(ROCK[ST.id * 4 | 0], ST.edge < 0.09 ? 0.35 : 0.7 - ST.dx * 0.2 - ST.dy * 0.2); } break; }
+        // The ends of the logs, with their rings
+        const n = Math.floor(h / 21), v = (h / 21 - n - 0.5) * 21, w = Math.abs(x) - HALF - WALL / 2, d = Math.hypot(w * 0.86, v);
+        set(PINE, d > 10.2 ? 0.3 : d > 8.6 ? 0.56 : 0.92 + 0.13 * Math.sin(d * 1.9 + n) - 0.02 * v);
+        break;
+      }
+      case LAND: {
+        if (u === 2) { const l = smooth(-0.1, 0.75, h) , c = mix3(SHADE, SNOW, l); set(c, 0.92 + 0.1 * noise2(X * 0.1, Y * 0.2)); break; }        // snow on the roof
+        const l = clamp(0.5 + 0.5 * fbm2(X * 0.035, Y * 0.12, 3) + 0.25 * smooth(-90, -26, h), 0, 1); set(mix3(SHADE, SNOW, l), 0.94);
+        break;
+      }
+      default: set(PINE, 1);
+    }
+  }
+
+  /* Trees around the house, and the valley behind the window. Both are part
+     of the night outside: lit by it, not by the lamps in the room. */
+  function pine(c, x, y, h, dark, seed) {
+    const w = h * 0.27, tint = (l) => 'rgb(' + [lerp(34, 150, l), lerp(52, 176, l), lerp(96, 232, l)].map(v => Math.round(v * dark)).join(',') + ')';
+    c.fillStyle = tint(0.05); c.fillRect(x - h * 0.018, y - h * 0.1, h * 0.036, h * 0.12);
+    for (let i = 0; i < 8; i++) {
+      const v = i / 8, yy = y - h * (0.08 + 0.86 * (1 - v) * 0.98) + h * 0.07, r = w * (0.16 + 0.84 * v) * (0.86 + 0.28 * hash1(seed + i * 3)), d = h * 0.15, lean = (hash1(seed + i) - 0.5) * r * 0.2;
+      c.fillStyle = tint(0.1 + 0.12 * v); c.beginPath(); c.moveTo(x, yy - d); c.quadraticCurveTo(x + r * 0.5, yy - d * 0.1, x + r + lean, yy + d * 0.5); c.quadraticCurveTo(x, yy + d * 0.2, x - r + lean, yy + d * 0.5); c.quadraticCurveTo(x - r * 0.5, yy - d * 0.1, x, yy - d); c.fill();
+      c.fillStyle = tint(0.92); c.beginPath(); c.moveTo(x, yy - d); c.quadraticCurveTo(x - r * 0.45, yy - d * 0.15, x - r * 0.95 + lean, yy + d * 0.4); c.quadraticCurveTo(x - r * 0.4, yy + d * 0.05, x + r * 0.1, yy - d * 0.25); c.fill();
+      if (i % 2) { c.fillStyle = tint(0.6); c.beginPath(); c.ellipse(x + r * 0.45, yy + d * 0.12, r * 0.34, d * 0.13, 0.35, 0, 7); c.fill(); }
+    }
+  }
+
+  function outdoors(S, P) {
+    const cols = P.cols, T = S.painter(cols, P.rows), ground = P.Y(-22, DEEP), W = WINDOW;
+    const wx0 = P.X(W.x - W.half, 0), wx1 = P.X(W.x + W.half, 0), wy0 = P.Y(W.y1, 0), wy1 = P.Y(W.y0, 0), ww = wx1 - wx0, wh = wy1 - wy0;
+    T.paint(c => {
+      const edge = P.X(HALF + WALL, DEEP);
+      for (const side of [-1, 1]) for (let i = 0; i < 9; i++) {
+        const h = (62 + 46 * hash1(i * 7 + side + 5)) * P.k, x = P.cx + side * (edge - P.cx - 26 * P.k + i * 9 * P.k + 8 * hash1(i + 3) * P.k);
+        pine(c, x, ground + 1 + 2 * hash1(i), h * (0.62 + 0.055 * i), 0.5 + 0.045 * i, i * 11 + side);
+      }
+      // Through the window: mountains, a frozen lake, dark firs in front
+      c.save(); c.beginPath(); c.rect(wx0, wy0, ww, wh); c.clip(); c.translate(wx0, wy0); c.scale(ww, wh);
+      const poly = (pts, f) => { c.fillStyle = f; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill(); };
+      poly([[-0.1, 0.74], [0.02, 0.6], [0.12, 0.64], [0.3, 0.4], [0.4, 0.5], [0.47, 0.46], [0.62, 0.66], [0.74, 0.53], [0.86, 0.6], [1.1, 0.42], [1.1, 0.8], [-0.1, 0.8]], '#6f86c8');
+      poly([[0.3, 0.4], [0.4, 0.5], [0.36, 0.56], [0.42, 0.66], [0.33, 0.62], [0.3, 0.74], [0.22, 0.6], [0.24, 0.52]], '#d3e0ff');
+      poly([[0.3, 0.4], [0.24, 0.52], [0.18, 0.6], [0.22, 0.75], [0.3, 0.74]], '#a9bff0');
+      poly([[0.74, 0.53], [0.8, 0.58], [0.77, 0.63], [0.82, 0.7], [0.72, 0.68], [0.68, 0.6]], '#c7d7fc');
+      poly([[1.1, 0.42], [0.95, 0.54], [0.97, 0.62], [0.9, 0.7], [1.1, 0.7]], '#b8caf6');
+      c.fillStyle = '#4a62a8'; c.fillRect(-0.1, 0.74, 1.2, 0.3);
+      c.fillStyle = '#7f9ae0'; c.beginPath(); c.ellipse(0.42, 0.8, 0.42, 0.035, 0, 0, 7); c.fill();
+      c.fillStyle = '#e2ebff'; c.beginPath(); c.moveTo(-0.1, 1.1); c.lineTo(-0.1, 0.86); c.bezierCurveTo(0.2, 0.8, 0.4, 0.97, 0.66, 0.9); c.bezierCurveTo(0.8, 0.86, 1, 0.84, 1.1, 0.88); c.lineTo(1.1, 1.1); c.fill();
+      c.restore();
+      c.save(); c.beginPath(); c.rect(wx0, wy0, ww, wh); c.clip();
+      pine(c, wx0 + ww * 0.1, wy0 + wh * 0.95, wh * 0.62, 0.72, 5); pine(c, wx0 + ww * 0.93, wy0 + wh * 0.98, wh * 0.74, 0.66, 23); pine(c, wx0 + ww * 0.77, wy0 + wh * 0.93, wh * 0.4, 0.85, 41);
+      c.restore();
+    }, { fill: 0.9 });
+    return T.sub;
+  }
+
+  function bakeShell(S, P) {
+    const B = new SubBuffer(P.cols, P.rows, S.atlas), land = outdoors(S, P), a = P.a;
+    for (let sy = 0, i = 0; sy < B.h; sy++) for (let sx = 0; sx < B.w; sx++, i++) {
+      const X = sx / 2 + 0.25, Y = (sy + 0.5) / 3 * a, q = surf(P, X, Y);
+      if (q.kind > PANE) paint(q, X, Y);
+      if (q.kind <= PANE) {
+        if (land.a[i] < 0.06) continue;
+        B.r[i] = land.r[i]; B.g[i] = land.g[i]; B.b[i] = land.b[i]; B.a[i] = land.a[i]; continue;
+      }
+      B.r[i] = Math.max(0, C[0]); B.g[i] = Math.max(0, C[1]); B.b[i] = Math.max(0, C[2]); B.a[i] = 1;
+    }
+    B.x0 = 0; B.y0 = 0; B.x1 = B.w - 1; B.y1 = B.h - 1;
+    const fb = new FrameBuffer(P.cols, P.rows, S.atlas);
+    B.resolve(fb, 0, 0, { fill: 0.9, ink: 1.16, grain: 0.3 });
+
+    // Where every cell is: needed for the light, and to know what stands in front of what
+    const n = fb.n, M = { kind: new Uint8Array(n), x: new Float32Array(n), h: new Float32Array(n), z: new Float32Array(n), nx: new Float32Array(n), ny: new Float32Array(n), nz: new Float32Array(n) };
+    for (let r = 0, i = 0; r < P.rows; r++) for (let c = 0; c < P.cols; c++, i++) {
+      const X = c + 0.5, Y = (r + 0.5) * a, q = surf(P, X, Y);
+      if (q.kind === DOORK) paint(q, X, Y);                              // its little window is part of the paint
+      if (q.kind <= PANE) { const sky = q.kind; M.kind[i] = fb.cov[i] > 0.04 || fb.lov[i] > 0.04 ? LAND : sky; M.z[i] = -9; M.x[i] = q.x; M.h[i] = q.h; M.nz[i] = sky === PANE ? 1 : 0; continue; }
+      M.kind[i] = q.kind; M.x[i] = q.kind === BOX || q.kind === DOORK ? (q.kind === BOX ? q.x + FIRE.x : q.x + DOOR.x) : q.x; M.h[i] = q.h; M.z[i] = q.z; M.nx[i] = q.nx; M.ny[i] = q.ny; M.nz[i] = q.nz;
+      if (q.kind === LAND) { M.z[i] = q.u === 1 ? 400 : 399; M.nz[i] = q.u === 1 ? 0.5 : 0; }
+      if (q.kind === CUT) M.z[i] = 390;
+    }
+    return { fb, M };
+  }
+
+  /* ---------- Things ---------- */
+
+  const itemOf = id => { const it = typeof Catalog !== 'undefined' ? Catalog.get(id) : null; return it && it.w && it.on && WOL.ItemArt && WOL.ItemArt.has(id) ? it : null; };
+  // The mantelpiece and the window sill belong to the house and carry small things too
+  const HOUSE = {
+    mantel: { key: 'mantel', house: true, x: FIRE.x, z: FIRE.z + 8, h: 0, it: { w: FIRE.over * 2 - 8, h: FIRE.mantel, surface: { y: 0, x0: 0, x1: FIRE.over * 2 - 8, kind: 'shelf' } } },
+    sill: { key: 'sill', house: true, x: WINDOW.x, z: 10, h: 0, it: { w: WINDOW.half * 2 + 20, h: WINDOW.y0 - 9, surface: { y: 0, x0: 0, x1: WINDOW.half * 2 + 20, kind: 'shelf' } } }
+  };
+
+  // Which list is shown: hers, or the first one. Things she does not own (any more) stay out of sight
+  function wanted() {
+    const own = typeof GameState !== 'undefined' ? GameState.placed() : null, list = own || HOME, used = {}, out = [];
+    for (const e of list) {
+      if (!e || !itemOf(e.id)) continue;
+      used[e.id] = (used[e.id] || 0) + 1;
+      if (typeof GameState !== 'undefined' && used[e.id] > GameState.count_(e.id)) continue;
+      out.push(Object.assign({}, e, { key: String(e.key || 'k' + out.length) }));
+    }
+    return out.filter(e => e.layer !== 'on' || HOUSE[e.host] || out.some(o => o.key === e.host));
+  }
+
+  /* From an entry to a thing in the room: x (middle), h (lower edge), z, and how
+     large a centimetre of it is. */
+  function locate(S, e, byKey) {
+    const P = S.P, it = itemOf(e.id), T = { e, it, key: e.key, layer: e.layer, x: +e.x || 0, z: 0, h: 0, grow: 1, host: null, flip: !!e.flip && it.flip !== false };
+    if (e.layer === 'on') {
+      const host = HOUSE[e.host] || byKey.get(e.host);
+      if (!host) return null;
+      T.host = host; T.x = host.x + T.x; T.z = host.z + 1.5; T.h = host.h + host.it.h - host.it.surface.y;
+    } else if (e.layer === 'wall') { T.z = it.surface ? 9 : 4; T.h = +e.y || 0; if (inBreast(T.x, T.h, it)) T.z = FIRE.z; }
+    else if (e.layer === 'ceiling') { T.z = BEAM.z + 2; T.h = Math.min(BEAM.y0 + 7, roofAt(Math.abs(T.x)) - 2) - it.h; }
+    else if (e.layer === 'window') {
+      const o = it.hole || { x: it.w * 0.2, y: it.h * 0.12, w: it.w * 0.6, h: it.h * 0.7 };
+      T.grow = WINDOW.half * 2 / o.w; T.x = WINDOW.x + (it.w / 2 - o.x - o.w / 2) * T.grow; T.h = WINDOW.y1 - (it.h - o.y) * T.grow; T.z = 7;
+    } else { T.z = clamp(+e.y || 0, 0, DEEP); T.rug = e.layer === 'rug'; }
+    T.s = P.s(T.z) * T.grow;
+    return T;
+  }
+  // Pictures above the fireplace hang on the chimney, which stands forward
+  const inBreast = (x, h, it) => Math.abs(x - FIRE.x) + it.w * 0.35 < 72 && h > FIRE.mantel;
+
+  function spriteOf(S, T, t) {
+    const k = Math.round(Math.log(T.s) * 90) / 90;                      // a few sizes, not one for every depth
+    return WOL.ItemArt.sprite(S, T.it.id, Math.exp(k), { flip: T.flip, on: lit(S, T), t: t || 0 });
+  }
+  function boxOf(S, T, t) {
+    const P = S.P, p = spriteOf(S, T, t);
+    if (!p) return null;
+    const foot = P.Y(T.h, T.z) / P.a + (T.rug ? p.h / 2 : 0);
+    const x = Math.round(P.X(T.x, T.z) - p.w / 2 + p.dx), y = Math.round(Math.round(foot) - p.h + p.dy);
+    T.box = { x, y, w: p.fb.cols, h: p.fb.rows, fb: p.fb, left: P.X(T.x, T.z) - p.w / 2, top: foot - p.h, wide: p.w, tall: p.h, foot };
+    return T.box;
+  }
+  const lit = (S, T) => T.it.use === 'music' ? !!(S.tune && S.tune.key === T.key && S.tune.on) : !S.off[T.key];
+  const order = T => T.rug ? -50 : T.layer === 'floor' ? T.z : T.host ? order(T.host) + (T.host.house ? 1 : 0.4) : T.z;
+
+  /* Everything that changes when a thing is placed, moved or switched */
+  function furnish(S, now) {
+    const P = S.P, byKey = new Map(), list = [];
+    for (const e of S.entries) if (e.layer !== 'on' && !S.lifted.has(e.key)) { const T = locate(S, e, byKey); if (T) { byKey.set(e.key, T); list.push(T); } }
+    for (const e of S.entries) if (e.layer === 'on' && !S.lifted.has(e.key)) { const T = locate(S, e, byKey); if (T) { byKey.set(e.key, T); list.push(T); } }
+    list.sort((a, b) => order(a) - order(b) || (a.host ? 1 : 0) - (b.host ? 1 : 0));
+    S.things = list; S.byKey = byKey;
+    const fb = S.alb, M = S.M, B = S.shell.M;
+    fb.copyFrom(S.shell.fb);
+    for (const k in M) M[k].set(B[k]);
+    S.own.fill(0); S.em.fill(0); S.moving = [];
+    list.forEach((T, n) => {
+      const it = T.it;
+      if (it.fps && (lit(S, T) || !it.light) || it.use === 'toy' || it.use === 'shake') { T.under = null; S.moving.push(T); }
+      stampThing(S, T, n + 1, true);
+    });
+    S.itemSprites && S.itemSprites.size > 130 && prune(S);
+    light(S, now);
+    S.relit = -1;
+  }
+
+  // Sprites of sizes that are no longer in use make room again
+  function prune(S) {
+    const keep = new Set(S.things.map(T => T.box && T.box.fb));
+    for (const [k, v] of S.itemSprites) if (!keep.has(v.fb)) S.itemSprites.delete(k);
+  }
+
+  function stampThing(S, T, n, first) {
+    const fb = S.alb, M = S.M, P = S.P, q = boxOf(S, T, S.t);
+    if (!q) return;
+    const src = q.fb, own = S.own, W = P.cols;
+    if (first) {
+      // What lies under something that moves is kept, to paint it again for every new picture
+      if (S.moving.includes(T)) {
+        const m = T.it.use === 'toy' || T.it.use === 'shake' ? 6 : 0, U = T.under = new FrameBuffer(q.w + 2 * m, q.h + 2 * m, S.atlas);          // things that jump need room for it
+        T.ux = q.x - m; T.uy = q.y - m; T.n = n;
+        for (let r = 0; r < U.rows; r++) for (let c = 0; c < U.cols; c++) if (fb.inside(T.ux + c, T.uy + r)) U.copyCell(r * U.cols + c, fb, (T.uy + r) * W + T.ux + c);
+      }
+    } else {
+      const U = T.under;
+      for (let r = 0; r < U.rows; r++) for (let c = 0; c < U.cols; c++) if (fb.inside(T.ux + c, T.uy + r)) { const i = (T.uy + r) * W + T.ux + c; if (own[i] <= n) fb.copyCell(i, U, r * U.cols + c); }
+      q.x += T.ox || 0; q.y += T.oy || 0;
+    }
+    const L = T.it.light && lit(S, T) ? T.it.light : null, half = q.wide / 2, mid = q.left + half;
+    for (let r = 0; r < q.h; r++) for (let c = 0; c < q.w; c++) {
+      const X = q.x + c, Y = q.y + r;
+      if (!fb.inside(X, Y)) continue;
+      const i = Y * W + X, j = r * q.w + c;
+      if (!first && own[i] > n) continue;
+      const a = src.cov[j], b = src.lov[j], g = src.gl[j];
+      if (a < 0.02 && b < 0.02 && !g) continue;
+      fb.halves(i, src.br[j], src.bg[j], src.bb[j], a, src.lr[j], src.lg[j], src.lb[j], b);
+      if (g) fb.ink(i, g, src.ir[j], src.ig[j], src.ib[j], src.ia[j], 0);
+      if (a + b > 0.9) {
+        if (first) {
+          own[i] = n; M.kind[i] = THING; S.em[i] = 0;
+          if (T.rug) { M.z[i] = P.zOf((Y + 0.5) * P.a); M.x[i] = (X + 0.5 - P.cx) / P.s(M.z[i]); M.h[i] = 1; M.nx[i] = 0; M.ny[i] = 1; M.nz[i] = 0; }
+          else {
+            const u = clamp((X + 0.5 - mid) / half, -1, 1), v = clamp((Y + 0.5 - q.top) / q.tall, 0, 1);
+            M.x[i] = T.x + u * T.it.w / 2 * T.grow; M.h[i] = T.h + (1 - v) * T.it.h * T.grow; M.z[i] = T.z;
+            // Flat pictures of round things: they turn away from us towards their sides
+            const flat = T.layer === 'wall' || T.layer === 'window' ? 0.15 : 0.75; M.nx[i] = u * flat; M.ny[i] = v < 0.18 && !T.it.light ? 0.5 : 0.12; M.nz[i] = 1 - Math.abs(u) * flat * 0.5;
+          }
+        }
+        if (L) {
+          // Shades and bulbs shine by themselves: what is painted bright near the light
+          const l = Math.max(src.ir[j] * 0.35 + src.ig[j] * 0.5 + src.ib[j] * 0.15, src.br[j] * 0.35 + src.bg[j] * 0.5 + src.bb[j] * 0.15);
+          const lx = T.flip ? T.it.w - L.x : L.x, d = Math.hypot((X + 0.5 - q.left - lx * T.s) / T.s, ((Y + 0.5 - q.top) * P.a - L.y * T.s) / T.s);
+          S.em[i] = L.wide || T.it.h > 120 && T.it.w > 100 ? smooth(0.62, 0.8, l) : smooth(0.42, 0.66, l) * smooth(L.reach * 0.32, L.reach * 0.16, d);
+        }
+      }
+    }
+  }
+
+  /* ---------- Light ----------
+     Seven maps say how much of each source reaches a cell. They only change
+     when something is placed or switched; the sources breathe all the time. */
+
+  function lampsOf(S) {
+    const out = [];
+    for (const T of S.things) {
+      const L = T.it.light;
+      if (!L || !lit(S, T)) continue;
+      const lx = T.flip ? T.it.w - L.x : L.x, c = H(L.color), n = L.wide ? Math.max(3, Math.round(L.wide / 60)) : 1;
+      for (let i = 0; i < n; i++) out.push({ x: T.x + (lx - T.it.w / 2 + (n > 1 ? (i / (n - 1) - 0.5) * L.wide : 0)) * T.grow, h: T.h + (T.it.h - L.y) * T.grow, z: T.z + (T.layer === 'wall' ? 16 : 9), c, reach: L.reach * 1.25, power: L.power * (n > 1 ? 1.5 / n : 1), alive: L.flicker >= 0.15, T });
+    }
+    return out;
+  }
+  const FLAMES = [{ x: FIRE.x - 20, h: 34, z: 30 }, { x: FIRE.x + 22, h: 46, z: 26 }];
+
+  // How much of a point light arrives at (x, h, z) facing (nx, ny, nz)
+  function arrives(L, x, h, z, nx, ny, nz, wrap) {
+    const dx = L.x - x, dh = L.h - h, dz = L.z - z, dd = dx * dx + dh * dh + dz * dz, R = L.reach;
+    if (dd > R * R) return 0;
+    const d = Math.sqrt(dd) + 0.01, f = 1 - dd / (R * R), face = (dx * nx + dh * ny + dz * nz) / d;
+    return f * f / (1 + dd / (R * R * 0.075)) * Math.max(0, face * (1 - wrap) + wrap) * L.power * 1.9;
+  }
+  const hearth = (F, x, h, z, nx, ny, nz) => {
+    const dx = F.x - x, dh = F.h - h, dz = F.z - z, dd = dx * dx + dh * dh + dz * dz, d = Math.sqrt(dd) + 0.01, face = (dx * nx + dh * ny + dz * nz) / d;
+    return Math.max(0, face * 0.62 + 0.38) / (1 + dd / 21000) * 1.18;
+  };
+  /* The moon comes in through the window and lies on the floor as a slanted
+     picture of it, bars and all */
+  const FALL = 0.86, SLIDE = -0.42;
+  function beam(x, h, z) {
+    const X = x - SLIDE * z - WINDOW.x, Hh = h + FALL * z, m = (WINDOW.y0 + WINDOW.y1) / 2 + 12;
+    if (Math.abs(X) > WINDOW.half + 6 || Hh < WINDOW.y0 - 6 || Hh > WINDOW.y1 + 6) return 0;
+    const soft = 3 + z * 0.02, bar = smooth(1.5, 2.5 + soft, Math.min(Math.abs(X), Math.abs(Hh - m)));
+    return bar * smooth(WINDOW.half + 5, WINDOW.half - soft, Math.abs(X)) * smooth(WINDOW.y0 - 5, WINDOW.y0 + soft, Hh) * smooth(WINDOW.y1 + 5, WINDOW.y1 - soft, Hh);
+  }
+
+  /* now: at once (a new scene). Otherwise a few rows per frame into a second
+     set of maps, which then takes over: the picture never stumbles */
+  function light(S, now) {
+    const lamps = S.lamps = lampsOf(S), walls = S.things.filter(T => T.layer === 'floor' && T.it.h > 16).map(T => ({ x0: T.x - T.it.w * 0.46, x1: T.x + T.it.w * 0.46, z: T.z, h: T.it.h * 0.92, T })), feet = S.things.filter(T => T.layer === 'floor');
+    S.job = { lamps, walls, feet, at: 0 };
+    if (now) lightOn(S, Infinity);
+  }
+  function lightOn(S, ms) {
+    const q = S.job, start = performance.now(), n = S.alb.n, piece = S.P.cols * 2;
+    while (q.at < n) { lightRows(S, q, q.at, Math.min(n, q.at + piece)); q.at += piece; if (performance.now() - start > ms) break; }
+    if (q.at < n) return;
+    shelves(S); const L = S.L; S.L = S.L2; S.L2 = L; S.job = null; S.relit = -1;
+  }
+  function lightRows(S, job, x0, n) {
+    const { P, M, L2: L } = S, { lamps, walls, feet } = job;
+    // walls: what throws a shadow away from the fire. feet: what stands on the floor and darkens it
+    for (let i = x0; i < n; i++) {
+      const kind = M.kind[i];
+      if (kind < LAND) continue;
+      const x = M.x[i], h = M.h[i], z = M.z[i], nx = M.nx[i], ny = M.ny[i], nz = M.nz[i], flat = kind === FLOOR || kind === SLAB || kind === THING && ny === 1;
+      let sr = 0, sg = 0, sb = 0, cr = 0, cg = 0, cb = 0;
+      if (kind === LAND) {
+        // Only the glow of the open room falls on the snow
+        L.w[i] = 0; L.a[i] = 1; L.f1[i] = L.f2[i] = nz > 0.3 ? 0.42 * Math.exp(-Math.pow((x - FIRE.x * 0.4) / 260, 2)) * smooth(-70, -20, h) : 0; L.sr[i] = L.sg[i] = L.sb[i] = L.cr[i] = L.cg[i] = L.cb[i] = 0; continue;
+      }
+      for (const q of lamps) {
+        const v = arrives(q, x, h, z, nx, ny, nz, 0.45);
+        if (v < 0.004) continue;
+        if (q.alive) { cr += v * q.c[0]; cg += v * q.c[1]; cb += v * q.c[2]; } else { sr += v * q.c[0]; sg += v * q.c[1]; sb += v * q.c[2]; }
+      }
+      L.sr[i] = sr; L.sg[i] = sg; L.sb[i] = sb; L.cr[i] = cr; L.cg[i] = cg; L.cb[i] = cb;
+
+      let f1 = hearth(FLAMES[0], x, h, z, nx, ny, nz), f2 = hearth(FLAMES[1], x, h, z, nx, ny, nz);
+      if (kind === BOX) { f1 = f2 = 0.55 + 0.9 * Math.exp(-h / 40); }
+      else if (kind === CUT) { f1 *= 0.22; f2 *= 0.22; }
+      else for (const w of walls) {
+        if (w.T.n === undefined && kind === THING && Math.abs(z - w.z) < 3 && x > w.x0 && x < w.x1) continue;
+        if (w.z >= z - 2) continue;
+        for (let k = 0; k < 2; k++) {
+          const F = FLAMES[k], t = (w.z - z) / (F.z - z), X = x + (F.x - x) * t, Hh = h + (F.h - h) * t;
+          if (Hh > w.h + 4) continue;
+          const e = Math.min(X - w.x0, w.x1 - X), soft = 3 + 26 * t, dark = 1 - 0.74 * smooth(-soft, soft, e) * smooth(w.h + 4, w.h - 8, Hh);
+          if (k) f2 *= dark; else f1 *= dark;
+        }
+      }
+      // Polished boards: the fire lies on them as a long soft streak
+      if (kind === FLOOR || kind === SLAB) { const g = Math.exp(-Math.pow((x - FIRE.x) / (46 + z * 0.16), 2)) * Math.exp(-z / 210) * (0.5 + 0.3 * noise2(x * 0.13, z * 0.02)); f1 += g; f2 += g; }
+      // What the walls throw back reaches everywhere
+      const back = kind === BOX || kind === CUT ? 0 : 0.21 * Math.exp(-Math.hypot(x - FIRE.x, z - 60) / 620);
+      L.f1[i] = f1 + back; L.f2[i] = f2 + back;
+
+      const near = Math.exp(-(Math.pow((x - WINDOW.x) / 170, 2) + Math.pow((h - 120) / 190, 2) + Math.pow(z / 260, 2)));
+      L.w[i] = beam(x, h, z) * (flat ? kind === THING ? 0.6 : 1 : kind === THING ? 0.14 : 0.4) + 0.13 * near;
+
+      // Corners are darker, and so is the floor under everything that stands on it
+      let ao = kind === BOX ? 0.3 : 1;
+      if (kind === BACK) ao = (0.62 + 0.38 * smooth(0, 46, h)) * (0.7 + 0.3 * smooth(0, 60, HALF - Math.abs(x))) * (0.72 + 0.28 * smooth(0, 60, roofAt(x) - h));
+      else if (kind === FLOOR) ao = (0.6 + 0.4 * smooth(0, 60, z)) * (0.7 + 0.3 * smooth(0, 60, HALF - Math.abs(x)));
+      else if (kind === SIDE) ao = 0.62 + 0.38 * smooth(0, 120, z) * smooth(0, 40, h);
+      else if (kind === CEIL) ao = 0.66;
+      let under = 1;
+      if (flat) for (const T of feet) {
+        const w = T.it.w * 0.5, d = Math.pow((x - T.x) / (w * 1.04), 4) + Math.pow((z - T.z + 5) / (T.it.h < 45 ? 13 : 21), 2);
+        if (d < 1.6) under = Math.min(under, 0.34 + 0.66 * smooth(0.35, 1.6, d));
+      }
+      if (under < 1) { L.f1[i] *= under; L.f2[i] *= under; L.w[i] *= under; L.sr[i] *= 0.4 + 0.6 * under; L.sg[i] *= 0.4 + 0.6 * under; L.sb[i] *= 0.4 + 0.6 * under; }
+      L.a[i] = ao * (0.5 + 0.5 * under);
+    }
+  }
+  // Things on the wall and shelves lay a thin shadow below themselves
+  function shelves(S) {
+    const { P, M, L2: L } = S;
+    for (const T of S.things) if ((T.layer === 'wall') && T.box) {
+      const q = T.box, own = S.own, W = P.cols;
+      for (let r = q.y; r < q.y + q.h + 1; r++) for (let c = q.x; c < q.x + q.w + 2; c++) {
+        if (r < 1 || c < 1 || r >= P.rows || c >= W) continue;
+        const i = r * W + c;
+        if (M.kind[i] === BACK || M.kind[i] === STONE) if (own[i - W - 1] && S.things[own[i - W - 1] - 1] === T) { for (const k of ['a', 'sr', 'sg', 'sb', 'f1', 'f2']) L[k][i] *= 0.55; }
+      }
+    }
+  }
+
+  // The light at one place, for whoever walks around there
+  function lightAt(S, x, h, z, out) {
+    const N = S.now, e = [0, 0, 0];
+    for (const q of S.lamps) { const v = arrives(q, x, h, z, 0, 0.1, 0.4, 0.6) * (q.alive ? N.candle : 1); e[0] += v * q.c[0]; e[1] += v * q.c[1]; e[2] += v * q.c[2]; }
+    const f = (hearth(FLAMES[0], x, h, z, 0, 0.1, 0.35) * N.f1 + hearth(FLAMES[1], x, h, z, 0, 0.1, 0.35) * N.f2), w = beam(x, h, z) * 0.6 + 0.08;
+    out[0] = e[0] + f * N.fire[0] + w * N.moon[0] + N.air[0]; out[1] = e[1] + f * N.fire[1] + w * N.moon[1] + N.air[1]; out[2] = e[2] + f * N.fire[2] + w * N.moon[2] + N.air[2];
+    return out;
+  }
+
+  /* The hour outside. Night, dawn, a pale winter day, dusk. */
+  const HOURS = [
+    [0, 'night'], [5.6, 'night'], [7.2, 'dawn'], [9, 'day'], [16.2, 'day'], [18.1, 'dusk'], [19.8, 'night'], [24, 'night']];
+  const MOODS = {
+    night: { sky: ['#070d2e', '#101d54', '#22408c', '#4e74bd'], land: [0.52, 0.6, 0.92], moon: [0.4, 0.66, 1.4], air: [0.2, 0.17, 0.3], dark: 1 },
+    dawn: { sky: ['#3a4a8e', '#8a7fb8', '#eaa6ae', '#ffd3a8'], land: [0.86, 0.76, 0.9], moon: [1.0, 0.72, 0.62], air: [0.25, 0.2, 0.26], dark: 0.35 },
+    day: { sky: ['#5f8fd0', '#8fb6e4', '#c3daf2', '#eef4fb'], land: [0.98, 1.0, 1.06], moon: [1.05, 1.0, 0.9], air: [0.38, 0.35, 0.36], dark: 0 },
+    dusk: { sky: ['#1f2160', '#5b4390', '#c96f8e', '#ffb07a'], land: [0.8, 0.62, 0.84], moon: [0.95, 0.5, 0.5], air: [0.25, 0.19, 0.28], dark: 0.6 }
+  };
+  for (const k in MOODS) MOODS[k].ramp = Color.ramp(MOODS[k].sky);
+
+  function hours(S) {
+    const h = S.hour(); let i = 0;
+    while (i < HOURS.length - 2 && h >= HOURS[i + 1][0]) i++;
+    const A = MOODS[HOURS[i][1]], B = MOODS[HOURS[i + 1][1]], t = smooth(HOURS[i][0], HOURS[i + 1][0], h), N = S.now;
+    N.dark = lerp(A.dark, B.dark, t); N.land = mix3(A.land, B.land, t); N.moon = mix3(A.moon, B.moon, t); N.air = mix3(A.air, B.air, t);
+    for (let k = 0; k < 768; k++) S.skyLut[k] = lerp(A.ramp.lut[k], B.ramp.lut[k], t);
+    S.mood.night = N.dark;
+  }
+
+  // Every source at this moment
+  function breathe(S) {
+    const t = S.t, N = S.now, q = S.hearth, day = 1 - 0.28 * (1 - N.dark);
+    const slow = noise2(t * 0.23, 3.1), lick = noise2(t * 1.3, 8.2), tips = noise2(t * 5.3, 1.7) * (0.55 + 0.6 * lick);
+    const power = (0.9 + 0.1 * slow + 0.1 * lick + 0.06 * tips + 0.55 * q.flare + 0.12 * S.music.bass) * S.fuel * day, tilt = noise2(t * 1.9, 21) * 0.24 + noise2(t * 4.1, 33) * 0.1;
+    N.power = power; N.f1 = power * (0.5 + tilt) ; N.f2 = power * (0.5 - tilt);
+    N.candle = 0.92 + 0.16 * noise2(t * 2.3, 51) + 0.1 * noise2(t * 6.1, 57);
+    const E = S.flame.light; N.fire[0] = E[0]; N.fire[1] = E[1]; N.fire[2] = E[2];
+    N.wash = 1 + 0.35 * S.arrive;
+  }
+
+  // Neutral picture x light = the room as we see it
+  function relight(S) {
+    const { alb: A, lit: B, L, em, P } = S, N = S.now, M = S.M.kind, c0 = S.cam, c1 = Math.min(P.cols, S.cam + S.cols + 1), wash = N.wash;
+    const fr = N.fire[0], fg = N.fire[1], fb = N.fire[2], mr = N.moon[0], mg = N.moon[1], mb = N.moon[2], ar = N.air[0], ag = N.air[1], ab = N.air[2], f1 = N.f1, f2 = N.f2, cd = N.candle, ld = N.land, warm = 0.5 * N.dark;
+    for (let r = 0; r < P.rows; r++) for (let i = r * P.cols + c0, e = r * P.cols + c1; i < e; i++) {
+      const k = M[i];
+      if (k < LAND) { B.cov[i] = B.lov[i] = 0; B.gl[i] = 0; continue; }
+      const f = L.f1[i] * f1 + L.f2[i] * f2;
+      let x, y, z;
+      if (k === LAND) { x = ld[0] + f * fr * warm; y = ld[1] + f * fg * warm; z = ld[2] + f * fb * warm; }
+      else {
+        const w = L.w[i], a = L.a[i], c = L.cr[i];
+        x = (L.sr[i] + c * cd + f * fr + w * mr + a * ar) * wash; y = (L.sg[i] + L.cg[i] * cd + f * fg + w * mg + a * ag) * wash; z = (L.sb[i] + L.cb[i] * cd + f * fb + w * mb + a * ab) * wash;
+      }
+      const g = em[i];
+      if (g > 0) { x += (1.02 - x) * g; y += (0.93 - y) * g; z += (0.82 - z) * g; }
+      B.br[i] = A.br[i] * x; B.bg[i] = A.bg[i] * y; B.bb[i] = A.bb[i] * z; B.cov[i] = A.cov[i];
+      B.lr[i] = A.lr[i] * x; B.lg[i] = A.lg[i] * y; B.lb[i] = A.lb[i] * z; B.lov[i] = A.lov[i];
+      B.gl[i] = A.gl[i]; B.ir[i] = A.ir[i] * x; B.ig[i] = A.ig[i] * y; B.ib[i] = A.ib[i] * z; B.ia[i] = A.ia[i]; B.glow[i] = g > 0 ? g * 0.36 : 0;
+    }
+  }
+
+  /* ---------- Outside: sky, northern lights, snow ---------- */
+
+  const AURORA = Color.ramp([[0, '#d9fff2'], [0.08, '#7dffd0'], [0.3, '#36d3b4'], [0.55, '#3b8fd6'], [0.8, '#6a5ad0'], [1, '#2a1c5e']]);
+
+  function setupSky(S) {
+    const n = S.cols;
+    S.sky = new FrameBuffer(S.cols, S.rows, S.atlas); S.skyNext = 0;
+    S.curtain = [0, 1, 2].map(() => ({ y: new Float32Array(n), a: new Float32Array(n), len: new Float32Array(n) }));
+    S.stars = Array.from({ length: Math.round(S.cols * S.rows / 75) }, () => { const b = S.rand(); return { x: S.rand() * S.cols | 0, y: S.rand() * S.rows * 0.7 | 0, m: b > 0.94 ? 1 : b > 0.78 ? 0.6 : 0.3, g: b > 0.94 ? G['✦'] : b > 0.78 ? G['+'] : G['·'], s: S.rand() * 90, v: 0.2 + 0.4 * S.rand(), c: Color.palettes.stars[S.rand() * 6 | 0] }; });
+    // Flakes fall in the whole picture, and are only seen where the picture is open
+    S.flakes = Array.from({ length: Math.round(S.cols * S.rows / 60) }, () => ({ x: S.rand() * S.cols, y: S.rand() * S.rows, d: S.rand(), s: S.rand() * 100 }));
+  }
+
+  function paintSky(S, t) {
+    const { P, cols, rows, sky: fb, M } = S, N = S.now, k = P.k, a = P.a, Y0 = -8 * k, Y1 = P.Y(-10, DEEP), wy0 = P.Y(WINDOW.y1, 0), wy1 = P.Y(WINDOW.y0, 0), LUT = S.skyLut, AL = AURORA.lut;
+    const glow = N.dark * N.dark * (1 - 0.6 * S.storm), swell = 1 + 0.35 * S.music.level + 1.1 * S.wish;
+    fb.gl.fill(0); fb.ia.fill(0); fb.glow.fill(0);
+    S.curtain.forEach((q, n) => {
+      const drift = t * (0.017 + n * 0.007) * (n === 1 ? -1 : 1), foot = [0.5, 0.36, 0.24][n];
+      for (let c = 0; c < cols; c++) {
+        const x = (c + S.cam * 0.4) / k, fold = noise2(x * 0.012 + n * 9 + drift, t * 0.022 + n * 4), ray = 0.55 + 0.45 * noise2(x * 0.22 + fold * 5 + drift * 4, t * 0.13 + n * 5);
+        q.y[c] = foot + fold * 0.09 + noise2(x * 0.03 - drift * 2, n * 7 + t * 0.03) * 0.03;
+        q.a[c] = smooth(-0.5, 0.5, noise2(x * 0.009 - drift * 1.3 + n * 21, t * 0.018 + n * 2)) * ray * (0.8 + 0.2 * noise2(x * 0.62 + fold * 9, t * 0.2)) * [0.8, 0.62, 0.5][n] * glow * swell;
+        q.len[c] = 0.24 + 0.2 * ray + 0.06 * fold;
+      }
+    });
+    const moonX = P.X(WINDOW.x + 26, 0) - S.cam, moonY = P.Y(196, 0), mr = 3.9 * k;
+    for (let r = 0; r < rows; r++) for (let c = 0; c < cols; c++) {
+      const j = r * P.cols + c + S.cam, kind = M.kind[j];
+      if (kind > PANE && S.alb.cov[j] > 0.98 && S.alb.lov[j] > 0.98) continue;
+      const i = r * cols + c, pane = kind === PANE || M.nz[j] === 1;
+      let up = 0, low = 0, lr = 0, lg = 0, lb = 0;
+      for (let e = 0; e < 2; e++) {
+        const Y = (r + 0.25 + e * 0.5) * a;
+        // Two pictures of the same sky: a tall one around the house, a small one behind the glass
+        const v = pane ? clamp((Y - wy0) / (wy1 - wy0), 0, 1) * 0.86 + 0.1 : clamp((Y - Y0) / (Y1 - Y0), 0, 1), m = ((v * 255) | 0) * 3;
+        let R = LUT[m], Gr = LUT[m + 1], B = LUT[m + 2], sum = 0;
+        if (glow > 0.02) for (let n = 0; n < 3; n++) {
+          const q = S.curtain[n], w = q.a[c], d = (q.y[c] + (pane ? 0.12 : 0)) - v;
+          if (w < 0.02) continue;
+          let s, h;
+          if (d < 0) { if (d < -0.1) continue; const f = 1 + d / 0.1; s = w * f * f * f; h = 0; } else { h = d / q.len[c]; if (h >= 1) continue; s = w * Math.exp(-h * 3) * (1 - h); }
+          const p = AURORA.index(h * 1.15); s *= 1 + h; R += AL[p] * s; Gr += AL[p + 1] * s; B += AL[p + 2] * s; sum += s;
+        }
+        if (pane) {
+          const dd = Math.hypot(c + 0.5 - moonX, Y - moonY) / mr, h = N.dark * (0.34 * Math.exp(-Math.max(0, dd - 1) * 0.8) + 0.16 * Math.exp(-dd * 0.25));
+          R += h * 0.7; Gr += h * 0.85; B += h;
+          if (dd < 1.08) { const o = clamp((1.08 - dd) * mr, 0, 1) * N.dark, g = 0.95 - 0.13 * smooth(0, 0.5, noise2((c - moonX) * 0.5, Y * 0.5)); R = lerp(R, g, o); Gr = lerp(Gr, g * 0.99, o); B = lerp(B, g * 0.94, o); }
+        }
+        if (e) { fb.lr[i] = R; fb.lg[i] = Gr; fb.lb[i] = B; low = sum; } else { fb.br[i] = R; fb.bg[i] = Gr; fb.bb[i] = B; up = sum; }
+        lr += R / 2; lg += Gr / 2; lb += B / 2;
+      }
+      fb.cov[i] = fb.lov[i] = 1;
+      const sum = up + low, h = hash2(c, r);
+      if (sum > 0.08) fb.ink(i, sum < 0.2 ? G['·'] : sum < 0.4 ? (h < 0.5 ? G['.'] : G["'"]) : sum < 0.7 ? (h < 0.5 ? G[':'] : G['!']) : G['|'], lr * 1.35 + 0.03, lg * 1.35 + 0.05, lb * 1.3 + 0.05, clamp(sum * 1.5, 0, 0.8), 0.14 * sum);
+      else if (h < 0.5) fb.ink(i, h < 0.25 ? G['·'] : G['.'], lr * 1.3 + 0.02, lg * 1.3 + 0.03, lb * 1.25 + 0.04, 0.5, 0);
+    }
+    if (N.dark > 0.1) for (const s of S.stars) {
+      const i = s.y * cols + s.x, tw = 0.6 + 0.4 * noise2(s.s, t * s.v), w = s.m * tw * tw * 1.5 * N.dark;
+      if (w > 0.06) fb.ink(i, s.g, s.c[0], s.c[1], s.c[2], Math.min(1, w), s.m > 0.5 ? w * 0.6 : 0.1);
+    }
+    if (S.frost) drawFrost(S, fb);
+  }
+
+  function drawFlakes(fb, S) {
+    const { P, M, cam } = S, dt = S.dt, wind = S.wind.x, N = S.now, l = 0.7 + 0.3 * (1 - N.dark), storm = S.storm;
+    for (const f of S.flakes) {
+      const v = lerp(3.5, 9, f.d) * (1 + 0.7 * storm);
+      f.y += v * dt; f.x += (wind * lerp(8, 22, f.d) * (1 + 1.6 * storm) + noise2(S.t * 0.6, f.s) * 3) * dt;
+      if (f.y > S.rows) { f.y = -1; f.x = S.rand() * S.cols; } if (f.x > S.cols) f.x -= S.cols; if (f.x < 0) f.x += S.cols;
+      const c = f.x | 0, r = f.y | 0;
+      if (r < 0) continue;
+      const j = r * P.cols + c + cam, k = M.kind[j];
+      if (k > PANE && !(k === LAND && M.nz[j] !== 0.5 && f.d > 0.4)) continue;
+      fb.ink(r * fb.cols + c, f.d > 0.86 ? G['*'] : f.d > 0.5 ? G['•'] : G['·'], 0.86 * l, 0.93 * l, l, lerp(0.5, 1, f.d), 0.12);
+    }
+  }
+
+  /* ---------- Fire ---------- */
+
+  const EMBER = Color.ramp([[0, '#14080a'], [0.3, '#5e1608'], [0.6, '#e0480c'], [0.85, '#ffb43c'], [1, '#fff2c0']]);
+  const FLAME = [[0, '#2a0604'], [0.16, '#8c1806'], [0.36, '#ea4a08'], [0.6, '#ff9c1e'], [0.82, '#ffdb6a'], [1, '#fffbe2']];
+  // What burns: the usual orange, or a colour from the shop
+  function fuel(S) {
+    const it = typeof Effect !== 'undefined' ? Effect.now('fire') : null, c = it && it.fire && it.fire.colors;
+    S.flame = c ? { ramp: Color.ramp([[0, '#140408'], [0.18, c[0]], [0.42, c[1]], [0.7, c[2]], [1, c[3]]]), light: mix3(H(it.fire.light), H(c[1]), 0.35).map(v => v * 1.55) } : { ramp: Color.ramp(FLAME), light: [1.5, 0.86, 0.41] };
+  }
+
+  function setupFire(S) {
+    const P = S.P, s = P.s(FIRE.z), w = Math.ceil(FIRE.open * 2 * s), h = Math.ceil(FIRE.high * 1.02 * s / P.a);
+    S.pit = { sub: new SubBuffer(w, h, S.atlas), fb: new FrameBuffer(w, h, S.atlas), x: Math.round(P.X(FIRE.x, FIRE.z) - w / 2), y: Math.round(P.Y(0, FIRE.z) / P.a) - h, w, h, s, next: 0 };
+    S.hearth = { flare: 0, next: 4 + S.rand() * 9 }; S.fuel = 1;
+    S.sparks = Array.from({ length: 40 }, () => ({ k: 0 }));
+  }
+
+  function burn(S, t) {
+    const q = S.pit, B = q.sub, a = S.aspect, N = S.now, s = q.s, R = S.flame.ramp, W = B.w, H0 = B.h, big = 0.86 + 0.5 * (N.power - 0.9) + 0.35 * S.hearth.flare, logs = LOGS, tip = TONGUES.map((T, n) => T[1] * (0.84 + 0.34 * noise2(t * 1.15, n * 11 + 3) + 0.12 * noise2(t * 3.4, n * 5))), slip = TONGUES.map((T, n) => noise2(t * 0.55, n * 7) * 16);
+    B.a.fill(0); B.e.fill(0); B.x0 = 0; B.y0 = 0; B.x1 = W - 1; B.y1 = H0 - 1;
+    for (let sy = 0, i = 0; sy < H0; sy++) for (let sx = 0; sx < W; sx++, i++) {
+      const x = ((sx + 0.5) / 2 - q.w / 2) / s, h = (q.h * a - (sy + 0.5) / 3 * a) / s;
+      if (Math.abs(x) > FIRE.open - 2) continue;
+      let v = 0;
+      const up = h - 9;
+      if (up > -7) {
+        // The air above the logs swirls; higher up it carries the flames farther aside
+        const lift = smooth(0, 60, up), X = x + (noise3(x * 0.03, up * 0.026 - t * 1.5, t * 0.35) * 17 + noise3(x * 0.075, up * 0.06 - t * 3.1, 7 + t * 0.6) * 7) * (0.18 + 0.82 * lift);
+        for (let n = 0; n < TONGUES.length; n++) {
+          const T = TONGUES[n], tall = tip[n] * big, e = up / tall;
+          if (e > 1) continue;
+          // Full at the bottom, drawn out to a point
+          const wide = T[2] * (e < 0 ? 1 : Math.pow(1 - e, 0.72) * (1 + 0.5 * e)), d = Math.abs(X - T[0] - slip[n] * lift) / wide;
+          if (d < 1) v = Math.max(v, (1 - d * d) * (1.05 - 0.62 * Math.max(0, e)));
+        }
+        if (v > 0) v *= 0.86 + 0.28 * noise3(x * 0.09, up * 0.05 - t * 3.6, t * 0.9 + 9);
+      }
+      if (v > 0.05) {
+        const m = R.index(clamp(v * 1.12, 0, 1)), o = smooth(0.04, 0.3, v); B.r[i] = R.lut[m]; B.g[i] = R.lut[m + 1]; B.b[i] = R.lut[m + 2]; B.a[i] = o; B.e[i] = 0.16 + 0.5 * clamp(v, 0, 1);
+      }
+      // Logs, black against the flames, with veins that glow and dim
+      for (const l of logs) {
+        const c = Math.cos(l.a), n = Math.sin(l.a), u = (x - l.x) * c + (h - l.h) * n, w = (h - l.h) * c - (x - l.x) * n;
+        if (Math.abs(u) > l.l || Math.abs(w) > l.r) continue;
+        const e = w / l.r, vein = smooth(0.12, 0.62, noise3(u * 0.13 + l.x, w * 0.35, t * 0.16) + 0.22 * noise2(t * 0.7, l.x)) * (0.55 + 0.45 * N.power), top = smooth(0.35, 0.95, e), m = EMBER.index(clamp(0.04 + 0.6 * vein + 0.26 * top * N.power, 0, 1));
+        const cut = Math.abs(u) > l.l - 3.4 ? 0.2 : 0;
+        B.r[i] = EMBER.lut[m] + cut * 0.5; B.g[i] = EMBER.lut[m + 1] + cut * 0.25; B.b[i] = EMBER.lut[m + 2] + cut * 0.12; B.a[i] = 1; B.e[i] = 0.5 * vein;
+      }
+      if (h < 5 && B.a[i] < 1) { const c = noise3(x * 0.22, h * 0.4, t * 0.22) * 0.5 + 0.5, m = EMBER.index(clamp(0.2 + c * 0.75 * N.power - Math.abs(x) / 150, 0, 1)); B.r[i] = EMBER.lut[m]; B.g[i] = EMBER.lut[m + 1]; B.b[i] = EMBER.lut[m + 2]; B.a[i] = 1; B.e[i] = 0.35 * c; }
+    }
+    q.fb.clear(); B.resolve(q.fb, 0, 0, { fill: 0.86, ink: 1.3, grain: 0.2 });
+  }
+  const TONGUES = [[-4, 80, 20], [-25, 52, 15], [20, 62, 17], [2, 24, 40], [36, 30, 10], [-39, 24, 9]];      // middle, height, half width
+  const LOGS = [{ x: -16, h: 9, l: 31, r: 6.5, a: 0.1 }, { x: 19, h: 9.5, l: 29, r: 6.5, a: -0.14 }, { x: 1, h: 19, l: 30, r: 6, a: 0.2 }];
+
+  function spark(S, n, power, wild) {
+    for (const p of S.sparks) {
+      if (p.k > 0) continue;
+      if (n-- <= 0) break;
+      p.k = 1; p.wait = S.rand() * 0.3; p.life = 0.7 + S.rand() * 1.4; p.x = FIRE.x + (S.rand() - 0.5) * 62; p.h = 16 + S.rand() * 22; p.vx = (S.rand() - 0.5) * 60 * power; p.vh = (60 + S.rand() * 130) * power; p.z = FIRE.z + (wild && S.rand() < 0.4 ? 14 : -20); p.s = S.rand() * 99;
+    }
+  }
+  function drawSparks(fb, S) {
+    const P = S.P, dt = S.dt;
+    for (const p of S.sparks) {
+      if (p.k <= 0) continue;
+      if ((p.wait -= dt) > 0) continue;
+      p.k -= dt / p.life; p.vh += (p.z > FIRE.z ? -120 : 26) * dt; p.vx += noise2(S.t * 2.2, p.s) * 190 * dt; p.x += p.vx * dt; p.h = Math.max(1, p.h + p.vh * dt);
+      if (p.z < FIRE.z && (p.h > FIRE.high - 6 || Math.abs(p.x - FIRE.x) > FIRE.open - 4)) { p.k = 0; continue; }
+      const c = Math.floor(P.X(p.x, p.z)) - S.cam, r = Math.floor(P.Y(p.h, p.z) / P.a), k = p.k;
+      if (!fb.inside(c, r) || S.M.z[r * P.cols + c + S.cam] > p.z + 30) continue;
+      const m = S.flame.ramp.index(0.45 + 0.55 * k); fb.ink(r * fb.cols + c, k > 0.7 ? G['*'] : k > 0.35 ? G['•'] : G['·'], S.flame.ramp.lut[m], S.flame.ramp.lut[m + 1], S.flame.ramp.lut[m + 2], Math.min(1, k * 2.4), 0.6 + k);
+    }
+  }
+
+  // Light that hangs in the air: before the hearth, around lamps, under the window
+  function drawHalos(fb, S) {
+    const P = S.P, N = S.now, F = N.fire, A = P.a;
+    const halo = (X, Y, R, c, k) => {
+      X -= S.cam;
+      for (let r = Math.max(0, Math.floor((Y - R) / A)); r <= Math.min(fb.rows - 1, (Y + R) / A); r++) for (let q = Math.max(0, Math.floor(X - R)); q <= Math.min(fb.cols - 1, X + R); q++) {
+        const dx = q + 0.5 - X, dy = (r + 0.5) * A - Y, d = (dx * dx + dy * dy) / (R * R);
+        if (d < 1) fb.light(r * fb.cols + q, c[0], c[1], c[2], (1 - d) * (1 - d) * k);
+      }
+    };
+    halo(P.X(FIRE.x, FIRE.z), P.Y(38, FIRE.z), 96 * P.s(FIRE.z), F, 0.1 * N.power);
+    for (const q of S.lamps) if (q.power > 0.3) halo(P.X(q.x, q.z), P.Y(q.h, q.z), (22 + q.reach * 0.13) * P.s(q.z), q.c, 0.15 * q.power * (q.alive ? N.candle : 1));
+  }
+
+  /* ---------- Actors: drawn live, and hidden behind what stands before them ---------- */
+
+  // Puts back whatever is nearer than z inside a box of screen cells
+  function cover(fb, S, x0, y0, x1, y1, z, key) {
+    const { P, lit: B, cam, M, own } = S;
+    x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(fb.cols - 1, x1); y1 = Math.min(fb.rows - 1, y1);
+    for (let r = y0; r <= y1; r++) for (let c = x0; c <= x1; c++) {
+      const j = r * P.cols + c + cam, n = own[j];
+      if (M.kind[j] < ROOM || M.kind[j] === CEIL) continue;
+      const front = n ? order(S.things[n - 1]) > z : M.z[j] > z + 2 && M.kind[j] !== FLOOR && M.kind[j] !== SLAB && M.kind[j] !== SIDE;
+      if (front && !(key && n && S.things[n - 1].key === key)) fb.copyCell(r * fb.cols + c, B, j);
+    }
+  }
+
+  // A soft shadow on the floor, longer on the side away from the fire
+  function footShadow(fb, S, x, z, w, k) {
+    const P = S.P, s = P.s(z), X = P.X(x, z) - S.cam, Y = P.Y(0, z), dx = x - FIRE.x, dz = z - FIRE.z, l = Math.hypot(dx, dz) + 1, far = 70 * S.now.power;
+    const ex = dx / l * far * s, ey = Math.max(0, dz / l) * far * 0.36 * s;
+    for (let r = Math.floor((Y - 3 * s * 10) / P.a); r <= (Y + ey + 12 * s) / P.a; r++) for (let c = Math.floor(X - w * s - Math.abs(ex)); c <= X + w * s + Math.abs(ex); c++) {
+      if (!fb.inside(c, r)) continue;
+      const j = r * P.cols + c + S.cam, kind = S.M.kind[j];
+      if (kind !== FLOOR && kind !== SLAB && !(kind === THING && S.M.ny[j] === 1)) continue;
+      const px = c + 0.5 - X, py = (r + 0.5) * P.a - Y, t = clamp((px * ex + py * ey * 4) / (ex * ex + ey * ey * 4 + 0.01), 0, 1), qx = (px - ex * t) / (w * s * (1 + 0.3 * t)), qy = (py - ey * t) / (w * 0.3 * s), d = qx * qx + qy * qy;
+      if (d > 1.6) continue;
+      const m = 1 - k * smooth(1.6, 0.2, d) * (1 - 0.8 * t), i = r * fb.cols + c;
+      fb.br[i] *= m; fb.bg[i] *= m; fb.bb[i] *= m; fb.lr[i] *= m; fb.lg[i] *= m; fb.lb[i] *= m; fb.ir[i] *= m; fb.ig[i] *= m; fb.ib[i] *= m;
+    }
+  }
+
+  // A sprite in the light of the place where it is
+  function blitLit(fb, src, x, y, c, alpha) {
+    x = Math.round(x); y = Math.round(y); if (alpha === undefined) alpha = 1;
+    for (let r = Math.max(0, -y); r < Math.min(src.rows, fb.rows - y); r++) for (let q = Math.max(0, -x); q < Math.min(src.cols, fb.cols - x); q++) {
+      const j = r * src.cols + q, a = src.cov[j] * alpha, b = src.lov[j] * alpha, g = src.gl[j];
+      if (a < 0.02 && b < 0.02 && !g) continue;
+      const i = (r + y) * fb.cols + q + x;
+      fb.halves(i, src.br[j] * c[0], src.bg[j] * c[1], src.bb[j] * c[2], a, src.lr[j] * c[0], src.lg[j] * c[1], src.lb[j] * c[2], b);
+      if (g) fb.ink(i, g, src.ir[j] * c[0], src.ig[j] * c[1], src.ib[j] * c[2], src.ia[j] * alpha, 0);
+    }
+  }
+
+  /* ---------- Who lives here ----------
+     The two and their animals walk around the furniture on a coarse map of
+     the floor, and look for places themselves: whatever has a `sit` or a
+     `pet` in js/data/items.js, wherever she put it. */
+
+  const GX = 34, GZ = 14, CW = 20, CZ = 17, Z0 = 58;
+  const cellX = i => -HALF + 14 + (i + 0.5) * CW, cellZ = j => Z0 + (j + 0.5) * CZ;
+
+  /* wide: how much room whoever walks needs beside them. me: who asks ('two' or
+     an animal); then everybody else who is there counts as furniture */
+  function floorMap(S, wide, me) {
+    const m = new Uint8Array(GX * GZ), living = me ? others(S, me) : [];
+    for (let j = 0; j < GZ; j++) for (let i = 0; i < GX; i++) {
+      const x = cellX(i), z = cellZ(j);
+      let shut = Math.abs(x - FIRE.x) < FIRE.half + 14 && z < FIRE.z + 40;
+      for (const T of S.things) if (T.layer === 'floor' && T.it.h > 14 && Math.abs(x - T.x) < T.it.w * 0.47 + wide && z > T.z - Math.min(46, 12 + T.it.w * 0.2) - 6 && z < T.z + 13) { shut = true; break; }
+      for (const q of living) if (Math.pow((x - q.x) / (q.r + wide * 0.8 + 5), 2) + Math.pow((z - q.z) / (q.r * 0.4 + 16), 2) < 1) shut = true;
+      m[j * GX + i] = shut ? 1 : 0;
+    }
+    return m;
+  }
+  const cellOf = (x, z) => clamp((z - Z0) / CZ | 0, 0, GZ - 1) * GX + clamp((x + HALF - 14) / CW | 0, 0, GX - 1);
+
+  // The shortest way over free floor, with the corners taken out. null: there is none
+  function wayTo(S, x0, z0, x1, z1, wide, me) {
+    const m = floorMap(S, wide, me), from = cellOf(x0, z0), to = cellOf(x1, z1), prev = new Int16Array(GX * GZ).fill(-1), line = [from];
+    m[from] = m[to] = 0; prev[from] = from;
+    for (let k = 0; k < line.length && prev[to] < 0; k++) {
+      const c = line[k], i = c % GX, j = c / GX | 0;
+      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
+        const a = i + di, b = j + dj, n = b * GX + a;
+        if (a < 0 || b < 0 || a >= GX || b >= GZ || prev[n] >= 0 || m[n] || di && dj && (m[j * GX + a] || m[b * GX + i])) continue;
+        prev[n] = c; line.push(n);
+      }
+    }
+    if (prev[to] < 0) return null;
+    const pts = [[x1, z1]]; let c = prev[to];
+    while (c !== from && c !== prev[c]) { pts.push([cellX(c % GX), cellZ(c / GX | 0)]); c = prev[c]; }
+    pts.push([x0, z0]); pts.reverse();
+    const clear = (p, q) => { const n = Math.ceil(Math.hypot(q[0] - p[0], q[1] - p[1]) / 9); for (let i = 0; i <= n; i++) if (m[cellOf(lerp(p[0], q[0], i / n), lerp(p[1], q[1], i / n))]) return false; return true; };
+    const out = [pts[0]]; let at = 0;
+    while (at < pts.length - 1) { let n = pts.length - 1; while (n > at + 1 && !clear(pts[at], pts[n])) n--; out.push(pts[n]); at = n; }
+    return out;
+  }
+  const free = (S, x, z, wide, me) => Math.abs(x) < HALF - 40 && !floorMap(S, wide, me)[cellOf(x, z)];
+
+  // Everybody else on the floor: where they are, and where they are going to be. r: half as wide as they are, in cm
+  const girth = o => o.A.width / S_(o) * 0.4, S_ = o => o.A.at.scale / 175;
+  function others(S, me) {
+    const out = [], q = S.two;
+    if (me !== 'two' && q && S.couple) for (const p of [q.mode === 'stay' || q.mode === 'walk' || q.mode === 'rise' ? { x: S.couple.X, z: S.couple.Z, name: q.place.name, seat: q.place.seat } : q.place, q.mode === 'walk' || q.mode === 'rise' ? q.to : null]) if (p && !p.seat) out.push({ x: p.x, z: p.z, r: p.name === 'dance' ? 72 : 42 });
+    for (const o of S.pets || []) {
+      if (o === me) continue;
+      const w = girth(o); if (o.h < 6) out.push({ x: o.A.X, z: o.A.Z, r: w, o });
+      if (o.mode !== 'stay' && o.to && o.to.h < 6) out.push({ x: o.to.x, z: o.to.z, r: w, o });
+    }
+    return out;
+  }
+  // Somebody right in front? Then wait a moment, as one does
+  function ahead(S, me, x, z, dx, dz, r) {
+    const l = Math.hypot(dx, dz) + 0.01, near = (X, Z, R) => { const u = ((X - x) * dx + (Z - z) * dz) / l, v = Math.abs((X - x) * dz - (Z - z) * dx) / l; return u > 0 && u < r + R + 12 && v < (r + R) * 0.55; };
+    if (me !== 'two' && !S.couple.sits && near(S.couple.X, S.couple.Z, 40)) return true;
+    for (const o of S.pets) { if (o === me) break; if (me !== 'two' && o.h < 6 && o.mode === 'walk' && near(o.A.X, o.A.Z, girth(o))) return true; }
+    return false;
+  }
+
+  // Puts somebody at a place of the room (his height is 175 cm)
+  function stand(S, A, x, z, h) { const P = S.P; A.X = x; A.Z = z; A.at.x = P.X(x, z) - S.cam; A.at.y = P.Y(h || 0, z) / P.a; A.at.scale = 175 * P.s(z); }
+
+  function follow(S, W, dt, wait) {
+    W.v += ((wait ? 0 : W.speed * Math.min(1, (W.long - W.at) / 26 + 0.25)) - W.v) * damp(4, dt); W.at = Math.min(W.long, W.at + W.v * dt);
+    let d = W.at, i = 1; while (i < W.pts.length - 1 && d > W.len[i]) { d -= W.len[i]; i++; }
+    const p = W.pts[i - 1], q = W.pts[i], t = clamp(d / (W.len[i] || 1), 0, 1);
+    W.x = lerp(p[0], q[0], t); W.z = lerp(p[1], q[1], t); W.dx = q[0] - p[0]; W.dz = q[1] - p[1];
+    return W.at >= W.long - 0.01;
+  }
+  const journey = (pts, speed) => { const len = [0]; let long = 0; for (let i = 1; i < pts.length; i++) { len[i] = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); long += len[i]; } return { pts, len, long, at: 0, v: 0, speed, x: pts[0][0], z: pts[0][1], dx: 0, dz: 0 }; };
+
+  /* ---------- The two ---------- */
+
+  function placesOfTwo(S, me) {
+    const out = [];
+    for (const T of S.things) if (T.it.sit && T.layer === 'floor' && T.it.w >= 150) {
+      const x = T.x + (T.flip ? -1 : 1) * (T.it.sit.x - T.it.w / 2);
+      out.push({ name: 'seat', key: T.key, x, z: T.z, seat: T.it.h - T.it.sit.y, facing: 'front', like: 3.4, front: [x, Math.min(DEEP - 8, T.z + 24)] });
+    }
+    // On the floor beside the hearth, on whichever side there is room
+    for (const side of [1, -1]) { const x = FIRE.x + side * 92, z = 122; if (free(S, x, z, 8, me)) { out.push({ name: 'hearth', x, z, seat: 0, facing: side > 0 ? 'left' : 'right', like: 2.2 }); break; } }
+    for (const dx of [-20, 20, -52, 52]) if (free(S, WINDOW.x + dx, 66, 4, me)) { out.push({ name: 'window', x: WINDOW.x + dx, z: 62, facing: 'away', like: 1.5 }); break; }
+    // They dance where they hide nothing she may want to touch, if there is such a place
+    // (a lamp or the gramophone behind their backs could not be touched; what hangs above their heads does not count)
+    const hides = (x, z) => S.things.some(T => { const q = T.it.use && T.box, P = S.P, s = P.s(z); return q && T.z < z && Math.abs(q.left + q.wide / 2 - P.X(x, z)) < 44 * s + q.wide * 0.2 && q.top * P.a > P.Y(165, z); });
+    const room = [[24, 222], [120, 228], [60, 258], [190, 232], [-10, 180], [-190, 240], [-90, 226], [-40, 262]].filter(p => free(S, p[0], p[1], 34, me)), spot = room.find(p => !hides(p[0], p[1])) || room[0];
+    if (spot) out.push({ name: 'dance', x: spot[0], z: spot[1], facing: 'front', like: 0.9 });
+    if (!out.length) out.push({ name: 'stand', x: 0, z: 236, facing: 'front', like: 1 });
+    return out;
+  }
+
+  function setupTwo(S) {
+    const places = placesOfTwo(S), first = places[0], q = S.two = { place: first, mode: 'stay', clock: 0, act: '', left: 0, way: null, book: 0, mug: 0, cover: 0, want: {}, hearts: [], notes: [], wait: 0 };
+    const C = S.couple = WOL.placeCouple(S, { x: 0, y: 0, scale: 175 * S.P.s(first.z), pose: first.seat === undefined ? 'standing' : 'sitting', facing: first.facing, seat: (first.seat || 0) * S.P.s(first.z), context: 'default', lighting: { rimSide: -1, rimPower: 0.5, show: 0.86 } });
+    stand(S, C, first.x, first.z); settleDown(S, true);
+    q.cover = q.want.cover || 0; q.book = q.want.book || 0; q.mug = q.want.mug || 0;
+  }
+
+  const POOL = {
+    seat: [['cuddle', 3], ['read', 3], ['tea', 2], ['talk', 1.4]], hearth: [['cuddle', 3], ['tea', 1.6], ['talk', 1.2]], window: [['look', 2], ['hug', 2]], dance: [['dance', 1]], stand: [['look', 1], ['hug', 1]] };
+  const choose = (S, list) => { let n = 0; for (const l of list) n += l[1]; n *= S.rand(); for (const l of list) if ((n -= l[1]) <= 0) return l[0]; return list[0][0]; };
+
+  // Arrived: what do they do here?
+  function settleDown(S, first) {
+    const q = S.two, C = S.couple, p = q.place, R = S.rand, sit = p.seat !== undefined, slow = first ? { seconds: 0 } : {};
+    q.mode = 'stay'; q.clock = 0; q.act = first && sit ? 'cuddle' : choose(S, POOL[p.name]); q.left = 26 + R() * 34; q.next = 7 + R() * 9; q.want = {};
+    if (p.name === 'dance') q.left = 20 + R() * 16;
+    if (S.tune && S.tune.on && p.name === 'dance') q.left = 1e9;
+    if (sit) C.seat = p.seat * S.P.s(p.z);
+    if (q.act === 'cuddle') { C.pose(p.name === 'seat' ? 'sitting' : R() < 0.5 ? 'arm-around' : 'sitting', Object.assign({ sit: true }, slow)); q.want.cover = p.name === 'seat' ? 1 : 0; }
+    else if (q.act === 'read') { C.pose('sitting', Object.assign({ look: 'down' }, slow)); q.want.book = q.want.cover = 1; }
+    else if (q.act === 'tea') { C.pose('sitting', slow); q.want.mug = 1; q.want.cover = p.name === 'seat' && R() < 0.5 ? 1 : 0; }
+    else if (q.act === 'talk') C.pose('leaning-together', Object.assign({ sit, look: 'each' }, slow));
+    else if (q.act === 'look') C.pose('arm-around', slow);
+    else if (q.act === 'hug') C.pose('leaning-together', slow);
+    else if (q.act === 'dance') { C.pose('dancing'); q.turn = 0; }
+  }
+
+  // The pose they come back to after a small moment
+  const before = q => q.act === 'cuddle' || q.act === 'read' || q.act === 'tea' ? ['sitting', { look: q.act === 'read' ? 'down' : 'out' }] : ['arm-around', { sit: q.place.seat !== undefined }];
+
+  // Now and then something small, never on the beat
+  function little(S) {
+    const q = S.two, C = S.couple, sit = q.place.seat !== undefined, R = S.rand, r = R();
+    q.next = 8 + R() * R() * 26;
+    if (C.busy) return;
+    if (q.act === 'dance') { if (r < 0.6) C.twirl(1.7 + R() * 0.5, 1); else C.pose('hugging', { then: [1.6 + R(), 'dancing'] }); return; }
+    const back = before(q);
+    if (q.act === 'read') { if (r < 0.4) C.laugh(1.6); else if (r < 0.7) { C.look('each'); q.glance = 2.4; } else kiss(S, back); }
+    else if (r < 0.34) kiss(S, back); else if (r < 0.55) C.laugh(1.8 + R()); else C.pose('leaning-together', { sit, then: [5 + R() * 8, back] });
+  }
+  function kiss(S, back) {
+    const q = S.two, C = S.couple, sit = q.place.seat !== undefined, s = C.pose('kiss', { sit, then: [1.8 + S.rand() * 1.4, back || before(q)] });
+    q.quiet = s + 3.4; q.puff = s * 0.8;
+  }
+
+  function hearts(S, n) {
+    const p = S.couple.anchor('top');
+    for (let i = 0; i < n; i++) S.two.hearts.push({ x: p.x + (S.rand() - 0.5) * 9, y: p.y - S.rand() * 1.5, vx: (S.rand() - 0.5) * 5, v: 2.4 + S.rand() * 2.8, k: 1 + S.rand() * 0.4, s: S.rand() * 9, g: S.rand() < 0.7 ? G['♥'] : G['♡'], c: Color.palettes.hearts[S.rand() * 6 | 0] });
+  }
+
+  function leavePlace(S, next) {
+    const q = S.two, C = S.couple, p = q.place;
+    q.want = {}; q.to = next; q.mode = 'rise'; q.clock = 0;
+    if (p.seat !== undefined) C.pose('standing', { seconds: 1.5 }); else C.pose('standing', { seconds: 0.8 });
+  }
+  function setOff(S) {
+    const q = S.two, C = S.couple, t = q.to, goal = t.front || [t.x, t.z];
+    const pts = wayTo(S, C.X, C.Z, goal[0], goal[1], 30, 'two') || wayTo(S, C.X, C.Z, goal[0], goal[1], 8, 'two') || wayTo(S, C.X, C.Z, goal[0], goal[1], 8) || [[C.X, C.Z], goal];
+    q.way = journey(pts, 62); q.mode = 'walk'; q.clock = 0; q.headed = ''; C.pose('walking', { seconds: 0.7 });
+  }
+  // Which way they show themselves while they go along (dx, dz)
+  const heading = (dx, dz) => Math.abs(dx) > Math.abs(dz) * 0.8 ? dx > 0 ? 'right' : 'left' : dz > 0 ? 'front' : 'away';
+
+  function updateTwo(S) {
+    const q = S.two, C = S.couple, dt = S.dt, P = S.P, R = S.rand;
+    q.clock += dt; if (q.quiet > 0) q.quiet -= dt;
+    if (q.puff > 0 && (q.puff -= dt) <= 0) hearts(S, 5 + R() * 4 | 0);
+    if (q.glance > 0 && (q.glance -= dt) <= 0 && !C.busy) C.look(q.act === 'read' ? 'down' : 'out');
+    const tune = S.tune && S.tune.on, song = S.music.playing;
+    if (q.mode === 'stay') {
+      const p = q.place;
+      if (!S.still) q.left -= dt;
+      if ((q.next -= dt) <= 0) little(S);
+      if (q.act === 'dance') {
+        // Round and round, in small circles that wander
+        q.turn += dt; const e = smooth(0, 2.5, q.turn), w = 0.4 + 0.25 * noise2(q.turn * 0.13, 5);
+        C.whirl += w * e * dt * (C.spin || C.name !== 'dancing' ? 0.2 : 1);
+        stand(S, C, p.x + e * (24 * Math.sin(q.turn * 0.31) + 8 * noise2(q.turn * 0.2, 9)), clamp(p.z + e * 11 * Math.sin(q.turn * 0.47 + 1), 60, DEEP - 6));
+      } else {
+        // They move over a little for an animal on the same sofa
+        const o = p.key && S.pets.find(n => n.h > 6 && n.spot && n.spot.key === p.key); q.slide = (q.slide || 0) + ((o ? o.spot.x < p.x ? 11 : -11 : 0) - (q.slide || 0)) * damp(1.5, dt);
+        stand(S, C, p.x + q.slide, p.z);
+      }
+      // Music from the gramophone gets them on their feet
+      if (tune && p.name !== 'dance' && q.clock > 1.5 && !(q.quiet > 0)) q.left = 0;
+      if (q.left <= 0 && !(q.quiet > 0) && !C.busy && !S.still) {
+        const places = placesOfTwo(S, 'two').filter(n => n.name !== p.name || n.key !== p.key), dance = places.find(n => n.name === 'dance');
+        if (tune && dance) leavePlace(S, dance);
+        else if (places.length) { const name = choose(S, places.map(n => [n, n.like * (n.name === 'dance' && song ? 2.6 : 1)])); leavePlace(S, name); }
+        else q.left = 20;
+      }
+    } else if (q.mode === 'rise') {
+      const p = q.place, f = p.front || [p.x, p.z], e = smooth(0.35, 1.45, q.clock);
+      stand(S, C, lerp(p.x + (p.key && q.slide || 0), f[0], e), lerp(p.z, f[1], e));
+      if (C.whirl) { const to = Math.round(C.whirl / TAU) * TAU; C.whirl += (to - C.whirl) * damp(4, dt); if (Math.abs(C.whirl - to) < 0.03) C.whirl = 0; }
+      if (q.clock > 1.6) { C.whirl = 0; setOff(S); }
+    } else if (q.mode === 'walk') {
+      const W = q.way, x0 = C.X, z0 = C.Z, there = follow(S, W, dt);
+      stand(S, C, W.x, W.z);
+      const side = Math.abs(W.x - x0), all = Math.hypot(side, W.z - z0); if (all > side) C.travel((all - side) / 175);
+      const face = heading(W.dx, W.dz);
+      if (face !== q.headed && W.long - W.at > 12) { q.headed = face; C.face(face, 0.7); }
+      if (there) {
+        q.place = q.to; const p = q.place; q.clock = 0;
+        C.face(p.facing, 1);
+        if (p.front) { q.mode = 'sit'; C.pose('standing', { seconds: 0.8 }); } else { q.mode = 'turn'; if (p.name !== 'dance') C.pose('standing', { seconds: 0.8 }); }
+      }
+    } else if (q.mode === 'turn') { if (q.clock > 0.8) settleDown(S); }
+    else if (q.mode === 'sit') {
+      const p = q.place, e = smooth(0.8, 1.9, q.clock);
+      if (q.clock > 0.8 && !C.sits) { C.seat = p.seat * P.s(p.z); C.pose('sitting', { seconds: 1.4 }); }
+      stand(S, C, lerp(p.front[0], p.x, e), lerp(p.front[1], p.z, e));
+      q.slide = 0;
+      if (q.clock > 2.4) settleDown(S);
+    }
+    if (C.sits) C.seat = (q.place.seat || 0) * C.at.scale / 175;
+    for (const k of ['cover', 'book', 'mug']) q[k] += ((q.want[k] || 0) - q[k]) * damp(k === 'cover' ? 2.4 : 4, dt);
+    // Fire and lamps on them
+    if ((q.shine = (q.shine || 0) - dt) <= 0) { q.shine = 1 / 16; shineOn(S, C, C.X, C.Z, 90); }
+    C.update(dt);
+    q.hearts = q.hearts.filter(h => { h.k -= dt * 0.55; h.y -= h.v * dt; h.x += (h.vx + Math.sin(S.t * 2.4 + h.s) * 2.2) * dt; h.vx *= 1 - dt; return h.k > 0; });
+  }
+
+  const LC = [0, 0, 0];
+  function shineOn(S, A, x, z, h) {
+    const P = S.P, c = lightAt(S, x, h, z, LC), N = S.now, F = N.fire, m = Math.max(F[0], F[1], F[2]), d = Math.hypot(x - FIRE.x, z - FIRE.z);
+    if (!A.warmth) A.warmth = { x: 0, y: 0 };
+    A.warmth.x = P.X(FIRE.x, FIRE.z) - S.cam; A.warmth.y = P.Y(48, FIRE.z) / P.a;
+    A.light({
+      body: [Math.min(1, c[0] * 0.36), Math.min(1, c[1] * 0.36), Math.min(1, c[2] * 0.36)], shade: [c[0] * 0.2, c[1] * 0.2, c[2] * 0.22], show: 0.86,
+      rim: [Math.min(1.1, F[0] / m), F[1] / m * 1.1, F[2] / m * 1.15], rimSide: x > FIRE.x ? -1 : 1, rimPower: clamp(0.85 - d / 700, 0.2, 0.8) * N.power,
+      warm: 0.62 * N.power, warmAt: A.warmth, warmReach: 3.4, warmColor: [Math.min(1, F[0] / m), F[1] / m, F[2] / m]
+    });
+  }
+
+  /* ---------- What they have with them ---------- */
+
+  const BLANKET = (c, w, h) => {
+    c.beginPath(); c.moveTo(w * 0.05, h * 0.2); c.bezierCurveTo(w * 0.2, h * -0.02, w * 0.36, h * 0.12, w * 0.5, h * 0.1); c.bezierCurveTo(w * 0.66, h * 0.06, w * 0.82, 0, w * 0.95, h * 0.2);
+    c.bezierCurveTo(w * 1.0, h * 0.5, w * 0.96, h * 0.8, w * 0.98, h * 0.94); c.bezierCurveTo(w * 0.8, h * 1.02, w * 0.65, h * 0.92, w * 0.5, h * 0.97); c.bezierCurveTo(w * 0.33, h * 1.02, w * 0.16, h * 0.93, w * 0.02, h * 0.95); c.bezierCurveTo(w * 0.05, h * 0.7, 0, h * 0.5, w * 0.05, h * 0.2); c.closePath();
+    c.save(); c.clip(); c.fillStyle = '#c8485e'; c.fillRect(0, 0, w, h);
+    c.fillStyle = 'rgba(255,226,196,.85)'; for (let i = 0; i < 5; i++) c.fillRect(w * (0.06 + i * 0.215), 0, w * 0.035, h);
+    for (let j = 0; j < 3; j++) c.fillRect(0, h * (0.24 + j * 0.3), w, h * 0.055);
+    c.fillStyle = 'rgba(96,20,48,.34)'; for (let i = 0; i < 5; i++) c.fillRect(w * (0.13 + i * 0.215), 0, w * 0.045, h);
+    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,230,210,.3)'); g.addColorStop(0.3, 'rgba(255,230,210,0)'); g.addColorStop(1, 'rgba(50,8,30,.5)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
+    // Two pairs of knees below it
+    for (const x of [0.2, 0.34, 0.63, 0.77]) { const k = c.createRadialGradient(w * x, h * 0.24, 0, w * x, h * 0.24, w * 0.09); k.addColorStop(0, 'rgba(255,236,220,.38)'); k.addColorStop(1, 'rgba(255,236,220,0)'); c.fillStyle = k; c.fillRect(0, 0, w, h); }
+    c.restore();
+  };
+  const BOOK = (c, w, h) => {
+    c.fillStyle = '#5a3f8a'; c.beginPath(); c.moveTo(0, h * 0.34); c.lineTo(w / 2, h * 0.5); c.lineTo(w, h * 0.34); c.lineTo(w, h); c.lineTo(w / 2, h * 1.02); c.lineTo(0, h); c.fill();
+    for (const s of [-1, 1]) { c.fillStyle = s < 0 ? '#fff3dc' : '#f4e0c0'; c.beginPath(); c.moveTo(w / 2, h * 0.36); c.quadraticCurveTo(w / 2 + s * w * 0.24, h * 0.02, w / 2 + s * w * 0.46, h * 0.18); c.lineTo(w / 2 + s * w * 0.46, h * 0.82); c.quadraticCurveTo(w / 2 + s * w * 0.24, h * 0.7, w / 2, h * 0.92); c.fill(); }
+  };
+  const MUG = color => (c, w, h) => {
+    c.strokeStyle = color; c.lineWidth = w * 0.13; c.beginPath(); c.arc(w * 0.78, h * 0.52, w * 0.17, -1.5, 1.6); c.stroke();
+    c.fillStyle = color; c.beginPath(); c.moveTo(w * 0.1, h * 0.12); c.lineTo(w * 0.76, h * 0.12); c.lineTo(w * 0.7, h); c.lineTo(w * 0.17, h); c.fill();
+    c.fillStyle = '#5b2f22'; c.beginPath(); c.ellipse(w * 0.43, h * 0.14, w * 0.3, h * 0.1, 0, 0, 7); c.fill(); c.fillStyle = 'rgba(255,255,255,.4)'; c.fillRect(w * 0.2, h * 0.28, w * 0.09, h * 0.5);
+  };
+  // A small picture in cm, kept per size
+  function prop(S, name, draw, w, h, s) {
+    const K = S.props || (S.props = new Map()), k = Math.round(s * 60) / 60, id = name + k;
+    let p = K.get(id);
+    if (!p) { const cols = Math.ceil(w * k) + 2, rows = Math.ceil(h * k / S.aspect) + 1; p = S.paint(cols, rows, c => { c.translate(1, (rows * S.aspect - h * k) / 2); c.scale(k, k); draw(c, w, h); }, { fill: 0.92, ink: 1.16 }); if (K.size > 40) K.clear(); K.set(id, p); }
+    return p;
+  }
+
+  function drawTwo(fb, S) {
+    const q = S.two, C = S.couple, P = S.P, s = P.s(C.Z), a = P.a, seated = C.sits && q.place.seat;
+    if (!seated) footShadow(fb, S, C.X, C.Z, C.sits ? 52 : 40, 0.5);
+    C.draw(fb);
+    const c = lightAt(S, C.X, 50, C.Z + 10, LC); for (let i = 0; i < 3; i++) c[i] = Math.min(1.5, c[i]);
+    if (q.cover > 0.03 && q.place.name === 'seat') {
+      // It is drawn up over their knees, and slides down when they get up
+      const w = 100, h = 52, top = (q.place.seat + 17) * q.cover, b = prop(S, 'blanket', BLANKET, w, h, s), x = P.X(C.X, C.Z) - S.cam - b.cols / 2, y = P.Y(top, C.Z) / a, y0 = Math.round(y), foot = Math.round(P.Y(5, C.Z) / a);
+      for (let r = 0; r < b.rows && y0 + r < foot; r++) rowLit(fb, b, r, Math.round(x), y0 + r, c, 1);
+    }
+    if (q.book > 0.05 && C.sits) { const p = C.anchor('hands'), b = prop(S, 'book', BOOK, 34, 21, s), g = [c[0] * 1.05, c[1] * 1.05, c[2] * 1.05]; blitLit(fb, b, p.x - b.cols / 2, p.y - b.rows * 0.75 + (1 - q.book) * 3, g, q.book); }
+    if (q.mug > 0.05 && C.sits) for (const k of [0, 1]) {
+      const p = C.anchor('hands'), b = prop(S, 'mug' + k, MUG(k ? '#e87a90' : '#6fa3c8'), 15, 14, s), x = p.x + (k ? 1 : -1) * 12 * s - b.cols / 2, y = p.y - b.rows * 0.8; blitLit(fb, b, x, y, c, q.mug);
+      for (let i = 0; i < 4; i++) { const u = (S.t * 0.42 + i * 0.27 + k * 0.13) % 1, X = Math.round(x + b.cols / 2 - 1 + noise2(S.t * 0.6 + i, k * 9 + u * 1.7) * 2.2), Y = Math.round(y - 0.4 - u * 4.6); if (fb.inside(X, Y)) fb.ink(Y * fb.cols + X, u < 0.5 ? G['~'] : G['·'], 1, 0.94, 0.88, 0.36 * Math.sin(u * Math.PI) * q.mug, 0.1); }
+    }
+    const x = C.at.x, w = C.at.scale * 0.8;
+    cover(fb, S, Math.floor(x - w), Math.floor(C.at.y - C.at.scale / a * 1.2), Math.ceil(x + w), Math.ceil(C.at.y + 2), C.Z + 3);
+  }
+  function rowLit(fb, src, r, x, y, c, alpha) {
+    if (y < 0 || y >= fb.rows) return;
+    for (let q = Math.max(0, -x); q < Math.min(src.cols, fb.cols - x); q++) {
+      const j = r * src.cols + q, a = src.cov[j] * alpha, b = src.lov[j] * alpha; if (a < 0.02 && b < 0.02 && !src.gl[j]) continue;
+      const i = y * fb.cols + q + x; fb.halves(i, src.br[j] * c[0], src.bg[j] * c[1], src.bb[j] * c[2], a, src.lr[j] * c[0], src.lg[j] * c[1], src.lb[j] * c[2], b); if (src.gl[j]) fb.ink(i, src.gl[j], src.ir[j] * c[0], src.ig[j] * c[1], src.ib[j] * c[2], src.ia[j] * alpha, 0);
+    }
+  }
+
+  /* ---------- Cat and dogs ----------
+     The little dog uses what belongs to dogs, and is allowed on the sofa. One
+     place, one animal; they lie down beside each other, never on each other. */
+
+  const KINDS = ['cat', 'dog', 'pup'], named = k => typeof CHARACTERS === 'undefined' || !!CHARACTERS[k];
+  const taken = (S, me, key) => S.pets.some(o => o !== me && (o.mode === 'stay' ? o.spot && o.spot.key === key : o.to && o.to.key === key));
+
+  function placesOfPets(S, me) {
+    const out = [], kind = me.kind, r = girth(me), here = me.spot && me.spot.key;
+    const clear = (x, z) => !others(S, me).some(q => Math.abs(q.x - x) < q.r + r + 5 && Math.abs(q.z - z) < 30);
+    for (const T of S.things) {
+      const p = T.it.pet, sofa = T.layer === 'floor' && T.it.sit && T.it.surface && T.it.surface.kind === 'seat' && T.it.w >= 150, rug = T.rug;
+      if (!p || taken(S, me, T.key) && !sofa) continue;
+      if (p.who !== 'both' && p.who !== (kind === 'cat' ? 'cat' : 'dog') && !(sofa && kind === 'pup') || sofa && kind === 'dog') continue;
+      const side = T.flip ? -1 : 1, h = rug ? 0 : T.h + T.it.h - p.y; let dx = side * (p.x - T.it.w / 2);
+      if (sofa) {
+        // At one end of it: not in the middle, not on a cushion, not on whoever was first
+        const used = S.things.filter(o => o.host === T).map(o => [o.x, o.it.w * 0.36]).concat(S.pets.filter(o => o !== me && (o.mode === 'stay' ? o.spot : o.to) && (o.mode === 'stay' ? o.spot : o.to).key === T.key).map(o => [(o.mode === 'stay' ? o.spot : o.to).x, girth(o)]));
+        const [a, b] = reachOf(T.it, T.flip), ends = [a + r * 0.5, b - r * 0.5].filter(x => !used.some(q => Math.abs(q[0] - T.x - x) < q[1] + r * 0.8));
+        if (!ends.length) continue;
+        dx = ends.sort((x, y) => Math.abs(x - dx) - Math.abs(y - dx))[0];
+      }
+      const x = T.x + dx, z = T.z + (rug ? 14 : 1);
+      if (rug && here !== T.key && !clear(x, z)) continue;
+      const like = (p.pose === 'sleeping' ? 2.4 : 1.5) * (rug ? 0.7 : 1) * (T.it.tags && T.it.tags.includes(kind === 'cat' ? 'cat' : 'dog') ? 1.6 : 1) * (sofa && kind === 'pup' ? 2.2 : 1);
+      out.push({ key: T.key, x, z, h, pose: sofa && kind === 'pup' ? 'lying' : p.pose, like, order: T.host ? order(T) + 0.3 : rug ? null : T.z + 4, base: T.layer === 'floor' || rug ? T.z + (rug ? 14 : 20) : T.z + 40 });
+    }
+    // Always good: close to the fire, and for the little one beside the big one
+    for (const x of kind === 'cat' ? [FIRE.x + 84, FIRE.x - 84] : [FIRE.x - 96, FIRE.x + 110, FIRE.x + 20]) if (free(S, x, 96, 0) && clear(x, 94)) { out.push({ key: 'fire', x, z: 94, h: 0, pose: kind === 'cat' ? 'loaf' : 'lying', like: 1.4, base: 94, order: null }); break; }
+    const big = kind === 'pup' && S.pets.find(o => o.kind === 'dog');
+    if (big && big.mode === 'stay' && big.spot && big.h < 45) for (const side of [1, -1]) {
+      const at = S.byKey.get(big.spot.key), x = big.A.X + side * ((at && !at.rug ? at.it.w / 2 : girth(big)) + r + 7), z = clamp(big.A.Z + 6, 62, DEEP - 8);
+      if (free(S, x, z, 0) && clear(x, z)) { out.push({ key: 'beside', x, z, h: 0, pose: 'sleeping', like: 3, base: z, order: null, look: side > 0 ? 'left' : 'right' }); break; }
+    }
+    return out;
+  }
+  function setupPets(S) {
+    S.pets = []; S.romp = 30 + S.rand() * 60;
+    if (!WOL.placePet) return;
+    for (const kind of KINDS) {
+      if (!named(kind)) continue;
+      const A = WOL.placePet(S, { kind, x: 0, y: 0, scale: 175 * S.P.s(100), pose: 'lying', facing: S.rand() < 0.5 ? 'left' : 'right', context: 'default', lighting: { show: 0.86, rimPower: 0.5 } }), o = { kind, A, spot: null, mode: 'stay', left: 24 + S.rand() * 40, clock: 0, next: 5 + S.rand() * 9, up: 0, shine: 0, h: 99 };
+      A.X = A.Z = 0; S.pets.push(o);
+      const list = placesOfPets(S, o), p = list.sort((a, b) => b.like - a.like)[0] || stroll(S, o);
+      o.spot = p; o.A.X = p.x; o.A.Z = p.z; put(S, o, p.x, p.z, p.h); A.pose(p.pose, { seconds: 0 }); if (p.look) A.face(p.look, 0);
+    }
+  }
+  const put = (S, o, x, z, h) => { stand(S, o.A, x, z, h); o.h = h || 0; };
+
+  function wakePet(S, o, to) {
+    const A = o.A, list = placesOfPets(S, o).filter(p => !o.spot || p.key !== o.spot.key);
+    o.to = to || (S.rand() < 0.2 || !list.length ? stroll(S, o) : choose(S, list.map(p => [p, p.like])));
+    o.mode = 'rise'; o.clock = 0; A.pose(A.name === 'sleeping' || A.name === 'loaf' ? 'stretching' : 'standing', { then: [0.3, 'standing'] });
+  }
+  function stroll(S, o) {
+    const r = girth(o), near = others(S, o);
+    for (let i = 0; i < 24; i++) { const x = (S.rand() - 0.5) * 560, z = 130 + S.rand() * 150; if (free(S, x, z, 6) && !near.some(q => Math.abs(q.x - x) < q.r + r + 8 && Math.abs(q.z - z) < 32)) return { key: 'walk', x, z, h: 0, pose: 'sitting', base: z, order: null, brief: true }; }
+    return { key: 'walk', x: 0, z: 240, h: 0, pose: 'sitting', base: 240, order: null, brief: true };
+  }
+
+  // The two dogs play: nose to nose, and then one runs and the other one after it
+  function romp(S) {
+    const big = S.pets.find(o => o.kind === 'dog'), small = S.pets.find(o => o.kind === 'pup');
+    if (!big || !small || big.mode !== 'stay' || small.mode !== 'stay' || big.A.busy || small.A.busy) return false;
+    const r = girth(big) + girth(small) + 8;
+    for (let i = 0; i < 14; i++) {
+      const x = (S.rand() - 0.5) * 420, z = 160 + S.rand() * 110, side = S.rand() < 0.5 ? 1 : -1, x2 = x + side * r, bad = q => q.o !== big && q.o !== small && (Math.abs(q.x - x) < q.r + 50 || Math.abs(q.x - x2) < q.r + 40) && Math.abs(q.z - z) < 34;
+      if (!free(S, x, z, 10) || !free(S, x2, z, 6) || Math.abs(x2) > HALF - 50 || others(S, null).some(bad)) continue;
+      const at = { key: 'romp', z, h: 0, pose: 'playing', base: z, order: null, brief: true };
+      wakePet(S, big, Object.assign({ x, look: side > 0 ? 'right' : 'left' }, at)); wakePet(S, small, Object.assign({ x: x2, look: side > 0 ? 'left' : 'right' }, at));
+      return true;
+    }
+    return false;
+  }
+  // Whoever lies where the two want to stand gets up and makes room
+  function inTheWay(S, o) {
+    const q = S.two, p = q.mode === 'stay' ? q.place : q.to; if (!p || p.seat || o.h > 6) return false;
+    const w = (p.name === 'dance' ? 66 : 38) + girth(o); return Math.abs(p.x - o.A.X) < w && Math.abs(p.z - o.A.Z) < 26;
+  }
+
+  function updatePets(S) {
+    const dt = S.dt, R = S.rand;
+    if (!S.still && (S.romp -= dt) <= 0) S.romp = romp(S) ? 70 + R() * 150 : 8 + R() * 10;
+    for (const o of S.pets) {
+      const A = o.A; o.clock += dt;
+      if (o.mode === 'stay') {
+        const p = o.spot; put(S, o, p.x, p.z, p.h);
+        if (!S.still && !A.busy) o.left -= dt;
+        if ((o.next -= dt) <= 0) {
+          // Asleep it only breathes; awake it washes, looks around, turns over
+          o.next = 7 + R() * R() * 34;
+          if (!A.busy && A.name !== 'sleeping') { const r = R(); if (r < 0.3) A.pose(o.kind === 'cat' ? 'grooming' : 'happy', { then: [2.5 + R() * 3, p.pose] }); else if (r < 0.5 && p.pose !== 'sleeping') A.pose('sleeping'); else if (r < 0.7) A.look(S.couple.anchor('heads')); else A.look(null); }
+        }
+        if (o.left > 0.8 && !S.still && !A.busy && inTheWay(S, o)) o.left = 0.3 + R() * 0.5;
+        if (o.left <= 0) wakePet(S, o);
+      } else if (o.mode === 'rise') {
+        put(S, o, A.X, A.Z, o.h);
+        if (o.clock > 1.5 && !A.busy || o.clock > 4) {
+          if (o.h > 6 || o.spot && o.spot.order) { o.mode = 'down'; o.clock = 0; o.from = [A.X, A.Z, o.h]; o.goal = [A.X, Math.min(DEEP - 8, o.spot.base), 0]; A.pose('jumping', { seconds: 0.2 }); } else walk(S, o);
+        }
+      } else if (o.mode === 'down' || o.mode === 'up') {
+        // A leap: up in a bow, down in a bow
+        const u = Math.min(1, o.clock / (0.42 + Math.abs(o.goal[2] - o.from[2]) / 420)), e = u, h = lerp(o.from[2], o.goal[2], e) + Math.sin(u * Math.PI) * (12 + Math.abs(o.goal[2] - o.from[2]) * 0.16);
+        put(S, o, lerp(o.from[0], o.goal[0], e), lerp(o.from[1], o.goal[1], e), h);
+        o.air = o.mode === 'up' ? o.to.order : o.spot && o.spot.order;
+        if (u >= 1) { if (o.mode === 'down') { A.pose('standing', { seconds: 0.25 }); walk(S, o); } else arrive(S, o); }
+      } else if (o.mode === 'walk') {
+        const W = o.way, wait = ahead(S, o, W.x, W.z, W.dx, W.dz, girth(o)), there = follow(S, W, dt, wait && !(o.held > 2.5));
+        o.held = wait ? (o.held || 0) + dt : Math.max(0, (o.held || 0) - dt * 2);
+        if (o.held > 1.6 && !o.round) { o.round = true; walk(S, o); continue; }            // still there: go around
+        put(S, o, W.x, W.z, 0);
+        const f = Math.abs(W.dx) > Math.abs(W.dz) * 0.45 ? W.dx > 0 ? 'right' : 'left' : W.dz > 0 ? 'front' : 'away';
+        if (f !== o.headed && W.long - W.at > 8) { o.headed = f; A.face(f, 0.4); }
+        if (there) { const t = o.to; if (t.order || t.h > 6) { o.mode = 'up'; o.clock = 0; o.from = [A.X, A.Z, 0]; o.goal = [t.x, t.z, t.h]; A.pose('jumping', { seconds: 0.2 }); } else arrive(S, o); }
+      }
+      if ((o.shine -= dt) <= 0) { o.shine = 1 / 12; shineOn(S, A, A.X, A.Z, o.h + 18); }
+      A.update(dt);
+    }
+  }
+  function walk(S, o) {
+    const A = o.A, t = o.to, z = clamp(t.base, 60, DEEP - 6), wide = girth(o) * 0.5, pts = wayTo(S, A.X, A.Z, t.x, z, wide, o) || wayTo(S, A.X, A.Z, t.x, z, 4) || [[A.X, A.Z], [t.x, z]], quick = t.key === 'romp' || (o.kind === 'cat' ? S.rand() < 0.15 : S.rand() < (o.kind === 'pup' ? 0.6 : 0.45));
+    o.spot = null; o.air = null; o.way = journey(pts, quick ? (o.kind === 'pup' ? 92 : 105) : o.kind === 'dog' ? 62 : o.kind === 'pup' ? 50 : 48); o.mode = 'walk'; o.headed = ''; A.pose(quick ? 'trotting' : 'walking', { seconds: 0.3 });
+  }
+  function arrive(S, o) {
+    const p = o.spot = o.to, A = o.A, R = S.rand; o.air = null;
+    o.held = 0; o.round = false; if (p.look) A.face(p.look, 0.3);
+    o.mode = 'stay'; o.clock = 0; o.left = p.brief ? 6 + R() * 10 : 40 + R() * 70; o.next = 4 + R() * 8; put(S, o, p.x, p.z, p.h);
+    A.pose(p.pose === 'sleeping' ? 'sitting' : p.pose, p.pose === 'sleeping' ? { then: [1.5 + R() * 2, 'lying', 2 + R() * 3, 'sleeping'] } : {});
+  }
+  const depthOf = o => o.air || o.spot && o.mode !== 'down' && o.spot.order || o.A.Z;
+
+  function drawPet(fb, S, o) {
+    const A = o.A, P = S.P, z = depthOf(o);
+    if (o.h < 3) footShadow(fb, S, A.X, A.Z, { dog: 34, pup: 24 }[o.kind] || 22, 0.42);
+    A.draw(fb);
+    const w = A.width || 14, h = A.height || 6;
+    cover(fb, S, Math.floor(A.at.x - w), Math.floor(A.at.y - h * 1.6), Math.ceil(A.at.x + w), Math.ceil(A.at.y + 2), z + (o.spot && o.spot.order ? 0.2 : 3));
+  }
+
+  // From the farthest to the nearest
+  function drawFolk(fb, t, S) {
+    const list = S.cast; list.length = 0;
+    list.push({ z: S.two.mode === 'stay' && S.two.place.seat ? S.couple.Z + 2 : S.couple.Z, two: true }); for (const o of S.pets) list.push({ z: depthOf(o), o });
+    list.sort((a, b) => a.z - b.z);
+    for (const n of list) if (n.two) drawTwo(fb, S); else drawPet(fb, S, n.o);
+    for (const h of S.two.hearts) { const c = Math.round(h.x), r = Math.round(h.y); if (fb.inside(c, r)) fb.ink(r * fb.cols + c, h.g, h.c[0], h.c[1] + 0.12, h.c[2] + 0.1, Math.min(1, h.k * 1.6), 0.7 * Math.min(1, h.k)); }
+  }
+
+  // Things moved or went away: whoever used them finds something else
+  function refolk(S) {
+    const q = S.two, C = S.couple;
+    if (!C) return;
+    const same = placesOfTwo(S), p = q.place;
+    if (q.mode === 'stay' || q.mode === 'sit') {
+      const now = p.key ? same.find(n => n.key === p.key) : p.name === 'hearth' || p.name === 'window' || p.name === 'dance' ? free(S, p.x, p.z, 0) ? p : null : p;
+      if (now) { q.place = now; if (C.sits) C.seat = (now.seat || 0) * S.P.s(now.z); } else { q.left = 0; q.want = {}; if (p.key) { q.place = { name: 'stand', x: p.x, z: Math.min(DEEP - 8, p.z + 24), facing: 'front', like: 1 }; C.pose('standing', { seconds: 0.7 }); q.act = 'look'; q.left = 2.5; q.mode = 'stay'; } }
+    }
+    for (const o of S.pets) if (o.mode === 'stay' && o.h < 6 && !free(S, o.A.X, o.A.Z, 0)) o.left = 0.2;
+    for (const o of S.pets) if (o.mode === 'stay' && o.spot && o.spot.key && !['fire', 'walk', 'beside', 'romp', 'toy'].includes(o.spot.key)) {
+      const now = placesOfPets(S, o).find(n => n.key === o.spot.key);
+      if (now) o.spot = now; else { o.spot = { key: 'walk', x: o.A.X, z: clamp(o.spot.base, 60, DEEP - 6), h: 0, pose: 'sitting', base: o.spot.base, order: null, brief: true }; o.A.pose('sitting', { seconds: 0.4 }); o.left = 2 + S.rand() * 3; }
+    }
+  }
+
+  /* ---------- Things that answer ---------- */
+
+  const across = (S, x, z) => clamp((S.P.X(x, z || 0) - S.cam) / S.cols, 0, 1);      // for the stereo place of a sound
+  const remember = S => { if (typeof GameState === 'undefined') return; const keep = {}; for (const e of S.entries) if (S.off[e.key]) keep[e.key] = 1; GameState.set('cabin-off', keep); };
+
+  // Loose characters in the air: notes, steam, snow, hearts. x, y in cells
+  function mote(S, o) { if (S.motes.length < 90) S.motes.push(Object.assign({ vx: 0, vy: -2, k: 1, life: 1.6, sway: 1.4, s: S.rand() * 99, glow: 0.3, wait: 0 }, o)); }
+  function drawMotes(fb, S) {
+    const dt = S.dt;
+    S.motes = S.motes.filter(p => {
+      if ((p.wait -= dt) > 0) return true;
+      p.k -= dt / p.life; p.x += (p.vx + noise2(S.t * 0.9, p.s) * p.sway) * dt; p.y += p.vy * dt;
+      const c = Math.round(p.x), r = Math.round(p.y);
+      if (p.k > 0 && fb.inside(c, r)) fb.ink(r * fb.cols + c, p.g, p.c[0], p.c[1], p.c[2], Math.min(1, p.k * 2.2, (1 - p.k) * 9 + 0.2), p.glow * Math.min(1, p.k * 2));
+      return p.k > 0;
+    });
+  }
+  const topOf = (S, T) => { const q = T.box; return q ? { x: q.left + q.wide / 2 - S.cam, y: q.top, w: q.wide } : { x: S.cols / 2, y: S.rows / 2, w: 4 }; };
+  const NOTES = ['#ffe2a0', '#ffc6d8', '#fff2dc', '#ffb98a'].map(H), PINKS = Color.palettes.hearts, STEAM = H('#fff1e4'), FLAKE = H('#eaf4ff');
+
+  function useThing(S, T) {
+    const use = T.it.use, x = across(S, T.x, T.z), at = topOf(S, T), R = S.rand;
+    if (use === 'lamp') {
+      if (S.off[T.key]) delete S.off[T.key]; else S.off[T.key] = 1;
+      S.sound('switch', { x }); furnish(S); remember(S);
+    } else if (use === 'music') {
+      const q = S.tune;
+      S.tune = q && q.on && q.key === T.key ? null : { key: T.key, id: T.it.id, on: true, left: 170 + R() * 60, next: 0.5 };
+      S.sound('switch', { x }); furnish(S);
+      if (!S.tune) letGo(S);
+    } else if (use === 'warm') {
+      S.sound('cup', { x });
+      for (let i = 0; i < 14; i++) mote(S, { x: at.x + (R() - 0.5) * at.w * 0.5, y: at.y + 1, vy: -1.6 - R() * 1.8, life: 1.6 + R() * 1.6, wait: R() * 0.9, g: [G['~'], G['∙'], G['°']][R() * 3 | 0], c: STEAM, glow: 0.12, sway: 3 });
+      for (let i = 0; i < 4; i++) mote(S, { x: at.x + (R() - 0.5) * at.w * 0.6, y: at.y, vy: -2.2 - R() * 1.6, life: 1.7 + R(), wait: 0.3 + R() * 0.8, g: G['♥'], c: PINKS[R() * 6 | 0], glow: 0.6 });
+    } else if (use === 'shake' || use === 'toy') {
+      T.jump = { t: 0, kind: use, dir: R() < 0.5 ? -1 : 1 }; S.sound(use === 'toy' ? 'hop' : 'shake', { x });
+      if (use === 'shake') for (let i = 0; i < 16; i++) mote(S, { x: at.x + (R() - 0.5) * at.w * 1.5, y: at.y + (R() - 0.6) * 3, vx: (R() - 0.5) * 3, vy: 0.5 + R() * 1.2, life: 1.5 + R() * 1.6, wait: R() * 0.7, g: [G['*'], G['·'], G['•']][R() * 3 | 0], c: FLAKE, glow: 0.3 });
+      // Whoever it belongs to comes to play
+      const kind = T.it.tags && T.it.tags.includes('dog') ? 'dog' : T.it.tags && T.it.tags.includes('cat') ? 'cat' : null, o = S.pets.filter(p => p.kind === kind || kind === 'dog' && p.kind === 'pup').sort((a, b) => Math.abs(a.A.X - T.x) - Math.abs(b.A.X - T.x))[0];
+      if (o && T.layer === 'floor' && !o.A.busy && (o.mode === 'stay' || o.mode === 'walk')) {
+        const reach = T.it.w / 2 + 16, good = n => free(S, T.x + n * reach, clamp(T.z + 2, 60, DEEP - 6), 0, o), near = o.A.X > T.x ? 1 : -1, side = good(near) || !good(-near) ? near : -near, px = T.x + side * reach, to = { key: 'toy', x: px, z: clamp(T.z + 2, 60, DEEP - 6), h: 0, pose: 'playing', base: T.z + 2, order: null, brief: true, look: side > 0 ? 'left' : 'right' };
+        if (o.mode === 'stay') wakePet(S, o, to); else { o.to = to; walk(S, o); }
+      }
+    } else return false;
+    return true;
+  }
+  // The song is over: they stop a little later
+  function letGo(S) { const q = S.two; if (q.act === 'dance' && q.left > 1e6) q.left = 3 + S.rand() * 5; }
+
+  function updateTune(S) {
+    const q = S.tune, room = WOL.CabinRoom, T = q && q.on ? S.byKey.get(q.key) : null, song = S.music.playing;
+    if (q && !T && S.lifted.has(q.key)) { room.tune = null; return; }
+    if (q && !T) { S.tune = null; letGo(S); }
+    // Her own music always comes first; the gramophone waits and goes on afterwards
+    room.tune = T && !song ? { id: T.it.id, x: across(S, T.x, T.z) } : null;
+    if (!T) return;
+    if (!song) q.left -= S.dt;
+    if ((q.next -= S.dt) <= 0) {
+      q.next = 0.35 + S.rand() * 1.1; const p = topOf(S, T), R = S.rand;
+      mote(S, { x: p.x + (T.flip ? -1 : 1) * p.w * 0.2 + (R() - 0.5) * 3, y: p.y + 1, vx: (R() - 0.3) * 2.4, vy: -1.5 - R() * 1.5, life: 2.4 + R() * 1.6, g: R() < 0.5 ? G['♪'] : G['♫'], c: NOTES[R() * 4 | 0], glow: 0.5, sway: 5 });
+    }
+    if (q.left <= 0) { S.tune = null; furnish(S); letGo(S); }
+  }
+
+  function stoke(S) {
+    const x = across(S, FIRE.x);
+    S.hearth.flare = Math.min(1.25, S.hearth.flare + 0.95); spark(S, 26, 1.15, true); S.sound('stoke', { x }); S.sound('crackle', { x });
+    if (S.two.place.name === 'hearth' && S.two.mode === 'stay' && !S.couple.busy) S.couple.laugh(1.6);
+  }
+  function blow(S) {
+    S.stormTo = 0.75 + 0.25 * S.rand(); S.stormNext = 6 + S.rand() * 5; S.wish = 1.1; S.wind.gust(S.rand() < 0.5 ? -0.8 : 0.8, 6);
+    S.sound('pane', { x: across(S, WINDOW.x) });
+  }
+  function sweet(S) {
+    const q = S.two, C = S.couple, r = S.rand();
+    if (q.quiet > 0) { hearts(S, 2); return; }
+    if (q.mode !== 'stay') { hearts(S, 4); C.laugh(1.2); return; }
+    if (q.act === 'dance' && r < 0.5) { C.twirl(1.8, 1); hearts(S, 4); q.quiet = 2; }
+    else if (r < 0.75 && q.place.facing !== 'away') { kiss(S, q.act === 'dance' ? 'dancing' : null); S.sound('kiss', { x: clamp(C.at.x / S.cols, 0, 1) }); }
+    else { C.pose('hugging', { sit: q.place.seat !== undefined, then: [2.6 + S.rand() * 1.5, q.act === 'dance' ? 'dancing' : before(q)] }); hearts(S, 7); q.quiet = 3; S.sound('kiss', { x: clamp(C.at.x / S.cols, 0, 1) }); }
+    q.left = Math.max(q.left, 12);
+  }
+
+  // What is under the finger: { what: 'pet' | 'two' | 'thing' | 'fire' | 'window' | 'door', o }
+  function under(S, x, y) {
+    const c = Math.floor(x), r = Math.floor(y), P = S.P;
+    if (c < 0 || r < 0 || c >= S.cols || r >= P.rows) return null;
+    for (const o of S.pets) if (o.A.hit(x, y)) return { what: 'pet', o };
+    if (S.couple.hit(x, y)) return { what: 'two' };
+    const j = r * P.cols + c + S.cam, T = thingAt(S, x, y, true);
+    if (T) return { what: 'thing', o: T };
+    const k = S.M.kind[j], mx = S.M.x[j];
+    if (k === BOX) return { what: 'fire' };
+    const wx = (c + 0.5 + S.cam - P.cx) / P.s0, h = EYE - ((r + 0.5) * P.a - P.hor) / P.s0;
+    if (!S.own[j] && Math.abs(wx - DOOR.x) < DOOR.half && h > 0 && h < DOOR.high && (k === DOORK || k === PANE)) return { what: 'door' };
+    if ((k === PANE || k === FRAME) && Math.abs(wx - WINDOW.x) < WINDOW.half + 4 && h > WINDOW.y0 && h < WINDOW.y1) return { what: 'window' };
+    return null;
+  }
+  // useful: only things that do something. Small things give the finger a little room
+  function thingAt(S, x, y, useful) {
+    const P = S.P, c = Math.floor(x) + S.cam, r = Math.floor(y); let best = null, far = 9;
+    for (let v = -1; v <= 1; v++) for (let u = -2; u <= 2; u++) {
+      const a = c + u, b = r + v;
+      if (a < 0 || b < 0 || a >= P.cols || b >= P.rows) continue;
+      const n = S.own[b * P.cols + a], T = n && S.things[n - 1], d = Math.abs(u) + Math.abs(v) * 2 - (T && T.it.w < 60 ? 0.5 : 0);
+      if (!T || useful && !T.it.use || d >= far || (u || v) && T.it.w > 80) continue;
+      best = T; far = d;
+    }
+    return best;
+  }
+
+  /* ---------- Effects from the shop ---------- */
+
+  function effects(S) {
+    fuel(S);
+    const now = k => typeof Effect !== 'undefined' ? Effect.now(k) : null, glow = now('glow'), frost = now('frost');
+    S.frost = null; S.glow = null;
+    if (frost && WOL.ItemArt.has(frost.id)) { const s = WINDOW.half * 2 / frost.w * S.P.s0; const p = WOL.ItemArt.sprite(S, frost.id, s, {}); if (p) S.frost = { fb: p.fb, dx: p.dx, dy: p.dy }; }
+    if (glow) {
+      const g = glow.glow, glyphs = Array.from(g.glyphs).map(glyph), cs = g.colors.map(H);
+      S.glow = { g, list: Array.from({ length: g.amount }, () => ({ x: (S.rand() - 0.5) * 640, h: 30 + S.rand() * 260, z: 40 + S.rand() * 230, s: S.rand() * 99, c: cs[S.rand() * cs.length | 0], g: glyphs[S.rand() * glyphs.length | 0], v: 0.5 + S.rand() })) };
+    }
+    S.skyNext = 0;
+  }
+  // Ice on the inside of the glass, in the light of the night
+  function drawFrost(S, fb) {
+    const { P, M } = S, q = S.frost, N = S.now, x0 = Math.round(P.X(WINDOW.x - WINDOW.half, 0)) + q.dx - S.cam, y0 = Math.round(P.Y(WINDOW.y1, 0) / P.a) + q.dy, F = q.fb, l = 0.62 + 0.4 * (1 - N.dark);
+    for (let r = 0; r < F.rows; r++) for (let c = 0; c < F.cols; c++) {
+      const X = c + x0, Y = r + y0, j = r * F.cols + c;
+      if (X < 0 || Y < 0 || X >= S.cols || Y >= S.rows) continue;
+      const k = Y * P.cols + X + S.cam; if (M.kind[k] !== PANE && M.nz[k] !== 1) continue;
+      const i = Y * S.cols + X;
+      if (F.cov[j] + F.lov[j] > 0.02) fb.halves(i, F.br[j] * l, F.bg[j] * l, F.bb[j] * l * 1.1, F.cov[j] * 0.8, F.lr[j] * l, F.lg[j] * l, F.lb[j] * l * 1.1, F.lov[j] * 0.8);
+      if (F.gl[j]) fb.ink(i, F.gl[j], F.ir[j] * l, F.ig[j] * l, F.ib[j] * l, F.ia[j] * 0.85, 0.1);
+    }
+  }
+  function drawGlow(fb, S) {
+    const P = S.P, { g, list } = S.glow, dt = S.dt, t = S.t;
+    for (const p of list) {
+      p.x += noise2(t * 0.23, p.s) * g.speed * 2.2 * dt; p.z += noise2(t * 0.19, p.s + 40) * g.speed * dt; p.h += (g.rise * g.speed * p.v + noise2(t * 0.27, p.s + 80) * g.speed) * dt;
+      const top = roofAt(p.x) - 20; if (p.h > top) p.h = g.rise > 0 ? 12 : top; if (p.h < 10) p.h = g.rise < 0 ? top - S.rand() * 60 : 10; p.x = clamp(p.x, -330, 330); p.z = clamp(p.z, 30, 280);
+      const c = Math.round(P.X(p.x, p.z)) - S.cam, r = Math.round(P.Y(p.h, p.z) / P.a), b = 1 - g.blink + g.blink * smooth(-0.15, 0.5, noise2(t * (0.35 + 0.3 * p.v), p.s + 7));
+      if (b < 0.05 || !fb.inside(c, r)) continue;
+      const i = r * fb.cols + c; fb.ink(i, p.g, p.c[0], p.c[1], p.c[2], b, 0.9 * b);
+      for (const [u, v, w] of [[-1, 0, 0.14], [1, 0, 0.14], [0, -1, 0.08], [0, 1, 0.08]]) if (fb.inside(c + u, r + v)) fb.light(i + u + v * fb.cols, p.c[0], p.c[1], p.c[2], w * b);
+    }
+  }
+
+  /* ---------- The view on a narrow screen ----------
+     The room is wider than a phone. The view follows the two, slowly, and
+     goes where a finger pulls it. */
+
+  function look(S, x) {
+    const P = S.P, max = P.cols - S.cols, q = S.pan;
+    q.x = clamp(x, 0, max);
+    const cam = Math.round(q.x), d = cam - S.cam;
+    if (typeof Weather !== 'undefined' && Weather.renderer) S.shake[0] = (q.x - cam) * Weather.renderer.cw / Weather.renderer.dpr;
+    if (!d) return;
+    S.cam = cam; S.relit = -1; S.skyNext = 0;
+    for (const p of S.motes) p.x -= d; for (const p of S.two.hearts) p.x -= d; for (const o of S.pets) for (const p of o.A.motes || []) p.x -= d;
+    for (const p of S.flakes) p.x -= d;
+  }
+  function updateView(S) {
+    const P = S.P, q = S.pan, dt = S.dt;
+    if (!P.slim) return;
+    q.hold -= dt; q.v *= Math.exp(-dt * 4);
+    if (q.hold > 0 || S.still) { if (Math.abs(q.v) > 0.3 && !q.down) look(S, q.x + q.v * dt); q.speed = 0; return; }
+    const at = P.X(S.couple.X, S.couple.Z) - S.cols / 2, off = at - q.x, want = Math.abs(off) > S.cols * 0.17 || q.going ? clamp(off * 0.6, -9, 9) : 0;
+    q.going = Math.abs(off) > (q.going ? 1.5 : S.cols * 0.17) && q.x + Math.sign(off) >= 0 && q.x + Math.sign(off) <= P.cols - S.cols;
+    q.speed += ((q.going ? want : 0) - q.speed) * damp(1.6, dt);
+    if (Math.abs(q.speed) > 0.05) look(S, q.x + q.speed * dt);
+  }
+
+  /* ---------- Decorating ----------
+     js/ui/cabin.js holds the mouse and the tray; here is what the room knows:
+     what is under a point, where a thing may stand, and how it looks there. */
+
+  const thick = T => Math.min(40, 12 + T.it.w * 0.2);
+  const reachOf = (it, flip) => { const f = it.surface; return flip ? [it.w - f.x1 - it.w / 2, it.w - f.x0 - it.w / 2] : [f.x0 - it.w / 2, f.x1 - it.w / 2]; };
+
+  // Does it fit there? Things may stand close, but not inside each other
+  function fits(S, e, it) {
+    const { x, y } = e, w = it.w;
+    if (e.layer === 'floor') {
+      if (Math.abs(x - FIRE.x) < FIRE.half + w * 0.42 && y < FIRE.z + 40) return false;
+      const d = thick({ it });
+      return !S.things.some(T => T.key !== e.key && T.layer === 'floor' && Math.abs(x - T.x) < (w + T.it.w) * 0.44 && Math.abs(y - T.z) < (d + thick(T)) / 2);
+    }
+    if (e.layer === 'wall') {
+      const l = x - w / 2, r = x + w / 2, b = y, t = y + it.h, wide = w > 150, hit = (x0, x1, y0, y1) => l < x1 && r > x0 && b < y1 && t > y0;
+      if (t > Math.min(roofAt(Math.abs(l)), roofAt(Math.abs(r))) - 6 + (wide ? 40 : 0)) return false;
+      if (!wide) {
+        if (hit(WINDOW.x - WINDOW.half - 12, WINDOW.x + WINDOW.half + 12, WINDOW.y0 - 17, WINDOW.y1 + 9) || hit(DOOR.x - DOOR.half - 7, DOOR.x + DOOR.half + 7, 0, DOOR.high + 7)) return false;
+        if (hit(FIRE.x - FIRE.over, FIRE.x + FIRE.over, 0, FIRE.mantel + 3)) return false;
+        if (hit(FIRE.x - 66, FIRE.x + 66, FIRE.mantel, 400) && !inBreast(x, y, it)) return false;
+      }
+      return !S.things.some(T => T.key !== e.key && T.layer === 'wall' && T.it.w > 150 === wide && hit(T.x - T.it.w / 2 + 3, T.x + T.it.w / 2 - 3, T.h + 3, T.h + T.it.h - 3));
+    }
+    if (e.layer === 'ceiling') return !S.things.some(T => T.key !== e.key && T.layer === 'ceiling' && Math.abs(x - T.x) < Math.min(w, T.it.w) * 0.6);
+    if (e.layer === 'on') return !S.things.some(T => T.key !== e.key && T.host && T.host.key === e.host && Math.abs(x + T.host.x - T.x) < (w + T.it.w) * 0.42);
+    return true;
+  }
+  // How far each kind may go: hold(e) brings it back inside
+  function edges(S, e, it) {
+    const w = it.w, h = it.h, lim = HALF - w / 2;
+    if (e.layer === 'floor') return q => { q.x = clamp(q.x, -lim - 4, lim + 4); q.y = clamp(q.y, h > 60 ? 34 : 44, DEEP - 8); };
+    if (e.layer === 'rug') return q => { q.x = clamp(q.x, -lim, lim); q.y = clamp(q.y, 84, DEEP - 22); };
+    if (e.layer === 'wall') return q => { q.x = clamp(q.x, -lim + 5, lim - 5); q.y = clamp(q.y, it.surface ? 70 : 46, Math.min(roofAt(Math.abs(q.x) + w / 2) + (w > 150 ? 34 : 0), 330) - h - 7); };
+    if (e.layer === 'ceiling') return q => { q.x = clamp(q.x, -lim + 12, lim - 12); };
+    if (e.layer === 'on') { const T = HOUSE[e.host] || S.byKey.get(e.host); if (!T) return () => {}; const [a, b] = reachOf(T.it, T.flip), m = Math.min(w * 0.36, (b - a) / 2); return q => { q.x = clamp(q.x, a + m, b - m); }; }
+    return () => {};
+  }
+  // The nearest free place around the wished one
+  function nudge(S, e, it, flat) {
+    const hold = edges(S, e, it); hold(e);
+    if (fits(S, e, it)) return true;
+    const x = e.x, y = e.y;
+    for (let r = 6; r <= 66; r += 6) for (let i = 0; i < (flat ? 2 : 12); i++) {
+      const a = flat ? i * Math.PI : i * Math.PI / 6 + (r % 12 ? 0.26 : 0); e.x = x + Math.cos(a) * r; e.y = flat ? y : y + Math.sin(a) * r * (e.layer === 'floor' ? 0.8 : 1); hold(e);
+      if (Math.hypot(e.x - x, e.y - y) < r * 1.2 && fits(S, e, it)) return true;
+    }
+    e.x = x; e.y = y; hold(e);
+    return false;
+  }
+
+  /* Where a thing goes when somebody holds its middle over the cell (px, py).
+     -> { e: the entry, ok, near: false = there is nothing for it around here } */
+  function spot(S, id, px, py, flip) {
+    const P = S.P, it = itemOf(id);
+    if (!it) return null;
+    const X = px + S.cam, Y = py * P.a, w = it.w, h = it.h, on = it.on; let best = null;
+    const offer = (e, ok, bonus) => {
+      e.id = id; e.key = '~'; if (flip && it.flip !== false) e.flip = true;
+      const T = locate(S, e, S.byKey); if (!T) return;
+      const d = Math.hypot(P.X(T.x, T.z) - X, P.Y(T.h + (T.rug ? 0 : h * T.grow / 2), T.z) - Y) / P.k - bonus + (ok ? 0 : 9);
+      if (!best || d < best.d) best = { e, ok, d };
+    };
+    for (const T of [...S.things, HOUSE.mantel, HOUSE.sill]) {
+      const f = T.it.surface; if (!f || !on.includes(f.kind) || T.layer === 'on') continue;
+      const [a, b] = reachOf(T.it, T.flip), room = b - a;
+      if (w > room * 1.5) continue;
+      const e = { layer: 'on', host: T.key, x: (X - P.cx) / P.s(T.z + 1.5) - T.x, y: 0 }, ok = nudge(S, e, it, true);
+      offer(e, ok, 3);
+    }
+    if (on.includes('floor')) {
+      let z = 150; for (let i = 0; i < 5; i++) { const Yf = Y + h / 2 * P.s(z); z = Yf <= P.Y(0, 30) ? 30 : clamp(P.zOf(Yf), 30, DEEP); }
+      const e = { layer: 'floor', x: (X - P.cx) / P.s(z), y: z };
+      offer(e, nudge(S, e, it), 0);
+    }
+    if (on.includes('rug')) { const z = clamp(Y <= P.Y(0, 30) ? 30 : P.zOf(Y), 84, DEEP - 22), lim = HALF - w / 2; offer({ layer: 'rug', x: clamp((X - P.cx) / P.s(z), -lim, lim), y: z }, true, 0); }
+    if (on.includes('wall')) {
+      const e = { layer: 'wall', x: (X - P.cx) / P.s0, y: EYE - (Y - P.hor) / P.s0 - h / 2 };
+      if (Math.abs(e.x - FIRE.x) < 60 && e.y > FIRE.mantel - 20) { e.x = (X - P.cx) / P.s(FIRE.z); e.y = EYE - (Y - P.hor) / P.s(FIRE.z) - h / 2; }
+      offer(e, nudge(S, e, it), 0);
+    }
+    if (on.includes('ceiling')) { const e = { layer: 'ceiling', x: (X - P.cx) / P.s(BEAM.z), y: 0 }; offer(e, nudge(S, e, it, true), 3); }
+    if (on.includes('window')) offer({ layer: 'window', x: 0, y: 0 }, true, 16);
+    if (!best) return { ok: false, near: false };
+    best.near = best.d < 24; best.ok = best.ok && best.near;
+    for (const k of ['x', 'y']) best.e[k] = Math.round(best.e[k] * 2) / 2;
+    return best;
+  }
+
+  // A place for something she did not point at: the first good one, from the middle outwards. In cells of the screen
+  function anywhere(S, id, flip) {
+    for (let i = 0; i < 90; i++) {
+      const a = i * 2.4, r = Math.sqrt(i / 90), q = spot(S, id, S.cols * (0.5 + 0.47 * r * Math.cos(a)), S.rows * (0.6 + 0.36 * r * Math.sin(a)), flip);
+      if (q.ok) return q.e;
+    }
+    return null;
+  }
+  // One step with the arrow keys, over whatever is in the way
+  function step(S, key, dx, dy) {
+    const e = S.entries.find(q => q.key === key), it = e && itemOf(e.id);
+    if (!e || e.layer === 'window') return null;
+    const hold = edges(S, e, it), up = e.layer === 'wall' ? 1 : e.layer === 'floor' || e.layer === 'rug' ? -1 : 0;
+    for (let n = 1; n < 40; n++) {
+      const c = Object.assign({}, e, { x: e.x + dx * n, y: e.y + dy * up * n }); hold(c);
+      if (Math.abs(c.x - e.x) < 0.5 && Math.abs(c.y - e.y) < 0.5) return null;
+      if (fits(S, c, it)) return c;
+    }
+    return null;
+  }
+
+  // Middle of a thing on the screen, in cells
+  function middle(S, T) { const P = S.P; return { x: P.X(T.x, T.z) - S.cam, y: P.Y(T.h + (T.rug ? 0 : T.it.h * T.grow / 2), T.z) / P.a }; }
+
+  /* What is being carried: S.ghost = { id, flip, kids: [entries on it], x, y (cells), spot } */
+  function drawGhost(fb, S) {
+    const q = S.ghost, P = S.P;
+    if (!q) return;
+    const on = q.spot && q.spot.near && q.spot.e, e = Object.assign({}, on || q.last || { layer: itemOf(q.id).on.includes('wall') ? 'wall' : 'floor', x: 0, y: 150 }, { id: q.id, key: '~', flip: q.flip });
+    if (on) q.last = on;
+    const keys = new Map(S.byKey), T = locate(S, e, keys);
+    if (!T) return;
+    keys.set('~', T);
+    const m = middle(S, T), ok = !!(q.spot && q.spot.ok), tx = on ? m.x : q.x, ty = on ? m.y : q.y, u = damp(on ? 20 : 34, S.dt);
+    if (q.gx === undefined) { q.gx = q.x; q.gy = q.y; }
+    q.gx += (tx - q.gx) * u; q.gy += (ty - q.gy) * u; q.ok = (q.ok || 0) + ((ok ? 1 : 0) - (q.ok || 0)) * damp(12, S.dt);
+    const ox = q.gx - m.x - S.cam, oy = q.gy - m.y, all = [T, ...(q.kids || []).map(k => locate(S, Object.assign({}, k, { host: '~' }), keys)).filter(Boolean)];
+    // A pool of warm light where it will stand
+    if (on && (T.layer === 'floor' || T.rug)) {
+      const s = P.s(T.z), X = P.X(T.x, T.z) - S.cam, Y = P.Y(0, T.z), w = T.it.w * 0.62 * s, h = Math.max(1.6, w * 0.24), c = ok ? [1, 0.8, 0.5] : [0.8, 0.35, 0.45];
+      for (let r = Math.floor((Y - h) / P.a); r <= (Y + h) / P.a; r++) for (let a = Math.floor(X - w); a <= X + w; a++) { if (!fb.inside(a, r)) continue; const d = Math.pow((a + 0.5 - X) / w, 2) + Math.pow(((r + 0.5) * P.a - Y) / h, 2); if (d < 1) fb.light(r * fb.cols + a, c[0], c[1], c[2], 0.3 * smooth(1, 0.5, d)); }
+    }
+    const l = lightAt(S, T.x, T.h + 30, T.z + 6, LC), k = 0.35 + 0.65 * q.ok, c = [Math.max(0.5, l[0]) * (0.8 + 0.2 * k), Math.max(0.42, l[1]) * k, Math.max(0.42, l[2]) * k];
+    for (const t of all) { const b = boxOf(S, t, S.t); if (b) blitLit(fb, b.fb, b.x + ox, b.y + oy, t.it.light && lit(S, t) ? [Math.max(1, c[0]), Math.max(0.95, c[1]), Math.max(0.9, c[2])] : c, 0.66 + 0.3 * q.ok); }
+  }
+  // A quiet rim of light around the chosen thing
+  function drawPicked(fb, S) {
+    const T = S.picked && S.byKey.get(S.picked), P = S.P;
+    if (!T || !T.box) return;
+    const n = S.things.indexOf(T) + 1, q = T.box, W = P.cols, k = 0.62 + 0.2 * noise2(S.t * 0.8, 4);
+    for (let r = q.y - 1; r <= q.y + q.h; r++) for (let c = q.x - 1; c <= q.x + q.w; c++) {
+      const X = c - S.cam; if (!fb.inside(X, r) || c < 1 || c >= W - 1 || r < 1 || r >= P.rows - 1) continue;
+      const i = r * W + c, own = S.own;
+      if (own[i] === n) { fb.light(r * fb.cols + X, 1, 0.86, 0.6, 0.06); continue; }
+      if (own[i - 1] === n || own[i + 1] === n || own[i - W] === n || own[i + W] === n) fb.light(r * fb.cols + X, 1, 0.84, 0.58, k);
+    }
+  }
+
+  // What js/ui/cabin.js may do with the room
+  function handle(S) {
+    const again = () => { furnish(S); refolk(S); };
+    return {
+      get slim() { return S.P.slim; },
+      get entries() { return S.entries; },
+      // Everything from the save file again: after a purchase, an import, a change in another tab
+      sync() { S.entries = wanted(); if (S.picked && !S.entries.some(e => e.key === S.picked)) S.picked = null; again(); },
+      set(list) { S.entries = list; S.lifted.clear(); again(); },
+      anywhere: (id, flip) => anywhere(S, id, flip),
+      step: (key, dx, dy) => step(S, key, dx, dy),
+      effects() { effects(S); },
+      thing: key => S.byKey.get(key) || null,
+      at: (x, y) => { const T = thingAt(S, x, y); return T ? T.key : null; },
+      middle: key => { const T = S.byKey.get(key); return T ? middle(S, T) : null; },
+      spot: (id, x, y, flip) => spot(S, id, x, y, flip),
+      fits: e => { const it = itemOf(e.id); return !!it && fits(S, e, it); },
+      lift(key) { S.lifted = new Set(key ? [key] : []); again(); },
+      ghost(q) { if (q && S.ghost && q.id === S.ghost.id) Object.assign(S.ghost, q); else S.ghost = q; },
+      pick(key) { S.picked = key; },
+      still(on) { S.still = on; if (!on) S.picked = S.ghost = null; },
+      drag(cells, done) { const q = S.pan; if (!S.P.slim) return; q.hold = 9; q.down = !done; if (done) return; q.v = q.v * 0.6 + cells / Math.max(0.008, S.dt) * 0.4; look(S, q.x + cells); },
+      look(cells) { look(S, S.pan.x + cells); S.pan.hold = 9; },
+      under: (x, y) => { const u = under(S, x, y); return u ? u.what : null; },
+      surfaces: id => { const it = itemOf(id); return it ? it.on : []; }
+    };
+  }
+
+  WOL.CabinRoom = { HALF, DEEP, EAVE, FIRE, WINDOW, DOOR, BEAM, HOUSE, HOME, roofAt, itemOf, locate, boxOf, order, lit, wanted };
+
+  /* ---------- The stage ---------- */
+
+  function setup(S) {
+    const P = S.P = plan(S), n = P.cols * P.rows, F = () => new Float32Array(n);
+    S.cam = Math.round(P.slim ? clamp(P.X(-20, 120) - S.cols / 2, 0, P.cols - S.cols) : (P.cols - S.cols) / 2);
+    S.shell = bakeShell(S, P);
+    S.alb = new FrameBuffer(P.cols, P.rows, S.atlas); S.lit = new FrameBuffer(P.cols, P.rows, S.atlas);
+    S.M = { kind: new Uint8Array(n), x: F(), h: F(), z: F(), nx: F(), ny: F(), nz: F() };
+    const maps = () => ({ sr: F(), sg: F(), sb: F(), cr: F(), cg: F(), cb: F(), f1: F(), f2: F(), w: F(), a: F() }); S.L = maps(); S.L2 = maps();
+    S.own = new Uint16Array(n); S.em = F();
+    S.now = { f1: 0.5, f2: 0.5, power: 1, candle: 1, fire: [1.6, 0.8, 0.3], moon: [0, 0, 0], air: [0, 0, 0], land: [1, 1, 1], dark: 1, wash: 1 };
+    S.skyLut = new Float32Array(768); S.hourAt = 0; S.arrive = 1; S.storm = 0; S.stormTo = 0; S.stormNext = 40 + S.rand() * 90; S.wish = 0;
+    S.off = Object.assign({}, typeof GameState !== 'undefined' ? GameState.setting('cabin-off', {}) : {});
+    S.lifted = new Set(); S.tune = null; S.motes = []; S.ghost = S.picked = null; S.pan = { x: S.cam, v: 0, hold: 0, speed: 0 };
+    effects(S); setupFire(S); setupSky(S); hours(S); breathe(S);
+    S.entries = wanted(); furnish(S, true);
+    S.cast = []; S.pets = []; S.still = false;
+    setupTwo(S); setupPets(S);
+    S.cabin = handle(S);
+  }
+
+  function update(S) {
+    const dt = S.dt, q = S.hearth;
+    S.arrive *= Math.exp(-dt * 1.1); S.wish *= Math.exp(-dt * 0.5);
+    if ((S.hourAt -= dt) <= 0) { S.hourAt = 20; hours(S); }
+    q.flare *= Math.exp(-dt * 1.5);
+    if ((q.next -= dt) <= 0) { q.next = 5 + S.rand() * S.rand() * 30; q.flare = Math.max(q.flare, 0.18 + 0.2 * S.rand()); spark(S, 2 + S.rand() * 4 | 0, 0.8); S.sound('crackle', { x: clamp((S.P.X(FIRE.x, 0) - S.cam) / S.cols, 0, 1) }); }
+    // Out there it blows now and then; in here one only hears it
+    if ((S.stormNext -= dt) <= 0) { S.stormTo = S.stormTo ? 0 : 0.6 + 0.4 * S.rand(); S.stormNext = S.stormTo ? 9 + S.rand() * 14 : 45 + S.rand() * 130; if (S.stormTo) S.wind.gust(S.rand() < 0.5 ? -0.9 : 0.9, 9); }
+    S.storm += (S.stormTo - S.storm) * damp(0.8, dt);
+    breathe(S);
+    if (S.job) lightOn(S, 3.5);
+    updateView(S); updateTune(S); updateTwo(S); updatePets(S);
+  }
+
+  function drawRoom(fb, t, S) {
+    const P = S.P;
+    // New pictures of whatever moves by itself
+    for (const T of S.moving) {
+      const q = T.jump, f = Math.floor(t * (q ? 24 : T.it.fps || 0));
+      if (q) {
+        q.t += S.dt; const u = q.t, e = Math.exp(-u * 3.2);
+        if (u > 1.3) { T.jump = null; T.ox = T.oy = 0; T.frame = -1; } else if (q.kind === 'shake') { T.ox = Math.round(Math.sin(u * 27) * 2.4 * e); T.oy = 0; } else { T.oy = -Math.round(Math.abs(Math.sin(u * 7)) * 4.5 * e); T.ox = Math.round(Math.sin(u * 5) * 2.2 * e * q.dir); }
+      }
+      if (f !== T.frame) { T.frame = f; if (T.under) stampThing(S, T, T.n, false); }
+    }
+    if (t >= S.relit) { S.relit = t + 1 / 18; relight(S); }
+    if (t >= S.skyNext) { S.skyNext = t + 1 / 12; paintSky(S, t); }
+    const B = S.lit, cam = S.cam, w = S.cols;
+    for (const k of ['gl', 'ir', 'ig', 'ib', 'ia', 'br', 'bg', 'bb', 'cov', 'lr', 'lg', 'lb', 'lov', 'glow']) {
+      const a = B[k], b = fb[k];
+      if (w === P.cols) b.set(a); else for (let r = 0; r < P.rows; r++) b.set(a.subarray(r * P.cols + cam, r * P.cols + cam + w), r * w);
+    }
+    // Where the picture is open there is the sky, also behind half covered cells
+    const sky = S.sky;
+    for (let i = 0; i < fb.n; i++) {
+      if (fb.cov[i] > 0.98 && fb.lov[i] > 0.98) continue;
+      const a = fb.cov[i], b = fb.lov[i], g = fb.gl[i], j = (i / w | 0) * P.cols + i % w + cam;
+      fb.copyCell(i, sky, i);
+      if (a < 0.02 && b < 0.02) continue;
+      fb.halves(i, B.br[j], B.bg[j], B.bb[j], a, B.lr[j], B.lg[j], B.lb[j], b);
+      if (g) fb.ink(i, g, B.ir[j], B.ig[j], B.ib[j], B.ia[j], B.glow[j]);
+    }
+    drawFlakes(fb, S);
+  }
+
+  function drawFire(fb, t, S) {
+    const q = S.pit, P = S.P, x = q.x - S.cam;
+    if (x > S.cols || x + q.w < 0) return;
+    if (t >= q.next) { q.next = t + 1 / 24; burn(S, t); }
+    for (let r = 0; r < q.h; r++) for (let c = 0; c < q.w; c++) {
+      const X = x + c, Y = q.y + r;
+      if (!fb.inside(X, Y) || S.M.kind[Y * P.cols + X + S.cam] !== BOX) continue;
+      const i = Y * fb.cols + X, j = r * q.w + c, F = q.fb;
+      if (F.cov[j] + F.lov[j] < 0.02) continue;
+      fb.halves(i, F.br[j], F.bg[j], F.bb[j], F.cov[j], F.lr[j], F.lg[j], F.lb[j], F.lov[j]);
+      if (F.gl[j]) fb.ink(i, F.gl[j], F.ir[j], F.ig[j], F.ib[j], F.ia[j], F.glow[j]);
+    }
+  }
+
+  WOL.defineTheme('cabin', {
+    accent: '#ffb676',
+    wind: 'snow',
+    grade: { bloom: 0.9, vignette: 0.36, gain: 1.05, smooth: 0.72, grain: 0.02, glassTint: [0.075, 0.045, 0.04] },
+    setup, update,
+    layers: [
+      { name: 'room', draw: drawRoom },
+      { name: 'fire', draw: drawFire },
+      { name: 'folk', draw: drawFolk },
+      { name: 'air', draw(fb, t, S) { drawSparks(fb, S); drawHalos(fb, S); if (S.glow) drawGlow(fb, S); drawMotes(fb, S); } },
+      { name: 'hand', draw(fb, t, S) { drawPicked(fb, S); drawGhost(fb, S); }, when: S => S.still }
+    ],
+
+    hot: (S, x, y) => !S.still && !!under(S, x, y),
+    click(S, x, y) {
+      const u = under(S, x, y); if (!u) return;
+      if (u.what === 'pet') u.o.A.touch(x, y);
+      else if (u.what === 'two') sweet(S);
+      else if (u.what === 'thing') useThing(S, u.o);
+      else if (u.what === 'fire') stoke(S);
+      else if (u.what === 'window') blow(S);
+      else if (u.what === 'door' && typeof Cabin !== 'undefined') Cabin.leave();
+    }
+  });
+})();

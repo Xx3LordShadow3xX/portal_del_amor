@@ -512,11 +512,23 @@
   function together(S) {
     const C = S.couple, F = S.flock, R = S.rand;
     if (F.on && !F.watched && F.k > 0.42 && !C.busy) { F.watched = 1; C.look('up'); S.gap = Math.max(S.gap, 7 + 4 * R()); return; }
+    if (watchBow(S)) return;
     if ((S.gap -= S.dt) > 0 || C.busy) return;
     S.gap = 14 + 24 * R();
     const list = ['sitting', 'leaning-together', 'arm-around', 'holding-hands'].filter(n => n !== C.name), next = list[(R() * list.length) | 0];
     if (R() < 0.13) C.pose('kiss', { sit: true, seconds: 2.4, then: [1.8 + 1.4 * R(), ['arm-around', { sit: true, seconds: 2.6 }]] });
     else C.pose(next, { sit: true, seconds: 2.4 + R(), look: R() < 0.25 ? 'each' : 'out' });
+  }
+
+  // Drops out of a clear sky: they look up. Then one of them has seen it, and points after it while it grows
+  function watchBow(S) {
+    const B = S.bow, C = S.couple, R = S.rand;
+    if (!B || !B.on || C.busy) return false;
+    if (B.seen < 1 && B.wet > 0.6) { B.seen = 1; C.look('up'); S.gap = Math.max(S.gap, 6); return true; }
+    if (B.seen > 1 || B.k < 0.24 || B.shown < 0.7) return false;
+    B.seen = 2; S.gap = 20 + 12 * R();
+    C.pose('pointing', { sit: true, at: B.tip, seconds: 1.3, then: [4.4 + R(), [R() < 0.5 ? 'leaning-together' : 'arm-around', { sit: true, seconds: 2.4, look: 'up' }], 3 + 2 * R(), () => C.look('each'), 1.8 + R(), () => C.look('up')] });
+    return true;
   }
 
   /* Back to front: the field behind them, the cloth and its basket, the two, the
@@ -530,6 +542,7 @@
     const behind = W && F.y < P.back + 3 * P.p;
     if (F.up > 0) standShade(fb, S);
     if (W) kiteShade(fb, S, W.kite);
+    S.pets.draw(fb, 'field');
     const bx = P.x + 14.2 * P.p, c0 = Math.floor(bx - 6 * P.p), c1 = Math.ceil(bx + 6 * P.p), r1 = Math.floor((P.front - 6 * P.p) / S.aspect), r0 = Math.max(P.r0, r1 - Math.ceil(12.5 * P.p / S.aspect));
     if (behind) for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) if (fb.inside(c, r)) P.keep.copyCell((r - P.r0) * P.cols + c - P.c0, fb, r * fb.cols + c);
     // Bright haze behind them, so the two dark figures stand clear against the field
@@ -550,6 +563,19 @@
     }
     if (behind) for (let r = r0; r <= r1; r++) for (let c = c0; c <= c1; c++) { const j = (r - P.r0) * P.cols + c - P.c0; if (fb.inside(c, r) && (P.fb.cov[j] > 0.5 || P.fb.lov[j] > 0.5)) fb.copyCell(r * fb.cols + c, P.keep, j); }
     if (W.kite.mode !== 'lie') drawKite(fb, S, W.kite, W);
+  }
+
+  /* Now and then: the cat sits by the blanket and watches the bees and the kite,
+     or the dog runs through the flowers, near to us or out in the field. */
+  function pets(S) {
+    const P = S.pic, p = P.p, A = S.aspect, st = S.layout.stage, y = Math.min(S.rows - 7, (P.front + 12 * p) / A), size = 32 * p;
+    const see = () => { const K = S.show && S.show.kite; if (K) return { x: K.x, y: K.y / A }; const b = S.bees && S.bees[0]; return b ? { x: b.x, y: b.y / A } : null; };
+    const light = { show: 0.8, body: '#7a4a48', shade: '#40242c' };
+    return [
+      { kind: 'cat', id: 'blanket', layer: 'near', there: true, at: () => ({ x: Math.min(P.x + 23 * p, st.x1 - 1), y: (P.front - 3 * p) / A, scale: size * 1.1 }), wade: 0.8, light, acts: ['sitting', 'sitting', 'sitting', 'loaf', 'grooming'], faces: ['right', 'left', 'front'], watch: see },
+      S.wide && { kind: 'dog', id: 'flowers', layer: 'near', pup: true, pair: 0.35, from: { x: 'left', y }, at: () => ({ x: st.x0 + 24, y, scale: size * 1.16 }), gait: 'running', bound: true, wade: 2.3, light, roam: [st.x0 + 14, P.x - 26 * p], acts: ['playing', 'sitting', 'sniffing', 'standing', 'tumbled'], stay: [25, 50] },
+      { kind: 'dog', id: 'field', layer: 'field', pup: true, pair: 0.4, cross: true, when: S => !S.show, from: { x: 'left', y: (S.hzY + 9 * p) / A }, out: { x: 'right', y: (S.hzY + 9 * p) / A }, at: () => ({ x: 0, y: (S.hzY + 9 * p) / A, scale: size * farSize(9) }), gait: 'running', bound: true, shade: 0.3, wade: 1.2, light }
+    ];
   }
 
   /* ---------- The kite ----------
@@ -1483,6 +1509,19 @@
     }
   }
 
+  /* ---------- Rainbow ----------
+
+     Rare: js/engine/rainbow.js decides when. A real one stands opposite the sun; this
+     one stands around it, because a rainbow with a sun in it is what everybody draws.
+     Its crown runs through the violet of the upper sky, where its colours are strongest,
+     and its feet come down on the hills. */
+  function makeBow(S) {
+    if (!WOL.Rainbow) return null;                       // that file may arrive after this one
+    const k = S.k, o = S.noon, sky = S.hzY;
+    const at = S.wide ? { x: o.x - 11 * k, y: sky + 3, r: Math.min(86 * k, sky * 0.80) } : { x: S.W * 0.66, y: sky + 2, r: Math.min(S.W * 0.62, sky * 0.76) };
+    return new WOL.Rainbow(S, Object.assign(at, { floor: S.hz, light: () => S.sun, tone: () => S.gold }));
+  }
+
   const overHero = (S, x, y) => { const q = S.pair[0], u = x - q.hx, v = y * S.aspect - q.hy; return q.hx !== undefined && u * u + v * v < q.r * q.r * 0.92; };
 
   /* ---------- Theme ---------- */
@@ -1517,6 +1556,7 @@
       S.flock = makeFlock(S); S.bees = makeBees(S); S.buzz = 1;
       S.gap = 9 + 14 * S.rand();
       S.mx = -99; S.my = -99; S.stir = 0;
+      if (S.pic) S.pets = WOL.cameos(S, pets);
       daylight(S, true);
     },
 
@@ -1534,15 +1574,17 @@
         want += dx / (Math.abs(dx) + 4) * e * q.h * 0.24;
         q.v += ((want - q.b) * 11 - q.v * 3.2) * dt; q.b += q.v * dt;
       }
-      if (S.pic) { if (!S.show) together(S); updateShow(S); S.couple.update(dt); }
+      if (S.pic) { if (!S.show) together(S); updateShow(S); S.couple.update(dt); S.pets.update(dt); }
       updatePuffs(S); S.seeds.update(dt);
       if ((S.let -= dt) <= 0) { S.let = 3 + 4.5 * S.rand(); loose(S); }
       updateFlock(S); updateBees(S); S.motes.update(dt);
+      if (S.bow || (S.bow = makeBow(S))) S.bow.update(dt);
     },
 
-    hot(S, x, y) { const q = puffAt(S, x, y); if (S.pic && !S.show && S.couple.hit(x, y)) return true; return q ? q.left > 0 && !q.leaving && q.grow > 0.5 : overHero(S, x, y); },
+    hot(S, x, y) { if (S.pets && S.pets.hot(x, y)) return true; const q = puffAt(S, x, y); if (S.pic && !S.show && S.couple.hit(x, y)) return true; return q ? q.left > 0 && !q.leaving && q.grow > 0.5 : overHero(S, x, y); },
 
     click(S, x, y) {
+      if (S.pets && S.pets.click(x, y)) return;
       const q = puffAt(S, x, y);
       // The two of them: once they are up, they finish what they have begun. What they run behind can still be clicked
       if (S.pic && S.couple.hit(x, y)) { if (!S.show) { startShow(S); return; } if (!q && !overHero(S, x, y)) return; }
@@ -1560,15 +1602,18 @@
 
     layers: [
       { name: 'sky', draw: sky },
+      { name: 'rainbow', draw(fb, t, S) { S.bow.draw(fb); }, when: S => S.bow && S.bow.on },
       { name: 'flare', draw: flare },
       { name: 'flock', draw: flock },
       { name: 'bokeh', draw(fb, t, S) { S.motes.draw(fb, ['far']); } },
       { name: 'picnic', draw: picnic },
       { name: 'plants', draw: plants },
       { name: 'dandelions', draw: puffs },
+      { name: 'pets', draw(fb, t, S) { S.pets.draw(fb, 'near'); }, when: S => !!S.pets },
       { name: 'seeds', draw(fb, t, S) { S.seeds.draw(fb); } },
       { name: 'bees', draw: bees },
-      { name: 'motes', draw(fb, t, S) { S.motes.draw(fb, ['mid', 'close']); } }
+      { name: 'motes', draw(fb, t, S) { S.motes.draw(fb, ['mid', 'close']); } },
+      { name: 'shower', draw(fb, t, S) { S.bow.drops(fb); }, when: S => S.bow && S.bow.wet > 0 }
     ]
   });
 })();

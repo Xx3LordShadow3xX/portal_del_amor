@@ -1081,12 +1081,23 @@
     }
     glints(fb, t, S);
     fb.blit(B.inside.fb, x0, r0 - Math.round(10 * k / A));
-    S.couple.draw(fb);
+    S.couple.draw(fb); S.pets.draw(fb, 'boat');
     fb.blit(hull, x0, h0);
     const c = Math.floor(lx), r = Math.floor(ly / A);
     if (fb.inside(c, r)) fb.ink(r * fb.cols + c, LAMP, 1, 0.86, 0.55, B.pole, 1.5 * flick);
   }
   const WOOD = { ramp: 'bark', fill: 0.94, ink: 1.06 }, LAMP = glyph('●');
+
+  /* Now and then: the cat sleeps in the stern of the boat, or the dog comes along
+     the far shore and sits down under the stars. The water mirrors him by itself. */
+  function pets(S) {
+    const B = S.boat, k = B.k, A = S.aspect, st = S.layout.stage;
+    return [
+      { kind: 'cat', id: 'boat', layer: 'boat', pup: { first: 'sleeping', acts: ['sleeping', 'sleeping', 'lying', 'sitting', 'begging'] }, there: true, rides: true, at: () => ({ x: B.x + 7.4 * k, y: B.row + (B.bob - 1.5 * k + 7.4 * k * B.tilt) / A, scale: S.couple.at.scale, tilt: B.tilt }), first: 'sleeping', acts: ['sleeping', 'sleeping', 'loaf', 'loaf', 'sitting', 'grooming'], faces: ['right', 'left', 'left'] },
+      { kind: 'dog', id: 'shore', layer: 'shore', often: 0.8, pair: 0.4, from: { x: S.bay ? 'right' : 'left', y: S.hz + 0.3 }, at: () => ({ x: S.bay ? S.cols - 9 : st.x0 + 13, y: S.hz + 0.3, scale: S.bay ? 11 : 15 }), gait: 'running', first: 'sitting', acts: ['sitting', 'sitting', 'standing', 'lying'], faces: ['right', 'left', 'away'], stay: [35, 70],
+        light: { body: '#241f4c', shade: '#0f0c26', rim: '#a99cff', rimSide: 1, rimPower: 1, show: 0.4, warm: 0 } }
+    ];
+  }
 
   /* ---------- Theme ---------- */
 
@@ -1122,13 +1133,14 @@
       S.embers = Array.from({ length: 240 }, () => ({ k: 0 })); S.ei = 0;
       S.show = null; S.lift = 0; S.headY = 1e9; S.sparks = Array.from({ length: 48 }, () => ({ k: 0 })); S.si = 0;
       S.ripple = new Field(S.cols, S.rows - S.hz, 4, 1); S.nextRipple = 0;
-      if (wide || S.bay) makeBoat(S);
+      if (wide || S.bay) { makeBoat(S); S.pets = WOL.cameos(S, pets); }
       S.dance = choreography(0);
     },
 
-    update(S) { updateFigures(S); updateStars(S); updateCouple(S); updateMeteors(S); if (S.boat) updateBoat(S); },
+    update(S) { updateFigures(S); updateStars(S); updateCouple(S); updateMeteors(S); if (S.boat) { updateBoat(S); S.pets.update(S.dt); } },
 
     click(S, x, y) {
+      if (S.pets && S.pets.click(x, y)) return;
       // The boat first. While the lantern is on its way a click there does nothing at all
       if (onBoat(S, x, y)) { endFigure(S); if (!S.show) startShow(S); return; }
       const N = S.show && S.show.lamp;
@@ -1139,6 +1151,7 @@
     },
 
     hot(S, x, y) {
+      if (S.pets && S.pets.hot(x, y)) return true;
       if (onBoat(S, x, y)) return !S.show;
       const Y = y * S.aspect;
       if (!inSky(S, x, Y)) return false;
@@ -1150,6 +1163,7 @@
       { name: 'sky', draw: sky },
       { name: 'stars', draw: stars },
       { name: 'couple', draw: couple },
+      { name: 'far shore', draw(fb, t, S) { S.pets.draw(fb, 'shore'); }, when: S => !!S.pets },
       { name: 'water', draw: water },
       { name: 'flight', draw: flight, when: S => !!S.boat },      // after the water: its mirror image is painted by glints()
       { name: 'boat', draw: boat, when: S => !!S.boat }

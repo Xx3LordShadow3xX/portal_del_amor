@@ -1,0 +1,54 @@
+/* ========================================
+   CABIN (js/ui/cabin.js)
+   Two small keys in the corner of the room, and a slim tray while she
+   decorates. The glass behind both is painted by the canvas; opacity comes
+   from the clock of the stage, so there are no transitions for it here.
+   ======================================== */
+
+.in-cabin #sky { touch-action: none; }
+
+.cabin-bar, .cabin-tray { position: fixed; opacity: 0; visibility: hidden; text-shadow: 0 1px 6px rgba(20, 4, 24, .6); }
+
+.cabin-bar { left: var(--edge); bottom: calc(clamp(14px, 4.4vh, 40px) + env(safe-area-inset-bottom, 0px)); height: 50px; padding: 0 4px; border-radius: 25px; display: flex; align-items: center; gap: 2px; }
+.cabin-key { position: relative; height: 42px; padding: 0 16px 1px 12px; border-radius: 21px; display: flex; align-items: center; gap: 8px; font-size: 14.5px; font-weight: 600; text-shadow: inherit; }
+.cabin-key::before { content: ""; position: absolute; inset: 1px; border-radius: inherit; background: rgba(255, 246, 241, .17); opacity: 0; transform: scale(.92); transition: opacity .16s ease-out, transform .16s ease-out; }
+.cabin-key:hover::before, .cabin-key:focus-visible::before { opacity: 1; transform: none; }
+.cabin-key svg, .cabin-key span { position: relative; }
+.cabin-key svg { width: 23px; }
+
+/* ---------- The tray ---------- */
+
+.cabin-tray { left: 0; right: 0; margin-inline: auto; width: min(940px, calc(100vw - 32px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); min-height: 58px; padding: 8px 9px 8px 22px; border-radius: 24px; display: flex; align-items: center; gap: 14px; }
+.cabin-say { flex: 1; min-width: 0; margin: 0; line-height: 1.5; }
+.cabin-acts { flex: none; display: flex; align-items: center; gap: 6px; }
+.cabin-acts .pill { display: flex; align-items: center; gap: 7px; padding: .54em 1em .6em; white-space: nowrap; font-size: 14px; }
+.cabin-acts .pill[hidden] { display: none; }
+.cabin-acts svg { width: 19px; margin: -3px 0 -3px -3px; }
+
+/* Reached with the Tab key: a frame around the whole tray. What the keys do stands in the line beside it */
+.cabin-keys { position: absolute; inset: 0; border-radius: 24px; color: transparent; text-shadow: none; pointer-events: none; }
+.cabin-keys:focus-visible { outline-offset: -3px; }
+.cabin-keys[hidden] { display: none; }
+
+.cabin-shelf { position: absolute; left: 0; right: 0; bottom: 100%; height: 106px; padding: 9px 14px 0; display: flex; gap: 2px; overflow: auto hidden; overscroll-behavior: contain; scrollbar-width: thin; scrollbar-color: rgba(255, 246, 241, .35) transparent; -webkit-user-select: none; user-select: none; -webkit-mask-image: linear-gradient(90deg, transparent 4px, #000 26px calc(100% - 26px), transparent calc(100% - 4px)); mask-image: linear-gradient(90deg, transparent 4px, #000 26px calc(100% - 26px), transparent calc(100% - 4px)); }
+.cabin-thing { position: relative; flex: none; width: 112px; height: 92px; padding: 5px 6px 4px; border-radius: 16px; display: flex; flex-direction: column; align-items: center; justify-content: space-between; cursor: grab; touch-action: pan-x; text-shadow: inherit; }
+.cabin-thing::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(255, 246, 241, .13); opacity: 0; transition: opacity .16s ease-out; }
+.cabin-thing:hover::before, .cabin-thing:focus-visible::before { opacity: 1; }
+.cabin-thing:focus-visible { outline-offset: -2px; }
+.cabin-thing canvas { position: relative; max-width: 100%; pointer-events: none; }
+.cabin-name { position: relative; max-width: 100%; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-size: 12px; font-weight: 600; }
+.cabin-thing b { position: absolute; right: 7px; top: 3px; font-size: 13px; color: var(--accent-light); }
+.cabin-thing b:empty { display: none; }
+.cabin-thing.more { width: 132px; justify-content: center; cursor: pointer; font: 300 13.5px/1.6 var(--hand); }
+
+@media (max-width: 760px) {
+  .cabin-tray { width: calc(100vw - 16px); bottom: calc(8px + env(safe-area-inset-bottom, 0px)); padding: 8px 10px 10px; flex-direction: column; align-items: stretch; gap: 6px; }
+  .cabin-say { flex: none; min-height: 1.5em; padding: 0 8px; font-size: 14px; }
+  .cabin-acts { justify-content: flex-end; }
+  .cabin-acts { gap: 5px; }
+  .cabin-acts .pill { padding-inline: .8em; font-size: clamp(12px, 3.5vw, 13.5px); }
+  .cabin-acts svg { display: none; }
+  .cabin-acts .pill:first-child { margin-right: auto; }
+  .cabin-thing { width: 104px; }
+}
+.no-stage .cabin-bar, .no-stage .cabin-tray { display: none; }

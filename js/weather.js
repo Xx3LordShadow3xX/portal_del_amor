@@ -20,16 +20,18 @@ const Weather = (function () {
     renderer: null,
     music: { playing: false, level: 0, bass: 0, bars: null },   // filled in by the visualizer
     glass: [],            // [{ el, radius, alpha(), tint, card }] registered by the interface
-    overlays: [],         // { start(S), update(S), draw(fb, t, S), click(S, x, y) } over every theme; click returns true to keep it
+    // An overlay with top() -> true is painted after the dissolve: it stays whole while the scene behind it changes
+    overlays: [],         // { start(S), update(S), draw(fb, t, S), click(S, x, y), hot(S, x, y) } over every theme; click returns true to keep it
     options: {},          // switches from the address, for testing: time, phase, now (see js/main.js)
     sound: null,          // fn(name, details, S), set by js/ui/ambient-sound.js
     note: null,           // fn(x, y, S, key), set by js/ui/love-notes.js
     hasNote: null,        // fn(key): is there anything written in that list?
     paused: false,
+    holdLayout: false,    // set by the interface while the letter is put aside
     stats: { cpu: 0, frame: 16, half: false }
   };
 
-  let last = 0, slow = 0, calm = 0, retry = 6, raf = 0, before = null, mix = 1, layoutAge = 9, hotAge = 0, accent = [1, 0.5, 0.75], listeners = [];
+  let last = 0, slow = 0, calm = 0, retry = 6, raf = 0, before = null, bare = null, mix = 1, layoutAge = 9, hotAge = 0, accent = [1, 0.5, 0.75], listeners = [];
 
   W.init = function (canvas, options) {
     W.renderer = new AsciiRenderer(canvas, options);
@@ -48,6 +50,7 @@ const Weather = (function () {
   function makeState(theme) {
     const R = W.renderer, rand = Noise.rng((W.seed || Date.now()) >>> 0);
     const S = {
+      id: theme.id,
       cols: R.cols, rows: R.rows, aspect: R.ch / R.cw, atlas: R.atlas,
       W: R.cols, H: R.rows * (R.ch / R.cw),       // size in square units
       t: 0, dt: 0, rand, noise: Noise, pointer: W.pointer, music: W.music,
@@ -86,7 +89,7 @@ const Weather = (function () {
     if (W.scene || before) {
       before = before || new FrameBuffer(R.cols, R.rows, R.atlas);
       if (before.n !== R.fb.n) before = new FrameBuffer(R.cols, R.rows, R.atlas);
-      before.copyFrom(R.fb);
+      before.copyFrom(bare && bare.n === R.fb.n ? bare : R.fb);
       mix = 0;
     } else { mix = 1; }
     W.stopAll();
@@ -111,11 +114,12 @@ const Weather = (function () {
   /* ---------- Layout: where the interface sits, in cells ---------- */
 
   function readLayout(S) {
-    const R = W.renderer, L = S.layout;
+    const R = W.renderer, L = S.layout, held = W.holdLayout && L.stage;
     R.glass = W.glass.map(g => {
       const q = g.el.getBoundingClientRect(), a = g.alpha ? g.alpha() : 1;
       return { x: q.left, y: q.top, w: a > 0.004 ? q.width : 0, h: q.height, radius: g.radius, tint: g.tint, alpha: a, card: g.card };
     });
+    if (held) return;                                  // the letter is only out of the way, it comes back to the same place
     const box = name => {
       const g = W.glass.find(g => g.name === name), q = g && g.el.getBoundingClientRect();
       if (!q || q.width < 1) return null;
@@ -170,7 +174,8 @@ const Weather = (function () {
     hotAge += dt;
     if (hotAge > 0.1) {
       hotAge = 0;
-      const want = theme.hot && W.pointer.active && theme.hot(S, W.pointer.x, W.pointer.y) ? 'pointer' : '', style = W.renderer.canvas.style;
+      const x = W.pointer.x, y = W.pointer.y;
+      const want = W.pointer.active && (W.overlays.some(o => o.hot && o.hot(S, x, y)) || (theme.hot && theme.hot(S, x, y))) ? 'pointer' : '', style = W.renderer.canvas.style;
       if (style.cursor !== want) style.cursor = want;
     }
     if (S.acc) S.acc.update(dt);
@@ -180,10 +185,16 @@ const Weather = (function () {
   function draw(dt) {
     const S = W.scene.S, fb = W.renderer.clear();
     W.scene.run(fb, S.t);
-    for (const o of W.overlays) if (o.draw) o.draw(fb, S.t, S);
+    const top = W.overlays.filter(o => o.draw && o.top && o.top());
+    for (const o of W.overlays) if (o.draw && !top.includes(o)) o.draw(fb, S.t, S);
     if (S.trail) S.trail.draw(fb);
     if (mix < 1) dissolve(fb, mix = Math.min(1, mix + dt / SWITCH_SECONDS));
     else before = null;
+    if (top.length) {
+      if (!bare || bare.n !== fb.n) bare = new FrameBuffer(fb.cols, fb.rows, fb.atlas);
+      bare.copyFrom(fb);                                // what the next dissolve starts from
+      for (const o of top) o.draw(fb, S.t, S);
+    } else bare = null;
     W.renderer.t = S.t; W.renderer.dt = dt;
   }
 

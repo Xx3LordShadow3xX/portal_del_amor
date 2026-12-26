@@ -1,0 +1,95 @@
+/* ========================================
+   RUNNER ("Corre conmigo", js/game/runner/)
+   What is written over the picture while she runs, and the insides of its
+   three panes. Same voices as everywhere: handwriting for sentences, typed
+   letters for numbers. No boxes: words lie straight on the painting.
+   ======================================== */
+
+.is-running #sky { cursor: default !important; touch-action: none; }
+
+.run-hud { position: fixed; inset: 0; pointer-events: none; opacity: 0; visibility: hidden; transition: opacity .35s ease-out, visibility 0s .35s; text-shadow: 0 1px 3px rgba(20, 4, 24, .9), 0 0 9px rgba(20, 4, 24, .6), 0 0 22px rgba(20, 4, 24, .55); user-select: none; -webkit-user-select: none; }
+.run-hud.on.live { opacity: 1; visibility: visible; transition: opacity .5s ease-out; }
+.run-hud.live button { pointer-events: auto; }
+
+.runner-count, .runner-hearts, .runner-streak { position: absolute; left: var(--edge); font-variant-numeric: tabular-nums; }
+.runner-count { top: clamp(16px, 4.4vh, 40px); line-height: 1; }
+.runner-metres { font-size: clamp(34px, 3.4vw, 50px); font-weight: 600; }
+.runner-count i { margin-left: 7px; font-style: normal; font-size: 18px; font-weight: 600; }
+.runner-hearts { top: calc(clamp(16px, 4.4vh, 40px) + clamp(44px, 4.2vw, 62px)); display: flex; align-items: center; gap: 9px; font-size: 20px; font-weight: 700; transform-origin: 10px 50%; }
+.runner-hearts i { font-style: normal; font-size: 22px; line-height: 1; color: #ff8fb0; }
+.runner-hearts.beat i { animation: beat .4s ease-out; }
+.runner-streak { top: calc(clamp(16px, 4.4vh, 40px) + clamp(44px, 4.2vw, 62px) + 34px); font: 300 15px/1.7 var(--hand); }
+
+.run-stop { background: rgba(42, 11, 34, .4); box-shadow: inset 0 0 0 1px rgba(255, 246, 241, .4); position: absolute; right: var(--edge); top: clamp(14px, 4vh, 36px); width: 52px; height: 52px; }
+.run-stop svg { width: 28px; filter: drop-shadow(0 1px 4px rgba(20, 4, 24, .7)); }
+
+/* The name of the weather she runs into, once */
+.runner-place { position: absolute; left: 0; right: 0; top: 13vh; padding: 0 20px; text-align: center; font: 300 clamp(24px, 2.7vw, 40px)/1.6 var(--hand); opacity: 0; }
+.runner-place.go { animation: runner-place 3.6s ease-out both .25s; }
+@keyframes runner-place { 0% { opacity: 0; transform: translateY(12px); } 18%, 68% { opacity: 1; transform: none; } 100% { opacity: 0; transform: translateY(-8px); } }
+.runner-cheer { position: absolute; left: 25%; top: 46%; font-size: clamp(20px, 1.9vw, 28px); font-weight: 700; opacity: 0; transform: translateX(-50%); white-space: nowrap; }
+.runner-cheer.go { animation: runner-cheer 1.7s ease-out both; }
+@keyframes runner-cheer { 0% { opacity: 0; transform: translate(-50%, 14px); } 20%, 60% { opacity: 1; } 100% { opacity: 0; transform: translate(-50%, -34px); } }
+
+.runner-hint { position: absolute; left: 0; top: 0; max-width: calc(100vw - 28px); text-align: center; }
+.runner-hint[hidden] { display: none; }
+.runner-hint p { font: 300 clamp(18px, 1.7vw, 24px)/1.8 var(--hand); }
+.runner-hint kbd { display: inline-block; margin: 0 .2em; padding: .12em .6em .18em; border-radius: 9px; background: var(--paper); color: var(--ink); font: 700 .78em/1.5 var(--typed); text-shadow: none; }
+.runner-skip { margin-top: 2px; padding: 9px 14px; font-size: 14px; font-weight: 600; text-shadow: inherit; text-decoration: underline; text-decoration-color: rgba(255, 246, 241, .5); text-underline-offset: 5px; }
+
+/* The key for a thumb, only where there are fingers */
+.runner-low { position: absolute; left: 18px; bottom: max(22px, env(safe-area-inset-bottom)); width: 86px; height: 86px; border-radius: 50%; display: none; place-items: center; background: rgba(42, 11, 34, .34); box-shadow: inset 0 0 0 1.5px rgba(255, 246, 241, .5); touch-action: none; }
+.run-hud.touch .runner-low { display: grid; }
+.runner-low svg { width: 40px; }
+.runner-low:active { background: rgba(255, 246, 241, .3); transform: scale(.95); }
+
+/* ---------- The panes ---------- */
+
+.runner-cast { display: flex; justify-content: center; gap: 2px; margin: 10px -8px 0; }
+.runner-who { position: relative; flex: 0 1 auto; min-width: 0; padding: 10px 3px 11px; border-radius: 20px; display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 14.5px; font-weight: 600; text-shadow: inherit; color: rgba(255, 246, 241, .84); }
+.runner-who::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(255, 246, 241, .14); opacity: 0; transition: opacity .16s ease-out; }
+.runner-who:hover::before, .runner-who:focus-visible::before { opacity: .7; }
+.runner-who[aria-checked="true"] { color: var(--paper); }
+.runner-who[aria-checked="true"]::before { opacity: 1; box-shadow: inset 0 0 0 1.5px rgba(255, 246, 241, .6); }
+.runner-who canvas { position: relative; display: block; max-width: 100%; image-rendering: auto; }
+.runner-who span { position: relative; }
+.runner-who.waiting canvas { opacity: .62; }
+.runner-note { min-height: 1.75em; margin-top: 6px; text-align: center; font-size: 14px; }
+.runner-setting { display: flex; align-items: center; gap: 12px; margin-top: 12px; font-size: 14px; color: rgba(255, 246, 241, .86); }
+.runner-setting .chip { box-shadow: inset 0 0 0 1px rgba(255, 246, 241, .4); }
+.runner-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 10px 14px; margin-top: 24px; }
+.runner-foot .main { font-size: 16px; }
+.runner-best { font-size: 14.5px; font-weight: 600; color: rgba(255, 246, 241, .9); }
+
+.runner-keys { list-style: none; margin: 18px 0 22px; }
+.runner-keys li { display: grid; grid-template-columns: 104px 1fr; gap: 12px; padding: 9px 0; font-size: 14px; line-height: 1.5; }
+.runner-keys li + li { border-top: 1px solid rgba(255, 246, 241, .16); }
+.runner-keys span { color: rgba(255, 246, 241, .86); }
+
+.runner-result { text-align: center; padding-top: 2px; }
+.runner-record { font: 300 23px/1.7 var(--hand); color: var(--accent-light); animation: runner-record .8s cubic-bezier(.2, 1.5, .4, 1) both; }
+@keyframes runner-record { from { opacity: 0; transform: scale(.7); } }
+.runner-far { font-size: 17px; font-weight: 600; }
+.runner-far b { font-size: 58px; line-height: 1.15; font-weight: 600; font-variant-numeric: tabular-nums; }
+.runner-got { font-size: 19px; font-weight: 700; margin: 2px 0 8px; }
+.runner-got i { font-style: normal; color: #ff8fb0; }
+.runner-places { list-style: none; margin: 14px 0 0; columns: 2; column-gap: 30px; font-size: 13.5px; }
+.runner-places li { display: flex; justify-content: space-between; gap: 10px; padding: 6px 0; break-inside: avoid; color: rgba(255, 246, 241, .82); }
+.runner-places b { font-variant-numeric: tabular-nums; white-space: nowrap; }
+.runner-places .new { color: var(--paper); }
+.runner-places .new b::before { content: "♥\FE0E "; color: #ff8fb0; }
+
+/* The sound of the weather keeps its button, out of the way of the road */
+.is-running .sound { right: calc(var(--edge) + 60px); top: clamp(13px, calc(4vh - 1px), 35px); bottom: auto; }
+
+@media (max-width: 760px) {
+  .run-stop { top: 14px; right: 14px; width: 56px; height: 56px; }
+  .is-running .sound { right: 78px; top: 16px; }
+  .runner-cheer { left: 34%; top: 50%; }
+  .runner-cast { flex-wrap: wrap; gap: 4px 6px; margin: 6px 0 0; }
+  .runner-who { padding: 8px 6px 10px; }
+  .runner-places { columns: 1; }
+  .runner-foot { margin-top: 18px; }
+}
+@media (max-height: 470px) { .runner-place { top: 6vh; } .runner-low { width: 70px; height: 70px; } }
+@media (prefers-reduced-motion: reduce) { .runner-hearts.beat i, .runner-record { animation: none; } }

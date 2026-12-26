@@ -717,6 +717,7 @@
     p.vx = p.vy = 0;
     p.th += (Math.round(p.th / Math.PI) * Math.PI + p.flat - p.th) * damp(6, dt);
     const s = S.acc.surfaces.find(q => p.x >= q.x0 && p.x < q.x1 && Math.abs(q.y - p.y) < q.max + 4);
+    if (s && s.kept) { p.rest = 0; p.vy = 1; return; }               // the card it lay on has gone: it falls on
     if (s) p.y += (S.acc.top(s, p.x) - 0.35 - p.y) * damp(8, dt);
     const dx = p.x - P.x, dy = (p.y - P.y) * S.aspect, d = Math.hypot(dx, dy);
     if (P.active && P.speed > 14 && d < 13) {
@@ -836,7 +837,7 @@
       spawn: spawnPetal, step: stepPetal, draw: drawPetal
     }, S).fill(Math.round(76 * Math.max(0.45, area)));
 
-    S.stars = sowStars(S); S.flies = sowFlies(S); buildBalloon(S);
+    S.stars = sowStars(S); S.flies = sowFlies(S); buildBalloon(S); S.pets = WOL.cameos(S, pets);
     // Gold dust in the light
     S.dust = Array.from({ length: Math.round(46 * Math.max(0.4, area)) }, () => ({ x: S.rand() * S.W, y: S.rand() * S.H, s: S.rand(), p: S.rand() * TAU }));
   }
@@ -1206,7 +1207,7 @@
     S.look += (near * 0.3 - S.look) * damp(1.4, dt);
     if (!S.ledge && S.layout.card) S.ledge = S.acc.cardLedge({ max: 1.6 });
 
-    flyAbout(S, dt); flyBalloon(S, dt);
+    flyAbout(S, dt); flyBalloon(S, dt); S.pets.update(dt);
     S.restNow = 0; S.petals.update(dt); S.resting = S.restNow; kick(S, dt);
     if (t > S.shed) { S.shed = t + 2.4 + S.rand() * 4; release(S, 1, 5); }
     for (const m of S.dust) {
@@ -1254,9 +1255,24 @@
     const G = S.G, k = lerp(0.42, 1, S.bloom), dx = x - G.cx - S.lean.a * G.R * 1.1, dy = y * S.aspect - G.cy;
     return dx * dx / (1.0 * k * k) + dy * dy / (0.92 * k * k) < G.R * G.R;
   }
-  const hot = onBalloon;
+  const hot = (S, x, y) => S.pets.hot(x, y) || onBalloon(S, x, y);
+
+  /* Now and then: the cat comes out from behind the bushes (on a phone over the
+     edge of the letter), or the dog trots up the rows of roses to the sun, sits
+     down to look at it, and comes back. */
+  function pets(S) {
+    const G = S.G, a = S.aspect, u = G.u, c = S.layout.card, near = G.tall ? 26 : 46 * clamp(u, 0.7, 1.2), deep = (G.tall ? G.h : S.H) - G.hy, size = y => clamp(near * (y * a - G.hy) / deep, 5, near * 1.5);
+    const light = () => { const d = S.dusk; return { body: Color.mix([0.52, 0.27, 0.3], [0.25, 0.17, 0.36], d), shade: Color.mix([0.27, 0.1, 0.17], [0.1, 0.06, 0.19], d), rim: Color.mix([1, 0.8, 0.52], [1, 0.52, 0.56], d), rimSide: S.pets.pet && S.pets.pet.at.x > G.sx ? -1 : 1, rimPower: 0.95, show: 0.5 - 0.12 * d }; };
+    const far = G.hy + deep * (G.tall ? 0.6 : 0.44), line = y => G.sx - 1 * u - (y - G.hy) * (G.tall ? -0.25 : 0.24);
+    return [
+      G.tall ? c && { kind: 'cat', id: 'letter', layer: 'front', peek: 9, clip: () => (S.layout.card || c).y0, at: () => ({ x: S.cols * 0.76, y: c.y0 + 0.2, scale: 32 }), acts: ['sitting', 'sitting', 'standing'], faces: ['front', 'left', 'left'], stay: [30, 60], light: () => Object.assign(light(), { show: 0.86 }) }
+        : { kind: 'cat', id: 'bushes', layer: 'front', from: { x: G.x0 - 1, y: (S.H - 8 * u) / a }, at: () => ({ x: G.cx - G.R * 1.32, y: (S.H - 19 * u) / a, scale: near * 0.92 }), shade: 0.3, acts: ['sitting', 'sitting', 'grooming'], faces: ['front', 'right', 'left'], stay: [35, 70], light },
+      { kind: 'dog', id: 'path', layer: 'path', pup: { acts: ['sitting', 'sitting', 'playing', 'begging'] }, pair: 0.3, from: { x: line(S.H), y: G.tall ? c ? c.y1 : S.rows : 'below' }, at: () => ({ x: line(far), y: far / a }), size, gait: 'trotting', shade: 0.35, acts: ['sitting', 'sitting', 'lying', 'standing'], faces: ['away', 'away', 'right', 'front'], first: 'sitting', stay: [18, 40], light }
+    ];
+  }
 
   function click(S, x, y) {
+    if (S.pets.click(x, y)) return;
     if (onBalloon(S, x, y)) {
       // They answer with the flame, and look down to whoever is there
       const F = S.balloon;
@@ -1341,7 +1357,7 @@
         fb.ink(i, land.gl[i], land.ir[i], land.ig[i], land.ib[i], land.ia[i], 0);
       }
       // Quieter behind the card, so its text stays easy to read
-      if (card && c >= card.x0 && c < card.x1 && r >= card.y0 && r < card.y1) fb.back(i, V[0], V[1], V[2], 0.26);
+      if (card && c >= card.x0 && c < card.x1 && r >= card.y0 && r < card.y1) fb.back(i, V[0], V[1], V[2], 0.26 * WOL.letter());
       if (rayK < 0.01) continue;
       const fall = sun.fall[i], base = sun.core[i];
       if (fall + base < 0.01) continue;
@@ -1519,12 +1535,14 @@
     layers: [
       { name: 'sky', draw: drawSky },
       { name: 'far petals', draw(fb, t, S) { S.petals.draw(fb, FAR); drawFlies(fb, S, false); } },
+      { name: 'path', draw(fb, t, S) { S.pets.draw(fb, 'path'); } },
       { name: 'arch', draw: drawArch },
       { name: 'balloon', draw: drawBalloon, when: S => S.balloon.way.on && !S.G.tall },
       { name: 'rose', draw: drawHero },
       // On a phone the rose fills the sky: there the balloon passes in front, or nobody would see its heart
       { name: 'balloon near', draw: drawBalloon, when: S => S.balloon.way.on && S.G.tall },
       { name: 'mid petals', draw(fb, t, S) { S.petals.draw(fb, MID); drawDust(fb, t, S); } },
+      { name: 'pets', draw(fb, t, S) { S.pets.draw(fb, 'front'); } },
       { name: 'bushes', draw: drawBushes },
       { name: 'pile', draw: drawPile },
       { name: 'close petals', draw(fb, t, S) { drawFlies(fb, S, true); S.petals.draw(fb, CLOSE); } }

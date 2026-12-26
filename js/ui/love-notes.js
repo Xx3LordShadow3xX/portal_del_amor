@@ -109,8 +109,10 @@ const LoveNotes = (function () {
     if (!list.length || !el.note) return false;
     const i = (turn[id] || 0) % list.length;
     turn[id] = i + 1;
-    letters = Array.from(list[i].trim());
-    L.open = true; L.text = list[i].trim(); age = 0; debt = -0.45;    // a breath before the first letter
+    // {cat}, {dog} and {pup} stand for their names in js/data/characters.js
+    const text = list[i].trim().replace(/\{(cat|dog|pup)\}/g, (all, who) => typeof CHARACTERS !== 'undefined' && CHARACTERS[who] ? CHARACTERS[who].name : all);
+    letters = Array.from(text); L.last = { id, i };
+    L.open = true; L.text = text; age = 0; debt = -0.45;    // a breath before the first letter
     el.note.style.visibility = 'visible';
     el.note.classList.toggle('long', letters.length > 170);
     write(calm.matches ? letters.length : 0);

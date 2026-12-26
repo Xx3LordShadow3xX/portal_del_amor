@@ -1506,16 +1506,25 @@
     C.update(dt);
   }
 
+  // Now and then one of them comes up the hill, to watch the sky as well
+  function pets(S) {
+    const at = S.couple.at, ground = x => (S.hill.top[clamp(Math.round(x), 0, S.cols - 1)] + 0.8) / S.aspect, spot = d => () => ({ x: at.x + d * at.scale, y: ground(at.x + d * at.scale), scale: at.scale * 1.08 });
+    return [
+      { kind: 'cat', id: 'hill', layer: 'hill', there: true, at: spot(0.86), acts: ['sitting', 'sitting', 'loaf', 'grooming'], faces: ['left', 'right', 'left'] },
+      { kind: 'dog', id: 'hill-dog', layer: 'hill', pup: true, pair: 0.4, ground, from: { x: S.wide ? 'left' : 'right' }, at: spot(S.wide ? -1.15 : 1.5), gait: 'trotting', first: 'sitting', acts: ['sitting', 'sitting', 'lying', 'standing', 'sniffing'], faces: ['right', 'left', 'right'], stay: [40, 80] }
+    ];
+  }
+
   const BLADE = { left: G('\\╲\\'), up: G('|\'|╷'), right: G('/╱/') }, TURF = G('/,\\|\'`,"');
   function hill(fb, t, S) {
-    S.couple.draw(fb);                                     // first, so that turf and blades close over their seat
+    S.couple.draw(fb); S.pets.draw(fb, 'hill');            // first, so that turf and blades close over their seat
     const h = S.hill, { cols, rows } = fb, A = S.aspect, N = S.now, [r1, g1, b1] = N.grass, [r2, g2, b2] = N.earth;
     for (let c = 0; c < cols; c++) {
       const y = h.top[c], r0 = Math.max(0, Math.floor(y / A));
       for (let r = r0; r < rows; r++) {
         const i = r * cols + c, u = (r + 0.25) * A - y, v = (r + 0.75) * A - y, k = smooth(0, 9 * S.size, u), q = smooth(0, 9 * S.size, v), n = Noise.hash2(c, r);
         const p = 1 + (n - 0.5) * 0.12, a1 = clamp(u / A * 2 + 0.5, 0, 1), a2 = clamp(v / A * 2 + 0.5, 0, 1);
-        const mist = S.wide ? 1 : 1 - 0.8 * smooth(9, 34, u);
+        const mist = S.wide ? 1 : 1 - 0.8 * smooth(9, 34, u) * WOL.letter();                // mist for the words; without them the hill goes on
         fb.halves(i, lerp(r1, r2, k) * p, lerp(g1, g2, k) * p, lerp(b1, b2, k) * p, a1 * mist, lerp(r1, r2, q) * p, lerp(g1, g2, q) * p, lerp(b1, b2, q) * p, a2 * mist);
         if (r > r0 && n > 0.25 + k * 0.45) { const s = 1.25 + 0.5 * n; fb.ink(i, TURF[(n * 97 | 0) & 7], lerp(r1, r2, k * 0.8) * s, lerp(g1, g2, k * 0.8) * s, lerp(b1, b2, k * 0.8) * s, (0.58 - 0.34 * k) * mist, 0); }
       }
@@ -1534,7 +1543,7 @@
     const L = S.layout, g = L.stage, line = () => new Float32Array(S.cols);
     S.wide = L.wide; S.size = S.wide ? clamp(S.W / 275, 0.6, 1.2) : clamp(S.W / 160, 0.5, 0.8);
     S.figures = []; S.deck = []; S.show = null; S.dream = 0; S.sunny = { lit: 0, hit: 0 };
-    compose(S);
+    compose(S); S.pets = WOL.cameos(S, pets);
     S.h = S.hour(); S.turn = 0; S.clouds = null;
     const N = { at: -1, sky: new Float32Array(768), cloud: new Float32Array(768), sun: [0, 0, 0], halo: [0, 0, 0], lit: [0, 0, 0], grass: [0, 0, 0], earth: [0, 0, 0], near: new Float32Array(512), wide: new Float32Array(512) };
     S.now = N;
@@ -1610,14 +1619,15 @@
       }
       const over = f => (P.active && f(S, P.x, P.y) ? 1 : 0);
       S.wish.lit += (over(onWish) - S.wish.lit) * damp(5, dt); S.sunny.lit += (over(onSun) - S.sunny.lit) * damp(5, dt); S.sunny.hit = Math.max(0, S.sunny.hit - dt / 2.2);
-      moveMoon(S); direct(S); people(S); secrets(S);
+      moveMoon(S); direct(S); people(S); S.pets.update(dt); secrets(S);
       moveFigures(S);
       S.hush = Math.max(S.words ? S.words.k || 0 : 0, S.dream * 0.75);
     },
 
-    hot: (S, x, y) => onTwo(S, x, y) || onMoon(S, x, y) || onSun(S, x, y) || onWish(S, x, y),
+    hot: (S, x, y) => S.pets.hot(x, y) || onTwo(S, x, y) || onMoon(S, x, y) || onSun(S, x, y) || onWish(S, x, y),
 
     click(S, x, y) {
+      if (S.pets.click(x, y)) return;
       if (S.show && S.couple.hit(x, y)) return;
       if (onTwo(S, x, y)) { play(S, stargaze(S)); return; }
       if (onMoon(S, x, y)) { touchMoon(S); return; }

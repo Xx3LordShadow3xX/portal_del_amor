@@ -660,7 +660,8 @@ const AmbientSound = (function () {
 
   /* ---------- When it plays ---------- */
 
-  const A = { Studio, BEDS, EVENTS };
+  // Other files may add sounds of their own: AmbientSound.EVENTS.purr = (bed, at, x, o) => {...}
+  const A = { Studio, BEDS, EVENTS, LOUD, APART, tone };
   const STORE = 'portal-ambiente';
   let studio = null, level = NORMAL, muted = false, silent = 0, wokeAt = -1e9;
 
@@ -744,7 +745,7 @@ const AmbientSound = (function () {
     if (out && !A.open) { slide = parseFloat(getComputedStyle(el.level).width) || 132; el.level.style.visibility = 'visible'; }
     if (out !== A.open) { A.open = out; Shell.fade('sound', out ? 1 : 0, out ? 260 : 220); }
 
-    const v = Shell.value('sound'), a = Shell.buttonOpacity();
+    const v = Shell.value('sound'), a = Shell.soundOpacity();
     if (a !== shown) { shown = a; el.pill.style.opacity = a; el.pill.style.visibility = a < 0.01 ? 'hidden' : ''; }
     boxAge += S.dt;
     if (v === unfold.last && boxAge < 0.2) return;
@@ -792,7 +793,7 @@ const AmbientSound = (function () {
     });
     el.level.addEventListener('input', () => { if (press && press.touch) held = 4; A.volume(el.level.value / 100); });
 
-    pane = { el: { getBoundingClientRect: reach }, name: 'sound', radius: 29, alpha: Shell.buttonOpacity };
+    pane = { el: { getBoundingClientRect: reach }, name: 'sound', radius: 29, alpha: Shell.soundOpacity };
     Shell.pane(pane, [-0.05, -0.06, -0.02], 0.26);
     Weather.sound = (name, o) => { if (running() && studio.ready && audible()) studio.event(name, o); };
     Weather.overlays.push({

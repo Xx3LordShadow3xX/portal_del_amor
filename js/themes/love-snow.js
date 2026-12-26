@@ -818,7 +818,7 @@
     // The sky is only painted where the land leaves it open
     S.open = new Uint8Array(land.n); for (let i = 0; i < land.n; i++) S.open[i] = land.cov[i] > 0.99 && land.lov[i] > 0.99 ? 0 : 1;
     S.bank = paintBank(S, P);
-    if (P.bench.on) setupPair(S, P);
+    if (P.bench.on) { setupPair(S, P); S.pets = WOL.cameos(S, pets); }
     setupSky(S, P);
     setupWater(S, P);
     setupWoods(S, P);
@@ -1352,6 +1352,19 @@
   }
   // X, Z: place on the ice in body heights (Z = distance); h: where they skate, w: where they face; base: where the figure faces by itself
   const skater = (c, base) => ({ c, base, X: 0, Z: 1, h: 0, w: 0, v: 0, leg: null, plan: [], step: null, ready: false, sway: 0, last: 0, ice: 1, eye: { x: 0, y: 0 } });
+  /* Now and then: the cat has claimed the free end of the bench, or the dog comes
+     bounding through the snow, with the little one or without her, and sometimes she
+     comes alone. On a phone they look over the edge of the letter. */
+  function pets(S) {
+    const Q = S.P.bench, k = Q.s / 28, A = S.aspect, L = S.layout, c = L.card, snow = [0.86, 0.93, 1], y = Math.min(S.rows - 1.6, S.P.bank(112) / A + 4.5);
+    return [
+      { kind: 'cat', id: 'bench', layer: 'bench', there: true, at: () => ({ x: Q.x + 9.4 * k, y: (Q.y - 6.9 * k) / A, scale: Q.s }), acts: ['loaf', 'loaf', 'sitting', 'sitting', 'grooming', 'sleeping'], faces: ['left', 'right', 'front', 'left'] },
+      S.P.wide ? { kind: 'dog', id: 'snow', layer: 'front', pup: true, pair: 0.35, from: { x: 97, y: 'below' }, at: () => ({ x: L.stage.x0 + 36, y }), size: v => clamp(sizeAt(S, v * A), 12, 60), gait: 'running', bound: true, shade: 0.4,
+        roam: [L.stage.x0 + 14, Q.x - Q.half - 12], acts: ['sitting', 'playing', 'sniffing', 'tumbled', 'standing', 'lying'], stay: [30, 60], arrive: p => p.shakeOff(snow), step: (u, v, p) => p.spray(2, snow, 0.5), land: (u, v, p) => p.spray(12, snow), prints: { color: [0.2, 0.26, 0.55], life: 26 } }
+        : c && { kind: 'dog', id: 'letter', layer: 'front', pup: { acts: ['sitting', 'begging', 'sitting'] }, pair: 0.3, peek: 11, clip: () => (S.layout.card || c).y0, at: () => ({ x: 33, y: c.y0 + 0.4, scale: 25 }), acts: ['sitting', 'standing', 'sitting'], faces: ['front', 'right', 'left'], stay: [20, 45] }
+    ];
+  }
+
   const sizeAt = (S, y) => S.pair.slope * (y - S.pair.eye);
 
   // On a phone a tongue of snow reaches into the lake: they skate round it
@@ -1896,6 +1909,7 @@
       c.draw(fb, HUSH);
     }
     if (beyond) fb.blit(A.seat, A.col, A.row);
+    S.pets.draw(fb, 'bench');
     fb.blit(A.back, A.col, A.row);
     const N = S.sapling;
     if (turn(S, N, 15)) {
@@ -2322,8 +2336,8 @@
   }
 
   function drawFrost(fb, t, S) {
-    const c = S.layout.card, F = S.frost, p = S.pointer;
-    if (!c || c.x1 - c.x0 < 12 || c.y1 - c.y0 < 8) return;
+    const c = S.layout.card, F = S.frost, p = S.pointer, there = WOL.letter();
+    if (!c || there < 0.01 || c.x1 - c.x0 < 12 || c.y1 - c.y0 < 8) return;
     if (!F.card || F.card.x0 !== c.x0 || F.card.y0 !== c.y0 || F.card.x1 !== c.x1 || F.card.y1 !== c.y1) growFrost(S);
     const grown = 0.10 + 0.95 * Math.pow(clamp(t / 60, 0, 1), 0.75), dt = S.dt;
     for (const q of F.marks) {
@@ -2334,7 +2348,7 @@
       if (k <= 0) continue;
       const g = 0.86 + 0.14 * noise2(q.x * 0.3 + t * 0.5, q.y * 0.4);                 // a slow glint
       const i = (q.y + c.y0) * fb.cols + q.x + c.x0;
-      fb.ink(i, q.g, 0.80 * g, 0.92 * g, g, q.a * k * 0.8, 0.12, FRONT);
+      fb.ink(i, q.g, 0.80 * g, 0.92 * g, g, q.a * k * 0.8 * there, 0.12, FRONT);
     }
   }
 
@@ -2347,6 +2361,9 @@
   const atMoon = (S, x, y) => { const M = S.P.moon; return Math.hypot(x - M.x, y * S.aspect - M.y) < M.r * 1.25; };
   // Both windows and the wall between them, with a little room for the finger
   const atWindow = (S, x, y) => { const W = S.P.window, m = 1.6; return x > W.a[0] - m && x < W.d[0] + m && y * S.aspect > W.a[1] - m * 1.4 && y * S.aspect < W.b[1] + m * 1.4; };
+  // Its door: like the windows, the way into the cabin (js/ui/cabin.js). And the rest of the house, walls and roof
+  const atDoor = (S, x, y) => { const D = S.P.door, m = 1.2, Y = y * S.aspect; return x > D.a[0] - m && x < D.b[0] + m && Y > D.a[1] - m && Y < D.b[1] + m; };
+  const atHouse = (S, x, y) => { const C = S.P.cabin, u = (x - C.x) / C.s, v = (y * S.aspect - C.y) / C.s; return u > -12 && u < 16 && v < 1 && v > -19 + Math.max(0, -3 - u) * 1.04 + Math.max(0, u - 8) * 1.18; };
 
   const onPair = (S, x, y) => {
     const C = S.couple, q = S.pair, Q = S.P.bench, Y = y * S.aspect;
@@ -2378,13 +2395,16 @@
       S.snow.rate = (46 + 170 * st.level) * S.cols * S.rows / 23100;
       S.snow.update(dt); S.bits.update(dt);
       updateSanta(S); updateMeteor(S); updatePair(S);
+      if (S.pets) S.pets.update(dt);
     },
 
-    hot: (S, x, y) => atWindow(S, x, y) || atMoon(S, x, y) && calm(S) || onPair(S, x, y) && !S.pair.show && calm(S),
+    hot: (S, x, y) => S.pets && S.pets.hot(x, y) || atWindow(S, x, y) || atDoor(S, x, y) || atHouse(S, x, y) || atMoon(S, x, y) && calm(S) || onPair(S, x, y) && !S.pair.show && calm(S),
 
     click(S, x, y) {
-      // Someone is home: the lit windows hide a love note
-      if (atWindow(S, x, y)) { const W = S.P.window; S.hearth.flare = Math.max(S.hearth.flare, 0.8); S.note((W.a[0] + W.b[0]) / 2, W.a[1] / S.aspect); return; }
+      if (S.pets && S.pets.click(x, y)) return;
+      // Someone is home: door and windows lead inside. Whoever knocks on the wall or the roof finds a love note
+      if ((atWindow(S, x, y) || atDoor(S, x, y)) && typeof Cabin !== 'undefined') { S.hearth.flare = Math.max(S.hearth.flare, 0.8); Cabin.enter(); return; }
+      if (atWindow(S, x, y) || atHouse(S, x, y)) { const W = S.P.window; S.hearth.flare = Math.max(S.hearth.flare, 0.8); S.note((W.a[0] + W.b[0]) / 2, W.a[1] / S.aspect); return; }
       // Secret: touch the moon and the mountain answers
       if (atMoon(S, x, y)) { if (calm(S)) startStorm(S, 34); return; }
       // The two on their bench: they get up and skate, and until they sit again a click on them does nothing
@@ -2417,6 +2437,7 @@
       { name: 'storm', draw(fb, t, S) { drawStorm(fb, t, S); }, when: S => S.storm.level > 0.01 },
       { name: 'near', draw(fb, t, S) { drawNear(fb, t, S); } },
       { name: 'pair', draw: drawPair, when: S => !!S.couple },
+      { name: 'pets', draw(fb, t, S) { S.pets.draw(fb, 'front'); }, when: S => !!S.pets },
       { name: 'piles', draw(fb, t, S) { drawPiles(fb, t, S); } },
       { name: 'snow', draw(fb, t, S) { S.snow.draw(fb, NEAR); S.bits.draw(fb); if (S.storm.level > 0.02) drawStreaks(fb, t, S); } },
       { name: 'frost', draw(fb, t, S) { drawFrost(fb, t, S); } }

@@ -15,7 +15,7 @@
        The heart beats where the first spark of js/ui/loader.js will light up, on the same night. -->
   <style>
     html { background: #07030c; }
-    .booting #sky, .booting .card, .booting .weather-button, .booting .sound, .booting .weather-menu { visibility: hidden; }
+    .booting #sky, .booting .card, .booting .weather-button, .booting .sound, .booting .dock, .booting .weather-menu { visibility: hidden; }
     .booting.open #sky { visibility: visible; }
     .boot { position: fixed; inset: 0; overflow: hidden; z-index: 5; pointer-events: none; color: #ffd3e2; font: 600 12px/1 ui-monospace, "Cascadia Mono", Consolas, Menlo, "DejaVu Sans Mono", monospace; }
     .boot i { position: absolute; font-style: normal; font-size: 13px; color: #ffd3ee; text-shadow: 0 0 9px #ff7fb0; opacity: .28; animation: twinkle 4s ease-in-out infinite alternate; }
@@ -98,6 +98,12 @@
   </script>
 
   <link rel="stylesheet" href="css/styles.css">
+  <link rel="stylesheet" href="css/panels.css">
+  <link rel="stylesheet" href="css/shop.css">
+  <link rel="stylesheet" href="css/wardrobe.css">
+  <link rel="stylesheet" href="css/cabin.css">
+  <link rel="stylesheet" href="css/runner.css">
+  <link rel="stylesheet" href="css/photo.css">
 
   <!-- The whole world is painted here: scenes, glass, water, hearts -->
   <canvas id="sky" aria-hidden="true"></canvas>
@@ -183,7 +189,17 @@
   <script defer src="js/engine/physics.js" fetchpriority="high"></script>
   <script defer src="js/engine/composer.js" fetchpriority="high"></script>
   <script defer src="js/engine/interactive.js" fetchpriority="high"></script>
+  <script defer src="js/data/characters.js" fetchpriority="high"></script>
+  <script defer src="js/data/outfits.js" fetchpriority="high"></script>
+  <script defer src="js/data/items.js" fetchpriority="high"></script>
+  <script defer src="js/data/economy.js" fetchpriority="high"></script>
+  <script defer src="js/data/gifts.js" fetchpriority="high"></script>
+  <script defer src="js/save/storage.js" fetchpriority="high"></script>
+  <script defer src="js/save/game-state.js" fetchpriority="high"></script>
+  <script defer src="js/engine/looks.js" fetchpriority="high"></script>
   <script defer src="js/engine/couple.js" fetchpriority="high"></script>
+  <script defer src="js/engine/mini.js" fetchpriority="high"></script>
+  <script defer src="js/engine/companions.js" fetchpriority="high"></script>
   <script defer src="js/weather.js" fetchpriority="high"></script>
 
   <script defer src="js/themes/clear-sky.js" fetchpriority="high"></script>
@@ -197,6 +213,9 @@
   <script defer src="js/ui/love-notes.js" fetchpriority="high"></script>
   <script defer src="js/ui/ambient-sound.js" fetchpriority="high"></script>
 
+  <script defer src="js/ui/panels.js" fetchpriority="high"></script>
+  <script defer src="js/ui/dock.js" fetchpriority="high"></script>
+
   <script defer src="js/song-store.js" fetchpriority="high"></script>
   <script defer src="js/music.js" fetchpriority="high"></script>
   <script defer src="js/main.js" fetchpriority="high"></script>
@@ -209,5 +228,19 @@
   <script defer src="js/themes/starry-romance.js" fetchpriority="low"></script>
   <script defer src="js/themes/sunny-bliss.js" fetchpriority="low"></script>
   <script defer src="js/ui/song-pulse.js" fetchpriority="low"></script>
+
+  <!-- Things to do. Each one signs itself up at the dock when it arrives -->
+  <script defer src="js/engine/rainbow.js" fetchpriority="low"></script>
+  <script defer src="js/engine/item-art.js" fetchpriority="low"></script>
+  <script defer src="js/ui/rewards.js" fetchpriority="low"></script>
+  <script defer src="js/ui/progress.js" fetchpriority="low"></script>
+  <script defer src="js/ui/shop.js" fetchpriority="low"></script>
+  <script defer src="js/ui/wardrobe.js" fetchpriority="low"></script>
+  <script defer src="js/ui/photo-mode.js" fetchpriority="low"></script>
+  <script defer src="js/themes/cabin.js" fetchpriority="low"></script>
+  <script defer src="js/ui/cabin.js" fetchpriority="low"></script>
+  <script defer src="js/game/runner/track.js" fetchpriority="low"></script>
+  <script defer src="js/game/runner/obstacles.js" fetchpriority="low"></script>
+  <script defer src="js/game/runner/runner.js" fetchpriority="low"></script>
 </body>
 </html>

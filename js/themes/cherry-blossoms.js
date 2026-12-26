@@ -409,9 +409,22 @@
       paintLantern(ctx, G.lantern, wl + 17 * u, 38 * u);
       if (G.knoll) {
         const K = G.knoll, top = x => K.y + 7.5 * Math.pow(Math.abs(x - K.x) / K.w, 2.2) + 0.5 * Noise.noise2(x * 0.3, 5);
-        ctx.fillStyle = css(GREEN.at(0.16)); ctx.beginPath(); ctx.moveTo(-2, H); ctx.lineTo(-2, top(-2));
-        for (let x = -2; x <= K.x + K.w * 1.15; x++) ctx.lineTo(x, Math.min(K.foot, top(x)));
-        ctx.lineTo(4, K.foot); ctx.lineTo(3, H); ctx.fill();
+        // Below it the shore draws back in a small bay and comes out again near
+        // the viewer. The card covers this; the photo mode shows it. It has its
+        // own dice, so the tree stays the tree it was
+        const tip = K.x + K.w * 1.15, y1 = top(tip), deep = H - y1, D = Noise.rng(31);
+        const shore = K.shore = y => { const t = (y - y1) / deep; return tip * (1 - 0.74 * smooth(0, 0.42, t) + 0.3 * smooth(0.5, 1.05, t)) + 2.4 * smooth(0, 0.1, t) * Noise.noise2(y * 0.13, 8); };
+        ctx.fillStyle = css(GREEN.at(0.16)); ctx.beginPath(); ctx.moveTo(-2, H + 2); ctx.lineTo(-2, top(-2));
+        for (let x = -2; x <= tip; x++) ctx.lineTo(x, top(x));
+        for (let y = y1; y <= H + 2; y++) ctx.lineTo(shore(y), y);
+        ctx.fill();
+        for (let i = 0; i < 1500; i++) {
+          const y = y1 + 2 + (deep - 2) * i / 1500, x1 = shore(y), x = -2 + (x1 + 2) * D(), k = (y - y1) / deep;
+          const l = 0.24 + 0.1 * smooth(0, 0.3, k) + 0.22 * Noise.noise2(x * 0.14, y * 0.24) + (D() - 0.5) * 0.18 + 0.16 * smooth(5, 0, x1 - x) * smooth(0.04, 0.2, k);
+          ctx.fillStyle = css(GREEN.at(clamp(l, 0.05, 1))); ctx.beginPath(); ctx.ellipse(x, y, 1 + 0.5 * k, 0.7 + 0.3 * k, 0, 0, TAU); ctx.fill();
+          if (D() < 0.04) { ctx.fillStyle = css(SAKURA.at(0.6 + 0.3 * D())); ctx.beginPath(); ctx.ellipse(x, y, 0.9, 0.6, 0, 0, TAU); ctx.fill(); }
+        }
+        for (const [t, dx, r] of [[0.17, -1, 2.6], [0.24, 0.5, 3.8], [0.47, 0, 3], [0.55, 1.2, 4.6], [0.83, 0.5, 5.4]]) stone(ctx, shore(y1 + t * deep) + dx, y1 + t * deep, r, D);
         for (let i = 0; i < 700; i++) {
           const x = -2 + R() * (K.x + K.w * 1.1 + 2), y0 = top(x), k = i / 700, y = y0 + 0.4 + k * (K.foot - y0), light = 0.4 * smooth(4.5, 0, y - y0);
           if (y0 > K.foot) continue;
@@ -453,7 +466,8 @@
         ctx.beginPath(); ctx.moveTo(bx, y); ctx.quadraticCurveTo(bx + a * l * 0.3, y - l * 0.7, bx + a * l * 0.9, y - l); ctx.stroke();
       } };
       for (const [dy, n, h] of [[30, 16, 11], [49, 20, 15], [60, 16, 14]]) blades(G.bank(wl + dy * u) + 5 * u, wl + dy * u, n, h * u, 10 * u);
-      if (G.knoll) { const K = G.knoll; blades(K.x - K.w * 0.72, K.y + 6, 12, 8, 11); blades(K.x + K.w * 0.74, K.y + 6.5, 12, 7, 12); }
+      if (G.knoll) { const K = G.knoll; blades(K.x - K.w * 0.72, K.y + 6, 12, 8, 11); blades(K.x + K.w * 0.74, K.y + 6.5, 12, 7, 12);
+        for (const [t, n, h] of [[0.4, 12, 8], [0.7, 14, 11], [0.98, 20, 16]]) { const y = K.foot + t * (H - K.foot); blades(K.shore(y) - 5, y, n, h, 11); } }
       if (!G.tall) { blades(9 * u, H, 24, 19 * u, 18 * u); blades(29 * u, H, 14, 13 * u, 12 * u); }
     });
     return { still: spansOf(still.sub), moving: spansOf(moving.sub) };
@@ -883,6 +897,7 @@
     const a = S.aspect, G = S.G;
     if (p.float > 0) return floatPetal(p, S, dt);
     if (p.rest > 0) {
+      if (WOL.letter() < 0.5) { p.rest = 0; p.fade = 1; p.dest = G.end; p.vy = 1; return; }       // the card it lay on has gone: it falls on
       p.rest -= dt; p.vx = p.vy = 0; p.fade = Math.min(1, p.rest);
       p.th += (Math.round(p.th / Math.PI) * Math.PI - p.th) * damp(5, dt);
       const dx = p.x - S.pointer.x, dy = (p.y - S.pointer.y) * a;
@@ -903,7 +918,7 @@
     const hit = S.pointer.disturb(p, 22 * (0.6 + p.k * 0.5), 420, dt, a);
     if (hit) p.om += hit * dt * (p.seed > 0.5 ? 60 : -60);
     // Some come to rest on the top edge of the card
-    const card = S.layout.card, y = p.y * a;
+    const card = WOL.letter() > 0.5 && S.layout.card, y = p.y * a;
     if (card && p.depth && p.vy > 0 && p.seed < 0.7 && p.x > card.x0 + 3 && p.x < card.x1 - 3 && p.y < card.y0 && p.y + p.vy * dt + 0.5 >= card.y0) { p.rest = 5 + S.rand() * 9; p.y = card.y0 - 0.45; return; }
     if (y > p.dest && p.vy > 0) {
       if (y > G.wl && p.x < G.bank(y) - 1) { p.float = 9 + S.rand() * 9; p.th %= TAU; ring(S, p.x, y, 0.16 + 0.12 * p.depth); }
@@ -1260,6 +1275,22 @@
     }
   }
 
+  /* Now and then: the cat sits on the railing of the bridge, or the dog comes to
+     the near edge of the pond and watches the koi with us. On a phone he sits
+     next to them on the knoll, and the cat looks over the edge of the letter. */
+  function pets(S) {
+    const G = S.G, u = G.u, a = S.aspect, K = G.knoll, c = S.layout.card, at = S.couple.at;
+    const fish = () => { let best = null, d = 1e9; for (const k of S.koi) { const e = Math.hypot(k.x - S.pets.pet.at.x, k.y - S.pets.pet.at.y * a); if (e < d) { d = e; best = k; } } return best && { x: best.x, y: best.y / a }; };
+    if (K) return [
+      { kind: 'dog', id: 'knoll', layer: 'pets', pup: { acts: ['sitting', 'lying', 'loaf', 'begging'] }, there: true, at: () => ({ x: K.x + K.w * 0.66, y: (K.y + 3.3) / a + 0.9, scale: 24 }), shade: 0.4, acts: ['sitting', 'sitting', 'lying', 'loaf'], faces: ['right', 'right', 'left', 'front'] },
+      c && { kind: 'cat', id: 'letter', layer: 'pets', peek: 9, clip: () => (S.layout.card || c).y0, at: () => ({ x: S.cols * 0.8, y: c.y0 + 0.2, scale: 32 }), acts: ['sitting', 'sitting', 'standing'], faces: ['left', 'front', 'left'], stay: [30, 60], watch: fish }
+    ];
+    return [
+      { kind: 'cat', id: 'railing', layer: 'pets', there: true, at: () => { const x = at.x - 19 * u; return { x, y: (deck(G, x) - 10.2 * u) / a, scale: at.scale * 1.06 }; }, acts: ['sitting', 'sitting', 'loaf', 'loaf', 'grooming'], faces: ['left', 'front', 'right'] },
+      { kind: 'dog', id: 'shore', layer: 'pets', pup: { acts: ['sitting', 'sitting', 'begging'], at: () => ({ x: G.x0 + 26 * u, y: S.rows + 0.2, scale: 38 * u }) }, pair: 0.35, from: { x: G.x0 + 34 * u, y: 'below' }, at: () => ({ x: G.x0 + 26 * u, y: S.rows + 1.5, scale: 38 * u }), first: 'sitting', acts: ['sitting', 'sitting', 'standing'], faces: ['away', 'right', 'right', 'left'], stay: [30, 60], watch: fish }
+    ];
+  }
+
   // Click the torii and a love note opens
   const onTorii = (S, x, y) => { const G = S.G, d = Math.abs(x - G.torii), h = G.wl + 1.5 * G.u - y * S.aspect; return h > 0 && h < 34 * G.u && d < (h > 27 * G.u ? 20 : 15) * G.u; };
 
@@ -1301,7 +1332,7 @@
     S.koi = [['kohaku', 44], ['ogon', 36], ['sanke', 41], ['hi', 33], ['showa', 38], ['kohaku', 31]].slice(0, G.tall ? 4 : 6).map((q, i) => makeKoi(S, i, q[0], q[1]));
 
     makeLanterns(S);
-    placeThem(S);
+    placeThem(S); S.pets = WOL.cameos(S, pets);
 
     const area = clamp(S.cols * S.rows / 23000, 0.4, 1.3);
     S.petals = new Particles({
@@ -1341,11 +1372,12 @@
     const trips = S.birds.trips;
     S.birds.update(dt, S.wind.x * 6);
     if (S.birds.trips !== trips) S.birds.since = S.t;
-    stepThem(S, dt);
+    stepThem(S, dt); S.pets.update(dt);
   }
 
   function click(S, x, y) {
     const G = S.G, Y = y * S.aspect, R = S.rand;
+    if (S.pets.click(x, y)) return;
     if (onTorii(S, x, y)) { S.note(G.torii, (G.wl - 18 * G.u) / S.aspect); return; }
     if (S.couple.hit(x, y)) { if (!S.show) startMeal(S); return; }
     if (Y > G.wl && x < G.bank(Y)) {
@@ -1522,14 +1554,14 @@
 
   // Deeper glass behind the card, so white text stays easy to read on a bright day
   function drawVeil(fb, t, S) {
-    const c = S.layout.card;
-    if (!c) return;
+    const c = S.layout.card, there = WOL.letter();
+    if (!c || there < 0.01) return;
     // Wide rounded feather: without the glass blur (2D fallback) a short one reads as an inner frame
     const round = 7, dim = 1 - 0.62 * S.light.v[NIGHT];
     for (let y = Math.max(0, c.y0); y < Math.min(fb.rows, c.y1); y++) for (let x = Math.max(0, c.x0), i = y * fb.cols + x; x < Math.min(fb.cols, c.x1); x++, i++) {
       const e = Math.min(x + 0.5 - c.x0, c.x1 - 0.5 - x), f = Math.min(y + 0.5 - c.y0, c.y1 - 0.5 - y) * S.aspect;
       const d = e < round && f < round ? round - Math.sqrt((round - e) * (round - e) + (round - f) * (round - f)) : Math.min(e, f);
-      if (d > 0) fb.back(i, 0.36 * dim, 0.17 * dim, 0.31 * dim, 0.52 * smooth(0, round, d));
+      if (d > 0) fb.back(i, 0.36 * dim, 0.17 * dim, 0.31 * dim, 0.52 * there * smooth(0, round, d));
     }
   }
 
@@ -1553,6 +1585,7 @@
       { name: 'couple', draw: drawThem, when: S => !S.G.knoll },
       { name: 'crumbs', draw: drawThrown, when: S => S.food.on },
       { name: 'couple in front', draw: drawThem, when: S => S.G.knoll },
+      { name: 'pets', draw(fb, t, S) { S.pets.draw(fb, 'pets'); } },
       { name: 'veil', draw: drawVeil }
     ]
   });
