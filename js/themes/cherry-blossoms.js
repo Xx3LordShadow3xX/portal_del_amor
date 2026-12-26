@@ -1282,12 +1282,13 @@
     const G = S.G, u = G.u, a = S.aspect, K = G.knoll, c = S.layout.card, at = S.couple.at;
     const fish = () => { let best = null, d = 1e9; for (const k of S.koi) { const e = Math.hypot(k.x - S.pets.pet.at.x, k.y - S.pets.pet.at.y * a); if (e < d) { d = e; best = k; } } return best && { x: best.x, y: best.y / a }; };
     if (K) return [
-      { kind: 'dog', id: 'knoll', layer: 'pets', pup: { acts: ['sitting', 'lying', 'loaf', 'begging'] }, there: true, at: () => ({ x: K.x + K.w * 0.66, y: (K.y + 3.3) / a + 0.9, scale: 24 }), shade: 0.4, acts: ['sitting', 'sitting', 'lying', 'loaf'], faces: ['right', 'right', 'left', 'front'] },
+      { kind: 'dog', id: 'knoll', layer: 'pets', beside: [-0.9], pup: { acts: ['sitting', 'lying', 'loaf', 'begging'] }, there: true, at: () => ({ x: K.x + K.w * 0.66, y: (K.y + 3.3) / a + 0.9, scale: 24 }), shade: 0.4, acts: ['sitting', 'sitting', 'lying', 'loaf'], faces: ['right', 'right', 'left', 'front'] },
       c && { kind: 'cat', id: 'letter', layer: 'pets', peek: 9, clip: () => (S.layout.card || c).y0, at: () => ({ x: S.cols * 0.8, y: c.y0 + 0.2, scale: 32 }), acts: ['sitting', 'sitting', 'standing'], faces: ['left', 'front', 'left'], stay: [30, 60], watch: fish }
     ];
+    const rail = x => (deck(G, x) - 10.2 * u) / a;
     return [
-      { kind: 'cat', id: 'railing', layer: 'pets', there: true, at: () => { const x = at.x - 19 * u; return { x, y: (deck(G, x) - 10.2 * u) / a, scale: at.scale * 1.06 }; }, acts: ['sitting', 'sitting', 'loaf', 'loaf', 'grooming'], faces: ['left', 'front', 'right'] },
-      { kind: 'dog', id: 'shore', layer: 'pets', pup: { acts: ['sitting', 'sitting', 'begging'], at: () => ({ x: G.x0 + 26 * u, y: S.rows + 0.2, scale: 38 * u }) }, pair: 0.35, from: { x: G.x0 + 34 * u, y: 'below' }, at: () => ({ x: G.x0 + 26 * u, y: S.rows + 1.5, scale: 38 * u }), first: 'sitting', acts: ['sitting', 'sitting', 'standing'], faces: ['away', 'right', 'right', 'left'], stay: [30, 60], watch: fish }
+      { kind: 'cat', id: 'railing', layer: 'pets', beside: [40 * u / (at.scale * 1.06)], ground: rail, there: true, at: () => { const x = at.x - 19 * u; return { x, y: rail(x), scale: at.scale * 1.06 }; }, acts: ['sitting', 'sitting', 'loaf', 'loaf', 'grooming'], faces: ['left', 'front', 'right'] },
+      { kind: 'dog', id: 'shore', layer: 'pets', beside: [0.95, 1.85], pup: { acts: ['sitting', 'sitting', 'begging'], at: () => ({ x: G.x0 + 26 * u, y: S.rows + 0.2, scale: 38 * u }) }, pair: 0.35, from: { x: G.x0 + 34 * u, y: 'below' }, at: () => ({ x: G.x0 + 26 * u, y: S.rows + 1.5, scale: 38 * u }), first: 'sitting', acts: ['sitting', 'sitting', 'standing'], faces: ['away', 'right', 'right', 'left'], stay: [30, 60], watch: fish }
     ];
   }
 

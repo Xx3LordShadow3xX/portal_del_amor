@@ -572,8 +572,8 @@
     const see = () => { const K = S.show && S.show.kite; if (K) return { x: K.x, y: K.y / A }; const b = S.bees && S.bees[0]; return b ? { x: b.x, y: b.y / A } : null; };
     const light = { show: 0.8, body: '#7a4a48', shade: '#40242c' };
     return [
-      { kind: 'cat', id: 'blanket', layer: 'near', there: true, at: () => ({ x: Math.min(P.x + 23 * p, st.x1 - 1), y: (P.front - 3 * p) / A, scale: size * 1.1 }), wade: 0.8, light, acts: ['sitting', 'sitting', 'sitting', 'loaf', 'grooming'], faces: ['right', 'left', 'front'], watch: see },
-      S.wide && { kind: 'dog', id: 'flowers', layer: 'near', pup: true, pair: 0.35, from: { x: 'left', y }, at: () => ({ x: st.x0 + 24, y, scale: size * 1.16 }), gait: 'running', bound: true, wade: 2.3, light, roam: [st.x0 + 14, P.x - 26 * p], acts: ['playing', 'sitting', 'sniffing', 'standing', 'tumbled'], stay: [25, 50] },
+      { kind: 'cat', id: 'blanket', layer: 'near', beside: [-0.9], there: true, at: () => ({ x: Math.min(P.x + 23 * p, st.x1 - 1), y: (P.front - 3 * p) / A, scale: size * 1.1 }), wade: 0.8, light, acts: ['sitting', 'sitting', 'sitting', 'loaf', 'grooming'], faces: ['right', 'left', 'front'], watch: see },
+      S.wide && { kind: 'dog', id: 'flowers', layer: 'near', beside: [0.95, 1.9], pup: true, pair: 0.35, from: { x: 'left', y }, at: () => ({ x: st.x0 + 24, y, scale: size * 1.16 }), gait: 'running', bound: true, wade: 2.3, light, roam: [st.x0 + 14, P.x - 26 * p], acts: ['playing', 'sitting', 'sniffing', 'standing', 'tumbled'], stay: [25, 50] },
       { kind: 'dog', id: 'field', layer: 'field', pup: true, pair: 0.4, cross: true, when: S => !S.show, from: { x: 'left', y: (S.hzY + 9 * p) / A }, out: { x: 'right', y: (S.hzY + 9 * p) / A }, at: () => ({ x: 0, y: (S.hzY + 9 * p) / A, scale: size * farSize(9) }), gait: 'running', bound: true, shade: 0.3, wade: 1.2, light }
     ];
   }

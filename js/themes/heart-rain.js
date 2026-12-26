@@ -1212,8 +1212,8 @@
     const light = { show: 0.72 };
     const mirror = p => ({ y: p.at.y, alpha: 0.5, tint: WET, shift: S.pair.shift });
     return [
-      { kind: 'cat', id: 'umbrella', layer: 'pets', pup: { first: 'begging', acts: ['sitting', 'begging', 'sitting', 'lying'] }, from: wide ? { x: C.x + 24, y: 'below' } : { x: 'right', y: foot + 0.4 }, at: () => ({ x: C.x + C.scale * 0.42, y: foot + 0.6, scale: C.scale }), gait: 'trotting', first: 'sitting', acts: ['sitting', 'sitting', 'grooming', 'loaf'], faces: ['left', 'front', 'left', 'right'], stay: [35, 70], reflect: mirror, step, light },
-      { kind: 'dog', id: 'street', layer: 'pets', pair: 0.35, from: { x: 'left', y: wide ? S.rows - 3 : foot + 0.4 }, at: () => ({ x: wide ? C.x - 38 : Math.max(10, C.x - 23), y: wide ? S.rows - 3.4 : foot + 0.4, scale: C.scale * (wide ? 1.14 : 1) }), gait: 'trotting', arrive: p => p.shakeOff(), stay: [25, 50], reflect: mirror, step, light }
+      { kind: 'cat', id: 'umbrella', layer: 'pets', beside: [0.9], pup: { first: 'begging', acts: ['sitting', 'begging', 'sitting', 'lying'] }, from: wide ? { x: C.x + 24, y: 'below' } : { x: 'right', y: foot + 0.4 }, at: () => ({ x: C.x + C.scale * 0.42, y: foot + 0.6, scale: C.scale }), gait: 'trotting', first: 'sitting', acts: ['sitting', 'sitting', 'grooming', 'loaf'], faces: ['left', 'front', 'left', 'right'], stay: [35, 70], reflect: mirror, step, light },
+      { kind: 'dog', id: 'street', layer: 'pets', beside: [-0.95, 0.85], pair: 0.35, from: { x: 'left', y: wide ? S.rows - 3 : foot + 0.4 }, at: () => ({ x: wide ? C.x - 38 : Math.max(10, C.x - 23), y: wide ? S.rows - 3.4 : foot + 0.4, scale: C.scale * (wide ? 1.14 : 1) }), gait: 'trotting', arrive: p => p.shakeOff(), stay: [25, 50], reflect: mirror, step, light }
     ];
   }
 

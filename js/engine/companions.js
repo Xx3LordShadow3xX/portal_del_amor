@@ -1231,10 +1231,10 @@
   }
 
   /* ---------- Now and then: visits ----------
-     A weather says where its animals could turn up, this decides if, when and
-     where. In about half of the visits to a weather one of them shows itself in
-     the first minute; after that there are long pauses. Whoever has not been
-     found in this weather yet comes a little sooner.
+     A weather says where its animals could turn up, this decides who, when and
+     where. Each of them has dice of its own, so there can be none, one or all of
+     them, in any combination: about two in the first minute, and later they come
+     and go. Whoever has not been found in this weather yet is a little keener.
 
        S.pets = WOL.cameos(S, S => [spot, spot, ...]);       in setup
        S.pets.update(dt)                                     in update
@@ -1247,9 +1247,12 @@
        kind, id, layer    'cat' | 'dog' | 'pup', a name, and the layer it is drawn on
        at                 () => ({ x, y, scale, tilt }) where it stays
        pup                true or { changes }: the little one likes this place too, on her own
-       pair               0..1: how often somebody comes along when it is a dog's turn: her sister or the little one
-       luna, saga         everybody shares: Luna likes what the cat likes, Saga what the dog likes. false: not here
-       there: true        is there when the scene begins, and stays. Never pops up later
+       pair               0..1: how often a dog brings somebody along: her sister or the little one
+       beside             [-1, 0.95, ...] room for more next to the first, in heights of the couple to the right
+       luna, saga         everybody shares: Luna likes what the cat likes, Saga what the dog likes. false: not here.
+                          Cats also sit down at the dogs' places on the ground
+       there: true        is there when the scene begins, and stays. Never pops up later, so a weather
+                          needs a place with a way in as well
        rides: true        at() is asked every frame (a boat)
        from               where it comes from: { x, y }, cells or the words
                           x: 'left' | 'right' (outside the picture), y: 'below'
@@ -1271,35 +1274,19 @@
        wade               rows of grass that cover its legs
        shade, reflect, prints    a shadow (0..1), a mirror image (options of pet.reflect),
                           paw prints { color, life }
-     Testing: ?now=1 brings somebody at once, ?pet=cat, ?pet=dog2, ?pet=both, ?pet=sisters or ?pet=<id> says who. */
+     Testing: ?now=1 brings somebody at once, ?pet=cat, ?pet=dog2, ?pet=both, ?pet=sisters, ?pet=all or ?pet=<id> says who. */
 
   // Who else likes the places of the cat and of the dog. A spot may say luna / saga: false or { changes }
   const LIKE = { cat: 'luna', dog: 'saga' };
   const ACTS = { luna: ['loaf', 'loaf', 'sitting', 'sitting', 'lying', 'sleeping', 'grooming'], saga: ['sitting', 'sitting', 'playing', 'standing', 'lying', 'sniffing', 'happy'], pup: ['sitting', 'sitting', 'playing', 'lying', 'sniffing', 'begging', 'happy'], cat: ['sitting', 'sitting', 'loaf', 'loaf', 'grooming', 'lying'], dog: ['sitting', 'sitting', 'lying', 'sniffing', 'standing', 'playing'] };
 
-  class Cameos {
-    constructor(S, spots) {
-      this.S = S; this.spots = spots; this.pet = null; this.spot = null; this.prints = []; this.first = true; this.last = ''; this.next = null; this.shownLayer = '';
-      this.rand = Noise.rng((((WOL.petSeed = (WOL.petSeed || 0) + 1) * 104729) + ((typeof Weather !== 'undefined' && Weather.seed) || Date.now())) >>> 0);
-      const o = S.options || {}; this.only = o.pet && o.pet !== '1' ? String(o.pet) : ''; this.now = !!(o.now || o.pet);
-      this.wait = 0;
-    }
-    between(a, b) { return a + (b - a) * this.rand(); }
+  // Cats settle down, whatever the place was made for
+  const calmer = acts => acts && acts.map(a => a === 'playing' || a === 'standing' ? 'loaf' : a);
 
-    pick() {
-      const S = this.S, n = { cat: 0, dog: 0, pup: 0, luna: 0, saga: 0 }, all = [], list = [], both = this.only === 'both' || this.only === 'sisters';
-      for (const q of this.spots(S)) if (q) { list.push(q); const k = LIKE[q.kind]; if (k && q[k] !== false && CHARACTERS[k]) list.push(Object.assign({}, q, { kind: k, acts: q.acts && k === 'luna' ? q.acts.map(a => a === 'playing' || a === 'standing' ? 'loaf' : a) : q.acts, shared: true }, q[k])); if (q.pup) list.push(Object.assign({}, q, { kind: 'pup', acts: undefined, first: undefined, pair: 0 }, q.pup)); }
-      for (const q of list) {
-        const tag = q.kind + (++n[q.kind]);
-        if (both ? !q.pair : this.only && this.only !== q.kind && this.only !== tag && (this.only !== q.id || q.shared)) continue;
-        if (q.there && !this.first) continue;
-        const known = typeof GameState !== 'undefined' && GameState.has && GameState.has('cameos', q.kind + ':' + S.id);
-        all.push([q, (known ? 1 : 2.2) * (q.id === this.last ? 0.3 : 1) * (q.often || 1)]);
-      }
-      let sum = 0; for (const a of all) sum += a[1];
-      let r = this.rand() * sum; for (const a of all) if ((r -= a[1]) <= 0) return a[0];
-      return null;
-    }
+  /* One animal and its comings and goings: when it is due, and the visit it is on */
+  class Visit {
+    constructor(all, kind) { this.all = all; this.S = all.S; this.rand = all.rand; this.kind = kind; this.pet = null; this.spot = null; this.prints = []; this.last = ''; this.next = null; this.shownLayer = ''; this.wait = 0; this.with = null; }
+    between(a, b) { return a + (b - a) * this.rand(); }
 
     // Outside the picture, for an animal of this size
     place(p, w) {
@@ -1310,9 +1297,9 @@
     }
 
     begin(q) {
-      const S = this.S, to = q.at ? q.at(S) : null; this.spot = q; this.last = q.id; this.mode = 'stay'; this.left = q.there ? 1e9 : this.between(...(q.stay || [28, 60])); this.act = this.between(3, 9); this.up = 1; this.far = 0; this.side = 1; this.leap = 0.3; this.wasUp = 0;
-      const acts = q.acts || ACTS[q.kind], first = q.first || acts[this.rand() * acts.length | 0], f = q.faces || ['right', 'left', 'front'];
-      const p = this.pet = WOL.placePet(S, { kind: q.kind, x: 0, y: 0, scale: to ? to.scale || (q.size ? q.size(to.y) : 30) : 30, facing: f[this.rand() * f.length | 0], pose: q.there || q.peek ? first : 'standing' });
+      const S = this.S, to = q.at ? q.at(S) : null; this.spot = q; this.last = q.id; this.next = null; this.mode = 'stay'; this.left = q.there ? 1e9 : this.between(...(q.stay || [28, 60])); this.act = this.between(3, 9); this.up = 1; this.far = 0; this.side = 1; this.leap = 0.3; this.wasUp = 0;
+      const acts = q.acts || ACTS[this.kind], first = q.first || acts[this.rand() * acts.length | 0], f = q.faces || ['right', 'left', 'front'];
+      const p = this.pet = WOL.placePet(S, { kind: this.kind, x: 0, y: 0, scale: to ? to.scale || (q.size ? q.size(to.y) : 30) : 30, facing: f[this.rand() * f.length | 0], pose: q.there || q.peek ? first : 'standing' });
       p.size = q.size || null; p.ground = q.ground || null;
       if (q.there || q.peek) { p.at.x = to.x; p.at.y = to.y; p.tilt = to.tilt || 0; if (q.peek) { this.up = 0; this.mode = 'come'; p.lift = -q.peek / p.at.scale; } }
       else {
@@ -1324,22 +1311,13 @@
         p.q = 1; p.yaw = p.yawTo;
       }
       p.lastX = p.at.x; this.light(); p.update(0);
-      if (q.pair && !this.guest && (this.only === 'both' || this.only === 'sisters' || this.rand() < q.pair)) {
-        // Sisters go together as often as the little one comes along. She needs more room
-        const sister = (CHARACTERS[q.kind] || {}).sister, who = sister && q[sister] !== false && (this.only === 'sisters' || this.rand() < 0.5) ? sister : 'pup';
-        // The little one is never far behind
-        const a = to || p.at, back = q.from && (q.from.x === 'left' || q.from.x < a.x) || q.peek ? -1 : 1, x = q.cross ? a.x : clamp(a.x + back * (a.scale || (q.size ? q.size(a.y) : p.at.scale)) * (who === 'pup' ? 0.68 : 0.95), 6, S.cols - 7), low = q.pup && q.pup.at ? q.pup.at(S).y : a.y + 0.45;
-        this.mate = new Cameos(S, this.spots); this.mate.guest = true; this.mate.late = this.between(0.45, 0.9);
-        this.mate.plan = Object.assign({}, q, { kind: who, acts: undefined, first: undefined, pair: 0, roam: null }, who === 'pup' ? q.pup : null, { arrive: null, stay: [1e8, 1e8], at: () => Object.assign({}, a, { x, y: q.ground ? q.ground(x) : low, scale: a.scale || undefined }) });
-        if (q.from && typeof q.from.y === 'number' && !q.ground) this.mate.plan.from = Object.assign({}, q.from, { y: q.from.y + 0.45 });
-      }
     }
     travel(to, then, stop) { const p = this.pet, q = this.spot; p.go(to.x, { y: q.ground || to.y === undefined ? undefined : to.y, gait: q.gait || 'walking', then, stop }); }
-    end(rest) { this.pet = null; this.spot = null; if (this.guest) { this.gone = true; return; } this.wait = rest || this.between(110, 280) * (this.now ? 0.05 : 1); }
+    end() { this.pet = null; this.spot = null; this.with = null; this.wait = this.between(70, 200) * (this.all.now ? 0.05 : 1); }
 
     // The same light as the two of them
     light() {
-      const S = this.S, q = this.spot, p = this.pet, c = S.couple && S.couple.lit, own = typeof q.light === 'function' ? q.light(S) : q.light;
+      const S = this.S, q = this.spot, p = this.pet, c = S.couple && S.couple.lit, own = (this.all.pet = p, typeof q.light === 'function' ? q.light(S) : q.light);
       if (c) for (const k of ['body', 'shade', 'rim', 'rimSide', 'rimPower', 'show', 'warm', 'warmAt', 'warmReach', 'warmColor']) if (c[k] !== undefined) { if (COLORS.includes(k)) p.lit[k].set(c[k]); else p.lit[k] = c[k]; }
       if (own) p.light(own);
     }
@@ -1347,32 +1325,11 @@
     update(dt) {
       const S = this.S;
       if (this.prints.length) { const life = this.life || 24; this.prints = this.prints.filter(m => S.t - m.born < life); }
-      const M = this.mate;
-      if (M) {
-        M.update(dt);
-        if (M.gone && !M.prints.length) this.mate = null;
-        else if (M.pet && M.mode === 'stay') {
-          if (!this.pet || this.mode === 'go') M.left = Math.min(M.left, 0.4);
-          else if (this.mode === 'stay' && !M.pet.busy && !this.pet.busy && this.pet.awake && this.rand() < dt * 0.06) {
-            // They play: one bows, the other answers
-            const d = M.pet.at.x > this.pet.at.x ? 1 : -1, r = this.rand;
-            this.pet.face(d > 0 ? 'right' : 'left', 0.5); M.pet.face(d > 0 ? 'left' : 'right', 0.4);
-            M.pet.pose('playing', { then: [1.2 + r(), 'begging', 1, 'playing', 1.4, 'sitting'] }); M.pet.hop(0.8); this.pet.pose('playing', { then: [2.6 + r() * 2, 'sitting'] }); this.act = M.act = 9;
-          }
-        }
-      }
-      if (this.guest && !this.pet) { if (!this.gone && (this.late -= dt) <= 0) this.begin(this.plan); if (!this.pet) return; }
       if (!this.pet) {
-        if (this.mate) return;
-        if (this.first) {
-          // The dice for this visit, once
-          const q = this.now || this.rand() < 0.56 ? this.pick() : null; this.first = false;
-          if (q && q.there) this.begin(q); else { this.next = q; this.wait = q ? this.now ? 0.3 : this.between(5, 55) : this.between(130, 330); }
-        } else if ((this.wait -= dt) <= 0) {
-          const q = this.next || this.pick(); this.next = null;
-          if (!q || q.when && !q.when(S)) { this.next = q; this.wait = q ? 6 : 60; } else this.begin(q);
-        }
-        if (!this.pet) return;
+        if ((this.wait -= dt) > 0) return;
+        const q = this.next || this.all.choose(this);
+        if (!q || q.when && !q.when(S)) { this.next = q; this.wait = q ? 6 : this.between(12, 30); return; }
+        this.begin(q); this.all.company(this);
       }
       const q = this.spot, p = this.pet;
       this.light();
@@ -1406,7 +1363,7 @@
 
     // Something else to do, never on a beat
     something(q, p) {
-      const r = this.rand, acts = q.acts || ACTS[q.kind], f = q.faces || ['right', 'left', 'front'];
+      const r = this.rand, acts = q.acts || ACTS[this.kind], f = q.faces || ['right', 'left', 'front'];
       this.act = this.between(5, 13) * (1 + r());
       if (q.roam && r() < 0.35) {
         const x = lerp(q.roam[0], q.roam[1], r());
@@ -1423,7 +1380,6 @@
 
     draw(fb, layer) {
       const S = this.S, q = this.spot, p = this.pet;
-      if (this.mate) this.mate.draw(fb, layer);
       if (q) this.shownLayer = q.layer;
       if (this.shownLayer !== layer) return;
       if (this.prints.length) this.marks(fb);
@@ -1467,17 +1423,115 @@
       }
     }
 
-    hot(x, y) { const q = this.spot, p = this.pet; return this.mate && this.mate.hot(x, y) || !!p && this.up > 0.5 && (!q.clip || y < q.clip(this.S) && !(WOL.letter && WOL.letter() < 0.5)) && p.hit(x, y); }
+    hot(x, y) { const q = this.spot, p = this.pet; return !!p && this.up > 0.5 && (!q.clip || y < q.clip(this.S) && !(WOL.letter && WOL.letter() < 0.5)) && p.hit(x, y); }
     // True when the click was for the animal. A click close by gives it a little fright, and stays a click for the weather
     click(x, y) {
-      if (this.mate && this.mate.click(x, y)) return true;
       const p = this.pet; if (!p) return false;
       if (this.hot(x, y)) { p.touch(x, y); this.left += 6; this.act = Math.max(this.act, 5); return true; }
       const h = p.anchor('back');
       if (Math.hypot(x - h.x, (y - h.y) * this.S.aspect) < p.width * 1.1 + 4) { if (this.spot.peek && this.mode === 'stay') { this.duck = 0.9 + this.rand() * 1.4; p.perk = 1; } else p.startle(x); }
       return false;
     }
-    about() { const p = this.pet; return p ? { kind: p.kind, id: this.spot.id, mode: this.mode, name: p.name, x: +p.at.x.toFixed(1), y: +p.at.y.toFixed(1), scale: +p.at.scale.toFixed(1), mate: this.mate ? this.mate.about() : undefined } : { wait: +this.wait.toFixed(1), next: this.next && this.next.id }; }
+    about() { const p = this.pet; return p ? { kind: p.kind, id: this.spot.id, mode: this.mode, name: p.name, x: +p.at.x.toFixed(1), y: +p.at.y.toFixed(1), scale: +p.at.scale.toFixed(1), slot: this.spot.slot } : { kind: this.kind, wait: +this.wait.toFixed(1), next: this.next && this.next.id }; }
+  }
+
+  /* All of them. Each has dice of its own, so any of them can be here together */
+  class Cameos {
+    constructor(S, spots) {
+      this.S = S; this.spots = spots; this.first = true; this.pet = null;
+      this.rand = Noise.rng((((WOL.petSeed = (WOL.petSeed || 0) + 1) * 104729) + ((typeof Weather !== 'undefined' && Weather.seed) || Date.now())) >>> 0);
+      const o = S.options || {}; this.only = o.pet && o.pet !== '1' ? String(o.pet) : ''; this.now = !!(o.now || o.pet);
+      this.list = Object.keys(ACTS).filter(k => CHARACTERS[k]).map(k => new Visit(this, k));
+    }
+    here() { return this.list.filter(v => v.pet); }
+    met(kind) { return typeof GameState !== 'undefined' && !!GameState.has && GameState.has('cameos', kind + ':' + this.S.id); }
+
+    // A place for this animal: free, or with room beside whoever is there already. near: this place and no other
+    choose(v, near) {
+      const S = this.S, kind = v.kind, cat = CHARACTERS[kind].kind === 'cat', only = this.only, n = {}, all = [], both = only === 'both' || only === 'sisters';
+      for (const q of this.spots(S)) if (q) {
+        const tag = q.kind + (n[q.kind] = (n[q.kind] || 0) + 1), own = q.kind === kind || LIKE[q.kind] === kind && q[kind] !== false;
+        if (near ? q.id !== near : q.there && !this.first || both && !q.pair || (only === tag || only === q.id) && q.kind !== kind) continue;
+        if (!near && /^(cat|dog)\d$/.test(only) && only !== tag || !near && !both && only && only !== 'all' && !CHARACTERS[only] && only !== tag && only !== q.id) continue;
+        // The little one goes where the big ones go, and a cat may sit down with the dogs
+        if (!own && !near && !(kind === 'pup' ? q.pup || q.beside : cat && q.kind === 'dog' && !q.peek && !q.cross)) continue;
+        const used = this.list.filter(o => o !== v && (o.pet ? o.spot : o.next) && (o.pet ? o.spot : o.next).id === q.id).map(o => (o.pet ? o.spot : o.next).slot), rows = q.cross ? [0, 0, 0] : [0].concat(q.beside || []);
+        let slot = 0; while (used.includes(slot)) slot++;
+        if (slot >= rows.length) continue;
+        all.push([this.spotFor(q, kind, cat, own, slot, rows[slot]), (own ? 1.5 : 0.8) * (q.id === v.last ? 0.3 : 1) * (q.often || 1) * (used.length ? 1.2 : 1)]);
+      }
+      let sum = 0; for (const a of all) sum += a[1];
+      let r = this.rand() * sum; for (const a of all) if ((r -= a[1]) <= 0) return a[0];
+      return null;
+    }
+    spotFor(q, kind, cat, own, slot, side) {
+      const S = this.S, o = Object.assign({}, q, { slot }, q[kind] || null, kind === 'pup' && q.pup ? { acts: undefined, first: undefined } : null, kind === 'pup' ? q.pup : null);
+      if (cat) o.acts = own ? kind === 'cat' ? q.acts : calmer(q.acts) : undefined;
+      else if (!own && !(kind === 'pup' && q.pup)) o.acts = o.first = undefined;
+      if (!slot || q.cross) return o;
+      // Next to the first one, a little nearer to us
+      const at = o.at;
+      o.at = () => { const a = at(S), x = a.x + side * (a.scale || (q.size ? q.size(a.y) : 30)); return Object.assign({}, a, { x, y: q.ground ? q.ground(x) : a.y + (q.there ? 0 : 0.4) }); };
+      if (q.from && typeof q.from.y === 'number' && !q.ground) o.from = Object.assign({}, q.from, { y: q.from.y + 0.4 });
+      o.roam = null; if (q.there) o.acts = calmer(o.acts);
+      return o;
+    }
+
+    // Who comes in this visit, and when. Whoever was never found here is a little keener
+    dice() {
+      const o = this.only, r = this.rand, two = o === 'both' ? ['dog'] : o === 'sisters' ? ['dog'] : null;
+      for (const v of this.list.slice().sort(() => r() - 0.5)) {
+        const wanted = !o || o === 'all' || (two ? two.includes(v.kind) : CHARACTERS[o] ? o === v.kind : true);
+        if (!wanted) { v.wait = 1e9; continue; }
+        const q = this.now || r() < (this.met(v.kind) ? 0.4 : 0.55) ? this.choose(v) : null;
+        if (q && q.there) { v.begin(q); v.wait = 0; } else { v.next = q; v.wait = q ? this.now ? 0.3 + r() * (o === 'all' ? 5 : 0) : v.between(3, 50) : o && !this.now ? 1e9 : v.between(50, 170); }
+      }
+      this.first = false;
+    }
+    // Somebody comes along: the sister, or the little one
+    company(v) {
+      const q = v.spot, sister = CHARACTERS[v.kind].sister, o = this.only, two = o === 'both' || o === 'sisters';
+      if (!q.pair || v.with || q.slot || q.kind !== 'dog' || !(two || !o && this.rand() < q.pair)) return;
+      const who = sister && (o === 'sisters' || o !== 'both' && this.rand() < 0.5) ? sister : 'pup', m = this.list.find(x => x.kind === who);
+      if (!m || m === v || m.pet) return;
+      m.next = null; const p = this.choose(m, q.id); if (!p) return;
+      m.next = Object.assign(p, { arrive: null, stay: [1e8, 1e8] }); m.wait = v.between(0.45, 0.9); m.with = v;
+    }
+
+    update(dt) {
+      if (this.first) this.dice();
+      for (const v of this.list) {
+        v.update(dt);
+        if (v.with && v.pet && v.mode === 'stay' && (!v.with.pet || v.with.mode === 'go')) v.left = Math.min(v.left, 0.4);
+      }
+      const here = this.here(); this.pet = here.length ? here[0].pet : null;
+      if (here.length > 1 && this.rand() < dt * 0.12) this.together(here);
+    }
+    // Two that sit side by side have something to say to each other
+    together(here) {
+      const r = this.rand, idle = here.filter(v => v.mode === 'stay' && !v.pet.busy && v.pet.awake), A = this.S.aspect;
+      for (const v of idle) for (const m of idle) {
+        const p = v.pet, o = m.pet; if (v === m || r() < 0.4 || Math.abs(p.at.x - o.at.x) > p.at.scale * 1.7 || Math.abs(p.at.y - o.at.y) * A > p.at.scale * 0.4) continue;
+        const d = o.at.x > p.at.x ? 1 : -1, cats = [v, m].filter(x => CHARACTERS[x.kind].kind === 'cat').length, still = v.spot.rides || v.spot.there || m.spot.there;
+        p.face(d > 0 ? 'right' : 'left', 0.5); o.face(d > 0 ? 'left' : 'right', 0.4);
+        if (!cats && !still) {
+          // They play: one bows, the other answers
+          o.pose('playing', { then: [1.2 + r(), 'begging', 1, 'playing', 1.4, 'sitting'] }); o.hop(0.8); p.pose('playing', { then: [2.6 + r() * 2, 'sitting'] });
+        } else if (CHARACTERS[v.kind].kind === 'cat') p.pose('grooming', { then: [2.5 + r() * 3, 'sitting'] });
+        v.act = m.act = 9; return;
+      }
+    }
+
+    order() { return this.here().sort((a, b) => a.pet.at.y - b.pet.at.y); }
+    draw(fb, layer) { for (const v of this.list) if (!v.pet && v.prints.length) v.draw(fb, layer); for (const v of this.order()) v.draw(fb, layer); }
+    hot(x, y) { return this.list.some(v => v.hot(x, y)); }
+    // True when the click was for one of them
+    click(x, y) {
+      const top = this.order().reverse().find(v => v.hot(x, y)); if (top) return top.click(x, y);
+      for (const v of this.here()) v.click(x, y);
+      return false;
+    }
+    about() { const h = this.here(); return Object.assign({}, (h[0] || this.list[0]).about(), { all: this.list.map(v => v.about()) }); }
   }
 
   WOL.cameos = (S, spots) => new Cameos(S, spots);

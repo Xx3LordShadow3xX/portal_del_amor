@@ -1094,7 +1094,7 @@
     const B = S.boat, k = B.k, A = S.aspect, st = S.layout.stage;
     return [
       { kind: 'cat', id: 'boat', layer: 'boat', pup: { first: 'sleeping', acts: ['sleeping', 'sleeping', 'lying', 'sitting', 'begging'] }, there: true, rides: true, at: () => ({ x: B.x + 7.4 * k, y: B.row + (B.bob - 1.5 * k + 7.4 * k * B.tilt) / A, scale: S.couple.at.scale, tilt: B.tilt }), first: 'sleeping', acts: ['sleeping', 'sleeping', 'loaf', 'loaf', 'sitting', 'grooming'], faces: ['right', 'left', 'left'] },
-      { kind: 'dog', id: 'shore', layer: 'shore', often: 0.8, pair: 0.4, from: { x: S.bay ? 'right' : 'left', y: S.hz + 0.3 }, at: () => ({ x: S.bay ? S.cols - 9 : st.x0 + 13, y: S.hz + 0.3, scale: S.bay ? 11 : 15 }), gait: 'running', first: 'sitting', acts: ['sitting', 'sitting', 'standing', 'lying'], faces: ['right', 'left', 'away'], stay: [35, 70],
+      { kind: 'dog', id: 'shore', layer: 'shore', beside: S.bay ? [-0.95, -1.9] : [0.95, 1.9, 2.8], often: 0.8, pair: 0.4, from: { x: S.bay ? 'right' : 'left', y: S.hz + 0.3 }, at: () => ({ x: S.bay ? S.cols - 9 : st.x0 + 13, y: S.hz + 0.3, scale: S.bay ? 11 : 15 }), gait: 'running', first: 'sitting', acts: ['sitting', 'sitting', 'standing', 'lying'], faces: ['right', 'left', 'away'], stay: [35, 70],
         light: { body: '#241f4c', shade: '#0f0c26', rim: '#a99cff', rimSide: 1, rimPower: 1, show: 0.4, warm: 0 } }
     ];
   }

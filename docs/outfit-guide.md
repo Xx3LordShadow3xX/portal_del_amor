@@ -52,7 +52,7 @@ shoulders, neck, head), never to screen positions. Then it holds in every pose b
 ## 5. Check
 
 1. Put it on in the Armario and turn the mirror all the way round.
-2. Look at it in the weather it is made for, and in Nieve de Amor while they skate, hug and spin.
+2. Look at it in the weather it is made for, and in Cabaña Nevada while they skate, hug and spin.
 3. Run once in "Corre conmigo": running, jumping, ducking.
 4. `git status` must not list a picture.
 

@@ -20,7 +20,7 @@
   --accent-ink: #2a0b22;      /* what reads on top of the accent */
   --accent-light: #ffa9cb;    /* the accent, bright enough to be a letter */
 
-  --hand: "Playwrite CO", "Segoe Script", "Snell Roundhand", cursive;
+  --hand: "Delius", "Segoe Print", "Chalkboard SE", "Comic Sans MS", sans-serif;
   --typed: ui-monospace, "Cascadia Mono", Consolas, Menlo, "DejaVu Sans Mono", monospace;
 
   --edge: 4.5vw;

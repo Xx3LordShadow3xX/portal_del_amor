@@ -54,7 +54,7 @@
   });
   let written = false;
   const handwriting = new Promise(done => {
-    const link = $('fonts'), load = () => document.fonts.load('300 20px "Playwrite CO"').then(done, done);
+    const link = $('fonts'), load = () => document.fonts.load('300 20px "Delius"').then(done, done);
     if (!link || link.media === 'all') load();
     else { link.addEventListener('load', load, { once: true }); link.addEventListener('error', done, { once: true }); }
   });

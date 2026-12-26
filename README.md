@@ -9,7 +9,7 @@ No framework, no build step, no server: open `index.html` in a browser.
 | Weather | What is in it | Try |
 |---|---|---|
 | Lluvia de Corazones (Heart Rain) | A giant heart beating behind storm clouds, lightning that draws hearts, two people under an umbrella | Click the two of them |
-| Nieve de Amor (Love Snow) | A moonlit canyon with a lit cabin, northern lights, Santa, a couple on a bench by the ice | Click the two of them. Click the moon |
+| Cabaña Nevada (Love Snow) | A moonlit canyon with a lit cabin, northern lights, Santa, a couple on a bench by the ice | Click the two of them. Click the moon |
 | Pétalos de Rosa (Rose Petals) | A rose blooms under a flowered arch while the sunset turns to night and a heart-shaped balloon drifts by | Click the balloon. Click for petals |
 | Cerezos en Flor (Cherry Blossoms) | A red bridge over a koi pond, from pale morning to a night of floating lanterns | Click the two of them. Rest the cursor on the water |
 | Noche Estrellada (Starry Romance) | Two glowing jellyfish over a quiet lake, a boat with a lantern | Click the boat. Connect the stars |
@@ -21,7 +21,7 @@ No framework, no build step, no server: open `index.html` in a browser.
 - **Misi and Luna** (cats), **Haru, Saga and Bambi** (dogs; Haru and Saga are sisters) turn up in every weather. They like to be petted.
 - **Corre conmigo**: a gentle runner through all seven weathers. One life, or three in the slower mode "Más tranqui". No hearts are ever lost.
 - **Hearts** come from finding things, never from pressure. The **Tiendita** has furniture, plants, toys and clothes for them.
-- **The cabin** in Nieve de Amor can be entered, furnished and lived in. Click the house.
+- **The cabin** in Cabaña Nevada can be entered, furnished and lived in. Click the house.
 - **Armario**: what everybody wears, for each kind of weather.
 - **Photo mode** hides everything but the picture and saves it. Sometimes there is a **rainbow** in Día Soleado.
 
@@ -85,6 +85,6 @@ For testing, `index.html?scene=love-snow` opens straight into a weather and `?2d
 
 ## Credits
 
-Handwriting: Playwrite CO by The Playwrite Project Authors, SIL Open Font License 1.1.
+Handwriting: Delius by Natalia Raices, SIL Open Font License 1.1.
 
 Made with 💗 for Cati

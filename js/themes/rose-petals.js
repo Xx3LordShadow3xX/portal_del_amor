@@ -1266,8 +1266,8 @@
     const far = G.hy + deep * (G.tall ? 0.6 : 0.44), line = y => G.sx - 1 * u - (y - G.hy) * (G.tall ? -0.25 : 0.24);
     return [
       G.tall ? c && { kind: 'cat', id: 'letter', layer: 'front', peek: 9, clip: () => (S.layout.card || c).y0, at: () => ({ x: S.cols * 0.76, y: c.y0 + 0.2, scale: 32 }), acts: ['sitting', 'sitting', 'standing'], faces: ['front', 'left', 'left'], stay: [30, 60], light: () => Object.assign(light(), { show: 0.86 }) }
-        : { kind: 'cat', id: 'bushes', layer: 'front', from: { x: G.x0 - 1, y: (S.H - 8 * u) / a }, at: () => ({ x: G.cx - G.R * 1.32, y: (S.H - 19 * u) / a, scale: near * 0.92 }), shade: 0.3, acts: ['sitting', 'sitting', 'grooming'], faces: ['front', 'right', 'left'], stay: [35, 70], light },
-      { kind: 'dog', id: 'path', layer: 'path', pup: { acts: ['sitting', 'sitting', 'playing', 'begging'] }, pair: 0.3, from: { x: line(S.H), y: G.tall ? c ? c.y1 : S.rows : 'below' }, at: () => ({ x: line(far), y: far / a }), size, gait: 'trotting', shade: 0.35, acts: ['sitting', 'sitting', 'lying', 'standing'], faces: ['away', 'away', 'right', 'front'], first: 'sitting', stay: [18, 40], light }
+        : { kind: 'cat', id: 'bushes', layer: 'front', beside: [-0.95], from: { x: G.x0 - 1, y: (S.H - 8 * u) / a }, at: () => ({ x: G.cx - G.R * 1.32, y: (S.H - 19 * u) / a, scale: near * 0.92 }), shade: 0.3, acts: ['sitting', 'sitting', 'grooming'], faces: ['front', 'right', 'left'], stay: [35, 70], light },
+      { kind: 'dog', id: 'path', layer: 'path', beside: [0.95, -0.95], pup: { acts: ['sitting', 'sitting', 'playing', 'begging'] }, pair: 0.3, from: { x: line(S.H), y: G.tall ? c ? c.y1 : S.rows : 'below' }, at: () => ({ x: line(far), y: far / a }), size, gait: 'trotting', shade: 0.35, acts: ['sitting', 'sitting', 'lying', 'standing'], faces: ['away', 'away', 'right', 'front'], first: 'sitting', stay: [18, 40], light }
     ];
   }
 

@@ -1510,8 +1510,8 @@
   function pets(S) {
     const at = S.couple.at, ground = x => (S.hill.top[clamp(Math.round(x), 0, S.cols - 1)] + 0.8) / S.aspect, spot = d => () => ({ x: at.x + d * at.scale, y: ground(at.x + d * at.scale), scale: at.scale * 1.08 });
     return [
-      { kind: 'cat', id: 'hill', layer: 'hill', there: true, at: spot(0.86), acts: ['sitting', 'sitting', 'loaf', 'grooming'], faces: ['left', 'right', 'left'] },
-      { kind: 'dog', id: 'hill-dog', layer: 'hill', pup: true, pair: 0.4, ground, from: { x: S.wide ? 'left' : 'right' }, at: spot(S.wide ? -1.15 : 1.5), gait: 'trotting', first: 'sitting', acts: ['sitting', 'sitting', 'lying', 'standing', 'sniffing'], faces: ['right', 'left', 'right'], stay: [40, 80] }
+      { kind: 'cat', id: 'hill', layer: 'hill', beside: [0.95], there: true, at: spot(0.86), acts: ['sitting', 'sitting', 'loaf', 'grooming'], faces: ['left', 'right', 'left'] },
+      { kind: 'dog', id: 'hill-dog', layer: 'hill', beside: S.wide ? [-0.95, -1.85] : [0.95], pup: true, pair: 0.4, ground, from: { x: S.wide ? 'left' : 'right' }, at: spot(S.wide ? -1.15 : 1.5), gait: 'trotting', first: 'sitting', acts: ['sitting', 'sitting', 'lying', 'standing', 'sniffing'], faces: ['right', 'left', 'right'], stay: [40, 80] }
     ];
   }
 

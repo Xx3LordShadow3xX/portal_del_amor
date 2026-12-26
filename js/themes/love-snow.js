@@ -685,7 +685,7 @@
         put(B, sy * B.w + sx, lerp(0.09 + 0.36 * l, c[0], sn), lerp(0.08 + 0.36 * l, c[1], sn), lerp(0.2 + 0.46 * l, c[2], sn), clamp(Math.min((1 - d) * 6, foot * r * 2), 0, 1));
       }
     }
-    if (H) writeHeart(B, H, y0, ky);
+    if (H) S.beat = { t: -1, cells: heartCells(S, writeHeart(B, H, y0, ky), H) };
     const fb = new FrameBuffer(S.cols, rows, S.atlas);
     whole(B).resolve(fb, 0, 0, { ramp: 'snow', fill: 0.9, ink: 1.1, grain: 0.16 });
     // Fewer characters where something is to be read
@@ -710,14 +710,15 @@
     line(inner * 0.9, [[-2.1, -0.9], [2.1, -0.7]]); line(inner * 0.9, [[0.1, 1.9], [0, -3.5]]);
     for (let e = 0.78; e < 5.6; e += 0.3) C.push([8.2 + 3.2 * Math.cos(e), 0.6 + 5.2 * Math.sin(e)]);
     line(inner, C);
-    const depth = (x, y) => {
-      let best = 0;
+    // How far from the nearest stroke, in widths of that stroke
+    const away = (x, y) => {
+      let best = 99;
       for (const l of lines) for (let i = 1; i < l.p.length; i++) {
         const [ax, ay] = l.p[i - 1], bx = l.p[i][0] - ax, by = l.p[i][1] - ay, t = clamp(((x - ax) * bx + (y - ay) * by) / (bx * bx + by * by), 0, 1), d = Math.hypot(x - ax - bx * t, y - ay - by * t) / l.w;
-        if (d < 1.25) best = Math.max(best, smooth(1.25, 0.55, d));
+        if (d < best) best = d;
       }
       return best;
-    };
+    }, depth = (x, y) => smooth(1.25, 0.55, away(x, y));
     const o = 0.95 * inner;
     for (let sy = Math.max(0, Math.floor((H.y - H.h * 0.56 - y0) * ky)); sy < Math.min(B.h, (H.y + H.h * 0.6 - y0) * ky); sy++) for (let sx = Math.max(0, Math.floor((H.x - H.w * 0.55) * 2)); sx < Math.min(B.w, (H.x + H.w * 0.56) * 2); sx++) {
       const x = sx / 2 + 0.25, y = (sy + 0.5) / ky + y0, i = sy * B.w + sx;
@@ -725,6 +726,37 @@
       const d = depth(x, y), lit = Math.max(0, depth(x - o, y - o) - d);
       if (lit > 0.02) put(B, i, 0.86, 0.94, 1, 0.85 * lit);
       if (d > 0.02) put(B, i, 0.10, 0.13, 0.41, 0.96 * d);
+    }
+    return away;
+  }
+
+  /* Touched, it beats: the furrows fill with rosy light, lub-dub, and the snow
+     around them takes some of it. Worked out once: how much of the stroke and of
+     its shine each half of a cell gets. */
+  function heartCells(S, away, H) {
+    const a = S.aspect, list = [], reach = 0.3 * H.h;
+    for (let r = Math.max(0, Math.floor((H.y - H.h * 0.5 - reach) / a)); r < Math.min(S.rows, (H.y + H.h * 0.5 + reach) / a); r++) for (let c = Math.max(0, Math.floor(H.x - H.w * 0.5 - reach)); c < Math.min(S.cols, H.x + H.w * 0.5 + reach); c++) {
+      const x = c + 0.5, u = away(x, (r + 0.25) * a), l = away(x, (r + 0.75) * a), line = d => smooth(1.5, 0.5, d), w = 0.044 * H.h, d = Math.min(u, l) * Math.max(0.7, w);
+      const shine = Math.exp(-d * d / (0.012 * H.h * H.h + 2)), v = Math.hypot((x - H.x) / H.w, ((r + 0.5) * a - H.y) / H.h) * 2;
+      if (shine > 0.02 || v < 1.1) list.push({ i: r * S.cols + c, u: line(u), l: line(l), shine, v });
+    }
+    return list;
+  }
+  const BEAT = 0.98, BEATS = 5;
+  // Two knocks, the second one softer, each quick to come and slow to go
+  const knock = (t, k) => t < 0 ? 0 : t < 0.07 ? smooth(0, 0.07, t) : Math.exp(-(t - 0.07) * k);
+  function drawBeat(fb, S) {
+    const Q = S.beat, t = Q ? Q.t : -1; if (t < 0) return;
+    const p = t % BEAT, on = t < BEAT * BEATS, last = on ? 0 : t - BEAT * BEATS;
+    const lub = on ? Math.max(knock(p, 6.5), 0.72 * knock(p - 0.27, 5)) : 0, warm = 0.42 * smooth(0, 0.25, t) * (1 - smooth(0, 1.6, last)), k = Math.max(warm, lub), ring = on ? p * 2.6 : 9;
+    for (const q of Q.cells) {
+      const near = Math.max(q.u, q.l), wave = Math.exp(-Math.pow((q.v - ring) * 4, 2)) * Math.exp(-p * 3) * 0.3, glow = q.shine * (0.16 * warm + 0.3 * lub) + (q.v < 1.1 ? 0.1 * lub * (1.1 - q.v) : 0) + wave;
+      if (glow > 0.01) fb.light(q.i, 1, 0.3, 0.42, glow);
+      if (near < 0.03 || k < 0.02) continue;
+      const g = 0.2 + 0.2 * lub, b = 0.36 + 0.16 * lub, e = Math.min(1, k * 1.25);
+      fb.halves(q.i, 1, g, b, q.u * e, 1, g, b, q.l * e);
+      if (fb.gl[q.i]) fb.ia[q.i] *= 1 - 0.8 * near * e;
+      fb.glow[q.i] = Math.max(fb.glow[q.i], near * (0.2 * warm + 0.55 * lub));
     }
   }
 
@@ -1094,7 +1126,7 @@
       V.sub.resolve(V.fb, 0, 0, { ramp: 'foliage', fill: 0.88, ink: 1.2, grain: 0.12 }); loosen(V.fb);
     }
     fb.blit(V.fb, V.col0, V.row0);
-    S.bank.draw(fb);
+    S.bank.draw(fb); drawBeat(fb, S);
     fb.blit(N.fb, N.col0, N.row0);
   }
 
@@ -1359,9 +1391,9 @@
     const Q = S.P.bench, k = Q.s / 28, A = S.aspect, L = S.layout, c = L.card, snow = [0.86, 0.93, 1], y = Math.min(S.rows - 1.6, S.P.bank(112) / A + 4.5);
     return [
       { kind: 'cat', id: 'bench', layer: 'bench', there: true, at: () => ({ x: Q.x + 9.4 * k, y: (Q.y - 6.9 * k) / A, scale: Q.s }), acts: ['loaf', 'loaf', 'sitting', 'sitting', 'grooming', 'sleeping'], faces: ['left', 'right', 'front', 'left'] },
-      S.P.wide ? { kind: 'dog', id: 'snow', layer: 'front', pup: true, pair: 0.35, from: { x: 97, y: 'below' }, at: () => ({ x: L.stage.x0 + 36, y }), size: v => clamp(sizeAt(S, v * A), 12, 60), gait: 'running', bound: true, shade: 0.4,
+      S.P.wide ? { kind: 'dog', id: 'snow', layer: 'front', beside: [-0.9, 0.72], pup: true, pair: 0.35, from: { x: 97, y: 'below' }, at: () => ({ x: L.stage.x0 + 36, y }), size: v => clamp(sizeAt(S, v * A), 12, 60), gait: 'running', bound: true, shade: 0.4,
         roam: [L.stage.x0 + 14, Q.x - Q.half - 12], acts: ['sitting', 'playing', 'sniffing', 'tumbled', 'standing', 'lying'], stay: [30, 60], arrive: p => p.shakeOff(snow), step: (u, v, p) => p.spray(2, snow, 0.5), land: (u, v, p) => p.spray(12, snow), prints: { color: [0.2, 0.26, 0.55], life: 26 } }
-        : c && { kind: 'dog', id: 'letter', layer: 'front', pup: { acts: ['sitting', 'begging', 'sitting'] }, pair: 0.3, peek: 11, clip: () => (S.layout.card || c).y0, at: () => ({ x: 33, y: c.y0 + 0.4, scale: 25 }), acts: ['sitting', 'standing', 'sitting'], faces: ['front', 'right', 'left'], stay: [20, 45] }
+        : c && { kind: 'dog', id: 'letter', layer: 'front', beside: [0.95], pup: { acts: ['sitting', 'begging', 'sitting'] }, pair: 0.3, peek: 11, clip: () => (S.layout.card || c).y0, at: () => ({ x: 33, y: c.y0 + 0.4, scale: 25 }), acts: ['sitting', 'standing', 'sitting'], faces: ['front', 'right', 'left'], stay: [20, 45] }
     ];
   }
 
@@ -2396,6 +2428,7 @@
       S.run = (S.run || 0) + st.dir * (20 + 95 * st.level) * dt;                  // distance travelled by the storm
       S.snow.rate = (46 + 170 * st.level) * S.cols * S.rows / 23100;
       S.snow.update(dt); S.bits.update(dt);
+      if (S.beat && S.beat.t >= 0 && (S.beat.t += dt) > BEAT * BEATS + 1.6) S.beat.t = -1;
       updateSanta(S); updateMeteor(S); updatePair(S);
       if (S.pets) S.pets.update(dt);
     },
@@ -2407,7 +2440,7 @@
       // Someone is home: door, windows, walls and roof all lead inside
       if (atHouse(S, x, y) || atWindow(S, x, y) || atDoor(S, x, y)) { S.hearth.flare = Math.max(S.hearth.flare, 0.8); if (typeof Cabin !== 'undefined') Cabin.enter(); return; }
       // The love note lies in the heart in the snow, far from the door
-      if (atHeart(S, x, y)) { const H = S.P.heart; S.note(H.x, (H.y - H.h * 0.42) / S.aspect); return; }
+      if (atHeart(S, x, y)) { const H = S.P.heart; if (S.beat) S.beat.t = 0; S.note(H.x + (S.P.wide ? H.w * 0.52 : 0), (H.y - H.h * 0.42) / S.aspect); return; }
       // Secret: touch the moon and the mountain answers
       if (atMoon(S, x, y)) { if (calm(S)) startStorm(S, 34); return; }
       // The two on their bench: they get up and skate, and until they sit again a click on them does nothing
