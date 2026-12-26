@@ -19,7 +19,7 @@ const LETTERS = {
 
   // The bedroom, upstairs
   dormitorio: `Mi cati hermosa:
-Nuestra cabañita se nos estaba quedando chiquita, así que le hice un cuarto más. Es tuyo, no cuesta ni un corazón.
+Nuestra salita no es suficiente para tu mente creativa, así que le hice un cuarto más. Es tuyo, no cuesta ni un corazón.
 Las otras puertas también se abren, poquito a poquito. ¿Qué habrá detrás?
 Sube, {pup} ya no se aguanta las ganas de enseñártelo. <3`,
 };
