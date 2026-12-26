@@ -77,6 +77,9 @@
     yawn(bed, at, x, o) { const s = o.she ? 1.6 : 1; mouth(bed, at, x, { g: 0.022, long: 1.3, f: [130 * s, 190 * s, 150 * s, 100 * s], a: [450, 760], b: [1000, 1200] }); },
     cough(bed, at, x) { for (let i = 0; i < 2; i++) { air(bed, at + i * 0.28, x, 0.04, 900, 500, 0.14, 0.7, 0.2); } },
     clap(bed, at, x) { for (let i = 0; i < 9; i++) air(bed, at + i * 0.15 + between(-0.03, 0.03), x + between(-0.03, 0.03), 0.024, 1300, 1700, 0.05, 0.9, 0.5); },
+    // A party: a paper horn that unrolls, and a breath over candles
+    horn(bed, at, x) { const P = bed.voice({ x, g: 0.02, wet: 0.4, cut: 2600 }), f = P.filter('bandpass', 900, 1.1, P.gain(1, P.out)), g = P.gain(0, f), s = P.osc('sawtooth', 280, g, at), k = between(0.95, 1.12); s.frequency.setValueAtTime(250 * k, at); s.frequency.linearRampToValueAtTime(430 * k, at + 0.12); s.frequency.linearRampToValueAtTime(400 * k, at + 0.55); s.frequency.linearRampToValueAtTime(230 * k, at + 0.75); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1, at + 0.05); g.gain.setValueAtTime(0.9, at + 0.55); g.gain.linearRampToValueAtTime(0, at + 0.76); P.until(at + 0.9); },
+    puff(bed, at, x) { air(bed, at, x, 0.05, 700, 1500, 0.5, 0.5, 0.15); },
     // Calling
     bell(bed, at, x) { const P = bed.voice({ x, g: 0.034, wet: 1 }); for (let i = 0; i < 7; i++) ring(P, at + i * 0.11, i % 2 ? 1760 : 1568, 0.45, 0.9, 0.9); P.until(at + 2.4); },
     whistle(bed, at, x) { const P = bed.voice({ x, g: 0.026, wet: 0.7 }); for (const [t, a, b, d] of [[0, 1500, 2300, 0.2], [0.27, 1700, 2700, 0.16], [0.43, 2700, 1500, 0.24]]) { const g = P.gain(0, P.out), s = P.osc('sine', a, g, at + t); s.frequency.setValueAtTime(a, at + t); s.frequency.exponentialRampToValueAtTime(b, at + t + d); g.gain.setValueAtTime(0, at + t); g.gain.linearRampToValueAtTime(1, at + t + 0.03); g.gain.linearRampToValueAtTime(0, at + t + d); } P.until(at + 0.9); }

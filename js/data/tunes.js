@@ -36,7 +36,11 @@ const TUNES = [
     left: 'E2:3 E2 E2 E2 E2 A2 A2 A2 B2 B2 E2 E2 B2 B2 E2 E2+B2+G3' },
   { id: 'serenata', name: 'Estrellita', by: 'canción francesa, 1761', on: 'guitar', beat: 0.66,
     right: 'C4:1 C4 G4 G4 | A4 A4 G4:2 | F4:1 F4 E4 E4 | D4 D4 C4:2 | G4:1 G4 F4 F4 | E4 E4 D4:2 | G4:1 G4 F4 F4 | E4 E4 D4:2 | C4:1 C4 G4 G4 | A4 A4 G4:2 | F4:1 F4 E4 E4 | D4 D4 C4:2',
-    left: 'C3:.5 G3 E3 G3 C3 G3 E3 G3 | F3 A3 C4 A3 C3 G3 E3 G3 | D3 F3 A3 F3 C3 G3 E3 G3 | G2 D3 G3 F3 C3 G3 E3 C3 | C3 G3 E3 G3 D3 F3 A3 F3 | C3 G3 E3 G3 G2 D3 G3 D3 | C3 G3 E3 G3 D3 F3 A3 F3 | C3 G3 E3 G3 G2 D3 G3 D3 | C3 G3 E3 G3 C3 G3 E3 G3 | F3 A3 C4 A3 C3 G3 E3 G3 | D3 F3 A3 F3 C3 G3 E3 G3 | G2 D3 G3 F3 C3+E3+G3:2' }
+    left: 'C3:.5 G3 E3 G3 C3 G3 E3 G3 | F3 A3 C4 A3 C3 G3 E3 G3 | D3 F3 A3 F3 C3 G3 E3 G3 | G2 D3 G3 F3 C3 G3 E3 C3 | C3 G3 E3 G3 D3 F3 A3 F3 | C3 G3 E3 G3 G2 D3 G3 D3 | C3 G3 E3 G3 D3 F3 A3 F3 | C3 G3 E3 G3 G2 D3 G3 D3 | C3 G3 E3 G3 C3 G3 E3 G3 | F3 A3 C4 A3 C3 G3 E3 G3 | D3 F3 A3 F3 C3 G3 E3 G3 | G2 D3 G3 F3 C3+E3+G3:2' },
+  // Only on special days, see js/themes/party.js
+  { id: 'mananitas', name: 'Las mañanitas', by: 'canción tradicional mexicana', on: 'party', beat: 0.62,
+    right: 'E4:.5 E4 | A4:1.5 A4:.5 G#4 A4 | B4:1.5 G#4:.5 A4 B4 | C#5:1.5 A4:.5 B4 C#5 | D5:2 D5:.5 D5 | C#5:1.5 B4:.5 A4 G#4 | B4:1 A4:.5 G#4 A4 B4 | C#5:1 D5 B4 | A4:2 C#5:1 | B4 G#4:.5 G#4 A4 B4 | C#5:1 A4 C#5 | B4 G#4:.5 G#4 A4 B4 | C#5:2 A4:.5 A4 | D5:1.5 D5:.5 E5 D5 | C#5:1 A4:.5 G#4 A4 B4 | C#5:1 D5 B4 | A4:3',
+    left: '-:1 | A2:1 E3+A3 C#4 | E2 D3+G#3 B3 | A2 E3+A3 C#4 | D3 A3 F#4 | A2 E3+A3 C#4 | E2 D3+G#3 B3 | A2 D3+F#3 E2 | A2 E3 A3 | E2 E3+G#3 B3 | A2 E3+A3 C#4 | E2 D3+G#3 B3 | A2 E3+A3 C#4 | D3 A3 F#4 | A2 E3+A3 C#4 | A2 D3+F#3 E2+D3 | A2+E3+A3+C#4:3' }
 ];
 
 const Tunes = (function () {

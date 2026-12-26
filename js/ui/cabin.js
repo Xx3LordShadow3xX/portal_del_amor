@@ -81,7 +81,7 @@ const Cabin = (function () {
   C.go = function (name, following, guest) {
     const R = room(); if (!R || film || C.decorating || !R.visit(name, following ? hers.unit : guest || null)) return false;
     if (!following) hers.on = false;
-    if (tour.step === 'lock' || tour.step === 'gift' || tour.step === 'open') { R.stop(); tour.step = ''; }                 // she is elsewhere: that scene is over
+    if (tour.step === 'party') Party.stop(); if (tour.step === 'lock' || tour.step === 'gift' || tour.step === 'open') { R.stop(); tour.step = ''; }                 // she is elsewhere: that scene is over
     if (mapOn) { mapOn = false; HouseMap.close(); keys(); }
     shut(); el.views.querySelector('[data-view="room"]').lastChild.textContent = R.name; return true;
   };
@@ -169,8 +169,9 @@ const Cabin = (function () {
   const tour = { step: '', door: null, wait: 0, soon: 2.2 };
   function guide(dt) {
     const R = room(); if (!R || film || C.decorating || Panels.current) return;
+    if (!tour.step && !mapOn && !asks.door && !asks.later && !sending && Shell.holder() === 'cabin' && typeof Party !== 'undefined' && Party.due(R, dt)) { tour.step = 'party'; hers.on = false; return; }
     if (!tour.step) { if (GameState.letter('dormitorio') === 'new' && !mapOn && !asks.door && R.room === 'nieve/sala' && Shell.holder() === 'cabin' && (tour.soon -= dt) <= 0) { tour.step = 'letter'; hers.on = false; if (still.matches || !R.play('letter')) skip(); } return; }
-    if (tour.step === 'night') GoodNight.tick(dt);
+    if (tour.step === 'night') GoodNight.tick(dt); else if (tour.step === 'party') Party.tick(dt);
     else if (tour.step === 'read') { if (!LoveNotes.open) up(); }
     else if (tour.step === 'walk') { if ((tour.wait -= dt) <= 0) { const d = R.doors().find(d => d.to === 'nieve/dormitorio'); tour.step = 'gift'; tour.door = d; if (!d || !R.play('gift', d.key)) skip(); } }
     else if (R.playing === 'done') skip();
@@ -178,12 +179,13 @@ const Cabin = (function () {
   // On to what comes next
   function skip() {
     const R = room(), step = tour.step, S = Weather.scene.S; if (!R) { tour.step = ''; return; }
-    if (step === 'night') { GoodNight.next(); return; }
+    if (step === 'night') { GoodNight.next(); return; } if (step === 'party') { Party.stop(); return; }
     R.stop();
     if (step === 'open') tour.step = ''; else if (step === 'letter') { tour.step = 'read'; if (!LoveNotes.show(S.cols / 2, S.rows * 0.4, S, 'letter:dormitorio')) up(); }
     else if (step === 'walk' || step === 'gift') { tour.step = ''; C.go('nieve/dormitorio', false, 'pup'); }
     else if (step === 'lock') { const to = tour.door.to; tour.step = ''; const O = still.matches ? null : WOL.Openings.of[WOL.Openings.keyOf(to)]; if (O && O.guest && !(O.guest === 'two' && WOL.Household.apart)) { WOL.Household.move(O.guest, to); WOL.Household.land(O.guest); } if (C.go(to, false, O ? null : WOL.Household.inside(to).find(u => u !== 'he' && u !== 'she') || null) && O && room().play('open')) { tour.step = 'open'; tour.door = null; } }
   }
+  C.partyOver = () => { if (tour.step === 'party') tour.step = ''; };
   // The letter is read: upstairs
   function up() {
     GameState.readLetter('dormitorio'); if (still.matches) { tour.step = 'gift'; skip(); return; }
@@ -209,7 +211,7 @@ const Cabin = (function () {
   function gone() {
     if (!C.inside) return;
     if (C.decorating) C.decorate(false);
-    if (tour.step === 'night') GoodNight.stop(); C.inside = false; carry = press = null; shut(); tour.step = ''; tour.soon = 2.2; mapOn = false; HouseMap.close(); keys(); hers.on = false; hers.left = 0;
+    if (tour.step === 'night') GoodNight.stop(); if (typeof Party !== 'undefined') Party.gone(); C.inside = false; carry = press = null; shut(); tour.step = ''; tour.soon = 2.2; mapOn = false; HouseMap.close(); keys(); hers.on = false; hers.left = 0;
     document.body.classList.remove('in-cabin');
     listen(false);
   }
@@ -670,6 +672,7 @@ const Cabin = (function () {
   const HAND = {
     pointerdown(e) {
       if (e.button || !C.inside || film || Shell.holder() !== 'cabin' || Panels.current || !onStage(e)) return;
+      if (tour.step === 'party') { press = { from: 'breath', pointer: e.pointerId }; Party.blow(true); return; }
       const R = room(), [x, y] = cell(e.clientX, e.clientY), touch = e.pointerType === 'touch';
       if (carry && carry.sticky) { carry.x = e.clientX; carry.y = e.clientY; aim(); carry.sticky = false; press = { from: 'hand', touch, pointer: e.pointerId }; return; }
       const key = C.decorating ? R.at(x, y) : null;
@@ -689,7 +692,7 @@ const Cabin = (function () {
     },
     pointerup(e) {
       const p = press; if (!p || p.pointer !== e.pointerId) return;
-      press = null;
+      press = null; if (p.from === 'breath') { Party.blow(false); return; }
       if (p.from === 'hand') { if (carry) { carry.x = e.clientX; carry.y = e.clientY; } drop(); return; }
       if (p.pulled) { const R = room(), far = e.clientX - p.x; R.drag(0, true); if (C.decorating && !R.slim && WALLS.includes(R.view) && Math.abs(far) > 60) turnWall(far < 0 ? 1 : -1); return; }
       if (p.from === 'box') {
@@ -703,9 +706,11 @@ const Cabin = (function () {
       // On a narrow screen a touch may be the start of a pull, so the scene hears of it only now
       const S = Weather.scene.S, theme = Weather.scene.theme; if (room().slim && theme.click) theme.click(S, p.cell[0], p.cell[1]);
     },
-    pointercancel(e) { if (press && press.pointer === e.pointerId) { press = null; cancel(); const R = room(); if (R) R.drag(0, true); } },
+    pointercancel(e) { if (press && press.pointer === e.pointerId) { press = null; if (tour.step === 'party') Party.blow(false); cancel(); const R = room(); if (R) R.drag(0, true); } },
+    keyup(e) { if (tour.step === 'party' && (e.key === ' ' || e.key === 'Enter')) { e.preventDefault(); Party.blow(false); } },
     keydown(e) {
       if (Panels.current || Shell.holder() !== 'cabin' || e.altKey || film) return;
+      if (tour.step === 'party' && (e.key === ' ' || e.key === 'Enter')) { if (e.target.closest && e.target.closest('button, a, input, textarea')) return; e.preventDefault(); if (!e.repeat) Party.blow(true); return; }
       if (tour.step) { if (tour.step !== 'read' && (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); skip(); } return; }
       const letter = e.key.length === 1 ? e.key.toLowerCase() : '';
       if (e.target.matches && e.target.matches('input')) { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.target.blur(); el.style.focus({ preventScroll: true }); } return; }
@@ -777,7 +782,7 @@ const Cabin = (function () {
     draw(fb, t, S) { if (film) project(fb, S); },
     click() {
       if (film) { if (film.kind === 'in') film.t = Math.max(film.t, film.long); else if (film.kind === 'back') film.t = film.long; return true; }
-      if (tour.step) { if (tour.step !== 'read') skip(); return true; }
+      if (tour.step) { if (tour.step !== 'read' && tour.step !== 'party') skip(); return true; }
       return C.decorating || C.inside && !!room() && room().slim;
     },
     hot: (S, x, y) => C.decorating && !!room() && (!!carry || !!room().at(x, y))

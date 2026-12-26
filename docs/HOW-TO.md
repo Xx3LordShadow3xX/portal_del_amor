@@ -21,6 +21,8 @@
 | give a room **open sky, a pool or glass walls** | `js/data/rooms.js` | `open`, `pool`, `glass`, explained at the top of the file |
 | change **prices, rewards, achievements** | `js/data/economy.js`, prices next to each thing | plain numbers |
 | send her a **gift code** | `js/data/gifts.js` | one line per code; it works once |
+| tell the house about a **special day** | Mis corazones, "Fechas especiales" | by hand, or with a code in Tiendita > Regalo that begins with DIAS. No day is written in this folder, please keep it like that: the site is public |
+| change **what is said** on such a day | `js/data/special-words.js` | plain lines |
 | add **reference photos** | `reference-photos/` | private, ignored by git, see the README there |
 | change the shape of the **saved progress** | `js/save/storage.js` | raise `VERSION`, add a step to `MIGRATIONS`, never remove one |
 

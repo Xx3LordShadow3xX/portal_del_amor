@@ -42,12 +42,12 @@ js/
   engine/   noise, color, ascii-renderer, raster, physics, composer, interactive, couple, looks,
             companions, rainbow, mini, item-art, covers, doors, household
   weather.js    the stage: one canvas, one loop, one scene at a time
-  themes/   one file per weather, the inside of the cabin, what they do there (moments.js, moments-more.js), light, steam and paw prints (wonders.js) and the first time a door opens (openings.js). The sunny house: sunny-house.js (light, walls, water), moments-sun.js, openings-sun.js, villa.js (from outside)
+  themes/   one file per weather, the inside of the cabin, what they do there (moments.js, moments-more.js), light, steam and paw prints (wonders.js) and the first time a door opens (openings.js). The sunny house: sunny-house.js (light, walls, water), moments-sun.js, openings-sun.js, villa.js (from outside). party.js: a special day in the living room
   ui/       shell, loader, weather-menu, music-visualizer, song-pulse, heart-burst, ambient-sound, love-notes,
-            music-panel, piano, dock, panels, shop, wardrobe, progress, rewards, cabin, house-map, good-night, family, house-sounds, photo-mode
+            music-panel, piano, dock, panels, shop, wardrobe, progress, rewards, cabin, house-map, good-night, family, party, house-sounds, photo-mode
   game/     the runner
-  save/     storage (versions, export, import) and game-state (hearts, things, outfits, records)
-  data/     love-notes, letters, characters, outfits, items, rooms, economy, gifts
+  save/     storage (versions, export, import) and game-state (hearts, things, outfits, records), special-days (kept only in the browser)
+  data/     love-notes, letters, characters, outfits, items, rooms, economy, gifts, special-words
   song-store.js downloads each song completely before it plays
   music.js      the player
   main.js       puts it all together
@@ -86,7 +86,7 @@ Scenes own no timers, listeners or page elements. Everything lives on `S`, which
 - **Everything else** (clothes, things for the cabin, prices, gift codes, how they look): [docs/HOW-TO.md](docs/HOW-TO.md)
 - **Add a weather:** a new file in `js/themes/`, a script tag and a menu button in `index.html`.
 
-For testing, `index.html?scene=love-snow` opens straight into a weather and `?2d` forces the plain canvas. `?phase=0.6` holds the evening of Rose Petals, Cherry Blossoms and Sunny Bliss at one moment, `?time=21` sets the hour of Clear Sky, `?moon=0.5` its moon (0 new, 0.5 full), `?shapes=cat,heart` what the two of them see in its sky, `?pet=cat`, `luna`, `dog`, `saga`, `pup`, `both` or `sisters` calls the animals, and `?now` makes rare events come soon. `?scene=cabin` opens inside the cabin.
+For testing, `index.html?scene=love-snow` opens straight into a weather and `?2d` forces the plain canvas. `?phase=0.6` holds the evening of Rose Petals, Cherry Blossoms and Sunny Bliss at one moment, `?time=21` sets the hour of Clear Sky, `?moon=0.5` its moon (0 new, 0.5 full), `?shapes=cat,heart` what the two of them see in its sky, `?pet=cat`, `luna`, `dog`, `saga`, `pup`, `both` or `sisters` calls the animals, and `?now` makes rare events come soon. `?scene=cabin` opens inside the cabin. `?day=MM-DD` lets the house think it is another day.
 
 ## Credits
 

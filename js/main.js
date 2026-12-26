@@ -6,6 +6,7 @@
      ?scene=love-snow   start in that weather and skip the loader
      ?2d                use the plain canvas instead of WebGL
      ?time=21.5         pretend it is half past nine at night (Clear Sky)
+     ?day=05-17         what day the house thinks it is (js/save/special-days.js)
      ?moon=0.5          start with this moon, 0 new, 0.5 full (Clear Sky)
      ?shapes=cat,heart  what they see in the sky (Clear Sky)
      ?phase=0.5         hold a day-to-dusk cycle at this point, 0 to 1

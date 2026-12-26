@@ -23,7 +23,7 @@
     const d = O.of[room]; if (!d) return null; const q = { S, K: WOL.Moments.kit(), d, t: 0, dt: 0, said: {} };
     if (d.start) d.start(q); q.K.refresh(S); return q;
   };
-  O.tick = function (q, dt) { q.dt = dt; q.t += dt; q.d.tick(q, (name, at, fn) => { if (q.t >= at && !q.said[name]) { q.said[name] = 1; fn(); } }); return q.t >= q.d.long; };
+  O.tick = function (q, dt) { q.dt = dt; q.t += dt; q.d.tick(q, (name, at, fn) => { if (q.t >= at && !q.said[name]) { q.said[name] = 1; fn(); } }); return q.fin || q.t >= q.d.long; };
   // Finished or cut short: everything as it will be from now on
   O.end = function (q) { if (q.over) return; q.over = true; WOL.Stage = {}; for (const k of q.unlit || []) delete q.S.off[k]; if (q.d.end) q.d.end(q); q.K.refresh(q.S); };
 

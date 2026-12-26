@@ -12,3 +12,10 @@
 .house-room.asleep canvas { filter: brightness(.2) saturate(.55); transition: filter .9s ease-out; }
 .house-room.asleep span { opacity: .5; transition: opacity .9s ease-out; }
 .house-room.asleep::before { box-shadow: none; }
+
+/* A special day: js/ui/party.js */
+.party-says { transition-duration: .7s; inset: 15.5vh 0 auto; }
+.party-says p { font-size: clamp(28px, 4vw, 48px); }
+.party-says.mid { top: 45vh; }
+.party-says.soft { opacity: 0; }
+.party-says.soft.on { opacity: .78; }

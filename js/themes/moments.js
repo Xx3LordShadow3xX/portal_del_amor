@@ -409,6 +409,7 @@
     while (m.next < list.length && list[m.next].b <= m.beat + ahead) { const n = list[m.next++], late = n.b - m.beat; if (late < -0.5) continue; hit = Math.max(hit, n.h === 'right' ? 2 : 1); if (S.music.playing) continue; const wait = Math.max(0, late * t.beat); S.sound(sound, { x, n: n.n, wait, power: (n.h === 'right' ? 1 : 0.55) * (0.88 + 0.2 * Math.random()) }); if (o && o.sing && n.h === 'right' && Math.floor(n.b / 8) % 2) S.sound('sing', { x, n: n.n, wait, long: n.len * t.beat * 0.95, she: o.sing === 'both' ? Math.floor(n.b / 16) % 2 === 0 : o.sing === 'she' }); }
     if (hit === 2) m.note = 1; return m.beat / list.beats;
   }
+  M.perform = perform;
   const choose = (S, list) => list[S.rand() * list.length | 0];
   const listeners = p => [[p[0] + 128, p[1] + 30, 'left'], [p[0] - 118, p[1] + 34, 'right'], [p[0] + 76, p[1] + 66, 'away'], [p[0] - 60, p[1] + 74, 'away'], [p[0] + 150, p[1] + 84, 'left']];
   M.define('piano', {

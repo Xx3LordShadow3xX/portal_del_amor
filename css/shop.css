@@ -153,6 +153,15 @@
 .progress .aside { margin-bottom: 7px; font-size: 14px; }
 .effects-row { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 10px; }
 .effects-row .chip { box-shadow: inset 0 0 0 1px rgba(255, 246, 241, .28); }
+.days { display: grid; gap: 8px; margin: 12px 0; }
+.day-row { display: grid; grid-template-columns: minmax(0, 15em) 5.4em 9.4em 5.4em minmax(0, 1fr); gap: 8px; align-items: center; }
+.day-row p { font-size: 15px; font-weight: 600; }
+.day-row .field { padding: .55em .85em; }
+.day-row select { appearance: none; cursor: pointer; }
+.day-row select option { background: #3a1430; color: #fff6f1; }
+.day-end { display: flex; gap: 8px; }
+.day-end [hidden] { display: none; }
+.days-said { min-height: 1.75em; margin-top: 6px; }
 .carry { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 14px 44px; }
 .carry textarea { height: 76px; resize: none; font-size: 12.5px; }
 .carry .deal-row { margin-top: 10px; }
@@ -175,6 +184,8 @@
   .shown-picture { width: min(100%, 44vh); align-self: center; }
   .progress, .carry { grid-template-columns: minmax(0, 1fr); gap: 24px; }
   .carry { gap: 16px; }
+  .day-row { grid-template-columns: 1fr 1.6fr 1fr; padding-bottom: 8px; }
+  .day-row > :first-child, .day-end { grid-column: 1 / -1; }
 }
 @media (max-height: 470px) and (min-width: 761px) {
   .shop { gap: 6px 22px; grid-template-columns: minmax(0, 1fr) 270px; }

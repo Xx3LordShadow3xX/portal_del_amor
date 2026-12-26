@@ -29,6 +29,7 @@ const ECONOMY = {
     'scene-again': { hearts: 1,  perDay: 8 },
     'rainbow':     { hearts: 10, perDay: 1, say: 'Viste el arcoíris', how: 'Por ver el arcoíris, cuando quiera salir' },
     'cabin':       { hearts: 12, once: true, say: 'Bienvenida a casa', how: 'Por entrar a la cabaña' },
+    'party':       { hearts: 100, once: true, say: 'Un día para guardar' },
     'photo':       { hearts: 2,  perDay: 3, how: 'Por tomar una foto' },
 
     // Small achievements, see ACHIEVEMENTS below

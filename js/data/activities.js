@@ -68,6 +68,7 @@ const ACTIVITIES = {
   scope: { name: 'Ver por el telescopio', doing: ['viendo por el telescopio', 'viendo por el telescopio', ''], at: ['telescope'], who: 'one', like: 2, last: [20, 32], hours: { from: 20, to: 5, more: 2 }, glyph: '✦' },
   draw: { name: 'Dibujar', doing: ['dibujando', 'dibujando', ''], at: ['draw'], who: 'one', like: 2, last: [30, 40], glyph: '✎' },
   nest: { name: 'Mirar desde arriba', doing: ['mirando desde arriba', 'mirando desde arriba', 'escondidos en la casita'], at: ['nest'], who: 'any', like: 2.6, last: [30, 46], glyph: '♥' },
+  party: { name: 'Festejar', doing: ['de fiesta', 'de fiesta', 'de fiesta'], at: ['party'], who: 'two', like: 0, last: [40, 60], glyph: '♪' },
   pet: { name: 'Hacer cariñitos', doing: ['haciendo cariñitos', 'haciendo cariñitos', 'haciendo cariñitos'], at: ['pet'], who: 'any', like: 1.5, last: [10, 20], glyph: '♥' },
   stand: { name: 'Quedarse ahí', doing: ['pensando', 'pensando', 'juntitos'], at: ['floor'], who: 'any', like: 0.35, last: [6, 12], glyph: '•' }
 };

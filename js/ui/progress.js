@@ -7,6 +7,7 @@
      Panels.open('progress')                  the heart in the dock does this
      Panels.open('progress', { at: 'how' })   straight to how hearts come together
                              { at: 'move' }   straight to taking the progress along
+                             { at: 'days' }   straight to the special days
 
    The numbers and sentences come from js/data/economy.js.
    ======================================== */
@@ -89,6 +90,39 @@
     el.effects.replaceChildren(...rows);
   }
 
+  /* ---------- Special days ---------- */
+
+  const MONTHS = ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'], DAYS = [['her', 'Tu cumpleaños'], ['him', 'El cumpleaños de él'], ['us', 'Nuestro aniversario']];
+  const make = (tag, cls, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text) n.textContent = text; return n; };
+  function pick(name, list, now) { const s = make('select', 'field'); s.setAttribute('aria-label', name); s.append(new Option(name, '')); list.forEach((t, i) => s.append(new Option(t, i + 1))); s.value = now || ''; return s; }
+  function dayRow(kind, name, q) {
+    const row = make('div', 'day-row'), free = kind === 'day', head = make(free ? 'input' : 'p', free ? 'field' : ''), d = pick('Día', Array.from({ length: 31 }, (_, i) => i + 1), q && q.d), m = pick('Mes', MONTHS, q && q.m), y = make('input', 'field');
+    if (free) { head.value = q ? q.name : ''; head.maxLength = 40; head.placeholder = 'Cómo se llama ese día'; head.setAttribute('aria-label', 'Nombre de la fecha'); } else head.textContent = name;
+    y.inputMode = 'numeric'; y.maxLength = 4; y.placeholder = 'Año'; y.value = q && q.y || ''; y.setAttribute('aria-label', 'Año, si quieres');
+    row.setAttribute('role', 'group'); row.setAttribute('aria-label', name || 'Otra fecha'); row.kind = kind; row.read = () => ({ kind, d: +d.value, m: +m.value, y: +y.value || 0, name: free ? head.value : undefined, begun: !!(d.value || m.value || free && head.value.trim()) });
+    const end = make('div', 'day-end'); row.append(head, d, m, y, end); row.end = end; ends(row, q); row.addEventListener('change', () => keepDays(row)); return row;
+  }
+  // The keys stay the same ones: a day is also kept when she leaves its field to press one of them
+  function ends(row, q) {
+    if (!row.again) {
+      const key = (text, fn) => { const b = make('button', 'pill', text); b.type = 'button'; b.addEventListener('click', fn); row.end.append(b); return b; };
+      row.again = key('Ver otra vez', () => Party.again(row.q)); if (row.kind === 'day') key('Quitar', () => { row.remove(); keepDays(); el.moreDays.focus({ preventScroll: true }); });
+    }
+    row.q = q; row.again.hidden = !q || !SpecialDays.again(q);
+  }
+  function days() {
+    const list = SpecialDays.list(); el.days.replaceChildren(...DAYS.map(([k, name]) => dayRow(k, name, list.find(q => q.kind === k))), ...list.filter(q => q.kind === 'day').map(q => dayRow('day', '', q)));
+    more();
+  }
+  const more = () => { el.moreDays.hidden = el.days.children.length >= 8; };
+  // Kept as soon as a day is whole
+  let writing = false;
+  function keepDays(row) {
+    const rows = Array.from(el.days.children), all = rows.map(r => r.read()), whole = q => q.d && q.m && (q.kind !== 'day' || q.name.trim()); writing = true; SpecialDays.set(all.filter(whole)); writing = false;
+    const kept = SpecialDays.list(), find = q => kept.find(k => k.kind === q.kind && (k.kind !== 'day' || k.name === q.name.replace(/\s+/g, ' ').trim())); rows.forEach((r, i) => ends(r, whole(all[i]) ? find(all[i]) : null)); more();
+    const q = row && row.read(); el.daysSaid.textContent = !q ? '' : !q.begun ? 'Listo, esa fecha ya no está.' : !whole(q) ? (q.d && q.m ? 'Falta ponerle un nombre.' : 'Falta elegir el día y el mes.') : find(q) ? 'Guardado. Ese día la casa va a estar distinta.' : 'Ese día no está en el calendario.';
+  }
+
   /* ---------- To another browser ---------- */
 
   function say(text, glad) { el.said.textContent = text; el.said.classList.toggle('glad', !!glad); }
@@ -148,7 +182,7 @@
   function fill() {
     el.hearts.textContent = GameState.hearts.toLocaleString('es');
     el.finds.innerHTML = finds(); el.records.innerHTML = records();
-    stickers(); effects();
+    stickers(); effects(); days();
   }
 
   function build(body) {
@@ -157,6 +191,7 @@
       '<section><h3>Lo que has encontrado</h3><ul class="finds found"></ul><h3 style="margin-top:20px">Corriendo</h3><ul class="finds records"></ul></section>' +
       '<section class="wholly"><h3>Tus calcomanías</h3><ul class="stickers"></ul></section>' +
       '<section class="wholly"><h3>Efectos</h3><div class="effects"></div></section>' +
+      '<section class="wholly"><h3 data-at="days">Fechas especiales</h3><p class="hint">Escribe aquí los días que quieras celebrar. Se quedan en este navegador, y nadie más los ve.</p><div class="days"></div><div class="deal-row"><button class="pill" type="button" data-do="day">Agregar otra fecha</button></div><p class="hint days-said" role="status"></p></section>' +
       '<section class="wholly"><h3 data-at="move">Llevar mi progreso</h3><div class="carry">' +
         '<div><p class="hint">Todo se guarda solo en este navegador. Con un código o un archivo te lo llevas a otro.</p><div class="deal-row"><button class="pill main" type="button" data-do="copy">Copiar código</button><button class="pill" type="button" data-do="keep">Guardar archivo</button></div></div>' +
         '<div><textarea class="field" spellcheck="false" autocomplete="off" aria-label="Código de tu progreso" placeholder="Pega aquí un código"></textarea><input type="file" accept=".json,.txt,application/json,text/plain" tabindex="-1" aria-hidden="true">' +
@@ -164,20 +199,20 @@
           '<div class="deal-row sure" hidden><button class="pill main" type="button" data-do="yes">Sí, tráelo</button><button class="pill" type="button" data-do="no">Mejor no</button></div></div>' +
         '<p class="hint carry-said" role="status"></p></div></section>';
     const $ = s => body.querySelector(s);
-    el = { page: body, hearts: $('.purse b'), finds: $('.found'), records: $('.records'), stickers: $('.stickers'), effects: $('.effects'), code: $('textarea'), file: $('input[type="file"]'), said: $('.carry-said'), bring: $('.bring'), sure: $('.sure') };
-    const jobs = { copy, keep, bring: () => ask(el.code.value), file: () => el.file.click(), yes: bring, no: () => { ask(null); say('Todo sigue como estaba.'); el.code.focus({ preventScroll: true }); } };
+    el = { page: body, hearts: $('.purse b'), finds: $('.found'), records: $('.records'), stickers: $('.stickers'), effects: $('.effects'), days: $('.days'), moreDays: $('[data-do="day"]'), daysSaid: $('.days-said'), code: $('textarea'), file: $('input[type="file"]'), said: $('.carry-said'), bring: $('.bring'), sure: $('.sure') };
+    const jobs = { copy, keep, day: () => { const row = dayRow('day'); el.days.append(row); more(); row.firstChild.focus(); }, bring: () => ask(el.code.value), file: () => el.file.click(), yes: bring, no: () => { ask(null); say('Todo sigue como estaba.'); el.code.focus({ preventScroll: true }); } };
     body.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) jobs[b.dataset.do](); });
     el.file.addEventListener('change', () => read(el.file));
     const again = () => { if (Panels.current === 'progress') fill(); };
     ['hearts', 'found', 'runner', 'owned'].forEach(k => GameState.on(k, again));
-    GameState.on('settings', d => { if (Panels.current === 'progress' && (d.all || Effect.KINDS.includes(d.name))) effects(); });
+    GameState.on('settings', d => { if (Panels.current === 'progress' && (d.all || Effect.KINDS.includes(d.name))) effects(); if (Panels.current === 'progress' && !writing && (d.all || d.name === 'dias')) days(); });
   }
 
   Panels.define('progress', {
     title: 'Mis corazones',
     build,
     open(body, o) {
-      ask(null); say(''); el.code.value = ''; fill();
+      ask(null); say(''); el.code.value = ''; el.daysSaid.textContent = ''; fill();
       const at = o && o.at && body.querySelector('[data-at="' + o.at + '"]');
       // The panel itself scrolls to its top after this
       this.at = at;

@@ -228,7 +228,7 @@
     e.preventDefault();
     if (!gift || gift.u !== null) return;
     if (!el.code.value.trim()) { el.code.focus(); return; }
-    const g = GameState.redeem(el.code.value);
+    const days = SpecialDays.redeem(el.code.value), g = days ? { say: days.say, items: [], hearts: 0, days: true } : GameState.redeem(el.code.value);
     el.said.classList.remove('glad');
     if (!g) { el.said.textContent = 'Esa palabra no abre ninguna cajita. Revisa las letras, sin apuro.'; el.code.select(); return; }
     if (g === 'used') { el.said.textContent = 'Esta cajita ya la abriste. Lo de adentro sigue siendo tuyo.'; el.code.select(); return; }
@@ -252,6 +252,7 @@
     row.className = 'deal-row';
     if (wear && hasWardrobe()) row.append(button('Ir al armario', true, () => { held = Catalog.get(wear); tabOfHeld = 'her'; wardrobe(); }));
     if (thing && awayFromHome()) row.append(button('Ir a la cabaña', !wear, home));
+    if (g.days) row.append(button('Fechas especiales', true, () => Panels.open('progress', { at: 'days' })));
     row.append(button('Tengo otra palabra', false, () => { wrap(); el.code.focus(); }));
     el.got.replaceChildren(...list, row);
     row.firstChild.focus({ preventScroll: true });
@@ -276,7 +277,7 @@
       '<section class="shown" aria-label="Lo que estás viendo"><button class="round shown-back" type="button" aria-label="Volver a los estantes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5.5-7 6.5 7 6.5"/></svg></button>' +
         '<button class="shown-picture" type="button"><canvas aria-hidden="true"></canvas></button><h3 class="shown-name"></h3><p class="hint shown-about"></p><div class="deal" aria-live="polite"></div></section>' +
       '<section class="gift" hidden aria-label="Regalo"><canvas aria-hidden="true"></canvas><p class="hint gift-said" role="status"></p>' +
-        '<form class="gift-form"><input class="field" type="text" maxlength="60" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Palabra secreta" placeholder="Tu palabra secreta"><button class="pill main" type="submit">Abrir</button></form><div class="gift-got"></div></section>';
+        '<form class="gift-form"><input class="field" type="text" maxlength="600" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Palabra secreta" placeholder="Tu palabra secreta"><button class="pill main" type="submit">Abrir</button></form><div class="gift-got"></div></section>';
     const $ = s => body.querySelector(s);
     el = { page: body, tabs: $('.tabs'), shelves: $('.shelves'), shown: $('.shown'), picture: $('.shown-picture'), canvas: $('.shown-picture canvas'), name: $('.shown-name'), about: $('.shown-about'), deal: $('.deal'), gift: $('.gift'), said: $('.gift-said'), form: $('.gift-form'), code: $('.gift-form input'), got: $('.gift-got') };
     for (const [id, name] of TABS) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.tab = id; b.setAttribute('role', 'tab'); b.textContent = name; el.tabs.append(b); }
