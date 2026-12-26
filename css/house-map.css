@@ -1,0 +1,42 @@
+/* ========================================
+   HOUSE MAP (js/ui/house-map.js)
+   The house cut open. Everything is measured in the units of the drawing
+   (--u: how many pixels one of them is), so it grows with the window.
+   ======================================== */
+
+.house-map { position: fixed; inset: 0; display: grid; grid-template-rows: auto 1fr; justify-items: center; padding: clamp(12px, 3vh, 30px) 0 calc(clamp(14px, 4.4vh, 40px) + 62px); opacity: 0; visibility: hidden; overflow: hidden; text-shadow: 0 1px 6px rgba(20, 4, 24, .8); pointer-events: none; }
+.house-map h2 { margin: 0; font: 400 clamp(21px, 3.2vh, 28px)/1.2 var(--hand); }
+.house-body { --u: min(calc((100vw - 40px) / var(--wide)), calc((100vh - 170px) / var(--high))); position: relative; align-self: center; width: calc(var(--wide) * var(--u)); height: calc(var(--high) * var(--u)); transition: transform .62s cubic-bezier(.5, 0, .3, 1); }
+.house-body > canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; }
+
+.house-room { position: absolute; left: calc(var(--x) * var(--u)); top: calc(var(--y) * var(--u)); width: calc(var(--w) * var(--u)); height: calc(var(--h) * var(--u)); padding: 0; overflow: hidden; border-radius: 4px; color: var(--paper); text-shadow: 0 1px 3px #1a0714, 0 0 8px #1a0714; pointer-events: auto; }
+.house-room canvas { position: absolute; inset: 0; width: 100% !important; height: 100% !important; opacity: 0; transition: opacity .5s ease-out, filter .2s; }
+.house-room.lit canvas { opacity: 1; }
+.house-room span, .house-room small { position: absolute; left: 9px; bottom: 5px; font-size: clamp(11px, calc(15 * var(--u)), 17px); font-weight: 600; line-height: 1.25; white-space: nowrap; }
+.house-room small { left: auto; right: 9px; bottom: auto; top: 5px; font-weight: 500; opacity: .85; }
+.house-room[data-state="open"]::after { content: ""; position: absolute; inset: auto 0 0; height: 34%; background: linear-gradient(transparent, rgba(26, 7, 20, .62)); }
+.house-room span, .house-room small { z-index: 1; }
+.house-room:hover canvas, .house-room:focus-visible canvas { filter: brightness(1.18); }
+/* A lit frame around the window one is about to go through, and around the room she is in */
+.house-room::before { content: ""; position: absolute; inset: 0; z-index: 2; border-radius: inherit; box-shadow: inset 0 0 0 2px rgba(255, 214, 150, 0); transition: box-shadow .16s ease-out; pointer-events: none; }
+.house-room.here::before { box-shadow: inset 0 0 0 2px rgba(255, 214, 150, .75); }
+.house-room:hover::before, .house-room:focus-visible::before { box-shadow: inset 0 0 0 3px #ffd696; }
+.house-room:focus-visible { outline: none; }
+
+/* A phone on its side: every pixel for the house */
+@media (max-height: 500px) {
+  .house-map { padding-block: 6px 62px; grid-template-rows: 1fr; }
+  .house-map h2, .house-room small { display: none; }
+  .house-body { --u: min(calc((100vw - 24px) / var(--wide)), calc((100vh - 72px) / var(--high))); }
+  .house-room span { left: 5px; bottom: 2px; }
+}
+
+/* A phone held upright: no house around them, two windows side by side */
+@media (max-width: 640px) and (orientation: portrait) {
+  .house-map { overflow-y: auto; padding: 72px 14px 120px; pointer-events: auto; }
+  .house-map .house-body { --u: 1.25px; width: 100%; height: auto; align-self: start; display: grid; grid-template-columns: 1fr 1fr; gap: 10px; margin-top: 12px; }
+  .house-body > .house-frame { display: none; }
+  .house-room { position: relative; left: auto; top: auto; width: 100%; height: 92px; }
+}
+
+@media (prefers-reduced-motion: reduce) { .house-body, .house-room canvas, .house-room::before { transition: none; } }

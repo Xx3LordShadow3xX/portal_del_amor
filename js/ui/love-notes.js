@@ -25,6 +25,8 @@ const LoveNotes = (function () {
 
   const texts = id => {
     const all = typeof LOVE_NOTES === 'undefined' ? {} : LOVE_NOTES;     // a slip in the data file must not break the page
+    // 'letter:dormitorio' is a letter of the house, js/data/letters.js
+    if (/^letter:/.test(id)) return [typeof LETTERS === 'undefined' ? '' : LETTERS[id.slice(7)]].filter(t => typeof t === 'string' && t.trim());
     return (all && Array.isArray(all[id]) ? all[id] : []).filter(t => typeof t === 'string' && t.trim());
   };
 

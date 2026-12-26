@@ -11,6 +11,8 @@
 
    Decorating works with the mouse, with a finger and with the keyboard:
      D starts it, Escape is done
+     M opens the map of the house (js/ui/house-map.js), [ and ] go to the room
+     before and after
      the arrows, A / D or Q / E go to the next wall; down: the floor, up: back
      drag a thing; or click one in the box and click where it goes; or choose
      it with Enter and use the arrows (Shift: farther), R turns it, Delete
@@ -28,6 +30,7 @@ const Cabin = (function () {
   const still = window.matchMedia('(prefers-reduced-motion: reduce)');
 
   const room = () => C.inside && Weather.scene && Weather.scene.S.cabin || null;
+  const roomNow = () => { const R = room(); return R ? R.room : 'nieve/sala'; };
   const cell = (x, y) => Weather.renderer.toCells(x, y);
 
   /* ---------- In and out ----------
@@ -40,7 +43,9 @@ const Cabin = (function () {
 
   C.enter = function () {
     if (film || C.inside || !WOL.themes.cabin || !Weather.scene) return;
-    back = Weather.current;
+    back = Weather.current; WOL.CabinRoom.where = 'nieve/sala'; 
+    // Whoever was seen in a window is still in that room; those who were out in the snow come along
+    const outside = Weather.scene.S.pets; WOL.Household.gather('nieve/sala', back === 'love-snow' && Weather.scene.S.home ? k => !!outside && outside.out(k) : null);
     hold({});
     if (Weather.current !== 'love-snow' || still.matches) { Weather.start('cabin'); return; }
     film = { kind: 'in', t: 0, long: WALK, creak: false };
@@ -56,11 +61,120 @@ const Cabin = (function () {
   function hold(keep) { held = true; Shell.takeOver('cabin', keep); }
   function letGo() { if (held) { held = false; Shell.giveBack('cabin'); } }
 
-  let viewNow = 'room';
+  /* ---------- Doors ----------
+     An open one leads on. A closed one shows its lock, and takes hearts */
+
+  const asks = { door: null, seen: 0, later: null, wait: 0 };
+  C.go = function (name, following, guest) {
+    const R = room(); if (!R || film || C.decorating || !R.visit(name, following ? hers.unit : guest || null)) return false;
+    if (!following) hers.on = false;
+    if (tour.step === 'lock' || tour.step === 'gift') { R.stop(); tour.step = ''; }                 // she is elsewhere: that scene is over
+    if (mapOn) { mapOn = false; HouseMap.close(); keys(); }
+    shut(); el.views.querySelector('[data-view="room"]').lastChild.textContent = R.name; return true;
+  };
+  C.knock = function (door) {
+    if (film || C.decorating || tour.step) return;
+    const q = WOL.Doors.state(door), S = Weather.scene.S; S.sound('door', { x: 0.5 });
+    if (!q.locked) { C.go(door.to); return; }
+    asks.door = door; lockCard(true); placeCard();
+  };
+  function shut() { asks.door = null; asks.later = null; }
+
+  /* ---------- The map of the house ---------- */
+
+  let mapOn = false;
+  function keys() { el.deco.hidden = mapOn; el.map_.lastChild.textContent = mapOn ? 'Volver' : 'Mapa'; el.map_.setAttribute('aria-pressed', mapOn); }
+  C.map = function (on) {
+    const R = room(); if (!R || film || C.decorating || on === mapOn || tour.step) return;
+    shut(); R.map = on; if (R.map !== on) return;
+    mapOn = on; keys(); sound('paper', 0.5);
+    if (on) { HouseMap.open(R, choose_); focusSoon = null; aimAt = byKey ? R.room : ''; byKey = false; } else { HouseMap.close(); el.map_.focus({ preventScroll: true }); }
+  };
+  // She picks a room. Is it closed, she gets to its door
+  function choose_(name) {
+    const R = room(), L = GameState.lock(name), H = HOUSES[R.room.split('/')[0]], r = name.split('/')[1], open = L.open && L.built, to = open ? name : R.room.split('/')[0] + '/' + H.doors.find(q => q.b[0] === r).a[0];
+    HouseMap.dive(name); mapOn = false; keys(); hers.on = false; if (to === R.room) R.map = false; else { R.visit(to); el.views.querySelector('[data-view="room"]').lastChild.textContent = R.name; }
+    sound('door', 0.5); if (!open) { asks.later = WOL.Doors.of(to).find(d => d.to === name); asks.wait = 0.75; } el.map_.focus({ preventScroll: true });
+  }
+  // The room before or after this one, among those that are open
+  function stroll(d) {
+    const R = room(), h = R.room.split('/')[0], all = [].concat(...HOUSES[h].floors).map(r => h + '/' + r).filter(n => { const L = GameState.lock(n); return L.open && L.built; });
+    C.go(all[(all.indexOf(R.room) + d + all.length) % all.length]);
+  }
+
+  /* ---------- Going after somebody ----------
+     Whoever is touched, or walks to a door, can be followed. Then the picture
+     goes from room to room with them, until she has seen enough */
+
+  const hers = { unit: null, on: false, left: 0 }, THEM = { two: 'los dos', he: 'él', she: 'ella' };
+  const callThem = u => THEM[u] || CHARACTERS[u].name;
+  function watch(dt) {
+    const R = room(); if (!R || C.decorating || film || mapOn || tour.step) { want.follow = 0; return; }
+    const H = WOL.Household, t = R.touched, out = R.leaver;
+    if (hers.on) {
+      let u = hers.unit; if (!H.where(u)) u = hers.unit = u === 'two' ? 'he' : 'two';                // they parted, or found each other again
+      const at = H.where(u); if (at !== R.room && !asks.door) C.go(at, true);
+    } else {
+      if (t) { hers.unit = t; hers.left = 6; } else if (out && (hers.left <= 0 || hers.unit === out)) { hers.unit = out; hers.left = 4.5; }
+      hers.left -= dt;
+    }
+    want.follow = hers.on || hers.left > 0 ? 1 : 0; if (!want.follow) return;
+    const text = (hers.on ? 'Siguiendo a ' : 'Seguir a ') + callThem(hers.unit); if (el.follow.lastChild.textContent !== text) { el.follow.lastChild.textContent = text; el.follow.setAttribute('aria-pressed', hers.on); el.follow.title = hers.on ? 'Quedarse aquí' : ''; }
+  }
+  // The little card at a closed door
+  function lockCard(focus) {
+    const d = asks.door, L = GameState.lock(d.to), left = L.need - L.has, much = Math.min(left, GameState.hearts);
+    el.lockName.textContent = L.secret ? '???' : d.name;
+    el.lockText.textContent = !L.built ? (L.secret ? 'Algo se está preparando aquí adentro. Todavía no se puede ver.' : 'Todavía la están arreglando. Muy pronto.') : L.secret ? 'Nadie sabe cuántos corazones pide.' : 'Tiene ' + L.has + ' de ' + L.need + ' corazones.' + (GameState.hearts ? '' : ' Ahora no te queda ninguno.');
+    el.lockBar.hidden = !L.built; el.lockBar.firstChild.style.width = Math.round(L.has / Math.max(1, L.need) * 100) + '%';
+    el.lockSome.hidden = !L.built || much <= 10; el.lockAll.hidden = !L.built || much < 1;
+    el.lockAll.lastChild.textContent = L.secret ? 'Poner ' + much : much >= left ? 'Llenar el candado (' + much + ')' : 'Poner los ' + much;
+    if (focus) (el.lockAll.hidden ? el.lockShut : el.lockAll).focus({ preventScroll: true });
+  }
+  function give(n) {
+    const d = asks.door; if (!d || !GameState.fill(n, d.to)) return;
+    sound('cup', 0.5);
+    if (GameState.lock(d.to).open) { shut(); tour.step = 'lock'; tour.door = d; if (still.matches || !room().play('lock', d.key)) skip(); } else lockCard();
+  }
+
+  /* ---------- First times ----------
+     His letter comes with the bedroom; then its door opens by itself. And every
+     lock that gets full opens with a small scene. A click, Enter or Escape skips it */
+
+  const tour = { step: '', door: null, wait: 0, soon: 2.2 };
+  function guide(dt) {
+    const R = room(); if (!R || film || C.decorating || Panels.current) return;
+    if (!tour.step) { if (GameState.letter('dormitorio') === 'new' && !mapOn && !asks.door && R.room === 'nieve/sala' && Shell.holder() === 'cabin' && (tour.soon -= dt) <= 0) { tour.step = 'letter'; hers.on = false; if (still.matches || !R.play('letter')) skip(); } return; }
+    if (tour.step === 'read') { if (!LoveNotes.open) up(); }
+    else if (tour.step === 'walk') { if ((tour.wait -= dt) <= 0) { const d = R.doors().find(d => d.to === 'nieve/dormitorio'); tour.step = 'gift'; tour.door = d; if (!d || !R.play('gift', d.key)) skip(); } }
+    else if (R.playing === 'done') skip();
+  }
+  // On to what comes next
+  function skip() {
+    const R = room(), step = tour.step, S = Weather.scene.S; if (!R) { tour.step = ''; return; }
+    R.stop();
+    if (step === 'letter') { tour.step = 'read'; if (!LoveNotes.show(S.cols / 2, S.rows * 0.4, S, 'letter:dormitorio')) up(); }
+    else if (step === 'walk' || step === 'gift') { tour.step = ''; C.go('nieve/dormitorio', false, 'pup'); }
+    else if (step === 'lock') { const to = tour.door.to; tour.step = ''; C.go(to, false, WOL.Household.inside(to).find(u => u !== 'he' && u !== 'she') || null); }
+  }
+  // The letter is read: upstairs
+  function up() {
+    GameState.readLetter('dormitorio'); if (still.matches) { tour.step = 'gift'; skip(); return; }
+    WOL.Household.move('pup', 'nieve/altillo'); C.go('nieve/altillo'); tour.step = 'walk'; tour.wait = 1.2;
+  }
+  // It stands beside its door, on the side where there is room
+  function placeCard() {
+    const R = room(), S = Weather.scene.S, r = Weather.renderer, q = R && R.doorBox(asks.door.key); if (!q) return;
+    const px = r.cw / r.dpr, py = r.ch / r.dpr, w = el.lock.offsetWidth, h = el.lock.offsetHeight, right = (q.x + q.w) * px + 14, x = right + w < innerWidth - 12 ? right : q.x * px - w - 14;
+    el.lock.style.left = Math.round(clamp(x, 12, innerWidth - w - 12)) + 'px'; el.lock.style.top = Math.round(clamp((q.y + q.h * 0.5) * py - h / 2, 12, innerHeight - h - 90)) + 'px';
+  }
+
+  let viewNow = 'room', byKey = false, aimAt = '';
   function arrive() {
     const again = C.inside;
     C.inside = true;
     if (!held) hold({ dock: true, sound: true }); else if (!again && Shell.holder() === 'cabin') hold({ dock: true, sound: true });
+    if (again && mapOn) { mapOn = false; HouseMap.close(); keys(); }
     if (!again) { document.body.classList.add('in-cabin'); listen(true); GameState.reward('cabin'); }
     // The window changed its size: the room was built again
     if (C.decorating) { carry = press = null; const R = room(); R.still(true); if (viewNow !== 'room') look(viewNow, true); R.pick(chosen); fill(); say(); }
@@ -68,7 +182,7 @@ const Cabin = (function () {
   function gone() {
     if (!C.inside) return;
     if (C.decorating) C.decorate(false);
-    C.inside = false; carry = press = null;
+    C.inside = false; carry = press = null; shut(); tour.step = ''; tour.soon = 2.2; mapOn = false; HouseMap.close(); keys(); hers.on = false; hers.left = 0;
     document.body.classList.remove('in-cabin');
     listen(false);
   }
@@ -99,7 +213,7 @@ const Cabin = (function () {
   // Where the door is and how close one can get, in units of the running scene
   function door(S) {
     const P = S.P;
-    if (Weather.current === 'cabin') { const R = WOL.CabinRoom.DOOR; return { x: P.X(R.x, 0) - S.cam, y: P.Y(R.high * 0.5, 0), z: 2.1 }; }
+    if (Weather.current === 'cabin') { const R = WOL.CabinRoom.DOOR; if (R.none) return { x: S.W / 2, y: S.H * 0.5, z: 1.5 }; return { x: P.X(R.x, 0) - S.cam, y: P.Y(R.high * 0.5, 0), z: 2.1 }; }
     if (!P || !P.door) return { x: S.W / 2, y: S.H / 2, z: 5 };
     const D = P.door, high = D.b[1] - D.a[1];
     return { x: (D.a[0] + D.b[0]) / 2 + high * 0.2, y: (D.a[1] + D.b[1]) / 2, z: clamp(S.H * 0.52 / high, 3.5, 9) };
@@ -139,6 +253,8 @@ const Cabin = (function () {
   /* ---------- Buttons and the box of things ---------- */
 
   const ICON = {
+    map: '<path d="M3.8 11 12 4.4l8.2 6.6M5.8 9.6v9.6h12.4V9.6M5.8 14.4h12.4M12 9.8v9.4"/>',
+    follow: '<path d="M8.4 5.2c1.3 0 2 1.4 1.9 3-.1 1.4-.8 2.4-1.8 2.4s-1.9-1-2-2.4c-.1-1.6.6-3 1.9-3ZM7 13.2l2.6.2c.1 1.4-.4 2.2-1.3 2.2S7 14.6 7 13.2ZM15.6 8.4c1.3 0 2 1.4 1.9 3-.1 1.4-.8 2.4-1.8 2.4s-1.9-1-2-2.4c-.1-1.6.6-3 1.9-3ZM14.2 16.4l2.6.2c.1 1.4-.4 2.2-1.3 2.2s-1.3-1-1.3-2.4Z"/>',
     leave: '<path d="M13.5 4.5H6.8a1 1 0 0 0-1 1v13a1 1 0 0 0 1 1h6.7M10.5 12h9M16.2 8.6l3.4 3.4-3.4 3.4"/>',
     decorate: '<path d="M4 11.2 12 4.6l8 6.6M6.2 9.6v9.2h11.6V9.6M12 16.4c-1.9-1.3-2.7-2.1-2.7-3.1a1.4 1.4 0 0 1 2.7-.5 1.4 1.4 0 0 1 2.7.5c0 1-.8 1.8-2.7 3.1Z"/>',
     box: '<path d="M4.5 8.5h15v10h-15zM4.5 8.5l2-3.5h11l2 3.5M12 5v3.5M9.8 12h4.4"/>',
@@ -163,15 +279,18 @@ const Cabin = (function () {
   const SLIM = Object.assign({}, SWIPE, { back: 'Con el teléfono de lado se ve la pared entera.' });
   const coarse = window.matchMedia('(pointer: coarse)');
   const el = {};
-  const seen = { bar: 0, tray: 0, views: 0, shelf: 0 };       // opacity of each, driven by the clock of the stage
-  const want = { bar: 0, tray: 0, views: 0, shelf: 0 };
+  const seen = { bar: 0, tray: 0, views: 0, shelf: 0, lock: 0, map: 0, follow: 0 };       // opacity of each, driven by the clock of the stage
+  const want = { bar: 0, tray: 0, views: 0, shelf: 0, lock: 0, map: 0, follow: 0 };
   let open = 'box', chosen = null, carry = null, press = null, asking = false, keysOn = false, fresh = false, told = '', tab = 'all', lately = null;
 
   function build() {
     el.bar = document.createElement('div'); el.bar.className = 'cabin-bar'; el.bar.dataset.ui = '';
     el.leave = button('cabin-key', 'leave', 'Salir', () => C.leave());
     el.deco = button('cabin-key', 'decorate', 'Decorar', () => C.decorate(true));
-    el.bar.append(el.leave, el.deco);
+    el.map_ = button('cabin-key', 'map', 'Mapa', () => C.map(!mapOn)); el.map_.setAttribute('aria-pressed', 'false');
+    el.bar.append(el.leave, el.map_, el.deco);
+    el.follow = button('pill cabin-follow', 'follow', '', () => { hers.on = !hers.on; hers.left = 3; if (!hers.on) want.follow = 0; }); el.follow.dataset.ui = '';
+    el.map = HouseMap.el; document.body.append(el.map, el.follow); el.follow.inert = true;
 
     el.tray = document.createElement('section'); el.tray.className = 'cabin-tray'; el.tray.dataset.ui = ''; el.tray.setAttribute('aria-label', 'Decorar la cabaña');
     el.say = document.createElement('p'); el.say.className = 'hint cabin-say'; el.say.setAttribute('aria-live', 'polite');
@@ -186,7 +305,7 @@ const Cabin = (function () {
     el.turn = button('pill', 'turn', 'Voltear', () => turn());
     el.keep = button('pill', 'keep', 'Guardar', () => putAway());
     el.again = button('pill', 'again', 'Volver a empezar', () => { asking = true; say(); el.yes.focus({ preventScroll: true }); });
-    el.yes = button('pill main', '', 'Sí, de nuevo', () => { asking = false; chosen = null; room().pick(null); change(() => GameState.resetRoom()); say(); sound('place', 0.5); el.done.focus({ preventScroll: true }); });
+    el.yes = button('pill main', '', 'Sí, de nuevo', () => { asking = false; chosen = null; room().pick(null); change(() => GameState.resetRoom(roomNow())); say(); sound('place', 0.5); el.done.focus({ preventScroll: true }); });
     el.no = button('pill', '', 'Mejor no', () => { asking = false; say(); el.done.focus({ preventScroll: true }); });
     el.done = button('pill main', '', 'Listo', () => C.decorate(false));
     el.acts.append(el.undo, el.redo, el.walls, el.turn, el.move, el.keep, el.back, el.again, el.style, el.boxed, el.yes, el.no, el.done);
@@ -208,6 +327,12 @@ const Cabin = (function () {
     el.views = document.createElement('nav'); el.views.className = 'cabin-views'; el.views.dataset.ui = ''; el.views.setAttribute('aria-label', 'Qué parte de la sala ver');
     const arrow = (icon, name, d) => { const b = button('cabin-step', icon, '', () => turnWall(d)); b.setAttribute('aria-label', name); return b; };
     el.views.append(arrow('before', 'Pared anterior', -1)); for (const [id, name] of VIEWS) { const b = button('cabin-view', '', name, () => look(id)); b.dataset.view = id; el.views.append(b); } el.views.append(arrow('after', 'Pared siguiente', 1));
+    el.lock = document.createElement('section'); el.lock.className = 'cabin-lock'; el.lock.dataset.ui = ''; el.lock.setAttribute('role', 'dialog'); el.lock.setAttribute('aria-label', 'La puerta');
+    el.lockName = document.createElement('h2'); el.lockText = document.createElement('p'); el.lockText.setAttribute('aria-live', 'polite'); el.lockBar = document.createElement('div'); el.lockBar.className = 'cabin-lock-bar'; el.lockBar.append(document.createElement('i'));
+    const row = document.createElement('div'); row.className = 'cabin-lock-row';
+    el.lockAll = button('pill main', '', '', () => give(1e6)); el.lockSome = button('pill', '', 'Poner 10', () => give(10)); el.lockShut = button('pill', '', 'Ahora no', () => { shut(); el.deco.focus({ preventScroll: true }); });
+    row.append(el.lockAll, el.lockSome, el.lockShut); el.lock.append(el.lockName, el.lockText, el.lockBar, row); el.lock.inert = true; document.body.append(el.lock);
+    Shell.pane({ el: el.lock, name: 'cabin-lock', radius: 22, alpha: () => seen.lock * (1 - Shell.value('panel')) }, [-0.06, -0.08, -0.035], 0.2);
     el.more = button('cabin-thing more', '', 'Buscar más cositas en la tiendita', () => Panels.open('shop'));
     el.tray.append(el.drawer, el.keys, el.say, el.acts);
     document.body.append(el.bar, el.views, el.tray);
@@ -225,10 +350,11 @@ const Cabin = (function () {
 
   function show(dt) {
     const mine = C.inside && !film && Shell.holder() === 'cabin' && Weather.current === 'cabin', panel = 1 - Shell.value('panel');
-    want.bar = mine && !C.decorating ? 1 : 0; want.tray = want.views = mine && C.decorating ? 1 : 0; want.shelf = want.tray && open && !carry && !asking ? 1 : 0;
+    want.bar = mine && !C.decorating && !tour.step ? 1 : 0; want.tray = want.views = mine && C.decorating ? 1 : 0; want.shelf = want.tray && open && !carry && !asking ? 1 : 0;
+    want.lock = mine && asks.door && !C.decorating ? 1 : 0; want.map = mine && mapOn ? 1 : 0; if (!mine) want.follow = 0;
     for (const k in seen) {
       const v = seen[k];
-      seen[k] = still.matches ? want[k] : want[k] > v ? Math.min(want[k], v + dt / 0.3) : Math.max(want[k], v - dt / 0.2);
+      seen[k] = still.matches ? want[k] : want[k] > v ? Math.min(want[k], v + dt / 0.3) : Math.max(want[k], v - dt / (k === 'map' ? 0.5 : 0.2));
       const o = seen[k] * (k === 'shelf' ? 1 : panel), node = k === 'shelf' ? el.drawer : el[k];
       if (node.shown === o) continue;
       node.shown = o; node.style.opacity = o; node.style.visibility = o < 0.01 ? 'hidden' : 'visible'; node.inert = want[k] < 1 || o < 0.5;
@@ -246,7 +372,7 @@ const Cabin = (function () {
     const used = {}, out = [];
     for (const e of room().entries) used[e.id] = (used[e.id] || 0) + 1;
     if (carry && carry.old) for (const e of [carry.old]) used[e.id] = used[e.id] || 1;
-    for (const it of Catalog.all(i => i.cover ? WOL.Covers.has(i.id) : i.on && WOL.CabinRoom.itemOf(i.id))) { const n = GameState.spare(it.id) - (it.cover ? 0 : used[it.id] || 0); if (n > 0) out.push([it, n]); }
+    for (const it of Catalog.all(i => i.cover ? WOL.Covers.has(i.id) : i.on && WOL.CabinRoom.itemOf(i.id))) { const n = GameState.spare(it.id, roomNow()) - (it.cover ? 0 : used[it.id] || 0); if (n > 0) out.push([it, n]); }
     return out;
   }
   // What can go to the wall she is looking at
@@ -276,7 +402,7 @@ const Cabin = (function () {
     if (!has(tab)) tab = 'all';
     for (const b of el.chips.children) { b.hidden = !has(b.dataset.kind); b.setAttribute('aria-pressed', b.dataset.kind === tab); }
     const list = here.filter(q => tab === 'all' || q[0].category === tab), now = list.map(([it, n]) => { const q = card(it); if (q.n !== n) { q.n = n; q.count.textContent = n > 1 ? '×' + n : ''; } q.el.setAttribute('aria-label', it.name + (n > 1 ? ', ' + n : '')); return q.el; });
-    const worn = GameState.covers(), all = [...((tab === 'covers' || tab === 'all') && bare().some(k => worn[k]) ? tab === 'covers' ? [el.wood, ...now] : [...now, el.wood] : now), el.more];
+    const worn = GameState.covers(roomNow()), all = [...((tab === 'covers' || tab === 'all') && bare().some(k => worn[k]) ? tab === 'covers' ? [el.wood, ...now] : [...now, el.wood] : now), el.more];
     if (all.length !== el.shelf.children.length || all.some((n, i) => el.shelf.children[i] !== n)) { const x = el.shelf.scrollLeft; el.shelf.replaceChildren(...all); el.shelf.scrollLeft = x; }
     { const n = all_.reduce((n, q) => n + (q[0].cover ? 0 : q[1]), 0); el.boxed.lastChild.textContent = 'Inventario' + (n ? ' · ' + n : ''); }
     for (const b of el.views.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === room().view);
@@ -303,7 +429,7 @@ const Cabin = (function () {
       else if (carry && carry.cover) line = carry.over ? 'Suéltalo aquí si cambias de idea.' : carry.part ? nameIn(carry.part) : carry.cover === 'floor' ? 'Llévalo al piso.' : 'Llévalo a la pared que quieras.';
       else if (carry) line = carry.over ? 'Suéltalo aquí para guardarlo.' : !carry.spot || carry.spot.ok ? 'Suéltalo donde más te guste.' : carry.spot.near ? 'Ahí no cabe. Prueba un poquito más allá.' : HOME[room().surfaces(carry.id)[0]] || '';
       else if (it) line = keysOn ? it + ': flechas para mover, R voltea, Supr guarda.' : it;
-      else if (open === 'styles') line = 'Guarda cómo está la sala y vuelve cuando quieras.';
+      else if (open === 'styles') line = 'Guarda cómo está todo y vuelve cuando quieras.';
       else line = coarse.matches && (room().slim ? SLIM : SWIPE)[room().view] || LINES[room().view];
     }
     if (line !== told) { told = line; el.say.textContent = line; }
@@ -311,7 +437,7 @@ const Cabin = (function () {
     const e = chosen && entry(chosen), item = e && Catalog.get(e.id);
     on(el.yes, asking); on(el.no, asking); on(el.done, !asking); on(el.boxed, !asking && !carry); on(el.style, !asking && !carry && !item); on(el.move, !asking && !carry && !!item && item.on[0] !== 'window');
     const plain = !asking && !carry && !item; on(el.undo, !asking && !carry); on(el.redo, !asking && !carry); on(el.walls, plain && !!lately && open !== 'styles'); on(el.back, plain && open === 'styles' && !!before && JSON.stringify(snap()) !== JSON.stringify(before));
-    on(el.turn, !asking && !carry && !!item && item.flip !== false && item.on[0] !== 'window'); on(el.keep, !asking && !carry && !!item); on(el.again, plain && open === 'styles' && (!!GameState.placed() || WALLS.concat('floor', 'trim').some(k => GameState.covers()[k]))); on(el.keys, !asking && !carry);
+    on(el.turn, !asking && !carry && !!item && item.flip !== false && item.on[0] !== 'window'); on(el.keep, !asking && !carry && !!item); on(el.again, plain && open === 'styles' && (!!GameState.placed(roomNow()) || WALLS.concat('floor', 'trim').some(k => GameState.covers(roomNow())[k]))); on(el.keys, !asking && !carry);
   }
   const entry = key => { const R = room(); return R ? R.entries.find(e => e.key === key) : null; };
   const nameOf = key => { const e = entry(key), it = e && Catalog.get(e.id); return it ? it.name : ''; };
@@ -321,7 +447,7 @@ const Cabin = (function () {
 
   let mine = false;
   function save(list, tag) {
-    change(() => { room().set(list); mine = true; GameState.place(list); mine = false; }, tag);
+    change(() => { room().set(list); mine = true; GameState.place(list, roomNow()); mine = false; }, tag);
     lately = null; fill();
   }
 
@@ -329,8 +455,8 @@ const Cabin = (function () {
      with the arrows counts as one step while she keeps pressing */
   const STEPS = 20, past = [], future = [];
   let before = null, lastTag = '', lastAt = 0;
-  const snap = () => ({ placed: GameState.placed(), covers: GameState.covers() });
-  function apply(q) { chosen = null; room().pick(null); GameState.arrange(q); }          // the room hears of it like of any other change
+  const snap = () => ({ placed: GameState.placed(roomNow()), covers: GameState.covers(roomNow()) });
+  function apply(q) { chosen = null; room().pick(null); GameState.arrange(q, roomNow()); }          // the room hears of it like of any other change
   function change(fn, tag) {
     const was = snap(), now = performance.now(), same = tag && tag === lastTag && now - lastAt < 1200; fn(); lastTag = tag || ''; lastAt = now;
     if (!same && JSON.stringify(was) !== JSON.stringify(snap())) { past.push(was); if (past.length > STEPS) past.shift(); }
@@ -355,10 +481,10 @@ const Cabin = (function () {
   const nameIn = part => ({ left: 'En la pared izquierda.', back: 'En la pared del fondo.', right: 'En la pared derecha.', floor: 'En todo el piso.', trim: 'Alrededor de toda la sala.' })[part];
   // Paper on some walls, or a floor. null: the wood of the house again
   function wear(id, parts) {
-    const was = GameState.covers();
+    const was = GameState.covers(roomNow());
     if (parts.every(k => (was[k] || null) === id)) return;
-    change(() => { mine = true; for (const k of parts) GameState.cover(k, id); mine = false; });
-    room().dress(GameState.covers()); lately = null; sound('paper', 0.5); fill(); say();
+    change(() => { mine = true; for (const k of parts) GameState.cover(k, id, roomNow()); mine = false; });
+    room().dress(GameState.covers(roomNow())); lately = null; sound('paper', 0.5); fill(); say();
   }
   // The parts that are in sight now
   const bare = () => { const v = room().view; return v === 'room' ? [...WALLS, 'floor', 'trim'] : v === 'floor' ? ['floor'] : [v, 'trim']; };
@@ -369,17 +495,17 @@ const Cabin = (function () {
   const NAMES = ['Mañana', 'Navidad', 'Mi favorito'];
   let sure = -1;
   function styles() {
-    const list = GameState.styles();
+    const list = GameState.styles(roomNow());
     el.styles.replaceChildren(...NAMES.map((name, n) => {
       const q = list[n], box = document.createElement('div'), input = document.createElement('input'), text = document.createElement('p'), row = document.createElement('div');
       box.className = 'cabin-style'; row.className = 'cabin-style-row';
       input.type = 'text'; input.maxLength = 24; input.value = q && q.name || GameState.setting('style-names', {})[n] || name; input.setAttribute('aria-label', 'Nombre del estilo ' + (n + 1)); input.spellcheck = false; input.autocomplete = 'off';
-      input.addEventListener('change', () => { const v = input.value.trim() || name; input.value = v; GameState.set('style-names', Object.assign({}, GameState.setting('style-names', {}), { [n]: v })); if (q) GameState.setStyle(n, Object.assign(q, { name: v })); });
+      input.addEventListener('change', () => { const v = input.value.trim() || name; input.value = v; GameState.set('style-names', Object.assign({}, GameState.setting('style-names', {}), { [n]: v })); if (q) GameState.setStyle(n, Object.assign(q, { name: v }), roomNow()); });
       const papers = q ? Object.values(q.covers).filter(Boolean).length : 0, count = q ? q.placed.length : 0;
       text.textContent = !q ? 'Vacío todavía.' : count + (count === 1 ? ' cosa' : ' cosas') + (papers ? ' y ' + papers + (papers === 1 ? ' papel' : ' papeles') : '');
       const use = button('pill', '', 'Poner', () => { useStyle(n); }), keep = button('pill', '', !q ? 'Guardar así' : sure === n ? '¿Cambiarlo?' : 'Guardar así', () => {
         if (q && sure !== n) { sure = n; styles(); el.styles.children[n].querySelector('.keep').focus({ preventScroll: true }); return; }
-        sure = -1; GameState.setStyle(n, { name: input.value.trim() || name, placed: room().entries, covers: GameState.covers() }); sound('place', 0.5); styles(); el.styles.children[n].querySelector('.keep').focus({ preventScroll: true }); say('«' + (input.value.trim() || name) + '» está guardado.');
+        sure = -1; GameState.setStyle(n, { name: input.value.trim() || name, placed: room().entries, covers: GameState.covers(roomNow()) }, roomNow()); sound('place', 0.5); styles(); el.styles.children[n].querySelector('.keep').focus({ preventScroll: true }); say('«' + (input.value.trim() || name) + '» está guardado.');
       });
       keep.classList.add('keep'); use.hidden = !q; row.append(use, keep); box.append(input, text, row);
       return box;
@@ -387,10 +513,10 @@ const Cabin = (function () {
   }
   // What she no longer has that many of is left out; what is not needed waits in the box
   function useStyle(n) {
-    const q = GameState.styles()[n]; if (!q) return;
+    const q = GameState.styles(roomNow())[n]; if (!q) return;
     const left = {}, keys = new Set(['mantel', 'sill']), list = [];
     for (const e of q.placed.slice().sort((a, b) => (a.layer === 'on') - (b.layer === 'on'))) {
-      if (left[e.id] === undefined) left[e.id] = GameState.spare(e.id);
+      if (left[e.id] === undefined) left[e.id] = GameState.spare(e.id, roomNow());
       if (left[e.id] < 1 || e.layer === 'on' && e.host && !keys.has(e.host)) continue;
       left[e.id]--; keys.add(e.key); list.push(e);
     }
@@ -431,7 +557,7 @@ const Cabin = (function () {
     aim(); carry = null; R.ghost(null);
     if (q.cover) {
       R.tryOn(null);
-      if (q.part) { wear(q.id, [q.part]); if (WALLS.includes(q.part) && WALLS.some(k => GameState.covers()[k] !== q.id)) lately = { id: q.id }; }
+      if (q.part) { wear(q.id, [q.part]); if (WALLS.includes(q.part) && WALLS.some(k => GameState.covers(roomNow())[k] !== q.id)) lately = { id: q.id }; }
       say(); fresh = true; if (lately) { fill(); say(); } return;
     }
     if (q.spot.ok) {
@@ -485,6 +611,7 @@ const Cabin = (function () {
 
   C.decorate = function (on, id) {
     if (on === C.decorating || on && (!C.inside || film)) return;
+    shut();
     if (!on) { cancel(); }
     const R = room();
     C.decorating = on; asking = false; chosen = null; press = null; told = '';
@@ -516,6 +643,7 @@ const Cabin = (function () {
       const R = room(), [x, y] = cell(e.clientX, e.clientY), touch = e.pointerType === 'touch';
       if (carry && carry.sticky) { carry.x = e.clientX; carry.y = e.clientY; aim(); carry.sticky = false; press = { from: 'hand', touch, pointer: e.pointerId }; return; }
       const key = C.decorating ? R.at(x, y) : null;
+      if (asks.door) { shut(); if (!C.decorating) return; }
       press = { from: key ? 'thing' : 'room', key, x: e.clientX, y: e.clientY, last: e.clientX, touch, pointer: e.pointerId, cell: [x, y] };
     },
     pointermove(e) {
@@ -548,14 +676,21 @@ const Cabin = (function () {
     pointercancel(e) { if (press && press.pointer === e.pointerId) { press = null; cancel(); const R = room(); if (R) R.drag(0, true); } },
     keydown(e) {
       if (Panels.current || Shell.holder() !== 'cabin' || e.altKey || film) return;
+      if (tour.step) { if (tour.step !== 'read' && (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); skip(); } return; }
       const letter = e.key.length === 1 ? e.key.toLowerCase() : '';
       if (e.target.matches && e.target.matches('input')) { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.target.blur(); el.style.focus({ preventScroll: true }); } return; }
       if (C.decorating && !asking && (letter === 'z' || letter === 'y' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); if (e.shiftKey || letter === 'y') travel(future, past); else travel(past, future); return; }
       if (e.ctrlKey || e.metaKey) return;
-      if (letter === 'd' && !C.decorating && C.inside) { e.preventDefault(); C.decorate(true); return; }
+      if (!C.decorating && C.inside) {
+        if (letter === 'm') { e.preventDefault(); byKey = true; C.map(!mapOn); return; }
+        if (letter === '[' || letter === ']') { e.preventDefault(); stroll(letter === ']' ? 1 : -1); return; }
+        const way = mapOn && { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (way) { e.preventDefault(); HouseMap.step(way[0], way[1]); return; }
+        if (mapOn && e.key === 'Escape') { e.preventDefault(); C.map(false); return; }
+      }
+      if (letter === 'd' && !C.decorating && C.inside && !mapOn) { e.preventDefault(); C.decorate(true); return; }
       if (e.key === 'Escape') {
         e.preventDefault();
-        if (carry) cancel(); else if (asking) { asking = false; say(); } else if (chosen) choose(null); else if (open === 'styles') { open = 'box'; shelf(); el.style.focus({ preventScroll: true }); } else if (C.decorating) C.decorate(false); else C.leave();
+        if (carry) cancel(); else if (asking) { asking = false; say(); } else if (chosen) choose(null); else if (open === 'styles') { open = 'box'; shelf(); el.style.focus({ preventScroll: true }); } else if (C.decorating) C.decorate(false); else if (asks.door) { shut(); el.deco.focus({ preventScroll: true }); } else if (roomNow() !== 'nieve/sala') C.go('nieve/sala'); else C.leave();
         return;
       }
       if (!C.decorating || asking) return;
@@ -580,6 +715,9 @@ const Cabin = (function () {
 
   build();
   Weather.onChange(id => { if (id === 'cabin') arrive(); else gone(); });
+  // What the little windows of the map show has to be painted again
+  GameState.on('placed', d => HouseMap.changed(d.all || !d.room ? null : d.room)); GameState.on('doors', () => HouseMap.changed());
+  GameState.on('settings', d => { if (d.all || ['fire', 'glow', 'frost'].includes(d.name)) HouseMap.changed(); else if (d.name === 'cabin-off') HouseMap.changed(roomNow()); });
   for (const t of ['placed', 'owned', 'settings']) GameState.on(t, d => {
     const R = room(); if (!R || mine) return;
     if (t === 'settings') { if (d.all || ['fire', 'glow', 'frost'].includes(d.name)) R.effects(); return; }
@@ -594,7 +732,8 @@ const Cabin = (function () {
       if (!C.inside && !film && !held && !seen.bar && !seen.tray) return;
       steps(S.dt);
       if (held && !film && !C.inside && Shell.holder() === 'cabin') letGo();
-      show(S.dt);
+      guide(S.dt); watch(S.dt); show(S.dt); if (C.inside && !film) HouseMap.tick(S.dt); if (aimAt && !el.map.inert) { HouseMap.focus(aimAt); aimAt = ''; }
+      if (asks.later && (asks.wait -= S.dt) <= 0) { const d = asks.later; asks.later = null; C.knock(d); }
       if (focusSoon && !focusSoon.closest('[inert]')) { if (document.activeElement === document.body || !document.activeElement || document.activeElement.closest('[inert]')) focusSoon.focus({ preventScroll: true }); focusSoon = null; }
       if (!C.decorating) return;
       viewNow = room() ? room().view : viewNow;
@@ -607,6 +746,7 @@ const Cabin = (function () {
     draw(fb, t, S) { if (film) project(fb, S); },
     click() {
       if (film) { if (film.kind === 'in') film.t = Math.max(film.t, film.long); else if (film.kind === 'back') film.t = film.long; return true; }
+      if (tour.step) { if (tour.step !== 'read') skip(); return true; }
       return C.decorating || C.inside && !!room() && room().slim;
     },
     hot: (S, x, y) => C.decorating && !!room() && (!!carry || !!room().at(x, y))
@@ -700,11 +840,13 @@ const Cabin = (function () {
       switch(bed, at, x) { knock(bed, at, x, 0.05, 1.9, 5200); knock(bed, at + 0.045, x, 0.03, 2.3, 5600); },
       cup(bed, at, x) { const P = bed.voice({ x, g: 0.03, wet: 0.7 }); P.to = P.out; pluck(P, at, 1890, 0.6, 0.7, 0.6); pluck(P, at + 0.13, 2240, 0.35, 0.6, 0.5); P.until(at + 1.6); },
       shake(bed, at, x) { const P = bed.voice({ x, g: 0.022, wet: 1.1 }); P.to = P.out; [24, 31, 28, 36, 33].forEach((n, i) => pluck(P, at + i * between(0.09, 0.16), semi(n), 0.6, 1.5, 0.4)); P.until(at + 3); },
+      kettle(bed, at, x) { const P = bed.voice({ x, g: 0.016, wet: 0.8, cut: 5200 }), g = P.gain(0, P.out), o = P.osc('sine', 1480, g, at), v = P.osc('sine', 5.6, P.gain(16, o.frequency), at), T = 2.7; o.frequency.setValueAtTime(1480, at); o.frequency.linearRampToValueAtTime(2320, at + 1.1); o.frequency.linearRampToValueAtTime(2360, at + 2.1); o.frequency.linearRampToValueAtTime(1700, at + T); g.gain.setValueAtTime(0, at); g.gain.linearRampToValueAtTime(1, at + 1); g.gain.linearRampToValueAtTime(0.8, at + 2.1); g.gain.linearRampToValueAtTime(0, at + T); P.noise(P.filter('bandpass', 2600, 0.8, P.gain(0.35, g)), at); P.until(at + T + 0.05); void v; },
+      duck(bed, at, x) { for (const [t, f] of [[0, 1], [0.17, 1.14]]) { const P = bed.voice({ x, g: 0.03, wet: 0.4, cut: 2800 }), g = P.gain(0, P.out), o = P.osc('triangle', 620 * f, g, at + t); o.frequency.setValueAtTime(620 * f, at + t); o.frequency.linearRampToValueAtTime(900 * f, at + t + 0.05); o.frequency.linearRampToValueAtTime(560 * f, at + t + 0.13); g.gain.setValueAtTime(0, at + t); g.gain.linearRampToValueAtTime(1, at + t + 0.02); g.gain.linearRampToValueAtTime(0, at + t + 0.14); P.until(at + t + 0.2); } },
       hop(bed, at, x) { knock(bed, at + 0.42, x, 0.07, 0.8, 1800); knock(bed, at + 0.88, x, 0.035, 0.9, 1800); },
       pane(bed, at, x) { rush(bed, at, x, 0.06, 420, 780, 2.6); knock(bed, at + 0.35, x, 0.02, 1.4, 2600); },
       door(bed, at, x) { bed.sample('creak', at, { x, g: 0.09, speed: 0.85, wet: 0.4, cut: 1800 }); knock(bed, at + 0.45, x, 0.1, 0.45, 1200); }
     });
-    Object.assign(A.LOUD, { stoke: 6.5, place: 2.4, paper: 2.4, lift: 2.4, switch: 2.4, cup: 2.2, shake: 2.2, hop: 2.4, pane: 3, door: 2.4 });
+    Object.assign(A.LOUD, { kettle: 2.4, duck: 2.2, stoke: 6.5, place: 2.4, paper: 2.4, lift: 2.4, switch: 2.4, cup: 2.2, shake: 2.2, hop: 2.4, pane: 3, door: 2.4 });
     Object.assign(A.APART, { stoke: 0.5, place: 0.08, pane: 1.5, hop: 0.5, shake: 0.4 });
   }
 

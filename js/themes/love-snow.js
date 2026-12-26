@@ -439,10 +439,59 @@
 
   /* ---------- The cabin ---------- */
 
+  /* The house grows with the rooms that are open (js/data/rooms.js). Each part:
+       box      left, top, right, bottom, in the units of the cabin
+       window   the same. frosted: light and mist, never a shape behind it
+       pipe     where its smoke or its steam comes out, `steam`: white and short
+       paint    'back': before the walls and the roof of the cabin, 'front': after them */
+  const WINGS = [
+    { room: 'dormitorio', box: [6, -22, 17, -8.6], window: [8.7, -15.3, 13.1, -11.5] },
+    { room: 'cocina', box: [-22, -12, -11, 1], window: [-18.6, -6.7, -13, -2.5], pipe: [-18.4, -13.6] },
+    { room: 'bano', box: [15, -9.4, 24, 1], window: [17.4, -5.3, 20.4, -2.5], frosted: true, pipe: [21.6, -10.4], steam: true }
+  ];
+  const opened = name => { if (typeof GameState === 'undefined' || !GameState.lock) return false; const L = GameState.lock('nieve/' + name); return L.open && L.built; };
+
+  function paintWings(c, poly, wings) {
+    const has = r => wings.some(w => w.room === r), logs = (x0, x1, y0, y1, dark) => {
+      for (let y = y1 - 0.9; y > y0; y -= 1.55) for (const [d, tone] of dark ? [[0, '#150f22']] : [[0, '#2a2036'], [-0.6, '#6d5866']]) { c.strokeStyle = tone; c.lineWidth = 0.42; c.beginPath(); c.moveTo(x0, y + d); c.lineTo(x1, y + d); c.stroke(); }
+    };
+    const snow = (tone, w, pts) => { c.lineJoin = 'round'; c.lineCap = 'round'; c.strokeStyle = tone; c.lineWidth = w; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.stroke(); };
+    const frame = (w, sill) => { const [x0, y0, x1, y1] = w; poly([[x0 - 0.5, y0 - 0.5], [x1 + 0.5, y0 - 0.5], [x1 + 0.5, y1 + 0.4], [x0 - 0.5, y1 + 0.4]], '#241624'); if (sill) poly([[x0 - 0.9, y1 + 0.4], [x1 + 0.9, y1 + 0.4], [x1 + 0.9, y1 + 1.1], [x0 - 0.9, y1 + 1.1]], '#dfe9ff'); };
+    // Upstairs: a gable of its own that looks out of the long roof
+    if (has('dormitorio')) {
+      poly([[14.8, -16.4], [16.8, -15.4], [16.8, -8.6], [14.8, -8.6]], '#1d152b');
+      poly([[7, -16.2], [14.9, -16.2], [14.9, -8.4], [7, -8.4]], '#4a3a4c'); logs(7, 14.9, -16.2, -8.4);
+      poly([[6.4, -15.9], [10.95, -20.8], [15.5, -15.9]], '#443548');
+      poly([[10.95, -21.6], [13, -21.2], [18, -15.4], [15.6, -15.6]], '#4a5a9c');
+      snow('#d9e6ff', 1.9, [[6.2, -15.9], [10.95, -21]]); snow('#8fa4de', 1.8, [[10.95, -21], [15.8, -15.8]]); snow('#f4f8ff', 0.8, [[5.9, -16.4], [10.9, -21.8], [13, -21.4]]);
+      frame(WINGS[0].window, true);
+      // Snow of the big roof lies against its foot
+      snow('#7f93d2', 1.5, [[6.6, -8.7], [15.6, -8.5]]);
+    }
+    // The kitchen leans against the side with a roof of one slope
+    if (has('cocina')) {
+      poly([[-19.3, -13.6], [-17.5, -13.6], [-17.5, -8], [-19.3, -8]], '#3c3a5e'); poly([[-19.3, -13.6], [-18.7, -13.6], [-18.7, -8], [-19.3, -8]], '#6b6c98'); snow('#e4eeff', 1, [[-19.5, -13.7], [-17.3, -13.7]]);
+      poly([[-20.8, -7.9], [-10.9, -10.6], [-10.9, 1], [-20.8, 1]], '#43354a'); logs(-20.8, -10.9, -8.2, 1);
+      poly([[-11.5, -9.6], [-10.7, -9.6], [-10.7, 1], [-11.5, 1]], '#1c1429');
+      poly([[-22, -8], [-11, -11.6], [-11, -9.4], [-21.8, -6.9]], '#8fa4de'); snow('#d9e6ff', 1.7, [[-21.6, -8.2], [-11.4, -11.4]]); snow('#f4f8ff', 0.8, [[-21.8, -8.9], [-11.6, -12.2]]);
+      frame(WINGS[1].window, true);
+    }
+    // The bathroom, small and low, on the far side
+    if (has('bano')) {
+      poly([[21, -10.4], [22.2, -10.4], [22.2, -7], [21, -7]], '#6b6c98');
+      poly([[14.9, -8.6], [22.8, -6.9], [22.8, 0.8], [14.9, 0.6]], '#3b2f45'); logs(14.9, 22.8, -7, 0.8);
+      poly([[14.6, -9.6], [23.8, -7.6], [23.6, -6.3], [14.6, -8]], '#7488c8'); snow('#c3d3f8', 1.5, [[14.9, -9.3], [23.4, -7.4]]); snow('#e6eeff', 0.7, [[15, -9.9], [23.3, -8]]);
+      frame(WINGS[2].window, false);
+    }
+    // A drift against the new walls
+    if (has('cocina')) { c.fillStyle = '#8b9fdc'; c.beginPath(); c.moveTo(-25, 2); c.quadraticCurveTo(-21, -1.4, -16, 0.5); c.quadraticCurveTo(-13, 1.2, -11, 2); c.closePath(); c.fill(); }
+    if (has('bano')) { c.fillStyle = '#7f93d2'; c.beginPath(); c.moveTo(13, 2); c.quadraticCurveTo(17, -0.6, 21, 0.2); c.quadraticCurveTo(24, -1.6, 27, 2); c.closePath(); c.fill(); }
+  }
+
   // Drawn with real paths at sample resolution, then stamped into the land
   function paintCabin(S, B, P) {
-    const s = P.cabin.s, cols = Math.ceil(40 * s), rows = Math.ceil(34 * s / S.aspect), T = S.painter(cols, rows);
-    const ox = 20 * s, oy = 31 * s;                                    // ground, middle of the front wall
+    const s = P.cabin.s, cols = Math.ceil(56 * s), rows = Math.ceil(34 * s / S.aspect), T = S.painter(cols, rows), wings = WINGS.filter(w => opened(w.room));
+    const ox = 28 * s, oy = 31 * s;                                    // ground, middle of the front wall
     T.paint((c) => {
       c.translate(ox, oy); c.scale(s, s);
       const poly = (pts, fill) => { c.fillStyle = fill; c.beginPath(); pts.forEach((p, i) => i ? c.lineTo(p[0], p[1]) : c.moveTo(p[0], p[1])); c.closePath(); c.fill(); };
@@ -476,6 +525,7 @@
       // Icicles
       c.fillStyle = '#b9cdf5';
       for (let i = 0; i < 9; i++) { const x = 7 + i * 1.1, l = 0.8 + 1.5 * hash1(i * 7 + 1); poly([[x - 0.35, -7.8], [x + 0.35, -7.8], [x, -7.8 + l]], '#b9cdf5'); }
+      paintWings(c, poly, wings);
       // Window frames; the light inside is painted live
       poly([[-4, -7.7], [3.2, -7.7], [3.2, -1.9], [-4, -1.9]], '#241624');
       poly([[8, -6.6], [11.6, -6.5], [11.6, -2.7], [8, -2.6]], '#150d1c');
@@ -490,6 +540,8 @@
     P.door = { a: at(-9.7, -7), b: at(-5.6, 1), x: P.cabin.x - 7.65 * s, y: P.cabin.y + 1.2 * s };
     P.window = { a: at(-3.5, -7.2), b: at(2.7, -2.3), c: at(8.4, -6.2), d: at(11.2, -3), v: at(-3, -14.6) };
     P.chimney = at(6.8, -22.4);
+    // What moves there: a light, somebody in it, smoke
+    P.wings = wings.map(w => ({ room: 'nieve/' + w.room, frosted: w.frosted, steam: w.steam, box: w.box, a: at(w.window[0], w.window[1]), b: at(w.window[2], w.window[3]), pipe: w.pipe && at(...w.pipe), on: 0, show: 0, who: [] }));
   }
 
   /* ---------- Trees (sample pictures that can lean) ---------- */
@@ -1079,7 +1131,7 @@
     [0.72, 0.79].forEach(u => add(big, u, 2.4, 0.95));
     // Those behind the cabin are part of the land; none stand in front of it
     const cx = P.cabin.x, cs = P.cabin.s;
-    for (const p of S.pines) { const r = p.T.cols / 2; p.near = p.x + r > cx - 14 * cs && p.x - r < cx + 18 * cs; p.still = p.near && p.y < P.shore - 5.5 * k; }
+    for (const p of S.pines) { const r = p.T.cols / 2; p.near = p.x + r > cx - (opened('cocina') ? 24 : 14) * cs && p.x - r < cx + (opened('bano') ? 25 : 18) * cs; p.still = p.near && p.y < P.shore - 5.5 * k; }
     S.pines = S.pines.filter(p => p.still || !p.near).sort((a, b) => a.y - b.y);
   }
 
@@ -1178,6 +1230,64 @@
     fb.ir[i] = fb.ir[i] * (1 - 0.1 * k) + r * 1.15; fb.ig[i] = fb.ig[i] * (1 - 0.14 * k) + g * 1.2; fb.ib[i] *= cool;
   }
 
+  /* Who is at home: the household goes on while she is out here, room by room.
+     Whoever sits on the bench or runs through the snow is not in the house. */
+  function updateHouse(S) {
+    const H = WOL.Household, q = S.pair, dt = S.dt; if (!H) return;
+    H.tick(dt, null);
+    const out = u => PETS.includes(u) ? !!S.pets && S.pets.out(u) : !!S.couple;
+    S.home = H.inside('nieve/sala').filter(u => !out(u));
+    // Two cups of cocoa: when it storms for a while, one of them is in the kitchen for a moment
+    if (q) { const go = q.mode === 'home' && q.clock > 6.5 && q.clock < 15 && S.storm.want > 0 && S.P.wings.some(w => w.room === 'nieve/cocina'); q.fetch = (q.fetch || 0) + ((go ? 1 : 0) - (q.fetch || 0)) * damp(go ? 1.6 : 4, dt); }
+    for (const w of S.P.wings) {
+      const who = H.inside(w.room).filter(u => !out(u)); if (q && q.fetch > 0.3 && w.room === 'nieve/cocina') who.unshift('she');
+      if (who.length) w.who = who;
+      w.on += ((who.length ? 1 : 0) - w.on) * damp(who.length ? 3.5 : 1.8, dt); w.show += ((who.length && w.on > 0.6 ? 1 : 0) - w.show) * damp(3, dt);
+    }
+  }
+
+  /* Somebody behind a window of a few cells, half cell by half cell. Animals sit
+     on the sill: ears, a head, sometimes a turn to the other side. */
+  const SIT = ['.#..', '.###', '.##.', '###.'], SHAPES = { cat: ['#.#', '###', '###'], luna: ['#.#', '###', '###'], dog: SIT, saga: SIT, pup: ['.#.', '###', '##.'], person: ['.##.', '.##.', '####', '####'] };
+  function behindPane(fb, t, S, a, b, who, k) {
+    const A = S.aspect, c0 = Math.round(a[0]), c1 = Math.round(b[0]), r0 = Math.floor(a[1] / A), r1 = Math.floor(b[1] / A - 0.01), w = c1 - c0, rows = (r1 - r0 + 1) * 2, [R, Gr, B] = INDOORS;
+    if (k < 0.03) return;
+    // Where there is room for one, they take turns
+    const many = w > 8 ? 2 : 1, from = many < who.length ? Math.floor(t / 17) % who.length : 0, list = who.slice(from).concat(who.slice(0, from)).slice(0, many);
+    list.forEach((u, n) => {
+      const pet = PETS.includes(u), art = SHAPES[pet ? u : 'person'], sd = u.charCodeAt(0) + n * 7, wide = art[0].length, room = Math.max(0, w / list.length - wide);
+      // It stays a while, then it is one step further
+      const x = c0 + Math.round(n * w / list.length + room * clamp(0.5 + 0.9 * noise2(Math.floor(t / 3.1) * 0.7 + sd, 3), 0, 1)), flip = noise2(Math.floor(t / 4.3) + sd, 8) > 0, y = rows - art.length + (pet && noise2(t * 0.5, sd) > 0.42 ? 1 : 0);
+      for (let r = r0; r <= r1; r++) for (let c = Math.max(c0, x); c < Math.min(c1, x + wide); c++) {
+        const col = flip ? wide - 1 - (c - x) : c - x, is = v => { const l = art[v - y]; return !!l && l[col] === '#'; }, up = is((r - r0) * 2), low = is((r - r0) * 2 + 1);
+        if (!up && !low || !fb.inside(c, r)) continue;
+        const i = r * fb.cols + c; fb.halves(i, R, Gr, B, up ? k : 0, R, Gr, B, low ? k : 0); fb.ink(i, G[up && low ? '█' : up ? '▀' : '▄'], R, Gr, B, k, 0); fb.glow[i] *= 1 - 0.5 * k;
+      }
+    });
+  }
+
+  function drawWings(fb, t, S) {
+    const P = S.P, s = P.cabin.s, A = S.aspect;
+    for (const w of P.wings) {
+      const { a, b, on } = w, lamp = on * (0.93 + 0.05 * noise2(t * 0.6, a[0]));
+      for (let r = Math.floor(a[1] / A); r <= Math.floor(b[1] / A - 0.01); r++) for (let c = Math.round(a[0]); c < Math.round(b[0]); c++) {
+        if (!fb.inside(c, r)) continue;
+        const i = r * fb.cols + c, u = (c + 0.5 - a[0]) / (b[0] - a[0]), v = ((r + 0.5) * A - a[1]) / (b[1] - a[1]), bar = !w.frosted && Math.abs(u - 0.5) < 0.5 / (b[0] - a[0]) + 0.01;
+        // Dark: the night in the glass, with a glint of the moon. Lit: a lamp, or mist with a light behind it
+        const glint = 0.05 * smooth(0.5, 0, Math.abs(u + v * 0.6 - 0.6)), l = lamp * (w.frosted ? 0.74 + 0.14 * noise2(u * 1.3 + t * 0.12, v - t * 0.2) : 0.98 - 0.16 * Math.abs(u * 2 - 1) - 0.1 * v);
+        const cr = w.frosted ? 0.86 : 1, cg = w.frosted ? 0.8 : 0.71, cb = w.frosted ? 0.62 : 0.33;
+        fb.back(i, 0.055 + glint + l * cr, 0.07 + glint * 1.4 + l * cg, 0.17 + glint * 2 + l * cb);
+        fb.ink(i, bar ? G['|'] : w.frosted ? G['░'] : hash2(c, r) < 0.5 ? G['='] : G['-'], lerp(0.13, bar ? 0.42 : l, on), lerp(0.15, bar ? 0.22 : l * 0.86, on), lerp(0.3, bar ? 0.12 : l * (w.frosted ? 0.8 : 0.52), on), 0.8, (w.frosted ? 0.7 : 1.1) * lamp);
+      }
+      if (!w.frosted) behindPane(fb, t, S, a, b, w.who, w.show);
+      // Its light on the snow below
+      if (on < 0.03) continue; const x = (a[0] + b[0]) / 2, y0 = b[1] + 0.8 * s, half = (b[0] - a[0]) * 0.75, low = w.box[3] > 0;
+      for (let r = Math.floor(y0 / A); r < Math.min(P.shoreRow, (y0 + (low ? 9 : 3.4) * s) / A); r++) for (let c = Math.floor(x - half * 2.4); c <= x + half * 2.4; c++) if (fb.inside(c, r)) { const d = (c + 0.5 - x) / half, e = lamp * (low ? 0.62 : 0.34) * Math.exp(-d * d * 1.2 - ((r + 0.5) * A - y0) / (4.5 * s)); if (e > 0.02) warmth(fb, r * fb.cols + c, e); }
+    }
+    // The animals at the two windows of the living room, as long as nobody stands in front of them
+    if (S.home && S.home.length) { const W = P.window, k = 1 - (S.pair ? clamp(S.pair.inside * 1.5, 0, 1) : 0); behindPane(fb, t, S, W.a, W.b, S.home, k); if (S.home.length > 2) behindPane(fb, t, S, W.c, W.d, S.home.slice(2), 1); }
+  }
+
   function drawCabin(fb, t, S) {
     const P = S.P, W = P.window, s = P.cabin.s, a = S.aspect, f = S.fire;
     const pane = (p, q, m, seed) => {
@@ -1192,6 +1302,7 @@
       }
     };
     pane(W.a, W.b, 1, 0); pane(W.c, W.d, 0.8, 20);
+    drawWings(fb, t, S);
     if (S.pair) { drawInside(fb, t, S); drawDoor(fb, S); }
     const vc = Math.floor(W.v[0]), vr = Math.floor(W.v[1] / a);
     if (fb.inside(vc, vr)) fb.ink(vr * fb.cols + vc, G['•'], f, f * 0.72, f * 0.35, 1, 0.9 * f);
@@ -1236,7 +1347,7 @@
     // Is there somebody in this half cell? Shoulders begin half a cell lower than the neck
     const body = (c, v, x, y) => v >= y && (c >= x && c < x + hw || wide && c >= x - 1 && c <= x + hw && v > y + hh);
     for (let r = r0; r <= r1; r++) for (let c = c0; c < c1; c++) {
-      const up = body(c, r * 2, man, top) || body(c, r * 2, she, top + 1), low = body(c, r * 2 + 1, man, top) || body(c, r * 2 + 1, she, top + 1);
+      const her = !(q.fetch > 0.5), up = body(c, r * 2, man, top) || her && body(c, r * 2, she, top + 1), low = body(c, r * 2 + 1, man, top) || her && body(c, r * 2 + 1, she, top + 1);
       if (!up && !low || !fb.inside(c, r)) continue;
       const i = r * fb.cols + c;
       fb.halves(i, R, Gr, B, up ? k : 0, R, Gr, B, low ? k : 0);
@@ -1245,7 +1356,13 @@
   }
 
   function drawSmoke(fb, t, S) {
-    const P = S.P, [x0, y0] = P.chimney, k = P.cabin.s, a = S.aspect, D = S.draft, gust = D.gust, tall = (40 - 9 * gust) * k, ramp = fb.ramp('cloud');
+    const s = S.P.cabin.s; plume(fb, t, S, S.P.chimney, s, 1, false);
+    for (const w of S.P.wings) if (w.pipe && w.on > 0.04) plume(fb, t + w.a[0], S, w.pipe, s * (w.steam ? 0.42 : 0.55), w.on * (w.steam ? 0.95 : 0.8), w.steam);
+    drawSparks(fb, S);
+  }
+  // Smoke from a pipe at [x0, y0]. k: how big. power 0..1. steam: white, no fire below it
+  function plume(fb, t, S, [x0, y0], k, power, steam) {
+    const a = S.aspect, D = S.draft, gust = D.gust, tall = (40 - 9 * gust) * k, ramp = fb.ramp('cloud');
     const r1 = Math.floor(y0 / a), now = D.far[D.i], most = 34;
     let was = null;
     for (let r = r1; r >= Math.max(0, (y0 - tall) / a); r--) {
@@ -1260,15 +1377,18 @@
       const fade = Math.pow(1 - s, 1.1) * (0.55 + 0.45 * smooth(0, 0.12, s)) * puff * (1 + 0.75 * full) * (1.12 - 0.5 * slant / (half + 1));
       for (let c = Math.floor(x - half * 1.4); c <= x + half * 1.4; c++) {
         if (!fb.inside(c, r)) continue;
-        const d = (c + 0.5 - x) / half, n = noise3(c * 0.2 / k - now * 1.6, r * 0.2 / k + t * 0.7, t * 0.25), w = Math.max(0, 0.4 - s * 3.4) * (0.6 + 0.5 * S.fire);
-        const v = clamp(Math.exp(-d * d * 1.9) * fade * (0.86 + 0.42 * n), 0, 0.9), i = r * fb.cols + c, l = clamp(0.76 - d * 0.18 + n * 0.26, 0.6, 1);
+        const d = (c + 0.5 - x) / half, n = noise3(c * 0.2 / k - now * 1.6, r * 0.2 / k + t * 0.7, t * 0.25), w = steam ? 0 : Math.max(0, 0.4 - s * 3.4) * (0.6 + 0.5 * S.fire);
+        const v = clamp(Math.exp(-d * d * 1.9) * fade * (0.86 + 0.42 * n), 0, 0.9) * power, i = r * fb.cols + c, l = clamp(0.76 - d * 0.18 + n * 0.26, 0.6, 1);
         if (v < 0.03) continue;
         const R = (0.60 + w * 0.6) * l + 0.13, Gr = (0.66 + w * 0.2) * l + 0.15, B = (0.82 - w * 0.4) * l + 0.18;
         fb.back(i, R, Gr, B, v);
         fb.ink(i, ramp[((clamp(0.2 + l * 0.75, 0, 1) * 63) | 0) * 4 + ((hash2(c, r) * 4) | 0)], R * 1.12, Gr * 1.12, B * 1.1, v * 0.8, 0);
       }
     }
-    // Sparks: white hot, then orange, then a red speck that goes out
+  }
+  // Sparks: white hot, then orange, then a red speck that goes out
+  function drawSparks(fb, S) {
+    const a = S.aspect;
     for (const p of S.hearth.sparks) {
       if (p.k <= 0 || p.wait > 0) continue;
       const c = Math.round(p.x), r = Math.floor(p.y / a), h = p.k;
@@ -2397,7 +2517,7 @@
   const atDoor = (S, x, y) => { const D = S.P.door, m = 1.2, Y = y * S.aspect; return x > D.a[0] - m && x < D.b[0] + m && Y > D.a[1] - m && Y < D.b[1] + m; };
   // The heart with J + C that somebody wrote in the snow keeps the love note
   const atHeart = (S, x, y) => { const H = S.P.heart, u = H && (x - H.x) / H.w, v = H && (y * S.aspect - H.y) / H.h; return !!H && Math.abs(u) < 0.54 && Math.abs(v) < 0.58; };
-  const atHouse = (S, x, y) => { const C = S.P.cabin, u = (x - C.x) / C.s, v = (y * S.aspect - C.y) / C.s; return u > -12 && u < 16 && v < 1 && v > -19 + Math.max(0, -3 - u) * 1.04 + Math.max(0, u - 8) * 1.18; };
+  const atHouse = (S, x, y) => { const C = S.P.cabin, u = (x - C.x) / C.s, v = (y * S.aspect - C.y) / C.s; return u > -12 && u < 16 && v < 1 && v > -19 + Math.max(0, -3 - u) * 1.04 + Math.max(0, u - 8) * 1.18 || S.P.wings.some(w => u > w.box[0] && v > w.box[1] && u < w.box[2] && v < w.box[3]); };
 
   const onPair = (S, x, y) => {
     const C = S.couple, q = S.pair, Q = S.P.bench, Y = y * S.aspect;
@@ -2424,7 +2544,7 @@
       if (H && S.P.wide) for (let i = Math.max(0, Math.ceil(H.x - H.w * 0.5)); i < Math.min(F.n, H.x + H.w * 0.5); i++) { const u = (i - H.x) / (H.w * 0.5); F.h[i] = Math.min(F.h[i], 1.7 + 7 * u * u); }
       if (H && !S.P.wide && S.ledge) for (let i = 0; i < S.ledge.n; i++) { const u = (S.ledge.x0 + i - H.x) / (H.w * 0.5); if (u > -1 && u < 1) S.ledge.h[i] = Math.min(S.ledge.h[i], 0.7 + 3 * u * u); }
       updateStorm(S);
-      updateHearth(S);
+      updateHearth(S); updateHouse(S);
       S.run = (S.run || 0) + st.dir * (20 + 95 * st.level) * dt;                  // distance travelled by the storm
       S.snow.rate = (46 + 170 * st.level) * S.cols * S.rows / 23100;
       S.snow.update(dt); S.bits.update(dt);

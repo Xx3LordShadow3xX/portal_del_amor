@@ -13,6 +13,10 @@
 | add a **thing for the cabin** | `js/data/items.js` and `js/engine/item-art.js` | one entry, and one drawing under the same id |
 | add a **wallpaper, floor or trim** | `js/data/items.js` and `js/engine/covers.js` | one entry with `category: 'covers'` and `cover: 'wall'`, `'floor'` or `'trim'`, and one small function `C.define(id, (a, b, o) => ...)` that says which colour is at a point, in cm |
 | change the **size of a room**, its window, door or first furniture | `js/data/rooms.js` | centimetres, explained at the top of the file |
+| change the **letter** that comes with the bedroom | `js/data/letters.js` | the text between the two backticks |
+| change **how many hearts a door takes** | `js/data/economy.js` | `rooms`, one number per room. What is already in a lock stays in it |
+| add a **room** or a **door** | `js/data/rooms.js` | an entry in `rooms`, its place in `floors` and `map.at`, and one line in `doors`. A room with only a name keeps its door closed |
+| show a new room **from outside** | `js/themes/love-snow.js` | one entry in `WINGS` and its walls in `paintWings` |
 | change **prices, rewards, achievements** | `js/data/economy.js`, prices next to each thing | plain numbers |
 | send her a **gift code** | `js/data/gifts.js` | one line per code; it works once |
 | add **reference photos** | `reference-photos/` | private, ignored by git, see the README there |

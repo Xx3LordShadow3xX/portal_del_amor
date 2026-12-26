@@ -1,7 +1,19 @@
 /* ========================================
    ROOMS: the houses and what each room is like when nobody touched it yet.
 
-   HOUSES.<house> = { name, rooms: { <room>: { ... } } }
+   HOUSES.<house> = { name, start, floors, doors, rooms: { <room>: { ... } } }
+     start     the room behind the front door
+     floors    the rooms as they lie in the house, from the top floor down, left to right
+     map       the house cut open, for "Mapa de la casa": { wide, chimney, at: { <room>: [left, width] } },
+               in units of which a storey is 128 high. A room lies on the storey it has in `floors`;
+               the last storey is under the ground
+     doors     every door once: { a: [room, wall, at], b: [room, wall, at], stairs? }
+                 wall   'left' | 'back' | 'right'
+                 at     back: x from the middle. left, right: distance from the back wall
+                 stairs 'up' | 'down': which way it goes from a to b. No door, an opening
+               Behind a door is the room of side b. Whether it is locked, and how many
+               hearts it takes, belongs to that room: js/data/economy.js, `rooms`
+   A ROOM
      name      shown to her (Spanish)
      w, d      width and depth in cm. He is 175 tall
      eave      height of the side walls. ridge: height of the roof in the middle
@@ -9,6 +21,15 @@
      fire      the fireplace: { x, half, open, high, z, mantel, over }, x from the middle
      window    { x, half, y0, y1 }      door { x, half, high }      beam { z, y0, y1 }
      home      the things that stand there on the first visit
+     own       papers and floor the room comes with: { back, left, right, floor, trim },
+               ids from js/engine/covers.js. Hers go over them. Without: the wood of the house
+     lamps     lamps of the house, hanging from the ceiling: [x, ...]
+     carving   the small sign cut into its door: js/engine/doors.js
+     private   true: here one goes alone and closes the door. While he or she is inside
+               a little sign says so, and animals wait outside (or take the flap)
+     secret    true: a cloth hangs over the name until the door opens
+     A room that has only a name, carving and secret is not built yet: its door is
+     there, and stays closed
 
    A PLACED THING
      { id, key, surface, x, y, layer, flip?, host? }
@@ -27,7 +48,30 @@
 
 const HOUSES = {
   nieve: {
-    name: 'Casa de la Nieve',
+    name: 'Casa de la Nieve', start: 'sala',
+    floors: [
+      ['dormitorio', 'altillo', 'vestidor', 'estudio'],
+      ['cocina', 'sala', 'pasillo', 'bano', 'musica'],
+      ['cine', 'sotano', 'spa', 'sauna']
+    ],
+    map: { wide: 1270, chimney: 452, ground: 2, at: {
+      dormitorio: [310, 244], altillo: [560, 264], vestidor: [830, 226], estudio: [1062, 208],
+      cocina: [0, 224], sala: [230, 324], pasillo: [560, 264], bano: [830, 204], musica: [1040, 230],
+      cine: [300, 254], sotano: [560, 264], spa: [830, 244], sauna: [1080, 190] } },
+    doors: [
+      { a: ['sala', 'left', 214], b: ['cocina', 'right', 236] },
+      { a: ['sala', 'right', 214], b: ['pasillo', 'left', 170] },
+      { a: ['pasillo', 'back', -226], b: ['bano', 'left', 214] },
+      { a: ['pasillo', 'back', -76], b: ['musica', 'left', 280] },
+      { a: ['pasillo', 'back', 82], b: ['altillo', 'right', 168], stairs: 'up' },
+      { a: ['pasillo', 'back', 232], b: ['sotano', 'left', 168], stairs: 'down' },
+      { a: ['altillo', 'back', -200], b: ['dormitorio', 'right', 262] },
+      { a: ['altillo', 'back', 0], b: ['vestidor', 'left', 240] },
+      { a: ['altillo', 'back', 200], b: ['estudio', 'left', 230] },
+      { a: ['sotano', 'back', -200], b: ['cine', 'right', 290] },
+      { a: ['sotano', 'back', 0], b: ['spa', 'left', 300] },
+      { a: ['sotano', 'back', 200], b: ['sauna', 'left', 200] }
+    ],
     rooms: {
       sala: {
         name: 'Sala', w: 696, d: 300, eave: 220, ridge: 400,
@@ -51,7 +95,38 @@ const HOUSES = {
           { id: 'cat-bed', key: 'h12', surface: 'floor', layer: 'floor', x: 2, y: 66 },
           { id: 'dog-bed', key: 'h13', surface: 'floor', layer: 'floor', x: -232, y: 196 }
         ]
-      }
+      },
+      // The landings: every door of the house, seen from the front
+      pasillo: { name: 'Pasillo', w: 640, d: 250, eave: 244, ridge: 244, lamps: [-151, 157], home: [] },
+      altillo: { name: 'Altillo', w: 610, d: 250, eave: 226, ridge: 300, lamps: [-100, 100], home: [] },
+      sotano: { name: 'Sótano', w: 610, d: 250, eave: 226, ridge: 226, lamps: [-100, 100], home: [] },
+
+      cocina: { name: 'Cocina', carving: 'spoon', w: 500, d: 340, eave: 240, ridge: 240, window: { x: 40, half: 62, y0: 112, y1: 212 }, own: { back: 'paper-sun', left: 'paper-sun', right: 'paper-sun', floor: 'floor-checker', trim: 'trim-white' }, lamps: [-60], home: [
+          { id: 'counter-sink', key: 'h1', surface: 'floor', layer: 'floor', x: 38, y: 44 },
+          { id: 'stove-cream', key: 'h2', surface: 'floor', layer: 'floor', x: -84, y: 46 },
+          { id: 'fridge-mint', key: 'h3', surface: 'floor', layer: 'floor', x: -180, y: 44 },
+          { id: 'table-dining', key: 'h4', surface: 'floor', layer: 'floor', x: 40, y: 196 },
+          { id: 'chair-wood', key: 'h5', surface: 'floor', layer: 'floor', x: -52, y: 190 },
+          { id: 'chair-wood', key: 'h6', surface: 'floor', layer: 'floor', x: 132, y: 190, flip: true }
+        ] },
+      bano: { name: 'Baño', carving: 'drop', private: true, w: 440, d: 320, eave: 240, ridge: 240, window: { x: 150, half: 36, y0: 138, y1: 208 }, own: { back: 'paper-mint', left: 'paper-mint', right: 'paper-mint', floor: 'floor-hex', trim: 'trim-white' }, lamps: [0], home: [
+          { id: 'shower-cabin', key: 'h1', surface: 'floor', layer: 'floor', x: -148, y: 46 },
+          { id: 'sink-double', key: 'h2', surface: 'floor', layer: 'floor', x: 0, y: 44 },
+          { id: 'mirror-wide', key: 'h3', surface: 'back', layer: 'wall', x: 0, y: 116 },
+          { id: 'tub-screen', key: 'h4', surface: 'floor', layer: 'floor', x: 112, y: 128 },
+          { id: 'towel-rail', key: 'h5', surface: 'right', layer: 'wall', x: 210, y: 96 }
+        ] },
+      dormitorio: { name: 'Dormitorio', carving: 'moon', w: 520, d: 380, eave: 240, ridge: 300, window: { x: -150, half: 66, y0: 84, y1: 208 }, own: { back: 'paper-floral', left: 'paper-floral', right: 'paper-floral', floor: 'floor-honey' }, lamps: [60], home: [
+          { id: 'bed-quilt', key: 'h1', surface: 'floor', layer: 'floor', x: 28, y: 72 },
+          { id: 'nightstand', key: 'h2', surface: 'floor', layer: 'floor', x: 172, y: 62 },
+          { id: 'lamp-bedside', key: 'h3', surface: 'floor', layer: 'on', host: 'h2', x: 0, y: 0 }
+        ] },
+      vestidor: { name: 'Vestidor', carving: 'hanger', private: true },
+      estudio: { name: 'Estudio', carving: 'quill' },
+      musica: { name: 'Sala de música', carving: 'notes' },
+      cine: { name: 'Cine', carving: 'dots', secret: true },
+      spa: { name: 'Spa', carving: 'spiral', secret: true, private: true },
+      sauna: { name: 'Sauna', carving: 'waves', secret: true, private: true }
     }
   }
 };

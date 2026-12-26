@@ -21,7 +21,7 @@
 
   const ASCII = Array.from({ length: 94 }, (_, i) => String.fromCharCode(33 + i)).join('');
   const EXTRA = '·•∙°○●◦◌◯◎' + '░▒▓█▄▀▌▐▁▂▃▅▆▇' + '─│╱╲╳┼═║╭╮╰╯' +
-                '✻✼✽❄❅❆✦✧✶✴★☆⋆' + '♥♡♦◆◇♪♫' + '≈∿≋∽' + '❀✿❁' + '◜◝◞◟▲△▼▽∘∴∵⁘⁙';
+                '✻✼✽❄❅❆✦✧✶✴★☆⋆' + '♥♡♦◆◇♪♫' + '≈∿≋∽' + '❀✿❁' + '◜◝◞◟▲△▼▽∘∴∵⁘⁙' + 'ÁÉÍÓÚÑ';
   const CHARS = ' ' + ASCII + EXTRA;
   const INDEX = new Map(Array.from(CHARS).map((c, i) => [c, i]));
   const glyph = ch => INDEX.get(ch) || 0;
@@ -71,9 +71,11 @@
         ctx.save();
         ctx.beginPath(); ctx.rect(x, y, cw, ch); ctx.clip();
         if (!this.drawBlock(ctx, c, x, y, cw, ch)) {
-          if (i < asciiCount) {
-            ctx.font = `600 ${size}px ${mono}`;
-            ctx.fillText(c, x + cw / 2, y + ch * 0.76);
+          if (i < asciiCount || 'ÁÉÍÓÚÑ'.includes(c)) {
+            // Letters with something on top are a little lower, so that it fits into the cell
+            const low = i < asciiCount ? 1 : 0.84;
+            ctx.font = `600 ${size}px ${mono}`; ctx.translate(x + cw / 2, y + ch * 0.76); ctx.scale(1, low);
+            ctx.fillText(c, 0, 0);
           } else {
             // Symbols come from fallback fonts, so fit each one to the cell
             ctx.font = `${size}px ${mono}, "Segoe UI Symbol", "Apple Symbols", "Noto Sans Symbols 2", sans-serif`;

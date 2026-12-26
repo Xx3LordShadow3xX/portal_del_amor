@@ -87,6 +87,7 @@
      S.couple.whirl = radians         turns the whole pair like a turntable, any time
      S.couple.twirl(seconds, turns)   she spins under his raised hand ('dancing'), or
                 whoever is alone spins on the spot. Ends as it began
+     S.couple.narrow = true           closer together, through a door. Counts from the next pose on
      S.couple.skates = true           blades under the shoes in every pose
      S.couple.laugh(seconds)          a fit of laughter on top of any pose
      S.couple.toss('he' | 'she', (x, y) => ...)   one throw, in 'feeding'. The function is
@@ -679,7 +680,7 @@
           else if (sit) { gap = 0.118; fwd = 0.08; }
         }
         if (flank && turn < 0.5 && !P.close) gap = Math.max(gap, 0.13);
-        if (this.only >= 0) gap = 0;
+        if (this.only >= 0) gap = 0; else if (this.narrow) gap *= 0.6;
         c[X] = s * gap; c[Z] = this.only >= 0 ? 0 : flank && turn < 0.5 ? s * (P.close ? 0.02 : 0.05) : 0;
         // Sideways lean and roll are towards the other one
         c[LS] = -s * P.lean[k] * (flank ? 0.4 : 1); c[HRL] = -s * P.roll[k] * (flank ? 0.4 : 1);
@@ -702,6 +703,8 @@
         const A = P.arms, inner = behind ? (k ? 0 : 1) : (k ? 1 : 0);
         q.kind[inner] = A[k * 2]; q.kind[1 - inner] = A[k * 2 + 1];
         if (P.turn > 0.5) { const nearArm = k ? 0 : 1; q.kind[nearArm] = A[k * 2]; q.kind[1 - nearArm] = A[k * 2 + 1]; }
+        // Alone there is no other hand to hold
+        if (this.only >= 0 && (this.name === 'walking' || this.name === 'sitting')) for (let i = 0; i < 2; i++) if (q.kind[i] === MEET) q.kind[i] = sit ? LAP : SIDE;
         q.near = P.turn > 0.5 ? (k ? 0 : 1) : inner;
         this.pointer[k] = false;
         if (this.name === 'pointing' && this.target) {

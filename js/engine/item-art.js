@@ -30,6 +30,9 @@
   const arts = {}, PAD = 1;
   const A = {};
   A.define = (id, draw, paint) => { arts[id] = draw; draw.paint = paint; };      // paint: how it becomes characters, see SubBuffer.resolve
+  // Parts of the house itself: drawn like things, but nobody owns them. sig: what makes one picture differ from the next
+  const parts = {}, itemFor = id => parts[id] || Catalog.get(id);
+  A.part = (id, it, draw) => { parts[id] = it; arts[id] = draw; };
   A.has = id => !!arts[id] || !!(Catalog.get(id) || {}).trail || !!(Catalog.get(id) || {}).glow;
 
   function render(painter, id, item, cols, rows, k, x0, y0, o) {
@@ -46,12 +49,12 @@
 
   // One store per scene, so nothing outlives a switch
   A.sprite = function (S, id, k, o) {
-    const item = Catalog.get(id);
+    const item = itemFor(id);
     if (!item || !arts[id] || !item.w) return null;
     o = Object.assign({ t: 0, on: true, flip: false }, o);
     const high = o.high || 1, thin = o.thin || 1;
     const store = S.itemSprites || (S.itemSprites = new Map()), frame = item.fps ? Math.floor(o.t * item.fps) : 0;
-    const key = id + '|' + k.toFixed(4) + '|' + (o.flip ? 1 : 0) + (o.on ? 1 : 0) + '|' + thin.toFixed(2) + '|' + high.toFixed(2);
+    const key = id + '|' + k.toFixed(4) + '|' + (o.flip ? 1 : 0) + (o.on ? 1 : 0) + '|' + thin.toFixed(2) + '|' + high.toFixed(2) + (o.sig ? '|' + o.sig : '');
     let s = store.get(key);
     if (s && s.frame === frame) return s;
     const cols = Math.ceil(item.w * k * thin) + PAD * 2, rows = Math.ceil(item.h * k * high / S.aspect) + PAD * 2;
@@ -64,8 +67,8 @@
 
   // The plain drawing at `q` pixels per centimetre, for whoever bends it (the side walls of a room)
   A.canvas = function (S, id, q, o) {
-    const it = Catalog.get(id); if (!it || !arts[id]) return null;
-    const store = S.itemPlates || (S.itemPlates = new Map()), t = o.t || 0, frame = it.fps ? Math.floor(t * it.fps) : 0, key = id + (o.flip ? 1 : 0) + (o.on ? 1 : 0);
+    const it = itemFor(id); if (!it || !arts[id]) return null;
+    const store = S.itemPlates || (S.itemPlates = new Map()), t = o.t || 0, frame = it.fps ? Math.floor(t * it.fps) : 0, key = id + (o.flip ? 1 : 0) + (o.on ? 1 : 0) + (o.sig || '');
     let p = store.get(key);
     if (p && p.frame === frame) return p.canvas;
     if (!p) { p = { canvas: document.createElement('canvas') }; p.canvas.width = Math.ceil(it.w * q); p.canvas.height = Math.ceil(it.h * q); store.set(key, p); }
@@ -309,6 +312,61 @@
       box(c, 6, y + hh, 92, 6, 1, OAK, 0.9);
     }
     box(c, 0, 2, 104, 9, 3, OAK, 1.1); box(c, 2, 182, 100, 7, 1, tone(WOOD, -0.2));
+  });
+  A.define('nightstand', (c, w, h) => {
+    legs(c, 46, 12, tone(WOOD, -0.3), 9, 47); box(c, 4, 9, 48, 40, 3, WOOD, 1.1); box(c, 9, 15, 38, 13, 2, tone(WOOD, 0.22)); box(c, 9, 31, 38, 13, 2, tone(WOOD, 0.12)); ball(c, 28, 21.5, 3, 3, BRASS); ball(c, 28, 37.5, 3, 3, BRASS);
+    box(c, 1, 3, 54, 8, 3, OAK, 1.1); flat(c, 4, 3, 46, 3.4, tone(OAK, 0.4), 2);
+  });
+  A.define('stove-cream', (c, w, h) => {
+    legs(c, 86, 10, IRON, 12, 76); box(c, 3, 12, 82, 76, 6, CREAM, 1.1); flat(c, 4, 25, 80, 3, tone(CREAM, -0.35));
+    for (const x of [16, 30, 58, 72]) { ball(c, x, 19, 4, 4, '#c9574e'); } flat(c, 40, 16, 9, 6, '#5b7a80', 1);
+    box(c, 13, 34, 62, 44, 5, tone(CREAM, -0.18)); box(c, 19, 44, 50, 27, 4, '#4a2a30'); flat(c, 22, 60, 44, 8, 'rgba(255,160,80,.55)', 3); line(c, 4, BRASS, [18, 38.5], [70, 38.5]);
+    box(c, 1, 6, 86, 8, 3, IRON, 1.2); for (const x of [24, 63]) flat(c, x - 12, 5, 24, 3, tone(IRON, 0.35), 1);
+  });
+  A.define('fridge-mint', (c, w, h) => {
+    const M = '#8fc4b0'; legs(c, 164, 8, IRON, 12, 66); box(c, 2, 2, 74, 164, 13, M, 1.2); flat(c, 4, 54, 70, 4, tone(M, -0.45)); flat(c, 8, 8, 6, 40, tone(M, 0.5), 3); flat(c, 8, 64, 6, 84, tone(M, 0.4), 3);
+    box(c, 62, 24, 6, 22, 3, '#eef0ea'); box(c, 62, 66, 6, 34, 3, '#eef0ea');
+    flat(c, 22, 72, 24, 20, '#fff6e6', 1); heart(c, 34, 82, 6.5, '#e8597c'); flat(c, 30, 104, 22, 18, '#ffe08a', 1); line(c, 2.6, '#7a5a90', [35, 116], [40, 110], [47, 114]); ball(c, 25, 70, 3, 3, '#d9574e'); ball(c, 41, 103, 3, 3, '#5f8fc4');
+  });
+  A.define('counter-sink', (c, w, h) => {
+    box(c, 3, 34, 144, 74, 3, tone('#6f9a8c', 0.05), 1.1); flat(c, 6, 104, 138, 7, tone(DARK, -0.3));
+    for (const x of [8, 55, 102]) { box(c, x, 42, 41, 58, 3, '#7faa9b'); flat(c, x + 6, 49, 29, 44, tone('#7faa9b', -0.16), 2); ball(c, x + 35, 62, 3, 3, BRASS); }
+    box(c, 0, 21, 150, 14, 3, OAK, 1.2); flat(c, 4, 21, 142, 5, tone(OAK, 0.42), 2);
+    box(c, 92, 20, 46, 12, 4, '#e8edee'); flat(c, 97, 23, 36, 6, '#8fa3ac', 3); bend(c, 5, '#cfd6da', 115, 22, 114, 1, 103, 5); line(c, 5, '#cfd6da', [103, 5], [102, 12]);
+  });
+  A.define('table-dining', (c, w, h) => {
+    legs(c, 24, 50, tone(WOOD, -0.18), 18, 112); box(c, 3, 5, 124, 9, 3, OAK, 1.1);
+    c.save(); c.beginPath(); c.moveTo(8, 3); c.lineTo(122, 3); c.lineTo(126, 28); c.quadraticCurveTo(110, 34, 96, 28); c.quadraticCurveTo(80, 34, 65, 28); c.quadraticCurveTo(48, 34, 34, 28); c.quadraticCurveTo(20, 34, 4, 28); c.closePath(); c.fillStyle = '#fff3e2'; c.fill(); c.clip();
+    for (let x = 4; x < 130; x += 18) flat(c, x, 0, 9, 40, 'rgba(214,72,86,.55)'); for (const y of [4, 20]) flat(c, 0, y, 130, 7, 'rgba(214,72,86,.5)'); flat(c, 0, 26, 130, 10, 'rgba(70,20,50,.22)'); c.restore();
+  });
+  A.define('chair-wood', (c, w, h) => {
+    line(c, 6, tone(WOOD, -0.25), [9, 4], [8, 92]); line(c, 6, tone(WOOD, -0.25), [39, 4], [40, 92]); for (const y of [9, 22, 34]) box(c, 9, y, 30, 7, 3, WOOD); legs(c, 54, 39, tone(WOOD, 0.05), 6, 42); line(c, 4, tone(WOOD, -0.2), [6, 76], [42, 76]);
+    box(c, 2, 48, 44, 8, 3, OAK, 1.1); box(c, 5, 44, 38, 7, 3, '#d9707e');
+  });
+  // The glass is always steamed up: nothing can be seen through it
+  A.define('shower-cabin', (c, w, h) => {
+    box(c, 0, 196, 104, 12, 3, '#e4e9ea', 1.1); flat(c, 6, 10, 92, 188, '#a9cfd2'); c.fillStyle = grad(c, 6, 10, 98, 196, '#e9f6f4', '#bfe0e0', '#8fbcc4'); c.fillRect(6, 10, 92, 186);
+    for (const [x, y, r] of [[28, 60, 24], [70, 96, 28], [38, 140, 26], [74, 164, 22], [66, 38, 20]]) { c.fillStyle = round(c, x, y, r, 'rgba(255,255,255,.75)', 'rgba(255,255,255,0)'); c.beginPath(); c.arc(x, y, r, 0, 7); c.fill(); }
+    for (const x of [22, 50, 82]) line(c, 2.2, 'rgba(110,160,172,.7)', [x, 70 + x % 30], [x + 1, 112 + x % 40]);
+    for (const x of [2, 49, 97]) box(c, x, 6, 5, 192, 2, '#c9a262'); box(c, 0, 2, 104, 8, 3, '#d9b472', 1.1); box(c, 56, 100, 5, 26, 2, '#f0d9a0'); 
+  });
+  A.define('tub-screen', (c, w, h) => {
+    // Water and foam stay behind the screen: a rim, bubbles, and the duck
+    for (const [x, y, r] of [[128, 78, 12], [146, 72, 14], [165, 78, 11], [112, 82, 9]]) ball(c, x, y, r, r * 0.8, '#f4fbff', 0.6);
+    ball(c, 176, 73, 7, 6, '#ffd24a'); ball(c, 181, 65, 4.6, 4.6, '#ffd24a'); flat(c, 185, 64, 4, 3, '#f08a3c', 1);
+    c.fillStyle = grad(c, 90, 82, 190, 146, '#ffffff', '#dfe8ea', '#a9b8c4'); c.beginPath(); c.moveTo(70, 84); c.lineTo(188, 84); c.bezierCurveTo(188, 122, 176, 138, 158, 138); c.lineTo(90, 138); c.closePath(); c.fill(); box(c, 66, 80, 124, 8, 4, '#fbfeff', 0.8); for (const x of [104, 160]) ball(c, x, 142, 8, 6, BRASS);
+    for (let i = 0; i < 3; i++) { const x = 2 + i * 35, up = i % 2 ? 5 : 0; box(c, x, up, 34, 146 - up, 3, tone(WOOD, i % 2 ? -0.12 : 0.05), 1.1); flat(c, x + 5, up + 7, 24, 130 - up, i % 2 ? '#e9cfae' : '#f6e2c4', 2); for (const y of [34, 78, 116]) flower(c, x + 17 + (y % 3 - 1) * 4, y + i * 5, 7, i % 2 ? '#e8909c' : '#8fb4cf', '#ffd98a'); }
+  });
+  A.define('sink-double', (c, w, h) => {
+    legs(c, 80, 12, tone(WOOD, -0.3), 10, 126); box(c, 4, 26, 128, 58, 4, '#8fb8b4', 1.1); for (const x of [9, 71]) { box(c, x, 34, 56, 44, 3, tone('#8fb8b4', 0.22)); ball(c, x + 28, 42, 3, 3, BRASS); }
+    box(c, 0, 15, 136, 12, 4, '#f4f1ea', 1); for (const x of [30, 106]) { oval(c, x, 17, 21, 6, '#ffffff'); oval(c, x, 18, 16, 3.8, '#9fc0c8'); bend(c, 4.5, BRASS, x, 14, x, 1, x + 10, 5); }
+  });
+  A.define('mirror-wide', (c, w, h) => {
+    box(c, 0, 0, 120, 66, 12, tone(OAK, 0.05), 1.2); c.save(); c.beginPath(); c.roundRect(7, 7, 106, 52, 7); c.clip(); c.fillStyle = grad(c, 0, 0, 120, 66, '#e8f7f6', '#a9cdd4', '#7fa7b8'); c.fillRect(0, 0, 120, 66); shape(c, 'rgba(255,255,255,.5)', [20, 66], [54, 0], [70, 0], [36, 66]); shape(c, 'rgba(255,255,255,.3)', [46, 66], [80, 0], [86, 0], [52, 66]); c.restore();
+  });
+  A.define('towel-rail', (c, w, h) => {
+    line(c, 5, BRASS, [3, 7], [73, 7]); ball(c, 4, 7, 4, 4, BRASS); ball(c, 72, 7, 4, 4, BRASS);
+    for (const [x, col] of [[9, '#e8a0a8'], [41, '#8fb8cf']]) { box(c, x, 4, 27, 54, 4, col, 1.1); flat(c, x + 1, 42, 25, 5, tone(col, 0.55)); flat(c, x + 1, 50, 25, 3, tone(col, 0.45)); }
   });
   A.define('shelf-wood', (c, w, h) => {
     for (const x of [18, 86]) { c.strokeStyle = tone(BRASS, -0.15); c.lineWidth = 4.5; c.beginPath(); c.moveTo(x, 8); c.lineTo(x, 23); c.moveTo(x, 22); c.quadraticCurveTo(x + (x < 50 ? 11 : 11), 20, x + 12, 10); c.stroke(); }
@@ -734,6 +792,8 @@
     bend(c, 2.8, '#e05878', 18, 24, 27, 26, 32, 21); ball(c, 14, 13, 12.6, 12.6, '#e05878', 1.1);
     c.save(); c.beginPath(); c.arc(14, 13, 12, 0, 7); c.clip(); for (let i = -2; i < 3; i++) { bend(c, 2.2, tone('#e05878', 0.45), -2, 10 + i * 6, 12, 2 + i * 6, 28, 12 + i * 6); if (i % 2) bend(c, 2.2, tone('#e05878', -0.35), 6 + i * 6, -2, 18 + i * 5, 12, 8 + i * 6, 28); } c.restore();
   });
+  // As it sits in a door of the house (js/engine/doors.js)
+  A.define('cat-flap', (c, w, h) => { const D = WOL.Doors; c.save(); c.translate(w / 2 - D.FLAP.x - D.FLAP.w / 2, h - D.FLAP.y - D.FLAP.h); D.flapArt(c, 0); c.restore(); });
   A.define('dog-toys', (c) => {
     const b = '#fbecd2'; c.save(); c.translate(43, 19); c.rotate(-0.22); box(c, -13, -3.6, 26, 7.4, 2, b, 0.8); for (const [x, y] of [[-15, -4], [-15, 4], [15, -4], [15, 4]]) ball(c, x, y, 5.2, 5, b, 0.7); c.restore();
     ball(c, 14, 15, 13, 13, '#e4574e', 1.1); c.save(); c.beginPath(); c.arc(14, 15, 12.6, 0, 7); c.clip(); bend(c, 4.4, '#fff0d6', -2, 14, 12, 24, 30, 12); c.restore();

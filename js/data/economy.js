@@ -43,6 +43,12 @@ const ECONOMY = {
     mostPerRun: 60                // so the shop keeps its magic
   },
 
+  /* How many hearts fill the lock of each door. 0: never locked. What she has put
+     in stays in. A room that is not named here has no lock */
+  rooms: {
+    nieve: { cocina: 90, bano: 150, dormitorio: 0, vestidor: 220, estudio: 250, musica: 300, cine: 450, spa: 600, sauna: 350 }
+  },
+
   /* need: how many of `count` she has. Counters are kept by GameState.add(name).
      The number of notes is counted from js/data/love-notes.js when the page
      starts, so writing more of them is fine */
