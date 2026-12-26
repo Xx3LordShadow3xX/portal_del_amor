@@ -1199,7 +1199,7 @@
   function drawInside(fb, t, S) {
     const q = S.pair, W = S.P.window, a = S.aspect, c0 = Math.round(W.a[0]), c1 = Math.round(W.b[0]), r0 = Math.floor(W.a[1] / a), r1 = Math.floor(W.b[1] / a - 0.01), w = c1 - c0, h = (r1 - r0 + 1) * 2;
     if (q.inside < 0.02) return;
-    const hw = Math.max(1, Math.round(w * 0.28)), hh = Math.max(1, Math.round(h * 0.25)), wide = w > 5 ? 1 : 0, mid = c0 + (w - 1) / 2 + noise2(t * 0.13, 4) * 0.3, gap = hw * (q.near > 0.5 ? 0.5 : 0.85) + 0.2;
+    const hw = Math.max(1, Math.round(w * 0.28)), hh = Math.max(1, Math.round(h * 0.25)), wide = w > 5 ? 1 : 0, mid = c0 + (w - 1) / 2 + noise2(t * 0.13, 4) * 0.3, gap = hw * (q.nestled > 0.5 ? 0.5 : 0.85) + 0.2;
     const [R, Gr, B] = INDOORS, k = clamp(q.inside, 0, 1), man = Math.round(mid - gap - (hw - 1) / 2), she = Math.round(mid + gap - (hw - 1) / 2), top = r0 * 2 + Math.max(1, Math.round(h * 0.3)) + Math.round((1 - k) * 2);
     // Is there somebody in this half cell? Shoulders begin half a cell lower than the neck
     const body = (c, v, x, y) => v >= y && (c >= x && c < x + hw || wide && c >= x - 1 && c <= x + hw && v > y + hh);
@@ -1340,13 +1340,13 @@
     S.pair = {
       mode: 'bench', show: null, eye, slope: Q.s / (Q.y - eye), home: [Q.x, Q.y - 0.055 * Q.s], way: null, at: 0, v: 0, clock: 0, todo: [], still: false, sway: 0,
       next: S.options.now ? 3 + R() * 2 : 150 + R() * 150, mood: 9 + R() * 14, sound: 0, up: false, down: false, upAt: 0, stay: 15,
-      ice: 0, seen: 1, door: 0, gate: 0, inside: 0, near: 0, lamp: { warm: 0, warmAt: { x: P.door.x, y: (P.door.y - 5 * P.cabin.s) / S.aspect }, warmReach: 1.5 },
+      ice: 0, seen: 1, door: 0, gate: 0, inside: 0, nestled: 0, near: 0, lamp: { warm: 0, warmAt: { x: P.door.x, y: (P.door.y - 5 * P.cabin.s) / S.aspect }, warmReach: 1.5 },
       trail: Array.from({ length: 640 }, () => ({ born: -99 })), ti: 0, last: 0,
       duo: skater(S.couple, 0), he: skater(alone('he'), 0), she: skater(alone('she'), Math.PI), apart: false, act: '', actClock: 0, cue: null, om: 0, omTo: 0, square: false
     };
     // On the ice: how big they are at the far and at the near end of it, and where it is wide enough
     const q = S.pair;
-    q.deep = 4 * Q.s; q.far = sizeAt(S, P.shore + (P.wide ? 5.5 : 3.4) * P.k); q.near = Q.s * 0.74;
+    q.deep = 4 * Q.s; q.far = sizeAt(S, P.shore + (P.wide ? 5.5 : 3.4) * P.k); q.near = Q.s * 0.74;                  // set here once, everything on the ice is measured by them
     q.cx = S.layout.stage ? (S.layout.stage.x0 + S.layout.stage.x1) / 2 : Q.x;
     q.order = [q.he, q.she];
   }
@@ -1518,7 +1518,7 @@
     } else if (q.mode === 'home') {
       const over = !blow && S.storm.level < 0.2;
       q.inside += ((q.clock > 1.2 && !over ? 1 : 0) - q.inside) * damp(1.6, dt);
-      q.near += (smooth(0.05, 0.3, noise2(S.t * 0.16, 31)) - q.near) * damp(1.2, dt);
+      q.nestled += (smooth(0.05, 0.3, noise2(S.t * 0.16, 31)) - q.nestled) * damp(1.2, dt);
       if (over && q.inside < 0.04) {
         q.inside = 0; C.face('front'); C.pose('arm-around', { seconds: 0, look: 'up' });
         const b = 3.6 + R() * 0.8;
@@ -2363,6 +2363,8 @@
   const atWindow = (S, x, y) => { const W = S.P.window, m = 1.6; return x > W.a[0] - m && x < W.d[0] + m && y * S.aspect > W.a[1] - m * 1.4 && y * S.aspect < W.b[1] + m * 1.4; };
   // Its door: like the windows, the way into the cabin (js/ui/cabin.js). And the rest of the house, walls and roof
   const atDoor = (S, x, y) => { const D = S.P.door, m = 1.2, Y = y * S.aspect; return x > D.a[0] - m && x < D.b[0] + m && Y > D.a[1] - m && Y < D.b[1] + m; };
+  // The heart with J + C that somebody wrote in the snow keeps the love note
+  const atHeart = (S, x, y) => { const H = S.P.heart, u = H && (x - H.x) / H.w, v = H && (y * S.aspect - H.y) / H.h; return !!H && Math.abs(u) < 0.54 && Math.abs(v) < 0.58; };
   const atHouse = (S, x, y) => { const C = S.P.cabin, u = (x - C.x) / C.s, v = (y * S.aspect - C.y) / C.s; return u > -12 && u < 16 && v < 1 && v > -19 + Math.max(0, -3 - u) * 1.04 + Math.max(0, u - 8) * 1.18; };
 
   const onPair = (S, x, y) => {
@@ -2398,13 +2400,14 @@
       if (S.pets) S.pets.update(dt);
     },
 
-    hot: (S, x, y) => S.pets && S.pets.hot(x, y) || atWindow(S, x, y) || atDoor(S, x, y) || atHouse(S, x, y) || atMoon(S, x, y) && calm(S) || onPair(S, x, y) && !S.pair.show && calm(S),
+    hot: (S, x, y) => S.pets && S.pets.hot(x, y) || atWindow(S, x, y) || atDoor(S, x, y) || atHeart(S, x, y) || atMoon(S, x, y) && calm(S) || onPair(S, x, y) && !S.pair.show && calm(S),
 
     click(S, x, y) {
       if (S.pets && S.pets.click(x, y)) return;
-      // Someone is home: door and windows lead inside. Whoever knocks on the wall or the roof finds a love note
-      if ((atWindow(S, x, y) || atDoor(S, x, y)) && typeof Cabin !== 'undefined') { S.hearth.flare = Math.max(S.hearth.flare, 0.8); Cabin.enter(); return; }
-      if (atWindow(S, x, y) || atHouse(S, x, y)) { const W = S.P.window; S.hearth.flare = Math.max(S.hearth.flare, 0.8); S.note((W.a[0] + W.b[0]) / 2, W.a[1] / S.aspect); return; }
+      // Someone is home: door, windows, walls and roof all lead inside
+      if (atHouse(S, x, y) || atWindow(S, x, y) || atDoor(S, x, y)) { S.hearth.flare = Math.max(S.hearth.flare, 0.8); if (typeof Cabin !== 'undefined') Cabin.enter(); return; }
+      // The love note lies in the heart in the snow, far from the door
+      if (atHeart(S, x, y)) { const H = S.P.heart; S.note(H.x, (H.y - H.h * 0.42) / S.aspect); return; }
       // Secret: touch the moon and the mountain answers
       if (atMoon(S, x, y)) { if (calm(S)) startStorm(S, 34); return; }
       // The two on their bench: they get up and skate, and until they sit again a click on them does nothing

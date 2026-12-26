@@ -1,5 +1,5 @@
 /* ========================================
-   CHARACTERS: how the two of them, the cat and the two dogs look.
+   CHARACTERS: how the two of them, their two cats and three dogs look.
    Every scene, the cabin and the game read it from here and nowhere else.
 
    Matched by eye to photos that never go online. How to do it again with
@@ -7,7 +7,7 @@
 
    PEOPLE
      skin       '#hex'
-     height     1 = his height. Hers is a share of it
+     height     1 = his height. Hers is a share of it: 1.53 m next to 1.75 m = 0.874
      build      1 = as drawn. 0.9 slimmer, 1.12 broader
      head       1 = as drawn, bigger or smaller
      eyes       '#hex', seen when they are drawn large
@@ -20,6 +20,8 @@
                        'curtain'   parted in the middle, falling in waves on
                                    both sides of the face, down to the collar
                 roots  '#hex' | null, a darker colour at the parting
+                shine  '#hex' | null, the colour of the light that runs along the
+                       strands. Dark hair needs it, or it is only a shadow
                 length 0.3 to 1.2, for long hair: 0.6 shoulders, 1 waist
                 wave   0 straight to 1 very wavy, for long hair
                 fringe true = hair over the forehead
@@ -35,14 +37,20 @@
    ANIMALS (js/engine/companions.js)
      name       used wherever the page mentions them. Change it right here
      coat       main colour, belly, marks: '#hex'
+     kind       'cat' or 'dog': how it moves, sounds and behaves
+     sister     another animal it likes to be with
      pattern    'plain' | 'tabby' | 'tuxedo' | 'patches' | 'points'
                 'calico'  white below, coat and striped marks in big patches on top
-                'collie'  white blaze, collar, chest, paws and tail tip, mottled coat
+                'merle'   dog: clouded grey, a mask round the eyes with a narrow white blaze,
+                          white muzzle, chest, legs and tail tip
+                'border'  dog: black and white, one eye in the black and one in the white
+                'tortie'  cat: marks and belly brushed all through the coat, a light streak
+                          on the forehead, flat face
                 'cream'   one light coat; ears, tail and the tip of the muzzle in marks
      size       1 = as drawn
      fur        0 short to 1 long
      curl       0 smooth to 1 woolly and tousled
-     ears       cat: 'pointed' | 'folded'     dog: 'floppy' | 'pointed' | 'tipped'
+     ears       cat: 'pointed' | 'small' | 'folded'     dog: 'floppy' | 'pointed' | 'tipped'
      tail       cat: 'long' | 'fluffy'        dog: 'curly' | 'long' | 'short' | 'plume'
      eyes, nose, collar   '#hex' (collar: null for none)
    ======================================== */
@@ -54,21 +62,33 @@ const CHARACTERS = {
     beard: null, moustache: null, glasses: null, freckles: false, blush: 0.15, lips: null, mole: { lon: 42, v: -0.12 }
   },
   her: {
-    name: 'Ella', skin: '#ffd2b8', height: 0.9, build: 1, head: 1, eyes: '#24110f',
-    hair: { style: 'long', color: '#94203f', roots: '#43181f', length: 0.85, wave: 0.7, fringe: false },
+    name: 'Ella', skin: '#ffd2b8', height: 0.874, build: 1, head: 1, eyes: '#24110f',
+    hair: { style: 'long', color: '#1b1620', roots: null, shine: '#8b8ea6', length: 0.85, wave: 0.7, fringe: false },
     beard: null, moustache: null, glasses: null, freckles: false, blush: 0.8, lips: '#cf2438', mole: null
   },
+  // Hers: Misi, Bambi and Luna. His: Haru and Saga, who are real sisters.
+  // The keys (cat, dog, pup, luna, saga) are used everywhere in the code and in what is saved: never rename them
   cat: {
-    name: 'Misi', coat: '#cf7a36', belly: '#fff6ee', marks: '#46372f', pattern: 'calico', size: 1, fur: 0.35,
+    name: 'Misi', kind: 'cat', coat: '#cf7a36', belly: '#fff6ee', marks: '#46372f', pattern: 'calico', size: 1, fur: 0.35,
     ears: 'pointed', tail: 'long', eyes: '#b9bb5e', nose: '#f2a3a0', collar: null
   },
   dog: {
-    name: 'Haru', coat: '#77747f', belly: '#fff8f2', marks: '#3b3843', pattern: 'collie', size: 1, fur: 0.8,
-    ears: 'tipped', tail: 'plume', eyes: '#b8763a', nose: '#1f1a1e', collar: null
+    name: 'Haru', kind: 'dog', sister: 'saga', coat: '#85807f', belly: '#fffaf4', marks: '#37343a', pattern: 'merle', size: 1, fur: 0.85,
+    ears: 'tipped', tail: 'plume', eyes: '#8f5a2c', nose: '#17141a', collar: null
   },
-  // The little dog. 'pup' is her key everywhere in the code; she moves like a dog
+  // The little dog; she moves like a dog, only smaller
   pup: {
-    name: 'Bambi', coat: '#fbeedb', belly: '#fff9f0', marks: '#e2b07a', pattern: 'cream', size: 0.68, fur: 1, curl: 0.8,
+    name: 'Bambi', kind: 'dog', coat: '#fbeedb', belly: '#fff9f0', marks: '#e2b07a', pattern: 'cream', size: 0.68, fur: 1, curl: 0.8,
     ears: 'floppy', tail: 'plume', eyes: '#2a1a16', nose: '#3a2424', collar: null
+  },
+  luna: {
+    name: 'Luna', kind: 'cat', coat: '#48444b', belly: '#a87648', marks: '#211f26', pattern: 'tortie', size: 1, fur: 1, curl: 0.9,
+    ears: 'small', tail: 'fluffy', eyes: '#96692b', nose: '#2c2224', collar: null
+  },
+  saga: {
+    name: 'Saga', kind: 'dog', sister: 'dog', coat: '#26232b', belly: '#fffaf4', marks: '#1b1920', pattern: 'border', size: 1, fur: 0.75,
+    ears: 'tipped', tail: 'plume', eyes: '#7a4a28', nose: '#141217', collar: '#c8323f'
   }
 };
+// All animals, in the order in which they are listed on the page
+const PETS = Object.keys(CHARACTERS).filter(k => CHARACTERS[k].kind);

@@ -1,8 +1,9 @@
 /* ========================================
    RUNNER: "Corre conmigo"
-   A quiet run through the seven weathers. Jump, duck, collect hearts. There
-   is no way to lose: whoever stumbles sits down for a second, gets up and
-   goes on. It ends when she wants it to.
+   A run through the seven weathers. Jump, duck, collect hearts. One stumble
+   and the run is over; with "Más tranqui" everything is slower and there are
+   three lives: whoever stumbles sits down for a second, gets up and goes on.
+   Everything she collected stays hers either way.
 
    HOW IT LIVES ON THE PAGE
      · an overlay of the stage (Weather.overlays) that is painted last. The
@@ -32,7 +33,9 @@
     early: 0.18,                        // a jump asked for this long before landing still counts
     late: 0.09,                         // and this long after touching something, too
     crouch: 0.5,                        // the shortest duck
+    lives: 1, livesCalm: 3,             // stumbles until the run is over
     down: 1.05, safe: 2.6,              // seconds on the ground, seconds of peace afterwards
+    last: 1.5,                          // the last stumble: this long until the pane comes
     stage: [140, 175],                  // metres in every weather
     milestone: 100
   };
@@ -48,8 +51,10 @@
     she: { who: 'her', body: 0.9, top: 0.84, duck: 0.56, half: 0.1, low: 75 },
     he: { who: 'him', body: 1, top: 0.86, duck: 0.58, half: 0.1, low: 75 },
     cat: { who: 'cat', pet: true, big: 2.1, body: 0.55, top: 0.48, duck: 0.26, half: 0.17, low: 40 },
+    luna: { who: 'luna', pet: true, big: 2.1, body: 0.55, top: 0.48, duck: 0.28, half: 0.17, low: 40 },
     pup: { who: 'pup', pet: true, big: 1.6, body: 0.45, top: 0.44, duck: 0.25, half: 0.14, low: 35 },
-    dog: { who: 'dog', pet: true, big: 1.5, body: 0.58, top: 0.56, duck: 0.36, half: 0.18, low: 46, needs: 500 }
+    dog: { who: 'dog', pet: true, big: 1.5, body: 0.58, top: 0.56, duck: 0.36, half: 0.18, low: 46, needs: 500 },
+    saga: { who: 'saga', pet: true, big: 1.5, body: 0.58, top: 0.56, duck: 0.36, half: 0.18, low: 46, needs: 1000 }
   };
   const nameOf = id => CHARACTERS[RUNNERS[id].who].name;
   const PAY = () => Object.assign({ heart: 1, bigHeart: 5, milestone: 3, record: 10, mostPerRun: 60 }, typeof ECONOMY === 'undefined' ? null : ECONOMY.runner);
@@ -122,6 +127,7 @@
     const v = G.view;
     b.at.x = v.x; b.at.y = v.ground - run.y * v.scale / v.aspect;
     b.lastX = b.at.x - moved * v.scale;          // the road moves, not the runner: tell the feet
+    if (b.scaleOf > 1) b.fly = run.air && run.down <= 0 ? clamp(run.vy / (FEEL.jump * 0.9), -1, 1) : null;       // an animal leaps in a bow
     b.update(dt);
     // Night falls on the runner as on everything else
     const n = Math.round(world.night * 8);
@@ -149,7 +155,7 @@
     run = {
       dist: from, from, clock: 0, y: 0, vy: 0, air: false, pace: 0, flow: 1, v: 0,
       asked: 0, held: false, low: false, lowUntil: 0, ducking: false,
-      down: 0, safe: 0, hearts: 0, big: 0, streak: 0, best: 0, chain: 0, chainAge: 9, marks: 0, paid: 0, banked: false,
+      down: 0, safe: 0, lives: calm() ? FEEL.livesCalm : FEEL.lives, over: 0, calm: calm(), hearts: 0, big: 0, streak: 0, best: 0, chain: 0, chainAge: 9, marks: 0, paid: 0, banked: false,
       stage: 0, stageLength: lerp(...FEEL.stage, Math.random()), metresIn: {}, steps: 0, lesson: null, going: true
     };
     G.course = new Course(Math.random, R.body);
@@ -177,7 +183,7 @@
   }
 
   function speed() {
-    const c = calm(), S = c ? FEEL.calm : FEEL.speed, v = lerp(S[0], S[1], smooth(0, FEEL.warm, run.clock)) * FEEL.metre;
+    const c = run.calm, S = c ? FEEL.calm : FEEL.speed, v = lerp(S[0], S[1], smooth(0, FEEL.warm, run.clock)) * FEEL.metre;
     return Math.min(v, G.view.ahead / (c ? FEEL.seeCalm : FEEL.see));
   }
 
@@ -194,7 +200,8 @@
   function live(dt) {
     const R = RUNNERS[G.who], course = G.course, v = G.view;
     run.clock += dt; run.chainAge += dt; run.safe = Math.max(0, run.safe - dt);
-    if (run.down > 0) { run.down -= dt; if (run.down <= 0) { run.safe = FEEL.safe; act('running', { seconds: 0.35 }); } }
+    if (run.over > 0) { run.over -= dt; if (run.over <= 0) { run.dist += run.v * run.pace * dt; finish(); return 0; } }
+    else if (run.down > 0) { run.down -= dt; if (run.down <= 0) { run.safe = FEEL.safe; act('running', { seconds: 0.35 }); } }
     run.pace += ((run.down > 0 ? 0 : 1) - run.pace) * damp(run.down > 0 ? 7 : 3.2, dt);
     run.v = speed();
     const moved = run.v * run.pace * dt;
@@ -234,7 +241,7 @@
       if (!t.passed && q < t.box[0] - R.half - 0.1) { t.passed = true; if (run.down <= 0) { run.streak++; run.best = Math.max(run.best, run.streak); } if (run.lesson) lessonDone(t); }
     }
     if (metres() >= (run.marks + 1) * FEEL.milestone) { run.marks++; floatHearts(9); say('mark'); ui.cheer((run.marks * FEEL.milestone) + ' m'); pay(); }
-    course.fill(run.dist, v.ahead + 0.8, run.v, G.world.things, calm() ? 1.25 : 1); course.tidy(run.dist, v.x / v.scale + 2);
+    course.fill(run.dist, v.ahead + 0.8, run.v, G.world.things, run.calm ? 1.25 : 1); course.tidy(run.dist, v.x / v.scale + 2);
 
     // Time for another weather: first the road empties, then everything changes
     if (run.stage > run.stageLength && G.next && G.next.ready) {
@@ -260,6 +267,10 @@
     if (run.vy > 0) run.vy = 0;
     act('tumbled', { seconds: 0.26 }); say('oops'); dust(12, 12);
     const v = G.view; shine(v.x + 4, v.ground - v.scale / v.aspect * 0.8, 5, [1, 0.9, 0.6]);
+    if (run.lesson) return;                              // while she learns, nothing counts
+    run.lives--;
+    if (run.lives <= 0) { run.over = FEEL.last; run.held = run.low = false; run.asked = 0; ui.hint(null); }
+    else ui.cheer(run.lives === 1 ? '¡Arriba! Queda una vida' : '¡Arriba! Quedan ' + run.lives + ' vidas');
   }
 
   // Both tried once: she knows how it goes
@@ -551,10 +562,10 @@
     box: null, shown: {}, hinted: null,
     build() {
       const b = this.box = el('div', 'run-hud');
-      b.innerHTML = '<p class="runner-count"><b class="runner-metres">0</b><i>m</i></p><p class="runner-hearts"><i aria-hidden="true">♥\uFE0E</i><b>0</b></p><p class="runner-streak"></p>' +
+      b.innerHTML = '<p class="runner-count"><b class="runner-metres">0</b><i>m</i></p><p class="runner-hearts"><i aria-hidden="true">♥\uFE0E</i><b>0</b></p><p class="runner-lives" role="img"></p><p class="runner-streak"></p>' +
         '<p class="runner-place" role="status"></p><p class="runner-cheer" aria-hidden="true"></p><div class="runner-hint" hidden><p></p></div>';
       const q = s => b.querySelector(s);
-      this.metres = q('.runner-metres'); this.hearts = q('.runner-hearts b'); this.streak = q('.runner-streak'); this.where = q('.runner-place'); this.up = q('.runner-cheer'); this.tip = q('.runner-hint');
+      this.metres = q('.runner-metres'); this.hearts = q('.runner-hearts b'); this.lives = q('.runner-lives'); this.streak = q('.runner-streak'); this.where = q('.runner-place'); this.up = q('.runner-cheer'); this.tip = q('.runner-hint');
       this.stop = button('round run-stop', undefined, pause); this.stop.setAttribute('aria-label', 'Pausa'); this.stop.title = 'Pausa';
       this.stop.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13M15.5 5.5v13"/></svg>';
       this.low = button('runner-low', undefined, () => {}); this.low.setAttribute('aria-label', 'Agacharse');
@@ -566,7 +577,7 @@
     show() { if (!this.box) this.build(); this.box.classList.add('on'); document.body.classList.add('is-running'); this.reset(); this.touch(window.matchMedia('(pointer: coarse)').matches); },
     hide() { if (!this.box) return; this.box.classList.remove('on', 'live'); document.body.classList.remove('is-running'); this.hint(null); },
     touch(on) { if (this.box && on) this.box.classList.add('touch'); },
-    reset() { this.shown = {}; this.metres.textContent = '0'; this.hearts.textContent = '0'; this.streak.textContent = ''; this.hint(null); this.where.classList.remove('go'); this.up.classList.remove('go'); },
+    reset() { this.shown = {}; this.metres.textContent = '0'; this.hearts.textContent = '0'; this.streak.textContent = ''; this.lives.textContent = ''; this.hint(null); this.where.classList.remove('go'); this.up.classList.remove('go'); },
     // Only what changed is written
     set(name, node, text) { if (this.shown[name] === text) return false; this.shown[name] = text; node.textContent = text; return true; },
     tick() {
@@ -576,6 +587,8 @@
       this.set('m', this.metres, number(metres()));
       const h = found();
       if (this.set('h', this.hearts, String(h)) && h) again(this.hearts.parentNode, 'beat');
+      // Flowers for lives, only when there are several
+      if (this.set('l', this.lives, run.calm ? '✿'.repeat(run.lives) + '❀'.repeat(FEEL.livesCalm - run.lives) : '')) { this.lives.hidden = !run.calm; this.lives.setAttribute('aria-label', 'Vidas: ' + run.lives); again(this.lives, 'beat'); }
       this.set('s', this.streak, run.streak > 2 ? 'racha de ' + run.streak : '');
     },
     place(id) { this.where.textContent = placeName(id); again(this.where, 'go'); },
@@ -600,9 +613,10 @@
   /* ---------- Panes ---------- */
 
   function calmSwitch() {
-    const b = button('chip runner-calm', 'Más tranqui', () => { GameState.set('runner-calm', !calm()); b.setAttribute('aria-pressed', calm()); });
-    b.setAttribute('aria-pressed', calm()); b.refresh = () => b.setAttribute('aria-pressed', calm());
-    const box = el('div', 'runner-setting'); box.append(b, el('span', '', 'Todo va más despacio')); box.refresh = b.refresh;
+    const b = button('chip runner-calm', 'Más tranqui', () => { GameState.set('runner-calm', !calm()); box.refresh(); }), what = el('span', '');
+    const box = el('div', 'runner-setting'); box.append(b, what);
+    box.refresh = () => { b.setAttribute('aria-pressed', calm()); what.textContent = calm() ? 'Más despacio, y con tres vidas' : 'Una sola vida: a ver hasta dónde llegas'; };
+    box.refresh();
     return box;
   }
 
@@ -612,15 +626,15 @@
     cast.list = [];
     box.textContent = '';
     const S = Weather.scene.S, context = WOL.Looks.context(WAY.includes(Weather.current) ? Weather.current : 'love-snow', S.hour());
-    const small = innerWidth <= 760, wide = small ? 92 : 86, tall = small ? 124 : 132, fine = 0.8, R0 = Weather.renderer, cw = R0.cw / R0.dpr * fine, ch = R0.ch / R0.dpr * fine;
-    for (const id of ['she', 'he', 'cat', 'pup', 'dog']) {
+    const small = innerWidth <= 760, wideOf = R => small ? R.pet ? 66 : 62 : R.pet ? 88 : 80, tallOf = R => small ? R.pet ? 50 : 122 : R.pet ? 62 : 146, fine = 0.8, R0 = Weather.renderer, cw = R0.cw / R0.dpr * fine, ch = R0.ch / R0.dpr * fine;
+    for (const id of ['she', 'he', 'cat', 'luna', 'pup', 'dog', 'saga']) {
       const R = RUNNERS[id];
       if (!CHARACTERS[R.who] || R.pet && !WOL.placePet) continue;
-      const ok = open(id), b = el('button', 'runner-who'); b.type = 'button'; b.setAttribute('role', 'radio');
+      const ok = open(id), wide = wideOf(R), tall = tallOf(R), b = el('button', 'runner-who' + (R.pet ? '' : ' person')); b.type = 'button'; b.setAttribute('role', 'radio');
       const c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true');
       b.append(c, el('span', '', nameOf(id)));
       const m = new WOL.Mini(c, { cols: Math.round(wide / cw), rows: Math.round(tall / ch), size: fine, seed: 3 + cast.list.length });
-      const u = m.S, o = { x: u.W * (R.pet ? 0.54 : 0.5), y: u.rows - 1, scale: R.pet ? u.W * ({ cat: 1.5, pup: 1.35 }[id] || 1.14) : u.H * 0.88, facing: 'right', pose: 'standing', context, lighting: { body: '#8a6a90', shade: '#5a4470', rim: '#fff0e4', rimPower: 0.7, show: ok ? 0.86 : 0.1 } };
+      const u = m.S, o = { x: u.W * (R.pet ? 0.54 : 0.5), y: u.rows - 1, scale: R.pet ? Math.min(u.W * ({ cat: 1.5, luna: 1.5, pup: 1.35 }[id] || 1.14), u.H * ({ cat: 2.6, luna: 2.6, pup: 3 }[id] || 2)) : u.H * 0.88, facing: 'right', pose: 'standing', context, lighting: { body: '#8a6a90', shade: '#5a4470', rim: '#fff0e4', rimPower: 0.7, show: ok ? 0.86 : 0.1 } };
       const who = figure(u, id, o);
       const p = { id, b, m, who, ok };
       b.addEventListener('click', () => {
@@ -667,17 +681,17 @@
   Panels.define('runner-pause', {
     title: 'Una pausita', size: 'small',
     build(body, panel) {
-      panel.now = el('p', 'hint'); panel.calm = calmSwitch();
+      panel.now = el('p', 'hint');
       const keys = panel.keys = el('ul', 'runner-keys');
       const foot = el('div', 'runner-foot'); foot.append(button('pill main', 'Seguir corriendo', resume), button('pill', 'Terminar', finish));
-      body.append(panel.now, keys, panel.calm, foot);
+      body.append(panel.now, keys, foot);
       this.panel = panel;
     },
     open() {
       const touch = ui.box.classList.contains('touch'), K = this.panel.keys;
       K.textContent = '';
       for (const [what, how] of touch ? [['Saltar', 'Toca la pantalla. Más largo, más alto'], ['Agacharse', 'Mantén la flecha o desliza hacia abajo']] : [['Saltar', 'Espacio, ↑ o un clic. Más largo, más alto'], ['Agacharse', '↓ o S'], ['Pausa', 'Esc o P']]) { const li = el('li'); li.append(el('b', '', what), el('span', '', how)); K.append(li); }
-      this.panel.calm.refresh(); this.panel.now.textContent = 'Vas ' + number(metres()) + ' metros. Tómate tu tiempo.';
+      this.panel.now.textContent = 'Vas ' + number(metres()) + ' metros' + (run.calm ? run.lives > 1 ? ' y te quedan ' + run.lives + ' vidas' : ' y te queda una vida' : '') + '. Tómate tu tiempo.';
     },
     close() { if (!quiet) resume(); }
   });

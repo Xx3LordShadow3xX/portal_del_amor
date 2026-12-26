@@ -62,6 +62,8 @@ const Dock = (function () {
     el.box.className = 'dock'; el.box.id = 'dock'; el.box.dataset.ui = ''; el.box.setAttribute('aria-label', 'Cosas para hacer');
     el.toast.className = 'dock-toast'; el.toast.setAttribute('role', 'status');
     document.body.append(el.box, el.toast);
+    // In the cabin the sound button stands right beside it (css/cabin.css), so its width is told to the page
+    if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--dock-w', el.box.offsetWidth + 'px')).observe(el.box);
     D.add({ id: 'hearts', order: 0, label: 'Mis corazones y mi progreso', html: '<i aria-hidden="true">♥\uFE0E</i><b id="heartCount">0</b>', click: () => Panels.open('progress') });
     el.count = document.getElementById('heartCount');
     GameState.on('hearts', hearts); hearts();

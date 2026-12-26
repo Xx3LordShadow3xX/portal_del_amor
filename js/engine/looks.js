@@ -10,8 +10,10 @@
      WOL.Looks.body(who)                   -> features of the person
      WOL.Looks.version                     goes up whenever something changed
      WOL.Looks.contexts(context)           -> the weathers that use it, by id
-     WOL.wearThumb(mini, id, t)            clears a WOL.Mini, draws one wearable in it and shows it.
-                                           Good from about 14 x 10 cells. With t it turns a little
+     WOL.wearThumb(mini, id, t, model)     clears a WOL.Mini, draws one wearable in it and shows it.
+                                           Good from about 14 x 10 cells. With t it turns a little.
+                                           model: who wears it (him, her, cat, dog...). Left out:
+                                           whoever it belongs to
    For the pets wear() and compile() give { collar: { color, bell, bow, tag } | null,
    scarf: { color, stripe } | null, head: [ parts ] } with colours as [r, g, b], and there is no body.
 
@@ -56,7 +58,7 @@
     const p = people()[who] || {}, h = p.hair || {};
     return bodies[who] = {
       skin: hex(p.skin || '#ffc29e'), height: p.height || (who === 'her' ? 0.9 : 1), build: p.build || 1, head: p.head || 1, eyes: hex(p.eyes || '#1a0d0f'),
-      hair: hex(h.color || (who === 'her' ? '#753829' : '#331f1f')), style: h.style || (who === 'her' ? 'long' : 'short'), length: h.length === undefined ? 1 : h.length, wave: h.wave || 0, fringe: !!h.fringe, roots: col(h.roots), lips: col(p.lips), mole: p.mole || null,
+      hair: hex(h.color || (who === 'her' ? '#753829' : '#331f1f')), style: h.style || (who === 'her' ? 'long' : 'short'), length: h.length === undefined ? 1 : h.length, wave: h.wave || 0, fringe: !!h.fringe, roots: col(h.roots), shine: col(h.shine), lips: col(p.lips), mole: p.mole || null,
       // Long wavy hair without a fringe is parted in the middle and shows the forehead
       parted: !h.fringe && h.style === 'long' && !!(h.roots || h.wave),
       beard: p.beard ? { color: hex(p.beard.color || h.color || '#331f1f'), full: p.beard.full === undefined ? 0.6 : p.beard.full } : null,
@@ -66,7 +68,7 @@
 
   const HEAD = ['cap', 'brim', 'peak', 'band', 'bead', 'lens', 'frame', 'chain', 'pom', 'beret', 'arc', 'crown', 'gem', 'cone', 'stripe'];
   const parts = list => list.map(p => { const o = Object.assign({}, p); for (const k of HEAD) if (o[k]) o[k] = hex(o[k]); if (o.flowers) o.flowers = o.flowers.map(hex); if (o.wreath) o.wreath = o.wreath.map(hex); return o; });
-  const pet = who => who === 'cat' || who === 'dog' || who === 'pup';
+  const pet = who => PETS.includes(who);
   function compilePet(slots) {
     const W = { collar: null, scarf: null, head: [], body: null };
     for (const slot in slots) {
@@ -157,22 +159,22 @@
   };
 
   /* ---------- One thing alone, for the shop and the wardrobe ----------
-     Worn by a plain figure, and only the part of it that matters: from y0 to
-     y1 and w to each side, in shares of his height. */
+     Worn by the one it is for, and only the part of them that matters: from y0
+     to y1 and w to each side, in shares of his height. */
 
   const VIEW = {
     dress: [0.0, 0.84, 0.2], top: [0.44, 0.86, 0.19], outer: [0.3, 0.88, 0.19], bottom: [0.02, 0.56, 0.17], shoes: [-0.02, 0.2, 0.13, 'right'], gloves: [0.4, 0.66, 0.2],
     hat: [0.8, 1.07, 0.15], hair: [0.8, 1.05, 0.13], glasses: [0.8, 1.02, 0.11], scarf: [0.62, 0.97, 0.15], jewelry: [0.7, 0.92, 0.09], ears: [0.8, 1.02, 0.11], wrist: [0.4, 0.55, 0.075, 'front', 0.118], bag: [0.36, 0.86, 0.19]
   };
-  const HEADS = { hat: 1, hair: 1, glasses: 1, scarf: 1, jewelry: 1, ears: 1 }, FORM = hex('#a48ba0'), CLOTH = hex('#8b7089'), LEGS = hex('#6d5672');
+  const HEADS = { hat: 1, hair: 1, glasses: 1, scarf: 1, jewelry: 1, ears: 1 }, CLOTH = hex('#8b7089'), LEGS = hex('#6d5672');
   const SHOPLIGHT = { body: '#5e5066', shade: '#4a3e54', rim: '#ffeedd', rimSide: 1, rimPower: 0.4, show: 0.92 };
 
-  WOL.wearThumb = function (mini, id, t) {
+  WOL.wearThumb = function (mini, id, t, model) {
     const it = find(id);
     mini.clear();
     if (!it || !it.wear) return mini.show();
-    if (it.who === 'pets' || pet(it.who)) return petThumb(mini, it);
-    const who = it.who === 'him' ? 'him' : 'her', k = who === 'her' ? 1 : 0, slot = it.slot, head = !!HEADS[slot], S = mini.S, tall = L.body(who).height;
+    if (it.who === 'pets' || pet(it.who)) return petThumb(mini, it, pet(model) ? model : pet(it.who) ? it.who : 'cat');
+    const who = it.who === 'both' ? model === 'him' ? 'him' : 'her' : it.who, k = who === 'her' ? 1 : 0, slot = it.slot, head = !!HEADS[slot], S = mini.S, tall = L.body(who).height;
     const back = it.wear.bag && it.wear.bag.kind === 'back', V = VIEW[slot] || VIEW.dress, face = back ? 'away' : V[3] || 'front';
     let y0 = V[0] * tall, y1 = V[1] * tall;
     if (slot === 'dress' && it.wear.dress && it.wear.dress.hem < 1.2) y0 = 0.24 * tall;
@@ -188,41 +190,26 @@
     if (slot !== 'top' && slot !== 'outer' && slot !== 'dress') { W.top = CLOTH; W.sleeves = 1; if (!W.bib && slot !== 'bottom') W.skirt = null; }
     else if (W.inner) W.inner = CLOTH;
     if (!it.wear.dress && !it.wear.bottom) { W.leg = LEGS; W.legTo = 1; if (slot !== 'top' && slot !== 'outer') { W.skirt = null; W.hem = 0.12; } }
-    else if (W.leg && (it.wear.dress || it.wear.bottom.cut === 'skirt')) W.leg = FORM;
-    if (slot !== 'shoes') { W.shoe = LEGS; W.sole = null; }
-    if (!head && !hooded) W.body = Object.assign({}, W.body, { skin: FORM });
+        if (slot !== 'shoes') { W.shoe = LEGS; W.sole = null; }
     c.at.x = c.lastX = x; c.at.y = y; c.at.scale = scale; c.wear[k] = W; c.dressed = L.version; c.nextLook = 1e9; c.context = 'default';
     c.whirl = t === undefined ? (face === 'front' && slot !== 'top' ? 0.22 : 0) : Math.sin(t * 0.9) * 0.75;
     c.update(0); c.repaint(); c.draw(mini.fb);
     return mini.show();
   };
 
-  // What a pet wears on its head is shown on one. A collar lies there on its own, drawn larger than it is
-  function petThumb(mini, it) {
-    const S = mini.S, w = it.wear;
-    if (w.head && WOL.placePet) {
-      const kind = pet(it.who) ? it.who : 'cat', key = 'pet-' + kind, all = mini.wearers || (mini.wearers = {}), scale = Math.min(mini.cols * 6.6, S.H * 6.2);
-      const c = all[key] || (all[key] = WOL.placePet(S, { kind, x: 0, y: 0, scale, pose: 'sitting', facing: 'front', lighting: SHOPLIGHT, context: 'default', wear: {}, shy: true }));
-      c.at.x = 0; c.at.y = 0; c.at.scale = scale; c.dress({ hat: it.id }); c.update(0);
-      const h = c.anchor('head'), hx = h.x, hy = h.y;
-      c.at.x = mini.cols / 2 - hx; c.at.y = mini.rows * 0.62 - hy; c.update(0); c.dirty = true;
-      c.draw(mini.fb);
-      return mini.show();
-    }
-    const p = mini.itemPainter || (mini.itemPainter = S.painter(mini.cols, mini.rows)), W = mini.cols, H = S.H;
-    const fb = p.paint(c => {
-      const u = Math.min(W / 13, H / 13), q = w.scarf || w.collar;
-      if (!q) return;
-      c.save(); c.translate(W / 2, H / 2); c.scale(u, u); c.lineCap = c.lineJoin = 'round';
-      const dark = (h, k) => 'rgb(' + hex(h).map(v => Math.round(Math.min(1, v * k) * 255)).join(' ') + ')', oval = (x, y, a, b, f) => { c.fillStyle = f; c.beginPath(); c.ellipse(x, y, a, b, 0, 0, 7); c.fill(); };
-      const y = w.scarf ? -2.6 : -1, ring = (a0, a1, f) => { c.strokeStyle = f; c.lineWidth = w.scarf ? 2.3 : 1.5; c.beginPath(); c.ellipse(0, y, 4.9, 2.3, 0, a0, a1); c.stroke(); };
-      ring(Math.PI, Math.PI * 2, dark(q.color, 0.62)); ring(0, Math.PI, q.color);
-      if (w.scarf) { c.fillStyle = dark(q.color, 1.1); c.beginPath(); c.moveTo(-4.4, y + 1.2); c.quadraticCurveTo(0, y + 3.6, 4.4, y + 1.2); c.lineTo(0.3, y + 8.6); c.fill(); if (q.stripe) { oval(-1.4, y + 4.2, 0.55, 0.55, q.stripe); oval(1.4, y + 4, 0.55, 0.55, q.stripe); oval(0.1, y + 6.1, 0.5, 0.5, q.stripe); } }
-      if (q.bell || q.tag) { const f = q.bell || q.tag; oval(0, y + 3.7, 1.7, 1.7, dark(f, 0.7)); oval(-0.2, y + 3.4, 1.45, 1.4, f); if (q.bell) oval(0, y + 4.2, 0.4, 0.4, '#4a2a1c'); }
-      if (q.bow) { for (const s of [-1, 1]) { c.fillStyle = s < 0 ? q.bow : dark(q.bow, 0.82); c.beginPath(); c.moveTo(0, y + 2.4); c.lineTo(s * 4.2, y + 0.4); c.lineTo(s * 4.2, y + 5); c.fill(); } oval(0, y + 2.6, 1, 1.1, dark(q.bow, 0.66)); }
-      c.restore();
-    }, { fill: 0.9, ink: 1.2 });
-    mini.fb.blit(fb, 0, 0);
+  /* An animal, close enough to see what it wears: the head for hats, head and
+     chest for whatever hangs around the neck. The heads are of different sizes
+     and all come out the same */
+  const HEADSIZE = { cat: 0.053, luna: 0.068, dog: 0.0675, saga: 0.066, pup: 0.066 };
+  function petThumb(mini, it, kind) {
+    const S = mini.S;
+    if (!WOL.placePet) return mini.show();
+    const neck = it.slot === 'collar', key = 'pet-' + kind, all = mini.wearers || (mini.wearers = {}), scale = Math.min(mini.cols * 6.6, S.H * 6.2) * 0.053 / (HEADSIZE[kind] || 0.06) * (neck ? 0.86 : 1);
+    const c = all[key] || (all[key] = WOL.placePet(S, { kind, x: 0, y: 0, scale, pose: 'sitting', facing: 'front', lighting: SHOPLIGHT, context: 'default', wear: {}, shy: true }));
+    c.at.x = 0; c.at.y = 0; c.at.scale = scale; c.dress({ [it.slot]: it.id }); c.glance = 0; c.update(0);
+    const h = c.anchor('head'), hx = h.x, hy = h.y;
+    c.at.x = mini.cols / 2 - hx; c.at.y = mini.rows * (neck ? 0.36 : 0.62) - hy; c.update(0); c.dirty = true;
+    c.draw(mini.fb);
     return mini.show();
   }
 

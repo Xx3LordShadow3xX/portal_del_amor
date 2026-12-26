@@ -1,6 +1,6 @@
 # Reference photos (private, never published)
 
-Drop photos of the two of you, her cat and your dog in here. They are only looked at to
+Drop photos of the two of you and of the animals in here. They are only looked at to
 draw the characters. **Git ignores everything in this folder except this file and the empty
 `.gitkeep` files**, so no photo can end up on the public website or in the public repository.
 
@@ -11,6 +11,8 @@ reference-photos/
   misi/       any names, for example sleeping.jpg, side.jpg, face.jpg
   haru/       any names
   bambi/      any names
+  luna/       any names
+  saga/       any names
   together/   both of you in one photo: height next to each other, and what you wear
   outfits/
     him/      cold-coat.jpg, hot-tshirt.jpg, rain-jacket.jpg, casual-1.jpg, formal-suit.jpg, accessory-cap.jpg
@@ -22,7 +24,7 @@ reference-photos/
 | Folder | Best photos | What they decide |
 |---|---|---|
 | `him`, `her` | front and side of the face, one of the whole body, one of the hair from behind, daylight | skin, hair colour and style, beard, glasses, freckles, height next to each other |
-| `misi`, `haru`, `bambi` | from the side, standing; one of the face; one asleep | colours, markings, ears, tail, size |
+| `misi`, `luna`, `haru`, `saga`, `bambi` | from the side, standing; one of the face; one asleep | colours, markings, ears, tail, size |
 | `outfits` | one piece of clothing per photo, whole and flat or worn | shape, length, colours, pattern |
 
 One or two good ones per kind are enough. The figures are small: colours and shapes count, details do not.

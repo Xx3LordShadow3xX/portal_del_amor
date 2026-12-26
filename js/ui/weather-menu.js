@@ -213,7 +213,7 @@ const WeatherMenu = (function () {
       if (!b) return;                                                              // the loader is not a weather
       M.current = id;
       el.now.textContent = b.textContent;
-      el.button.setAttribute('aria-label', 'Weather of Love: ' + b.textContent);
+      el.button.setAttribute('aria-label', 'Clima del Amor: ' + b.textContent);
       refresh();
     });
     Weather.overlays.push({

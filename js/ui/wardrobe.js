@@ -5,7 +5,7 @@
    every scene that is running.
 
      Panels.open('wardrobe')                                where she was last
-     Panels.open('wardrobe', { who: 'dog' })                him | her | cat | dog | pup
+     Panels.open('wardrobe', { who: 'dog' })                him | her | cat | dog | pup | luna | saga
      Panels.open('wardrobe', { who: 'her', id: 'her-beret-red' })   puts it on if it is hers,
                                                             tries it on in the mirror if it is not
 
@@ -19,8 +19,7 @@
 (function () {
   const { Noise, clamp, glyph } = WOL;
   const HEART = '♥\uFE0E', TAU = Math.PI * 2;
-  const PEOPLE = ['him', 'her'], PETS = ['cat', 'dog', 'pup'];
-  // A context, its name, and the word its clothes carry in outfits.js
+    // A context, its name, and the word its clothes carry in outfits.js
   const WHEN = [['default', 'Siempre', 'casual'], ['hot', 'Calor', 'hot'], ['cold', 'Frío', 'cold'], ['rain', 'Lluvia', 'rain'], ['night', 'Noche', 'night']];
   // Parts of the rail: a name and the slots that hang there
   const RAIL = {
@@ -306,7 +305,7 @@
 
   function picture(tile) {
     const m = small || (small = new WOL.Mini(document.createElement('canvas'), { cols: 24, rows: 15 }));
-    WOL.wearThumb(m, tile.it.id, 0);
+    WOL.wearThumb(m, tile.it.id, 0, who);             // on whoever is being dressed
     const c = tile.canvas;
     c.width = m.canvas.width; c.height = m.canvas.height;
     c.getContext('2d').drawImage(m.canvas, 0, 0);

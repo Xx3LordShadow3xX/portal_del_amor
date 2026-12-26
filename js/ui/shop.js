@@ -24,7 +24,7 @@
   let gift = null;                                    // { open 0..1 | null, t, items } while the box is on the counter
 
   const isWear = it => !!it.slot;
-  const forWhom = it => ['cat', 'dog', 'pup', 'pets'].includes(it.who) ? 'pets' : it.who;
+  const forWhom = it => (it.who === 'pets' || PETS.includes(it.who)) ? 'pets' : it.who;
   const inTab = (it, id) => isWear(it) ? forWhom(it) === id || it.who === 'both' && (id === 'her' || id === 'him') : it.category === id;
   // What everybody has from the start and cannot get twice is not on the shelves
   const goods = id => Catalog.all(it => inTab(it, id) && Number.isFinite(it.price) && !it.gift && !(isWear(it) && it.free));
@@ -32,8 +32,10 @@
 
   /* ---------- Pictures ---------- */
 
+  /* Who shows it: him on his shelf, her on hers. On the shelf of the animals they take turns */
+  const model = it => it.who === 'both' ? tab === 'him' ? 'him' : 'her' : it.who === 'pets' ? PETS[Math.max(0, goods('pets').filter(isWear).indexOf(it)) % PETS.length] : it.who;
   function draw(mini, it, o) {
-    if (isWear(it)) { if (WOL.wearThumb) WOL.wearThumb(mini, it.id, o.t); else mini.clear().show(); }
+    if (isWear(it)) { if (WOL.wearThumb) WOL.wearThumb(mini, it.id, o.t, model(it)); else mini.clear().show(); }
     else WOL.ItemArt.thumb(mini, it.id, o);
   }
   const stands = it => !!it.on && ['floor', 'rug', 'table', 'shelf', 'seat'].includes(it.on[0]);
@@ -155,7 +157,7 @@
   const say = (text, cls) => { const p = document.createElement('p'); p.className = cls || 'hint'; p.textContent = text; return p; };
 
   function wardrobe() {
-    const it = held, who = it.who === 'both' ? tabOfHeld === 'him' ? 'him' : 'her' : it.who === 'pets' ? 'cat' : it.who;
+    const it = held, who = it.who === 'both' ? tabOfHeld === 'him' ? 'him' : 'her' : model(it);
     Panels.open('wardrobe', { who, id: it.id });
   }
   const hasWardrobe = () => WOL.wearThumb;

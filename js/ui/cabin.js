@@ -43,6 +43,7 @@ const Cabin = (function () {
   C.leave = function () {
     if (!C.inside || film) return;
     if (C.decorating) C.decorate(false);
+    hold({});                                    // the keys go out before they change places
     film = { kind: 'out', t: 0, long: OUT };
     const S = Weather.scene.S; S.sound('door', { x: 0.2 });
   };

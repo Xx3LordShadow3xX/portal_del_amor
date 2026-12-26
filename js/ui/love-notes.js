@@ -15,12 +15,13 @@ const LoveNotes = (function () {
   const EDGE = 16, GAP = 26, STEP = 14;              // px: from the screen, from the clicked thing, search grid
   const SHORT = 0.034;                               // seconds per letter; the pen rests after a comma or a stop
   const REST = { ',': 0.16, ';': 0.2, ':': 0.2, '.': 0.34, '!': 0.3, '?': 0.3, '…': 0.4, '\n': 0.34 };
+  const READ = 0.9;                                  // seconds the finished note stands before a click may close it
   const SIZES = [1, 0.9, 0.8, 0.7];                  // long notes get smaller letters
   const SPARKS = Array.from('♥✦♡·').map(glyph);
 
   const L = { open: false };
   const turn = {};                                   // theme id -> which note comes next
-  let el = {}, glass = null, letters = [], at = 0, debt = 0, age = 0, waiting = false, motes = [];
+  let el = {}, glass = null, letters = [], at = 0, debt = 0, full = 0, waiting = false, motes = [];
 
   const texts = id => {
     const all = typeof LOVE_NOTES === 'undefined' ? {} : LOVE_NOTES;     // a slip in the data file must not break the page
@@ -103,16 +104,18 @@ const LoveNotes = (function () {
 
   /* ---------- Open and close ---------- */
 
+  const read = () => at >= letters.length && full > READ;      // written to the end, and a moment to see it
+
   // key: a list of its own inside a weather, such as 'clear-sky-day'
   L.show = function (x, y, S, key) {
     const id = key || Weather.current, list = texts(id);
     if (!list.length || !el.note) return false;
     const i = (turn[id] || 0) % list.length;
     turn[id] = i + 1;
-    // {cat}, {dog} and {pup} stand for their names in js/data/characters.js
-    const text = list[i].trim().replace(/\{(cat|dog|pup)\}/g, (all, who) => typeof CHARACTERS !== 'undefined' && CHARACTERS[who] ? CHARACTERS[who].name : all);
+    // {cat}, {dog}, {pup}, {luna} and {saga} stand for their names in js/data/characters.js
+    const text = list[i].trim().replace(/\{(\w+)\}/g, (all, who) => typeof CHARACTERS !== 'undefined' && CHARACTERS[who] ? CHARACTERS[who].name : all);
     letters = Array.from(text); L.last = { id, i };
-    L.open = true; L.text = text; age = 0; debt = -0.45;    // a breath before the first letter
+    L.open = true; L.text = text; full = 0; debt = -0.45;    // a breath before the first letter
     el.note.style.visibility = 'visible';
     el.note.classList.toggle('long', letters.length > 170);
     write(calm.matches ? letters.length : 0);
@@ -156,22 +159,25 @@ const LoveNotes = (function () {
     Weather.onChange(() => L.close(true));
     window.addEventListener('resize', () => L.close(true));
     document.addEventListener('keydown', e => { if (e.key === 'Escape') L.close(); });
-    // A click on a button or the letter closes the note and still does its work
-    window.addEventListener('pointerdown', e => { if (e.target.closest && e.target.closest('button, a, [data-ui]')) L.close(true); }, true);
+    // A button always does its work. It closes a finished note; an unfinished one only if something is about to open over it
+    window.addEventListener('pointerdown', e => {
+      const on = L.open && e.target.closest && e.target.closest('button, a, [data-ui]');
+      if (on && (read() || on.closest('.dock, .weather-button, .weather-menu'))) L.close(true);
+    }, true);
 
     Weather.overlays.push({
-      // A click anywhere else only closes the note. The second half of a double click does not count
+      /* A click closes the note once it is written to the end, and not a moment
+         sooner: whoever is petting the cat keeps clicking. Until then clicks go nowhere */
       click() {
         if (!L.open) return false;
-        if (age > 0.4) L.close();
+        if (read()) L.close();
         return true;
       },
       update(S) {
         const a = Shell.value('note');
         if (L.open) {
-          age += S.dt;
           if (waiting && Shell.value('menu') < 0.01) { waiting = false; Shell.fade('note', 1, 420); }
-          if (!waiting) type(S.dt);
+          if (!waiting) { type(S.dt); if (at >= letters.length) full += S.dt; }
         }
         if (a !== L.shown) {
           L.shown = a;

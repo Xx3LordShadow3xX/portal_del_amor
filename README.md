@@ -18,10 +18,10 @@ No framework, no build step, no server: open `index.html` in a browser.
 
 ## Things to come back for
 
-- **Misi, Haru and Bambi**, a cat and two dogs, turn up in every weather. They like to be petted.
-- **Corre conmigo**: a gentle runner through all seven weathers. Nobody loses.
+- **Misi and Luna** (cats), **Haru, Saga and Bambi** (dogs; Haru and Saga are sisters) turn up in every weather. They like to be petted.
+- **Corre conmigo**: a gentle runner through all seven weathers. One life, or three in the slower mode "Más tranqui". No hearts are ever lost.
 - **Hearts** come from finding things, never from pressure. The **Tiendita** has furniture, plants, toys and clothes for them.
-- **The cabin** in Nieve de Amor can be entered, furnished and lived in. Click its door.
+- **The cabin** in Nieve de Amor can be entered, furnished and lived in. Click the house.
 - **Armario**: what everybody wears, for each kind of weather.
 - **Photo mode** hides everything but the picture and saves it. Sometimes there is a **rainbow** in Día Soleado.
 
@@ -81,7 +81,7 @@ Scenes own no timers, listeners or page elements. Everything lives on `S`, which
 - **Everything else** (clothes, things for the cabin, prices, gift codes, how they look): [docs/HOW-TO.md](docs/HOW-TO.md)
 - **Add a weather:** a new file in `js/themes/`, a script tag and a menu button in `index.html`.
 
-For testing, `index.html?scene=love-snow` opens straight into a weather and `?2d` forces the plain canvas. `?phase=0.6` holds the evening of Rose Petals, Cherry Blossoms and Sunny Bliss at one moment, `?time=21` sets the hour of Clear Sky, `?moon=0.5` its moon (0 new, 0.5 full), `?shapes=cat,heart` what the two of them see in its sky, `?pet=cat`, `dog`, `pup` or `both` calls the animals, and `?now` makes rare events come soon. `?scene=cabin` opens inside the cabin.
+For testing, `index.html?scene=love-snow` opens straight into a weather and `?2d` forces the plain canvas. `?phase=0.6` holds the evening of Rose Petals, Cherry Blossoms and Sunny Bliss at one moment, `?time=21` sets the hour of Clear Sky, `?moon=0.5` its moon (0 new, 0.5 full), `?shapes=cat,heart` what the two of them see in its sky, `?pet=cat`, `luna`, `dog`, `saga`, `pup`, `both` or `sisters` calls the animals, and `?now` makes rare events come soon. `?scene=cabin` opens inside the cabin.
 
 ## Credits
 

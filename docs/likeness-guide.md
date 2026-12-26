@@ -38,10 +38,14 @@ Each value is explained at the top of that file. People:
 | hair over the forehead | `fringe: true` |
 | stubble / full beard | `beard: { color, full: 0.25 }` / `full: 1` |
 | glasses every day | `glasses: '#hex'` of the frame |
-| her height next to his | `height`: 0.94 if she reaches his eyes, 0.9 his nose, 0.86 his mouth |
+| her height next to his | `height`: 0.94 if she reaches his eyes, 0.9 his nose, 0.86 his mouth. If you know both heights, divide them |
+| dark, shiny hair | a nearly black `color`, and `shine`: the colour of the light on it |
 
-Animals: main colour, belly, colour of the markings, `pattern`, ears, tail, fur, size, eyes, nose, collar, and
+Animals: `kind` (cat or dog), main colour, belly, colour of the markings, `pattern`, ears, tail, fur, size, eyes, nose, collar, and
 their **names**. Every sentence on the page that mentions them reads the name from there.
+
+Eyes make or break an animal's face. Small and dark with a thin ring of colour looks alive;
+a large bright iris looks like a lamp. From afar they are only a dark dot.
 
 If something typical is missing (a white sock, a mole, a streak in the hair), add a value for it and paint it in
 `js/engine/couple.js` (`features`, `head`, `mane`) or `js/engine/companions.js`. Keep it to one or two things:

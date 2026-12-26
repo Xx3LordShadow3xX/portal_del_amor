@@ -99,7 +99,7 @@ const LOVE_NOTES = {
   ],
 
   // THE ANIMALS: not letters, only a little thought of theirs now and then, when
-  // somebody pets them. {cat}, {dog} and {pup} become their names
+  // somebody pets them. {cat}, {dog}, {pup}, {luna} and {saga} become their names
   'pet-cat': [
     `{cat} ronronea. Eso significa «un ratito más».`,
     `{cat} finge que no le gustó. Le encantó.`,
@@ -118,6 +118,18 @@ const LOVE_NOTES = {
     `{pup} se tropezó, pero fue a propósito.`,
     `{pup} guardó este abrazo para ti.`,
     `{pup} no ve nada con tanto pelito, pero sabe que eres tú.`,
+  ],
+  'pet-luna': [
+    `{luna} pone cara de enojada. Es su cara de feliz.`,
+    `{luna} es noventa por ciento pelo y diez por ciento opinión.`,
+    `{luna} te mira muy seria. Quiere otra caricia.`,
+    `{luna} soltó un poquito de pelo en tu ropa. Es un regalo.`,
+  ],
+  'pet-saga': [
+    `{saga} pregunta si ya viste a su hermana {dog}. La dejó por aquí.`,
+    `{saga} te puso la nariz en la mano. Ahora la mano es suya.`,
+    `{saga} vio pasar algo, pero prefirió quedarse contigo.`,
+    `{saga} y {dog} compartieron un secreto. Hablaba de ti.`,
   ],
 
 };

@@ -23,7 +23,7 @@
   /* ---------- Hearts ---------- */
 
   function ways() {
-    const list = Object.values(ECONOMY.rewards).filter(r => r.how && r.hearts).map(r => [r.hearts, r.how.replace(/\{(cat|dog|pup)\}/g, (_, who) => pet(who))]);
+    const list = Object.values(ECONOMY.rewards).filter(r => r.how && r.hearts).map(r => [r.hearts, r.how.replace(/\{(\w+)\}/g, (_, who) => pet(who))]);
     if (ECONOMY.runner && ECONOMY.runner.heart) list.push(['', 'Corriendo un ratito: los que recojas en el camino']);
     return list.map(([n, how]) => '<li><b>' + (n ? '+' + n + ' ' + HEART : HEART) + '</b><span>' + esc(how) + '</span></li>').join('');
   }
@@ -36,7 +36,7 @@
     out.push(['Notitas', Math.min(all, GameState.total('notes')), all]);
     out.push(['Climas', weathers.filter(w => GameState.has('weather', w[0])).length, weathers.length]);
     const lines = out.map(([name, n, of]) => '<li>' + name + ': <b>' + n + '</b> de ' + of + dots(n, of) + '</li>');
-    for (const who of ['cat', 'dog', 'pup']) {
+    for (const who of PETS) {
       const n = weathers.concat([['cabin']]).filter(w => GameState.has('cameos', who + ':' + w[0])).length;
       lines.push('<li>' + esc(pet(who)) + ': ' + (n ? 'te encontró en <b>' + n + '</b> ' + (n === 1 ? 'lugar' : 'lugares') : 'anda por ahí, todavía sin aparecer') + '</li>');
     }

@@ -25,7 +25,7 @@
                   'music'  plays something (gramophone, guitar); `on` while it plays
                   'shake' | 'toy' | 'warm'   a small move, a hop, a little steam and hearts
      pet        { who: 'cat' | 'dog' | 'both', x, y, pose } a place an animal likes.
-                'dog' is for either of the two dogs
+                'dog' is for any of the dogs, 'cat' for any of the cats
                 x, y: where it lies, from the top left corner
      sit        { x, y } a place for the two of them; y is the height of the seat
      flip       false when a mirror image makes no sense

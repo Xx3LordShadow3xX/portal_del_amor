@@ -1589,6 +1589,7 @@
       }
       if (!hood) ink.fill(N, hair, 1, who, ly);
       if (B.roots && !hood && !W.hat) this.roots(ink, W, s, side, who, ly);
+      if (B.shine && !hood && !W.hat && this.at.scale >= 16) this.crownLight(ink, B, yaw, up, who, ly);
       // The face slides around the head like a mask on a ball
       if (hood) this.lining(ink, q, W, S1, c, m, side, up, who, ly);
       const half = hood ? 1.08 : q.she ? 1.22 : 1.42, hy = Math.atan2(S1, c), l = Math.max(-HALF, hy - half), rr = Math.min(HALF, hy + half);
@@ -1637,7 +1638,7 @@
         // Strands that catch the light, and one in the shade
         for (let j = 0; j < 2; j++) {
           for (let i = 0; i < 5; i++) { const p = F[i + 1], o = 0.24 + j * 0.3; at(0, p[0] + o, p[1] + 0.06 + 0.08 * j, 1.08); LX[i] = QX[0]; LY[i] = QY[0]; LW[i] = Math.max(0.34, this.hr * 0.05); }
-          ink.fill(loft(5, 0, 2), B.hair, j ? 0.72 : 1.75, who, ly);
+          this.strand(ink, loft(5, 0, 2), B, !j, 1.75, who, ly);
         }
       }
     }
@@ -1655,13 +1656,29 @@
       for (let i = 0; i < V.length; i++) put(f * V[i][1], lerp(low, end, V[i][0]));                                       // down in front, flicked out at the ear
       for (let i = 1; i < 6; i++) { const t = i / 6; put(lerp(f * 0.98, -b * 0.98, t), end + (i === 5 ? 0.02 : i & 1 ? 0.34 - 0.08 * (i % 4 === 1 ? 1 : 0) : -0.06)); }        // the curls at the end
       for (let i = V.length - 1; i >= 0; i--) if (i < V.length - 1) put(-b * Math.min(V[i][1], i > 5 ? 0.94 : 2), lerp(low, end, V[i][0]) + (i > 5 ? 0.1 : 0));
-      ink.fill(n, B.hair, 1, who, ly);
+      this.silk(ink, B, 0.5); ink.fill(n, B.hair, 1, who, ly); this.silk(ink, B, 0);
       if (this.at.scale < 26) return;
       const lit = Math.cos(yaw) < 0.2 ? 5 : 0;
       for (let j = 0; j < lit; j++) {
         const x = lerp(-b * 0.82, f * 0.82, (j + 0.5) / lit);
         for (let i = 0; i < 5; i++) { const v = lerp(0.75, end + 0.16, i / 4); n = 0; put(x * (1 + 0.1 * i / 4) + 0.11 * w * Math.sin(i * 1.9 + j * 2.3), v); LX[i] = QX[0]; LY[i] = QY[0]; LW[i] = Math.max(0.34, this.hr * 0.05); }
-        ink.fill(loft(5, 0, 2), B.hair, j & 1 ? 0.7 : 1.6, who, ly);
+        this.strand(ink, loft(5, 0, 2), B, !(j & 1), 1.6, who, ly);
+      }
+    }
+
+    /* Dark hair is seen by the light on it: a soft streak down its lit side, bright
+       strands, and a broken band across the crown. All in B.shine, all optional. */
+    silk(ink, B, k) { if (!B.shine) return; ink.gloss = k * (this.at.scale < 16 ? 0.6 : 0.8); if (k) { this.plainShine = ink.shine; ink.shine = B.shine.map(v => v * (0.4 + 0.65 * this.lit.show)); } else ink.shine = this.plainShine; }
+    strand(ink, n, B, light, tone, who, ly) { if (B.shine && light) ink.fill(n, B.shine, 0.76, who, ly); else ink.fill(n, B.hair, light ? tone : 0.7, who, ly); }
+    crownLight(ink, B, yaw, up, who, ly) {
+      const parts = this.at.scale < 26 ? [[-0.95, -0.2], [0.25, 0.8]] : [[-1.25, -0.72], [-0.6, -0.16], [0.2, 0.52], [0.64, 1.2]], thick = Math.max(0.5, this.hr * 0.1);
+      for (let turn = 0; turn < 2; turn++) for (const [a, b] of parts) {
+        let n = 0;
+        for (let i = 0; i < 4; i++) {
+          const lon = lerp(a, b, i / 3) + yaw + turn * PI; if (Math.cos(lon) < 0.12) continue;
+          const v = 0.66 + 0.1 * Math.cos(lon) + up * 0.12; this.face_(0, Math.sin(lon) * 0.86, v); LX[n] = QX[0]; LY[n] = QY[0]; LW[n++] = thick * [0.5, 1, 1, 0.5][i];
+        }
+        if (n > 1) ink.fill(loft(n, 0, 2), B.shine, 1.5, who, ly);
       }
     }
 
@@ -1687,10 +1704,10 @@
           this.st_(i, lerp(x0, x1, k) + lag * t * t * 0.7 + w * 0.011 * h * Math.sin(i * 1.9 + e) * t, lerp(y0, y1, t), J[CHE + 2] + 0.05, 0.019 * h * show * [0.8, 1.05, 1.15, 1.2, 1.15, 0.95, 0.4][i] * (1 + 0.22 * w * (i & 1 ? 1 : -0.5)));
           SX[i] = LX[i]; SY[i] = LY[i];
         }
-        ink.fill(loft(m, 0, 2), B.hair, 1.08, who, ly);
+        this.silk(ink, B, 0.5); ink.fill(loft(m, 0, 2), B.hair, 1.08, who, ly); this.silk(ink, B, 0);
         if (this.at.scale < 26) continue;
         for (let i = 0; i < m; i++) { LX[i] = SX[i] + e * 0.005 * this.kx; LY[i] = SY[i]; LW[i] = 0.36 * show; }
-        ink.fill(loft(m - 1, 0, 2), B.hair, 1.5, who, ly);
+        this.strand(ink, loft(m - 1, 0, 2), B, true, 1.5, who, ly);
       }
     }
 
@@ -1774,11 +1791,11 @@
         // It swings from side to side on its way down, and stays full to the ends
         for (let i = 0; i < 6; i++) { const t = i / 5; LX[i] += B.wave * 0.013 * h * Math.sin(i * 2.2 + 0.6) * t * this.kx; LW[i] *= (1 + 0.12 * B.wave) * (i === 5 ? 1.35 : 1); SX[i] = LX[i]; SY[i] = LY[i]; SW[i] = LW[i]; }
       }
-      ink.fill(loft(6, 0, B.wave ? Math.max(3, this.fine) : this.fine), HAIR, 1.04, who, ly);
+      this.silk(ink, B, 0.62); ink.fill(loft(6, 0, B.wave ? Math.max(3, this.fine) : this.fine), HAIR, 1.04, who, ly); this.silk(ink, B, 0);
       if (B.wave && this.at.scale >= 24) for (let j = -2; j <= 2; j++) {
         // Strands: light and shade that follow the waves
         for (let i = 0; i < 5; i++) { const o = i + 0.5, a = SX[i], b = SX[i + 1]; LX[i] = (a + b) / 2 + j * 0.36 * (SW[i] + SW[i + 1]) / 2 + B.wave * 0.012 * h * Math.sin(o * 2.5 + j * 1.7) * this.kx; LY[i] = (SY[i] + SY[i + 1]) / 2; LW[i] = Math.max(0.36, 0.005 * this.kx); }
-        ink.fill(loft(5, 0, 2), HAIR, j & 1 ? 1.45 : 0.72, who, ly);
+        this.strand(ink, loft(5, 0, 2), B, !!(j & 1), 1.45, who, ly);
       }
       if (long < 0.9) return;
       // A loose strand, only when they are large enough

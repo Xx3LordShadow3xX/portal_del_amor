@@ -16,6 +16,11 @@
 .cabin-key svg, .cabin-key span { position: relative; }
 .cabin-key svg { width: 23px; }
 
+/* There is no weather to choose in here, so the dock takes that place: one row, the sound right beside it */
+.in-cabin .dock { top: auto; bottom: calc(clamp(14px, 4.4vh, 40px) + env(safe-area-inset-bottom, 0px)); height: 50px; }
+.in-cabin .sound { top: auto; right: calc(var(--edge) + var(--dock-w, 262px) + 10px); bottom: calc(clamp(14px, 4.4vh, 40px) + env(safe-area-inset-bottom, 0px)); width: 50px; height: 50px; }
+.in-cabin .dock-toast { top: auto; bottom: calc(clamp(14px, 4.4vh, 40px) + 50px + 12px); }
+
 /* ---------- The tray ---------- */
 
 .cabin-tray { left: 0; right: 0; margin-inline: auto; width: min(940px, calc(100vw - 32px)); bottom: calc(12px + env(safe-area-inset-bottom, 0px)); min-height: 58px; padding: 8px 9px 8px 22px; border-radius: 24px; display: flex; align-items: center; gap: 14px; }
@@ -42,6 +47,9 @@
 .cabin-thing.more { width: 132px; justify-content: center; cursor: pointer; font: 300 13.5px/1.6 var(--hand); }
 
 @media (max-width: 760px) {
+  .in-cabin .dock { top: 16px; bottom: auto; height: 46px; }
+  .in-cabin .sound { top: 16px; bottom: auto; width: 46px; height: 46px; right: calc(var(--edge) + var(--dock-w, 240px) + 8px); }
+  .in-cabin .dock-toast { top: 74px; bottom: auto; }
   .cabin-tray { width: calc(100vw - 16px); bottom: calc(8px + env(safe-area-inset-bottom, 0px)); padding: 8px 10px 10px; flex-direction: column; align-items: stretch; gap: 6px; }
   .cabin-say { flex: none; min-height: 1.5em; padding: 0 8px; font-size: 14px; }
   .cabin-acts { justify-content: flex-end; }

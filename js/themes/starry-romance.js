@@ -630,7 +630,7 @@
     }
     // Her own stars go out with the figure they were born for
     for (let i = S.stars.length - 1; i >= 0 && S.stars[i].mine; i--) if (!S.stars[i].links && S.stars[i].hold < 0.03) S.stars.splice(i, 1);
-    const hint = learned || S.show || S.t < 3.5 || S.drawing > 0.5 && S.open && S.open.lines.length ? 0 : 1;
+    const hint = learned || S.show || typeof Shell !== 'undefined' && Shell.holder() || S.t < 3.5 || S.drawing > 0.5 && S.open && S.open.lines.length ? 0 : 1;
     S.hint += (hint - S.hint) * damp(hint ? 0.7 : 1.6, dt);
   }
 

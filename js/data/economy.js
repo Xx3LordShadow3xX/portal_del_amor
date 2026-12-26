@@ -22,7 +22,7 @@ const ECONOMY = {
 
     // Finding things
     'note':        { hearts: 8,  once: true, say: 'Encontraste una notita', how: 'Por cada notita que encuentres' },
-    'cameo':       { hearts: 8,  once: true, say: 'Encontraste a {name}', how: 'Por encontrar a {cat}, a {dog} o a {pup} en un lugar nuevo' },
+    'cameo':       { hearts: 8,  once: true, say: 'Encontraste a {name}', how: 'Por encontrar a {cat}, a {luna}, a {pup}, a {dog} o a {saga} en un lugar nuevo' },
     'pet':         { hearts: 1,  perDay: 10, how: 'Por hacerles cariños' },
     'weather':     { hearts: 2,  once: true, say: 'Un cielo nuevo', how: 'Por conocer cada clima' },
     'scene':       { hearts: 2,  once: true, say: 'Encontraste algo nuevo', how: 'Por tocar lo que se mueve en cada paisaje' },          // first time she touches a thing in a weather

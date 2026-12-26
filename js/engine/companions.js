@@ -1,6 +1,6 @@
 /* ========================================
    ENGINE / COMPANIONS
-   Her cat, his dog, and the little dog. How they look is in js/data/characters.js, what they
+   Two cats and three dogs. How they look is in js/data/characters.js, what they
    wear comes from the wardrobe (js/engine/looks.js), and this file gives
    them bodies, moods and a reason to turn up now and then.
 
@@ -16,7 +16,7 @@
            leans them with a slope or a boat. pet.lift = heights above the ground.
 
    OPTIONS of placePet (all but kind optional)
-     kind      'cat' | 'dog' | 'pup' (the little one: moves and sounds like a dog, small and woolly)
+     kind      'cat' | 'dog' | 'pup' (little and woolly) | 'luna' (a round cat) | 'saga' (the dog's sister)
      pose      'standing'        facing  'right' | 'left' | 'front' | 'away'
      lighting  the same words as the couple: { body, shade, rim, rimSide, rimPower,
                show, warm, warmAt, warmReach, warmColor, glow }
@@ -249,9 +249,12 @@
 
   const BUILD = {
     cat: { H: 0.172, chest: 0.25, waist: 0.215, rump: 0.25, neck: 0.15, head: 0.31, side: 0.11, paw: 0.085, leg: 0.088, thigh: 0.19, tail: 1.32, tailR: 0.075, back: 0.26, stride: [1.35, 2.1, 3.3], pace: [1.15, 1.9, 2.3] },
-    dog: { H: 0.27, chest: 0.25, waist: 0.178, rump: 0.21, neck: 0.145, head: 0.215, side: 0.115, paw: 0.074, leg: 0.068, thigh: 0.16, tail: 0.82, tailR: 0.075, back: 0.22, stride: [1.45, 2.2, 3.2], pace: [1.05, 1.8, 2.3] },
+    dog: { H: 0.27, chest: 0.25, waist: 0.178, rump: 0.21, neck: 0.15, head: 0.25, side: 0.115, paw: 0.074, leg: 0.068, thigh: 0.16, tail: 0.82, tailR: 0.075, back: 0.22, stride: [1.45, 2.2, 3.2], pace: [1.05, 1.8, 2.3] },
+    luna: { H: 0.172, chest: 0.395, waist: 0.37, rump: 0.375, neck: 0.36, head: 0.385, side: 0.13, paw: 0.105, leg: 0.125, thigh: 0.25, tail: 1.0, tailR: 0.092, back: 0.3, stride: [1.25, 2, 3.1], pace: [1.1, 1.8, 2.2] },
+    saga: null,                                                         // built like her sister
     pup: { H: 0.27, chest: 0.3, waist: 0.28, rump: 0.29, neck: 0.22, head: 0.32, side: 0.13, paw: 0.105, leg: 0.1, thigh: 0.19, tail: 0.56, tailR: 0.085, back: 0.28, stride: [1.2, 1.8, 2.7], pace: [1.4, 2.4, 2.9] }
   };
+  BUILD.saga = Object.assign({}, BUILD.dog, { head: 0.245 });
   const CAM = 0.16;                                                     // a slight look from above, as for the couple
 
   /* The numbers of a pose. All of them glide.
@@ -326,6 +329,10 @@
   // The little one: the dog's poses, carried lower, and never deeper in the ground than it is round
   SHEET.pup = {};
   for (const name in POSES) { const v = SHEET.pup[name] = SHEET.dog[name].slice(); v[I.Ry] = Math.max(0.9 * v[I.Ry], 0.3); v[I.Cy] = Math.max(0.9 * v[I.Cy], 0.31); v[I.Hy] = Math.max(v[I.Hy] * 0.86, 0.02); v[I.K] *= 0.5; }
+  // Luna is a round Persian on short legs: a cat's poses, carried lower, the head tucked in
+  SHEET.luna = {};
+  for (const name in POSES) { const v = SHEET.luna[name] = SHEET.cat[name].slice(); v[I.Ry] = Math.max(0.94 * v[I.Ry], 0.455); v[I.Cy] = Math.max(0.94 * v[I.Cy], 0.45); v[I.Hy] = Math.max(v[I.Hy] * 0.9, 0.06); v[I.Hf] *= 0.88; }
+  SHEET.saga = SHEET.dog;
   // Rump and legs lead, the head comes a little later, the tail last
   const LAG = new Float32Array(CH).fill(0);
   for (const n of ['Hf', 'Hy', 'P', 'T', 'O', 'E', 'K']) LAG[I[n]] = 0.14;
@@ -349,7 +356,7 @@
 
   class Pet {
     constructor(S, o) {
-      this.S = S; this.o = o; this.kind = BUILD[o.kind] ? o.kind : 'cat'; this.pup = this.kind === 'pup'; this.dog = this.pup || this.kind === 'dog';
+      this.S = S; this.o = o; this.kind = BUILD[o.kind] ? o.kind : 'cat'; this.pup = this.kind === 'pup'; this.dog = this.pup || this.kind === 'dog' || this.kind === 'saga';
       // Its own dice: a pet must not change the weather around it
       this.rand = Noise.rng((((WOL.petSeed = (WOL.petSeed || 0) + 1) * 7919) + ((typeof Weather !== 'undefined' && Weather.seed) || Date.now())) >>> 0);
       this.at = { x: o.x === undefined ? S.cols / 2 : o.x, y: o.y === undefined ? S.rows : o.y, scale: o.scale || 30 };
@@ -366,7 +373,7 @@
       this.gaze = 0; this.gazeYaw = 0; this.gazePitch = 0; this.target = null; this.interest = 0; this.bored = this.rand() * 2;
       this.blink = 0; this.nextBlink = 1 + this.rand() * 4; this.slow = 0; this.flick = [0, 0]; this.nextFlick = 1 + this.rand() * 5;
       this.glance = 0; this.glanceTo = 0; this.nextGlance = 2 + this.rand() * 5;
-      this.air = 0; this.airV = 0; this.squash = 0; this.squashV = 0; this.perk = 0; this.wag = 0; this.wild = 0; this.pant = 0; this.earX = 0; this.earV = 0; this.shake = 0;
+      this.air = 0; this.airV = 0; this.airUp = 1; this.fly = null; this.flight = 0; this.arc = 0; this.skip = 0; this.skipTo = 0; this.squash = 0; this.squashV = 0; this.perk = 0; this.wag = 0; this.wild = 0; this.pant = 0; this.earX = 0; this.earV = 0; this.shake = 0;
       this.motes = []; this.marks = {}; this.tail = new Float32Array(16); this.joints = new Float32Array(3);
       this.fur = null; this.clock = 9; this.dirty = true; this.ix = this.iy = 0; this.px = this.py = 0;
       this.pose(o.pose || 'standing', { seconds: 0 });
@@ -396,20 +403,30 @@
           to(c.marks, dark);
           if (me.k > 13 && dark > 0.4) to(me.brown, 0.65 * smooth(0.35, 0.8, Math.sin((u * me.bands * 1.7 + ny * 0.3) * TAU)));
           to(c.belly, Math.max(smooth(0.2, 0.3, ny + 0.1 * Math.sin(u * 9)), u > 0.86 ? smooth(0.18, 0.34, fore + Math.max(0, ny) * 0.5) * smooth(-0.95, -0.7, ny) : 0));
-        } else if (P === 'collie') {
-          // Soft clouds, darker along the back; the ruff goes all the way round
-          const n = Noise.noise2(u * 3.4 + 1.7, ny * 1.5 + 4.2) + 0.4 * Noise.noise2(u * 8, ny * 3 + 9);
-          to(c.marks, clamp(0.62 * smooth(0.05, 0.4, n) + 0.5 * smooth(-0.4, -0.9, ny), 0, 0.85)); to(me.pale, 0.7 * smooth(-0.05, -0.4, n));
-          to(c.belly, Math.max(smooth(0.42, 0.56, ny), smooth(1.0, 1.08, u + 0.1 * Math.max(0, nx * me.sn) - 0.05 * Math.sin(ny * 5)), me.cs > 0.35 ? smooth(-0.96, -0.8, ny) : 0));
+        } else if (P === 'merle') {
+          // Soft clouds, darker along the back. The cloak hangs over the shoulders: white only in front, under the chin
+          const n = Noise.noise2(u * 3.4 + 1.7, ny * 1.5 + 4.2) + 0.4 * Noise.noise2(u * 8, ny * 3 + 9), fore = Math.max(nx * me.sn, me.cs * (1 - 1.5 * nx * nx));
+          to(c.marks, clamp(0.55 * smooth(0.05, 0.4, n) + 0.4 * smooth(-0.4, -0.9, ny), 0, 0.8)); to(me.pale, 0.6 * smooth(-0.05, -0.4, n));
+          to(c.belly, Math.max(smooth(0.5, 0.66, ny), smooth(0.1, 0.32, fore + 0.1 * Math.sin(ny * 6 + u * 9) + Math.max(0, ny) * 0.4 + (u > 1.05 ? 0.25 * me.cs : 0)) * smooth(0.8 - 0.75 * Math.max(0, me.cs), 0.98 - 0.75 * Math.max(0, me.cs), u)));
+        } else if (P === 'border') {
+          // A black saddle with a clear, wavy edge; neck, chest and belly are snow
+          const q = u + 0.07 * Math.sin(ny * 5 + 0.6);
+          to(c.belly, Math.max(smooth(0.3, 0.42, ny + 0.12 * Math.sin(u * 8)), smooth(0.8, 0.86, q), me.cs > 0.35 ? smooth(-0.96, -0.8, ny) : 0));
+        } else if (P === 'tortie') {
+          // Nothing has an edge: smoke, dark strands and brushed gold, a paler belly
+          const n = Noise.noise2(u * 3.4 + 2.6, ny * 2.6 + 1.4) + 0.5 * Noise.noise2(u * 9, ny * 7 + 5), g = Noise.noise2(u * 3.8 + 9.2, ny * 3.2 + 6.3) + 0.45 * Noise.noise2(u * 11 + 4, ny * 9);
+          to(c.marks, 0.72 * smooth(0.0, 0.42, n)); to(c.belly, 0.36 * smooth(0.24, 0.7, g)); to(me.pale, 0.4 * smooth(0.3, 0.9, ny));
         }
         else if (P === 'tuxedo') to(c.belly, smooth(0.2, 0.45, ny + (u > 0.85 ? (u - 0.85) * 1.6 : -0.3)));
         else to(c.belly, (P === 'points' ? 0.5 : 0.7) * smooth(0.35, 0.8, ny + (u > 0.95 ? (u - 0.95) * 0.5 : 0)));
       };
       // u: 0 at the body, 1 at the paw
-      this.legCoat = u => {
+      this.legCoat = (u, nx) => {
         start();
         if (P === 'calico') to(c.belly, me.hind ? smooth(0.1, 0.17, u) : me.cs > 0.4 ? 1 : smooth(0.06, 0.13, u));
-        else if (P === 'collie') { if (me.hind) { to(c.marks, 0.4); to(c.belly, smooth(0.58, 0.68, u)); } else to(c.belly, me.cs > 0.4 ? 1 : smooth(0.05, 0.14, u)); }
+        else if (P === 'merle') { to(c.marks, 0.3); to(c.belly, me.hind ? smooth(0.58, 0.68, u) : Math.max(smooth(0.42, 0.56, u), me.cs > 0.4 ? smooth(0.5, 0.1, nx * me.out) : 0)); }
+        else if (P === 'border') to(c.belly, me.hind ? smooth(0.4, 0.48, u) : 1);
+        else if (P === 'tortie') { const n = Noise.noise2(u * 6 + (me.hind ? 3 : 8), 2.2); to(c.marks, 0.55 * smooth(0, 0.4, n)); to(c.belly, Math.max(0.22 * smooth(0.1, 0.45, -n), 0.5 * smooth(0.86, 0.95, u))); }
         else if (P === 'tuxedo' || P === 'patches') to(c.belly, smooth(0.6, 0.72, u));
         else if (P === 'points') to(c.marks, smooth(0.35, 0.8, u));
         else { if (P === 'tabby' && me.dotsH > 13) to(c.marks, 0.6 * smooth(0.3, 0.7, Math.sin(u * 3.2 * TAU)) * smooth(0.75, 0.55, u)); to(c.belly, 0.7 * smooth(0.72, 0.9, u)); }
@@ -417,14 +434,15 @@
       this.tailCoat = u => {
         start();
         if (P === 'calico') { to(c.marks, 0.28 + 0.3 * smooth(0.1, 0.7, Math.sin(u * 3.5 * TAU))); to(DARK, 0.85 * smooth(0.8, 0.87, u)); }
-        else if (P === 'collie') { to(c.marks, 0.75 * smooth(0.6, 0.1, u)); to(c.belly, smooth(0.6, 0.72, u)); }
+        else if (P === 'merle' || P === 'border') { to(c.marks, 0.6 * smooth(0.6, 0.1, u)); to(c.belly, smooth(0.62, 0.74, u)); }
+        else if (P === 'tortie') { const n = Noise.noise2(u * 7 + 1, 4.4); to(c.marks, 0.6 * smooth(0, 0.4, n)); to(c.belly, Math.max(0.25 * smooth(0.1, 0.45, -n), 0.45 * smooth(0.8, 0.95, u))); }
         else if (P === 'cream') to(c.marks, 0.85 * smooth(0.05, 0.4, u));
         else if (P === 'tabby') to(c.marks, Math.max(0.75 * smooth(0.0, 0.5, Math.sin(u * (me.dotsH > 12 ? 4 : 2.5) * TAU)), smooth(0.8, 0.9, u)));
         else if (P === 'tuxedo' || P === 'patches') { if (P === 'patches') to(c.marks, 0.7 * smooth(0.5, 0.2, u)); to(c.belly, smooth(0.62, 0.76, u)); }
         else if (P === 'points') to(c.marks, smooth(0.1, 0.5, u));
       };
-      this.beard = c.coat.map((v, i) => lerp(v, c.marks[i], 0.6)); this.pale = c.coat.map(v => Math.min(1, v * 1.32 + 0.05)); this.brown = c.marks.map((v, i) => lerp(v, c.coat[i], 0.42));
-      this.headCoat = (u, nx, ny) => { start(); if (P === 'calico') to(c.marks, 0.95); else if (P === 'collie') to(c.marks, 0.3 + 0.45 * smooth(-0.2, -0.8, ny)); else if (P === 'tabby') to(c.marks, 0.42 * smooth(-0.35, -0.75, ny)); else if (P === 'points') to(c.marks, 0.45 * smooth(-0.2, 0.7, ny)); };
+      this.brow = c.coat.map((v, i) => lerp(v, c.marks[i], 0.3)); this.beard = c.coat.map((v, i) => lerp(v, c.marks[i], 0.6)); this.inner = c.marks.map((v, i) => lerp(v, [0.62, 0.46, 0.46][i], 0.45)); this.pale = c.coat.map(v => Math.min(1, v * 1.32 + 0.05)); this.cream = c.belly.map((v, i) => lerp(v, [1, 0.93, 0.82][i], 0.55)); this.brown = c.marks.map((v, i) => lerp(v, c.coat[i], 0.42));
+      this.headCoat = (u, nx, ny) => { start(); if (P === 'calico') to(c.marks, 0.95); else if (P === 'merle') { const n = Noise.noise2(nx * 2.6 + 3.1, ny * 2.2 + 8.2); to(c.marks, 0.2 + 0.4 * smooth(0, 0.4, n)); to(me.pale, 0.55 * smooth(-0.35, -0.8, ny) * (1 - Math.abs(nx) * 0.5)); } else if (P === 'tortie') { const n = Noise.noise2(nx * 3.1 + 1.3, ny * 3 + 2.7); to(c.marks, 0.22 + 0.4 * smooth(0, 0.4, n)); to(c.belly, 0.3 * smooth(0.1, 0.5, -n)); } else if (P === 'tabby') to(c.marks, 0.42 * smooth(-0.35, -0.75, ny)); else if (P === 'points') to(c.marks, 0.45 * smooth(-0.2, 0.7, ny)); };
       this.ear = P === 'plain' || P === 'tuxedo' ? c.coat.map(v => v * 0.82) : c.marks;
       this.dirty = true;
     }
@@ -528,7 +546,16 @@
       }
     }
 
-    hop(power) { if (this.air > 0.02) return; this.airV = Math.sqrt(2 * 9.5 * 0.3 * (power === undefined ? 1 : power)); this.air = 0.001; }
+    /* A leap in a bow: the front goes up first, the back rounds at the top, the
+       front paws land first. Standing still it leaps a little way forward, and
+       the next time back again. Whoever moves the animal through the air by hand
+       (the game, the cabin) sets pet.fly from 1, going up, to -1, coming down. */
+    hop(power) {
+      if (this.air > 0.02) return;
+      this.airV = this.airUp = Math.sqrt(2 * 9.5 * 0.36 * (power === undefined ? 1 : power)); this.air = 0.001;
+      this.skipFrom = this.skip; this.skipTo = this.trip || this.o.still ? 0 : this.skip > 0.05 ? 0 : 0.42;
+      this.skipWay = this.skip > 0.05 ? this.skipWay : Math.sin(this.yawTo) * 1;
+    }
     look(p) { this.target = p || null; }
     shakeOff(color) { this.shake = 1.35; this.drops = color || [0.82, 0.88, 1]; }
     spray(n, color, power) {
@@ -630,8 +657,13 @@
       // In the air
       if (this.air > 0 || this.airV > 0) {
         this.airV -= 9.5 * dt; this.air += this.airV * dt;
-        if (this.air <= 0) { this.squashV -= Math.min(3.4, -this.airV * 1.2); this.air = 0; this.airV = 0; }
+        this.skip = lerp(this.skipFrom, this.skipTo, clamp((this.airUp - this.airV) / (2 * this.airUp), 0, 1));
+        if (this.air <= 0) { this.skip = this.skipTo; this.squashV -= Math.min(3.4, -this.airV * 1.2); this.air = 0; this.airV = 0; }
       }
+      if (this.trip && this.skip) { at.x += this.skip * this.skipWay * H; this.lastX = at.x; this.skip = this.skipTo = 0; }
+      const flying = this.fly !== null || this.air > 0.012;
+      this.flight += ((flying ? 1 : 0) - this.flight) * damp(flying ? 16 : 11, dt);
+      this.arc += ((this.fly !== null ? clamp(this.fly, -1, 1) : this.air > 0 ? clamp(this.airV / this.airUp, -1, 1) : this.arc * 0.4) - this.arc) * damp(20, dt);
       this.squashV += (-this.squash * 190 - this.squashV * 15) * Math.min(dt, 0.03); this.squash = clamp(this.squash + this.squashV * Math.min(dt, 0.03), -0.2, 0.2);
 
       if (this.shake > 0) {
@@ -648,7 +680,7 @@
       });
       // How often it is painted anew: a sleeper hardly moves
       this.clock += dt;
-      const busy = this.p < 1 || this.q < 1 || this.moving > 0.05 || this.air > 0 || Math.abs(this.squash) > 0.01 || this.wag > 0.1 || this.shake > 0;
+      const busy = this.p < 1 || this.q < 1 || this.moving > 0.05 || this.air > 0 || this.flight > 0.02 || Math.abs(this.squash) > 0.01 || this.wag > 0.1 || this.shake > 0;
       if (this.clock >= 1 / (busy ? 20 : this.name === 'sleeping' ? 8 : 12)) { this.dirty = true; this.clock = 0; }
     }
 
@@ -718,7 +750,7 @@
       this.ix = Math.floor(at.x); this.iy = Math.floor(at.y); this.px = at.x; this.py = at.y;
       const mid = this.mid = F.cols >> 1, ry = F.ry = 2 / S.aspect;                  // a dot is half a cell wide and a quarter of a row high
       this.k = this.H * at.scale * 2; this.dotsH = this.k;
-      this.ox = (mid + at.x - this.ix) * 2; this.oy = (this.up + at.y - this.iy) * 4 / ry - (this.lift * at.scale + this.air * this.H * at.scale) * 2;
+      this.ox = (mid + at.x - this.ix + this.skip * (this.skipWay || 0) * this.H * at.scale) * 2; this.oy = (this.up + at.y - this.iy) * 4 / ry - (this.lift * at.scale + this.air * this.H * at.scale) * 2;
       const jolt = this.shake > 0 ? Math.sin(t * 38) * smooth(0, 0.3, this.shake) * smooth(1.35, 1.1, this.shake) : 0, yaw = this.yaw + jolt * 0.34;
       this.sn = Math.sin(yaw); this.cs = Math.cos(yaw); this.ct = Math.cos(this.tilt); this.st = Math.sin(this.tilt);
       this.thin = this.k < 9 ? 0.62 : 0.72; this.bands = clamp(Math.round(this.k * 1.1 / 4.4), 2, 6);
@@ -735,7 +767,9 @@
       }
 
       /* The body this very moment: pose + breath + steps */
-      const v = this.v; v.set(c);
+      const v = this.v, F1 = this.flight, J1 = this.to === undefined ? null : SHEET[this.kind].jumping; v.set(c);
+      // Whatever it was doing: in the air it is an animal that leaps
+      if (F1 > 0.01) for (let i = 0; i < CH; i++) if (i !== I.E && i !== I.T && i !== I.O && i !== I.K) v[i] = lerp(v[i], J1[i], F1);
       const sleepy = this.name === 'sleeping', breath = Math.sin(t * (sleepy ? 1.5 : 2.3) + 0.8 * Noise.noise2(t * 0.35, 3)) * (sleepy ? 0.022 : 0.012) + this.pant * 0.014 * Math.sin(t * 17);
       const sq = this.squash, low = this.P.low ? this.P.low : 1;
       v[I.Ry] *= 1 + sq; v[I.Cy] *= 1 + sq * 1.2; v[I.Hy] += sq * 0.5; if (jolt) { v[I.O] += jolt * 30; v[I.Hy] -= 0.08 * Math.abs(jolt); v[I.FAT] *= 1 + 0.12 * Math.abs(jolt); }
@@ -771,7 +805,16 @@
         } else if (this.name === 'stretching') { v[I.Cy] += 0.02 * Math.sin(t * 9) * wob(16, 0.6, 1); feet[0][0] += 0.03 * Math.sin(t * 2.6); }
         else if (this.name === 'jumping') { feet[2][1] += 0.03 * Math.sin(t * 9); }
       }
-      if (this.air > 0.01) { const u = smooth(0, 0.12, this.air); for (let i = 0; i < 4; i++) { feet[i][0] += (i < 2 ? 0.12 : -0.14) * u; feet[i][1] += 0.12 * u; } }
+      if (F1 > 0.01) {
+        /* The bow. arc 1: front up, hind legs still pushing. 0: rounded, all four
+           tucked in. -1: front paws reach for the ground, hind legs under the belly */
+        const a = this.arc, top = 1 - a * a, up = Math.max(0, a), dn = Math.max(0, -a), th = (this.dog ? 0.46 : 0.52) * a, cs = Math.cos(th * F1), sn = Math.sin(th * F1), mf = (v[I.Rf] + v[I.Cf]) / 2, my = (v[I.Ry] + v[I.Cy]) / 2;
+        for (const [f, y] of [[I.Rf, I.Ry], [I.Cf, I.Cy]]) { const x = v[f] - mf, z = v[y] - my; v[f] = mf + x * cs - z * sn; v[y] = my + x * sn + z * cs; }
+        const near2 = 1 - 0.09 * top * F1; v[I.Rf] = mf + (v[I.Rf] - mf) * near2; v[I.Cf] = mf + (v[I.Cf] - mf) * near2;
+        v[I.M] += (0.17 * top + 0.03) * F1; v[I.P] += (12 * a - 6 * top) * F1; v[I.Hy] += (0.05 * a - 0.08 * top) * F1; v[I.TB] += (26 * dn - 22 * up) * F1;
+        const F2 = [[0.3 * up + 0.36 * top + 0.46 * dn, v[I.Cy] - (0.34 * up + 0.4 * top + 0.66 * dn)], [0.2 * up + 0.26 * top + 0.36 * dn, v[I.Cy] - (0.42 * up + 0.46 * top + 0.7 * dn)], [-0.42 * up - 0.16 * top + 0.2 * dn, v[I.Ry] - (0.62 * up + 0.46 * top + 0.44 * dn)], [-0.32 * up - 0.06 * top + 0.28 * dn, v[I.Ry] - (0.66 * up + 0.5 * top + 0.48 * dn)]];
+        for (let i = 0; i < 4; i++) { feet[i][0] = lerp(feet[i][0], F2[i][0], F1); feet[i][1] = lerp(feet[i][1], F2[i][1], F1); }
+      }
 
       /* Which side is nearer to us, so that paw 0 is the near one */
       const s0 = this.sn >= 0 ? -1 : 1, J = this.J || (this.J = {});
@@ -809,7 +852,7 @@
       this.cap(1, mf, my, 0, B.waist * fat * (1 + breath * 1.5), J.cf, J.cy, 0, B.chest * fat, 0.5, 1);
       const nf = lerp(J.cf, J.hf, 0.62), ny = lerp(J.cy, J.hy, 0.62);
       this.cap(2, J.cf + 0.03, J.cy + 0.06, 0, B.chest * fat * 0.8, nf, ny, 0, B.neck * fat, 1.02, 1.4);
-      const ruff = this.dog && this.C.fur > 0.5 ? (this.C.fur - 0.5) * (this.pup ? 0.7 : 2) : 0;
+      const ruff = this.C.fur > 0.5 ? (this.C.fur - 0.5) * (this.pup ? 0.7 : this.dog ? 2 : 1) : 0;
       if (ruff) this.cap(3, J.cf + 0.1, J.cy + 0.04, 0, B.chest * (0.78 + 0.2 * ruff), lerp(J.cf, J.hf, 0.5) + 0.03, lerp(J.cy, J.hy, 0.5) - 0.02, 0, B.neck * (1.2 + 0.35 * ruff), 1.08, 1.3);
       F.blob(ruff ? 4 : 3, k * 0.16, this.coat, this.name === 'sleeping' ? 0.9 : 1, ly);
     }
@@ -822,7 +865,7 @@
       this.kf = f + ux * a + px * o; this.ky = y + uy * a + py * o; this.ef = f + ux * d; this.ey = y + uy * d;
     }
     foreleg(F, foot, s, far, ly, hide) {
-      this.hind = false;
+      this.hind = false; this.out = Math.sign(s * this.cs);
       const B = this.B, J = this.J, r = B.leg * (1 - hide * 0.8), sf = J.cf + 0.0, sy = J.cy - 0.1;
       this.bones(sf, sy, J.cf + foot[0], foot[1], 0.34, 0.36, -1);
       const kf = this.kf, ky = Math.max(0.08, this.ky), ef = this.ef, ey = this.ey;
@@ -857,7 +900,7 @@
         const u = (i + 1) / n;
         // A wave that runs down to the tip and is never quite the same
         const wave = (Noise.noise2(t * (0.55 + 0.5 * this.song) - i * 0.24, 31) * 26 * lively + Math.sin(t * 2.2 - i * 0.6) * 5 * this.song) * u * swish + (this.dog ? wag * 20 : (this.moving > 0.2 ? Math.sin(this.phase * TAU - i * 0.5) * 7 * u : 0));
-        const b = a + wave * RAD, nf = f - Math.cos(b) * len, ny = Math.max(plume ? 0.1 : 0.055, y + Math.sin(b) * len), ns = s + (this.dog ? wag * 0.06 : Noise.noise2(t * 0.4 - i * 0.2, 41) * 0.04 * swish) + (this.TZ || 0);
+        const b = a + wave * RAD, nf = f - Math.cos(b) * len, ny = Math.max(plume ? 0.1 : this.C.tail === 'fluffy' ? B.tailR * this.tailFat * 0.85 : 0.055, y + Math.sin(b) * len), ns = s + (this.dog ? wag * 0.06 : Noise.noise2(t * 0.4 - i * 0.2, 41) * 0.04 * swish) + (this.TZ || 0);
         const r0 = B.tailR * this.tailFat * (plume ? 0.5 + 1.05 * Math.sin(Math.min(1, u * 1.05) * 2.55) : this.C.tail === 'fluffy' || straight ? 0.7 + 0.6 * Math.sin(u * 2.6) : 1.05 - 0.35 * u);
         this.cap(i, f, y, s, i ? RB[i - 1] / this.k : r0, nf, ny, ns, r0, i / n, u);
         f = nf; y = ny; s = ns; a += tc * RAD + (y <= 0.101 && Math.sin(a) < 0 && tb > -58 ? 0.22 : 0);
@@ -893,26 +936,51 @@
       const farEar = this.hsn > 0 ? 1 : -1;                          // the ear on the other side goes behind the head
       this.earOf(F, farEar, K, L);
       if (dog) {
-        const long = C.pattern === 'collie', woolly = C.curl > 0.4;
+        const collie = C.pattern === 'merle' || C.pattern === 'border', woolly = C.curl > 0.4;
         if (woolly) {
           // A round cloud with a tuft on top, a short nose in it and a beard in the colour of the ears
           this.ball(0, 0, 0.08, 0, 1); this.ball(1, 0.3, -0.3, 0, 0.72, 0.84, -0.36, 0, 0.5); this.ball(2, -0.2, -0.3, 0, 0.84); this.ball(3, 0.12, 0.86, -0.24, 0.42, 0.12, 0.92, 0.24, 0.42);
           F.blob(4, hr * 0.3, this.headCoat, 1.06, L);
           if (this.hcs > -0.4) { this.ball(0, 0.92, -0.66, -0.22, 0.28, 0.92, -0.66, 0.22); F.blob(1, 0, this.beard, 1, L); }
-        } else { this.ball(0, 0, 0.05, 0, 0.96); this.ball(1, 0.35, -0.12, 0, long ? 0.66 : 0.72, long ? 1.6 : 1.4, -0.32, 0, long ? 0.32 : 0.42); this.ball(2, -0.2, -0.1, 0, 0.85);
+        } else if (collie) {
+          // Broad between the ears, long fur on the cheeks, a muzzle that grows narrow
+          this.ball(0, 0, 0.12, -0.12, 0.88, 0, 0.12, 0.12); this.ball(1, 0.06, -0.3, -0.36, 0.62, 0.06, -0.3, 0.36); this.ball(2, 0.4, -0.12, 0, 0.62, 1.5, -0.4, 0, 0.33); this.ball(3, -0.1, -0.72, -0.2, 0.5, -0.1, -0.72, 0.2);
+          F.blob(4, hr * 0.26, this.headCoat, 1.05, L);
+        } else { this.ball(0, 0, 0.05, 0, 0.96); this.ball(1, 0.35, -0.12, 0, 0.72, 1.4, -0.32, 0, 0.42); this.ball(2, -0.2, -0.1, 0, 0.85);
         F.blob(3, hr * 0.3, this.headCoat, 1.05, L); }
-        if (long) {
-          // Dark round the eyes, then the blaze between them, widening over the muzzle
-          for (let s = -1; s <= 1; s += 2) if (this.at_(0, 0.78, 0.2, s * 0.44) > -0.1) this.disc(F, QX[0], QY[0], hr * 0.3, C.marks, 0.92, L);
+        if (C.pattern === 'merle') {
+          // A dark mask from the eyes out to the cheeks; between them the narrow blaze that opens into a white muzzle and chin
+          for (let s = -1; s <= 1; s += 2) if (this.at_(0, 0.7, 0.14, s * 0.48) > -0.15) { this.ball(0, 0.74, 0.2, s * 0.42, 0.27, 0.34, -0.22, s * 0.84, 0.3); F.blob(1, 0, C.marks, 1.05, L); this.ball(0, 0.78, 0.36, s * 0.36, 0.17, 0.66, 0.4, s * 0.56, 0.15); F.blob(1, 0, this.brow, 1.02, L); }
           if (this.hcs > -0.35) {
-            const thin = Math.max(0.1, 0.5 / hr);
-            this.ball(0, 0.72, 0.78, 0, thin, 0.98, 0.1, 0, thin * 1.3); this.ball(1, 0.98, 0.1, 0, thin * 1.3, 1.1, -0.2, 0, 0.3); this.ball(2, 1.02, -0.4, 0, 0.36, 1.58, -0.36, 0, 0.29); this.ball(3, 0.45, -0.62, 0, 0.4, 0.9, -0.56, 0, 0.3);
-            F.blob(4, hr * 0.1, C.belly, 1.08, L);
+            const thin = Math.max(0.085, 0.46 / hr);
+            this.ball(0, 0.42, 1.0, 0.02, thin * 1.25, 0.94, 0.26, 0, thin); this.ball(1, 0.94, 0.26, 0, thin, 1.12, -0.16, 0, 0.27); this.ball(2, 1.0, -0.36, 0, 0.42, 1.52, -0.42, 0, 0.33); this.ball(3, 0.5, -0.78, -0.12, 0.34, 0.5, -0.78, 0.12);
+            F.blob(4, hr * 0.08, C.belly, 1.08, L);
+          }
+        } else if (C.pattern === 'border') {
+          // White all down the middle and round her left eye; the right eye looks out of the black
+          if (this.hcs > -0.45) {
+            this.ball(0, 0.4, 0.96, 0.1, 0.24, 0.84, 0.2, 0.12, 0.3); this.ball(1, 0.72, 0.18, 0.34, 0.33, 0.66, -0.1, 0.48, 0.3); this.ball(2, 1.0, -0.36, 0, 0.42, 1.52, -0.42, 0, 0.34); this.ball(3, 0.3, -0.7, -0.3, 0.42, 0.3, -0.66, 0.42);
+            F.blob(4, hr * 0.12, C.belly, 1.08, L);
+            // Freckles on the muzzle
+            if (hr > 7) for (const [f, u, s] of [[1.3, -0.26, 0.22], [1.2, -0.44, 0.34], [1.22, -0.3, -0.3], [1.1, -0.5, -0.36]]) this.spot(F, f, u, s, hr * 0.035, C.coat, 1.6, L);
           }
         } else if (!woolly && (C.pattern !== 'plain' || this.k > 14)) { this.ball(0, 0.85, -0.42, 0, 0.42, 1.42, -0.38, 0, 0.36); if (this.hcs > -0.3) F.blob(1, 0, C.belly, 1.05, L); }
         if (C.pattern === 'patches' && this.hcs * 1 + 0.6 > 0) { this.at_(0, 0.62, 0.3, 0.5); if (this.qz > -0.1) { AX[0] = BX[0] = QX[0]; AY[0] = BY[0] = QY[0]; RA[0] = RB[0] = hr * 0.42; F.blob(1, 0, C.marks, 1.02, L); } }
+      } else if (C.pattern === 'tortie') {
+        // A Persian: wide, flat, all cheeks. The nose sits high between the eyes, the mouth looks a little cross
+        this.ball(0, 0, 0.0, -0.24, 0.86, 0, 0.0, 0.24); this.ball(1, 0.16, -0.36, -0.66, 0.56, 0.16, -0.36, 0.66); this.ball(2, 0.5, -0.36, -0.14, 0.42, 0.5, -0.36, 0.14); this.ball(3, -0.1, -0.8, -0.44, 0.5, -0.1, -0.8, 0.44);
+        F.blob(4, hr * 0.26, this.headCoat, 1.06, L);
+        F.wool = 0;
+        if (this.hcs > -0.3) {
+          const line = (a, b, r, m, tone) => { if (this.at_(0, a[0], a[1], a[2]) < -0.1) return; this.ball(0, a[0], a[1], a[2], r, b[0], b[1], b[2], r * 0.8); F.blob(1, 0, m, tone, L); };
+          // Gold over one eye and on the other cheek, the pale flame on her forehead, dark round the nose
+          line([0.62, 0.46, -0.46], [0.5, 0.7, -0.5], 0.18, C.belly, 0.84); line([0.6, -0.28, 0.66], [0.52, -0.46, 0.5], 0.17, C.belly, 0.84); line([0.56, -0.4, -0.62], [0.5, -0.6, -0.5], 0.12, C.belly, 0.74);
+          line([0.9, 0.24, 0.04], [0.6, 0.78, 0.1], Math.max(0.09, 0.5 / hr), this.cream, 0.9);
+          line([0.86, -0.14, -0.1], [0.86, -0.14, 0.1], 0.2, C.marks, 1.15); line([0.84, -0.46, -0.16], [0.84, -0.46, 0.16], 0.17, this.cream, 0.9);
+        }
+        F.wool = wool;
       } else {
-        this.ball(0, 0, 0, -0.14, 0.94, 0, 0, 0.14); this.ball(1, 0.34, -0.3, -0.3, 0.56, 0.34, -0.3, 0.3); this.ball(2, 0.5, -0.22, 0, 0.5, 0.74, -0.3, 0, 0.36);
+        this.ball(0, 0, 0.1, -0.14, 0.86, 0, 0.1, 0.14); this.ball(1, 0.34, -0.36, -0.17, 0.5, 0.34, -0.36, 0.17); this.ball(2, 0.5, -0.26, 0, 0.46, 0.74, -0.34, 0, 0.33);
         F.blob(3, hr * 0.28, this.headCoat, 1.06, L);
         if (C.pattern === 'calico') {
           // Orange over her right eye, a white wedge between the eyes, white cheeks and chin
@@ -920,7 +988,7 @@
           if (hr > 4.6) for (let s = -1; s <= 1; s++) if (this.at_(0, 0.5, 0.7, s * 0.3 + 0.1) > 0) { this.ball(0, 0.56, 0.6, s * 0.3 + 0.1, 0.05, 0.1, 1.0, s * 0.32 + 0.1, 0.05); RA[0] = RB[0] = Math.max(0.4, hr * 0.05); F.blob(1, 0, this.brown, 1.15, L); }
           if (this.hcs > -0.5) {
             const thin = Math.max(0.08, 0.42 / hr);
-            this.ball(0, 0.84, 0.5, 0, thin, 0.98, -0.1, 0, 0.17); this.ball(1, 0.74, -0.38, -0.2, 0.36, 0.74, -0.38, 0.2); this.ball(2, 0.3, -0.7, -0.24, 0.34, 0.3, -0.7, 0.24);
+            this.ball(0, 0.84, 0.5, 0, thin, 0.98, -0.1, 0, 0.17); this.ball(1, 0.74, -0.4, -0.15, 0.33, 0.74, -0.4, 0.15); this.ball(2, 0.32, -0.7, -0.12, 0.28, 0.32, -0.7, 0.12);
             F.blob(3, hr * 0.12, C.belly, 1.08, L);
           }
         } else if (this.hcs > -0.45) { this.ball(0, 0.72, -0.4, -0.16, 0.34, 0.72, -0.4, 0.16); F.blob(1, 0, C.pattern === 'points' ? C.marks : C.belly, 1.04, L); }
@@ -929,28 +997,39 @@
       }
       this.earOf(F, -farEar, K, L);
       // The face, as far as there are dots for it
-      const e = Math.max(0.56, hr * (dog ? 0.13 : 0.19)), nose = Math.max(0.6, hr * (dog ? 0.2 : 0.12));
+      const persian = C.pattern === 'tortie', collie = C.pattern === 'merle' || C.pattern === 'border', e = Math.max(0.56, hr * (collie ? 0.125 : dog ? 0.13 : 0.19)), nose = Math.max(0.6, hr * (collie ? 0.23 : dog ? 0.2 : 0.12));
       for (let s = -1; s <= 1; s += 2) {
-        const f = dog ? 0.8 : 0.86, u = dog ? 0.2 : 0.06, w = dog ? 0.4 : 0.44;
+        const f = dog ? 0.8 : 0.86, u = dog ? 0.2 : 0.06, w = dog ? 0.4 : persian ? 0.48 : 0.44;
         if (this.at_(0, f, u, s * w) < 0.18) continue;
-        const masked = C.pattern === 'calico' || C.pattern === 'collie';
+        const masked = C.pattern === 'calico' || C.pattern === 'merle' || persian || C.pattern === 'border' && s < 0;
         if (open < 0.35) this.spot(F, f, u - 0.06, s * w, Math.max(0.36, hr * 0.05), masked && !(s < 0 && !dog) ? this.brown : DARK, masked ? 0.85 : 0.55, FACE, hr * 0.13);
         else {
           const wild = 1 + 0.3 * this.wild;
-          if (masked && hr <= 5.2) this.spot(F, f, u, s * w, Math.max(0.6, e * 0.9) * wild, C.eyes, 1.5, FACE);
+          if (persian && hr > 4.6) {
+            // Large copper eyes, nearly all pupil
+            this.spot(F, f, u, s * w, e * 1.12 * wild, DARK, 0.6, FACE); this.spot(F, f + 0.02, u, s * w, e * 0.9 * wild, C.eyes, 1.0, FACE); this.spot(F, f + 0.03, u + 0.01, s * w, e * 0.68 * wild, DARK, 0.4, FACE);
+          } else if (collie && hr > 5.2) {
+            // Almond eyes: a dark lid, the warm iris, a pupil that leaves a ring of it
+            const g = C.pattern === 'merle' ? 0.74 : 1;
+            this.spot(F, f, u, s * w, e * 1.25 * g * wild, DARK, 0.45, FACE, hr * 0.04); this.spot(F, f + 0.02, u - 0.01, s * w, e * 0.92 * g * wild, C.eyes, 1.05, FACE); this.spot(F, f + 0.03, u, s * w, e * (g < 1 ? 0.5 : 0.74) * wild, DARK, 0.4, FACE);
+          } else if (C.pattern === 'merle') this.spot(F, f, u, s * w, Math.max(0.5, e * 0.8) * wild, DARK, 0.5, FACE);
+          else if (masked && hr <= 5.2) this.spot(F, f, u, s * w, Math.max(0.6, e * 0.9) * wild, C.eyes, 1.5, FACE);
           else if ((!dog || masked) && hr > 5.2) { this.spot(F, f, u, s * w, e * 1.15 * wild, C.eyes, 1.35, FACE); this.spot(F, f + 0.03, u, s * w, e * 0.5 * wild, DARK, 0.4, FACE); }
           else this.spot(F, f, u, s * w, e * wild * (0.6 + 0.4 * open), dog || hr < 3.4 ? DARK : C.eyes.map((c, i) => c * 0.35), 0.5, FACE);
-          if (hr > 6.5) this.spot(F, f + 0.04, u + 0.1, s * w + 0.06, Math.max(0.4, e * 0.24), WHITE, 1.9, FACE);
+          if (hr > (C.pattern === 'merle' ? 13 : 6.5)) this.spot(F, f + 0.04, u + (collie ? 0.05 : 0.1), s * w + (collie ? 0.03 : 0.06), Math.max(0.4, e * (C.pattern === 'merle' ? 0.17 : 0.24)), WHITE, C.pattern === 'merle' ? 1.3 : 1.9, FACE);
         }
       }
       // Hair falls a little over the eyes
-      if (C.curl > 0.4 && hr > 4.4 && this.hcs > -0.2) { this.ball(0, 0.78, 0.5, -0.36, 0.2, 0.78, 0.5, 0.36); F.blob(1, 0, C.coat, 1.1, L); }
+      if (dog && C.curl > 0.4 && hr > 4.4 && this.hcs > -0.2) { this.ball(0, 0.78, 0.5, -0.36, 0.2, 0.78, 0.5, 0.36); F.blob(1, 0, C.coat, 1.1, L); }
       if (dog) {
+        // The mouth: a line down from the nose and a smile to each side; when she pants it is open
+        if (collie && hr > 6.5 && this.hcs > 0.1) for (let s = -1; s <= 1; s += 2) { this.ball(0, 1.6, -0.62, 0, 0.0, 1.05, -0.74 + 0.08 * this.pant, s * 0.36, 0.0); RA[0] = RB[0] = Math.max(0.36, hr * 0.035); F.blob(1, 0, C.nose, 1.4, FACE); }
         if (this.pant > 0.4 && this.at_(0, 1.3, -0.8, 0) > -0.3) this.spot(F, 1.22, -0.8 - 0.06 * Math.sin(this.t * 17), 0, Math.max(0.6, hr * 0.17), TONGUE, 1.15, FACE);
-        this.spot(F, C.pattern === 'collie' ? 1.86 : C.curl > 0.4 ? 1.34 : 1.72, C.curl > 0.4 ? -0.26 : -0.2, 0, nose, C.nose, 0.6, FACE);
+        this.spot(F, collie ? 1.84 : C.curl > 0.4 ? 1.34 : 1.72, C.curl > 0.4 ? -0.26 : collie ? -0.28 : -0.2, 0, nose, C.nose, 0.6, FACE);
       } else {
-        this.spot(F, 1.06, -0.24, 0, nose * 0.85, C.nose, 1.1, FACE);
-        if (hr > 7.5 && this.hcs > 0.2) for (let s = -1; s <= 1; s += 2) { this.ball(0, 0.9, -0.36, s * 0.42, 0.0, 0.7, -0.3 + 0.04 * Math.sin(this.t * 1.3 + s), s * 1.35, 0.0); RA[0] = RB[0] = 0.32; F.blob(1, 0, WHITE, 1.1, FACE); }
+        this.spot(F, persian ? 0.98 : 1.06, persian ? -0.1 : -0.24, 0, nose * 0.85, C.nose, persian ? 0.8 : 1.1, FACE, persian ? hr * 0.05 : 0);
+        if (persian && hr > 6 && this.hcs > 0.3) for (let s = -1; s <= 1; s += 2) { this.ball(0, 0.94, -0.36, 0, 0.0, 0.86, -0.5, s * 0.26, 0.0); RA[0] = RB[0] = Math.max(0.34, hr * 0.035); F.blob(1, 0, C.nose, 0.9, FACE); }
+        if (hr > 7.5 && this.hcs > 0.2 && !persian) for (let s = -1; s <= 1; s += 2) { this.ball(0, 0.9, -0.36, s * 0.42, 0.0, 0.7, -0.3 + 0.04 * Math.sin(this.t * 1.3 + s), s * 1.35, 0.0); RA[0] = RB[0] = 0.32; F.blob(1, 0, WHITE, 1.1, FACE); }
       }
       F.wool = 0; this.headwear(F, L); F.wool = wool;
     }
@@ -968,16 +1047,16 @@
       }
       if (C.ears === 'tipped') {
         // Upright and set wide, the tips fold over; alert they stand up, happy or running they go back
-        const back = clamp(-K + this.speed * 0.12 + (this.wagging || 0) * 0.55, 0, 1), up = smooth(0.6, 1, K) * (1 - back), kf = -0.1 - 0.62 * back, ku = 1.2 - 0.34 * back + 0.16 * up, ks = s * (1.0 + 0.22 * back + tw * 0.4), tf = kf + 0.46 - 0.8 * back, tu = ku - 0.44 + 0.86 * up - 0.02 * back, ts = s * (1.36 + 0.06 * back - 0.3 * up);
+        const back = clamp(-K + this.speed * 0.12 + (this.wagging || 0) * 0.55, 0, 1), up = smooth(0.6, 1, K) * (1 - back), kf = -0.1 - 0.62 * back, ku = 1.3 - 0.7 * back + 0.12 * up, ks = s * (1.0 + 0.26 * back + tw * 0.4), fall = C.pattern === 'border' || s < 0 ? 0.42 : 0.1, tf = kf + 0.12 + fall * 0.7 - 0.3 * back, tu = ku + lerp(0.32 - fall * 1.3, 0.46, up) - 0.4 * back, ts = s * (1.3 + fall * 0.3 - 0.06 * back - 0.14 * up);
         const four = (a, b, c, d, tone) => { this.at_(0, a[0], a[1], a[2]); this.at_(1, b[0], b[1], b[2]); this.at_(2, c[0], c[1], c[2]); this.at_(3, d[0], d[1], d[2]); this.points(4); F.fill(4, this.ear, tone, ly); };
-        four([-0.42, 0.45, s * 0.6], [0.3, 0.55, s * 0.6], [kf + 0.2, ku, ks * 0.94], [kf - 0.2, ku - 0.05, ks * 0.94], 0.9 * far);
-        four([0, 0.68, s * 0.28], [0, 0.2, s * 1.0], [kf, ku - 0.1, ks + s * 0.2], [kf, ku + 0.04, ks - s * 0.22], 0.98 * far);
-        if (this.hcs > 0.3 && this.hr > 4) { this.at_(0, 0.1, 0.64, s * 0.5); this.at_(1, 0.1, 0.42, s * 0.86); this.at_(2, kf + 0.1, ku - 0.24, ks); this.points(3); F.fill(3, PINK, 0.62 * far, ly); }
-        four([kf - 0.22, ku - 0.06, ks * 0.96], [kf + 0.2, ku + 0.02, ks * 0.9], [tf + 0.06, tu, ts], [tf - 0.08, tu, ts], 0.84 * far);
-        four([kf, ku + 0.05, ks - s * 0.24], [kf, ku - 0.1, ks + s * 0.22], [tf, tu - 0.04, ts + s * 0.05], [tf, tu + 0.05, ts - s * 0.08], 0.84 * far);
+        four([-0.5, 0.4, s * 0.62], [0.34, 0.5, s * 0.62], [kf + 0.27, ku, ks * 0.94], [kf - 0.27, ku - 0.05, ks * 0.94], 0.9 * far);
+        four([0, 0.8, s * 0.2], [0, 0.1, s * 1.02], [kf, ku - 0.16, ks + s * 0.27], [kf, ku + 0.08, ks - s * 0.27], 0.98 * far);
+        if (this.hcs > 0.3 && this.hr > 4) { this.at_(0, 0.1, 0.64, s * 0.5); this.at_(1, 0.1, 0.4, s * 0.86); this.at_(2, kf + 0.1, ku - 0.2, ks); this.points(3); F.fill(3, this.inner, 0.9 * far, ly); }
+        four([kf - 0.28, ku - 0.06, ks * 0.96], [kf + 0.26, ku + 0.02, ks * 0.9], [tf + 0.07, tu, ts], [tf - 0.1, tu, ts], 0.84 * far);
+        four([kf, ku + 0.1, ks - s * 0.28], [kf, ku - 0.17, ks + s * 0.27], [tf, tu - 0.05, ts + s * 0.1], [tf, tu + 0.05, ts - s * 0.12], 0.84 * far);
         return;
       }
-      const fold = C.ears === 'folded' ? 1 : 0, tall = this.dog ? 1.62 : 1.68 - 0.08 * this.small, tip = tall * (fold ? 0.72 : 1) - 0.34 * Math.max(0, -K) - tw * 0.5, lean = K < 0 ? -K * 0.62 : -0.1 * K, out = s * (0.78 + 0.2 * Math.max(0, -K) + tw), f = -lean * 1.0 + (fold ? 0.4 : 0);
+      const fold = C.ears === 'folded' ? 1 : 0, tall = this.dog ? 1.62 : C.ears === 'small' ? 1.24 : 1.68 - 0.08 * this.small, tip = tall * (fold ? 0.72 : 1) - 0.34 * Math.max(0, -K) - tw * 0.5, lean = K < 0 ? -K * 0.62 : -0.1 * K, out = s * (0.78 + 0.2 * Math.max(0, -K) + tw), f = -lean * 1.0 + (fold ? 0.4 : 0);
       // Blunt at the tip, or a small one would be no more than a hair
       const e = 0.05 + 0.15 * this.small, tri = (a, b, c, m, tone) => {
         this.at_(0, a[0], a[1], a[2]); this.at_(1, b[0], b[1], b[2]); this.at_(2, lerp(c[0], b[0], e), lerp(c[1], b[1], e * 0.4), lerp(c[2], b[2], e)); this.at_(3, lerp(c[0], a[0], e), lerp(c[1], a[1], e * 0.4), lerp(c[2], a[2], e));
@@ -987,7 +1066,7 @@
       tri([-0.52, 0.42, s * 0.52], [0.42, 0.5, s * 0.52], top, hue, 0.92 * far);
       tri([0.02, 0.66, s * (0.08 + 0.1 * this.small)], [0.0, 0.16, s * (1.08 + 0.14 * this.small)], top, hue, 1.02 * far);
       // The pink inside, when it is turned to us
-      if (this.hcs > 0.25 && this.hr > 2.6 && !fold) tri([0.14, 0.7, s * 0.34], [0.12, 0.4, s * 0.88], [f, tip - 0.34, out * 0.98], PINK, 0.86 * far);
+      if (this.hcs > 0.25 && this.hr > 2.6 && !fold) tri([0.14, 0.7, s * 0.34], [0.12, 0.4, s * 0.88], [f, tip - 0.34, out * 0.98], C.ears === 'small' ? this.inner : PINK, 0.86 * far);
     }
 
     // Collar, bell, bow or a scarf: a band across the neck, under the chin
@@ -998,7 +1077,7 @@
       this.dot(J.hf, J.hy, 0); const ax = this.sx, ay = this.sy; this.dot(J.cf, J.cy, 0); let dx = ax - this.sx, dy = ay - this.sy; const l = Math.hypot(dx, dy) || 1; dx /= l; dy /= l;
       this.dot(f, y, 0);
       // From the front a round chin hangs over it, so there it lies a little lower on the chest
-      const low = this.kind === 'dog' ? 0 : smooth(0.35, 0.9, this.cs) * this.hr * (this.pup ? 0.5 : 0.42);
+      const low = this.dog && !this.pup ? 0 : smooth(0.35, 0.9, this.cs) * this.hr * (this.pup ? 0.5 : 0.42);
       const x = this.sx, Y = this.sy + low, R = r * this.k, h = Math.max(0.75, big * this.k);
       AX[0] = x - dy * R; AY[0] = Y + dx * R; BX[0] = x + dy * R; BY[0] = Y - dx * R; RA[0] = RB[0] = h; F.blob(1, 0, w.color, 1.12, ly | 1);
       // What hangs from it is under the chin: on the side the animal looks to
@@ -1096,7 +1175,7 @@
       if (name === 'head') { f = hf; y = hy; } else if (name === 'top') { f = hf; y = hy + this.B.head * 1.5; } else if (name === 'mouth') { f = hf + this.B.head * (this.dog ? 1.5 : 0.9); y = hy - this.B.head * 0.4; }
       else if (name === 'back') { f = (c[I.Rf] + c[I.Cf]) / 2; y = Math.max(c[I.Ry], c[I.Cy]) + this.B.back; }
       const X = f * Math.sin(this.yaw), Y = y - f * Math.cos(this.yaw) * CAM + this.air + this.lift / this.H, cs = Math.cos(this.tilt), sn = Math.sin(this.tilt);
-      out.x = this.at.x + (X * cs + Y * sn) * H; out.y = this.at.y - (Y * cs - X * sn) * H / this.S.aspect;
+      out.x = this.at.x + (X * cs + Y * sn + this.skip * (this.skipWay || 0)) * H; out.y = this.at.y - (Y * cs - X * sn) * H / this.S.aspect;
       return out;
     }
 
@@ -1168,7 +1247,8 @@
        kind, id, layer    'cat' | 'dog' | 'pup', a name, and the layer it is drawn on
        at                 () => ({ x, y, scale, tilt }) where it stays
        pup                true or { changes }: the little one likes this place too, on her own
-       pair               0..1: how often she comes along when it is the dog's turn
+       pair               0..1: how often somebody comes along when it is a dog's turn: her sister or the little one
+       luna, saga         everybody shares: Luna likes what the cat likes, Saga what the dog likes. false: not here
        there: true        is there when the scene begins, and stays. Never pops up later
        rides: true        at() is asked every frame (a boat)
        from               where it comes from: { x, y }, cells or the words
@@ -1191,9 +1271,11 @@
        wade               rows of grass that cover its legs
        shade, reflect, prints    a shadow (0..1), a mirror image (options of pet.reflect),
                           paw prints { color, life }
-     Testing: ?now=1 brings somebody at once, ?pet=cat, ?pet=dog2, ?pet=both or ?pet=<id> says who. */
+     Testing: ?now=1 brings somebody at once, ?pet=cat, ?pet=dog2, ?pet=both, ?pet=sisters or ?pet=<id> says who. */
 
-  const ACTS = { pup: ['sitting', 'sitting', 'playing', 'lying', 'sniffing', 'begging', 'happy'], cat: ['sitting', 'sitting', 'loaf', 'loaf', 'grooming', 'lying'], dog: ['sitting', 'sitting', 'lying', 'sniffing', 'standing', 'playing'] };
+  // Who else likes the places of the cat and of the dog. A spot may say luna / saga: false or { changes }
+  const LIKE = { cat: 'luna', dog: 'saga' };
+  const ACTS = { luna: ['loaf', 'loaf', 'sitting', 'sitting', 'lying', 'sleeping', 'grooming'], saga: ['sitting', 'sitting', 'playing', 'standing', 'lying', 'sniffing', 'happy'], pup: ['sitting', 'sitting', 'playing', 'lying', 'sniffing', 'begging', 'happy'], cat: ['sitting', 'sitting', 'loaf', 'loaf', 'grooming', 'lying'], dog: ['sitting', 'sitting', 'lying', 'sniffing', 'standing', 'playing'] };
 
   class Cameos {
     constructor(S, spots) {
@@ -1205,11 +1287,11 @@
     between(a, b) { return a + (b - a) * this.rand(); }
 
     pick() {
-      const S = this.S, n = { cat: 0, dog: 0, pup: 0 }, all = [], list = [], both = this.only === 'both';
-      for (const q of this.spots(S)) if (q) { list.push(q); if (q.pup) list.push(Object.assign({}, q, { kind: 'pup', acts: undefined, first: undefined, pair: 0 }, q.pup)); }
+      const S = this.S, n = { cat: 0, dog: 0, pup: 0, luna: 0, saga: 0 }, all = [], list = [], both = this.only === 'both' || this.only === 'sisters';
+      for (const q of this.spots(S)) if (q) { list.push(q); const k = LIKE[q.kind]; if (k && q[k] !== false && CHARACTERS[k]) list.push(Object.assign({}, q, { kind: k, acts: q.acts && k === 'luna' ? q.acts.map(a => a === 'playing' || a === 'standing' ? 'loaf' : a) : q.acts, shared: true }, q[k])); if (q.pup) list.push(Object.assign({}, q, { kind: 'pup', acts: undefined, first: undefined, pair: 0 }, q.pup)); }
       for (const q of list) {
         const tag = q.kind + (++n[q.kind]);
-        if (both ? !q.pair : this.only && this.only !== q.kind && this.only !== tag && this.only !== q.id) continue;
+        if (both ? !q.pair : this.only && this.only !== q.kind && this.only !== tag && (this.only !== q.id || q.shared)) continue;
         if (q.there && !this.first) continue;
         const known = typeof GameState !== 'undefined' && GameState.has && GameState.has('cameos', q.kind + ':' + S.id);
         all.push([q, (known ? 1 : 2.2) * (q.id === this.last ? 0.3 : 1) * (q.often || 1)]);
@@ -1242,11 +1324,13 @@
         p.q = 1; p.yaw = p.yawTo;
       }
       p.lastX = p.at.x; this.light(); p.update(0);
-      if (q.pair && !this.guest && (this.only === 'both' || this.rand() < q.pair)) {
+      if (q.pair && !this.guest && (this.only === 'both' || this.only === 'sisters' || this.rand() < q.pair)) {
+        // Sisters go together as often as the little one comes along. She needs more room
+        const sister = (CHARACTERS[q.kind] || {}).sister, who = sister && q[sister] !== false && (this.only === 'sisters' || this.rand() < 0.5) ? sister : 'pup';
         // The little one is never far behind
-        const a = to || p.at, back = q.from && (q.from.x === 'left' || q.from.x < a.x) || q.peek ? -1 : 1, x = q.cross ? a.x : clamp(a.x + back * (a.scale || (q.size ? q.size(a.y) : p.at.scale)) * 0.68, 6, S.cols - 7), low = q.pup && q.pup.at ? q.pup.at(S).y : a.y + 0.45;
+        const a = to || p.at, back = q.from && (q.from.x === 'left' || q.from.x < a.x) || q.peek ? -1 : 1, x = q.cross ? a.x : clamp(a.x + back * (a.scale || (q.size ? q.size(a.y) : p.at.scale)) * (who === 'pup' ? 0.68 : 0.95), 6, S.cols - 7), low = q.pup && q.pup.at ? q.pup.at(S).y : a.y + 0.45;
         this.mate = new Cameos(S, this.spots); this.mate.guest = true; this.mate.late = this.between(0.45, 0.9);
-        this.mate.plan = Object.assign({}, q, { kind: 'pup', acts: undefined, first: undefined, pair: 0, roam: null }, q.pup, { arrive: null, stay: [1e8, 1e8], at: () => Object.assign({}, a, { x, y: q.ground ? q.ground(x) : low, scale: a.scale || undefined }) });
+        this.mate.plan = Object.assign({}, q, { kind: who, acts: undefined, first: undefined, pair: 0, roam: null }, who === 'pup' ? q.pup : null, { arrive: null, stay: [1e8, 1e8], at: () => Object.assign({}, a, { x, y: q.ground ? q.ground(x) : low, scale: a.scale || undefined }) });
         if (q.from && typeof q.from.y === 'number' && !q.ground) this.mate.plan.from = Object.assign({}, q.from, { y: q.from.y + 0.45 });
       }
     }

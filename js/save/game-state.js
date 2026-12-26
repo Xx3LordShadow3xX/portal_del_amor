@@ -22,7 +22,7 @@
    LOOKS    GameState.look(who, context) -> { slot: itemId } what she chose, or null
             GameState.setLook(who, context, slots | null)     null = back to the original
             GameState.sameLook(who) / GameState.setSameLook(who, true|false)
-            who: him, her, cat, dog. context: default, hot, cold, rain, night
+            who: him, her, cat, dog, pup, luna, saga. context: default, hot, cold, rain, night
             Which clothes they really wear in a scene: WOL.Looks in js/engine/looks.js
    RUNNER   GameState.runner -> { best, byTheme, runs, metres, ... } read only
             GameState.recordRun({ score, metres, theme | themes: { id: metres } }) -> { record, themeRecord }
@@ -59,7 +59,7 @@ const GameState = (function () {
   const whole = (v, min, max, or) => { v = Math.floor(Number(v)); return Number.isFinite(v) ? Math.min(max, Math.max(min, v)) : or; };
   const copy = v => v === undefined ? undefined : JSON.parse(JSON.stringify(v));
   const today = () => { const d = new Date(), two = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + two(d.getMonth() + 1) + '-' + two(d.getDate()); };
-  const WHO = ['him', 'her', 'cat', 'dog', 'pup'], CONTEXTS = ['default', 'hot', 'cold', 'rain', 'night'], MOST = 99, RICH = 999999;
+  const WHO = ['him', 'her'].concat(typeof PETS === 'undefined' ? ['cat', 'dog', 'pup', 'luna', 'saga'] : PETS), CONTEXTS = ['default', 'hot', 'cold', 'rain', 'night'], MOST = 99, RICH = 999999;
   const E = typeof ECONOMY === 'undefined' ? { start: 0, rewards: {}, achievements: [], runner: {} } : ECONOMY;
 
   function fresh() {

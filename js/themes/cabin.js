@@ -1129,10 +1129,13 @@
   }
 
   /* ---------- Cat and dogs ----------
-     The little dog uses what belongs to dogs, and is allowed on the sofa. One
-     place, one animal; they lie down beside each other, never on each other. */
+     Dogs use what belongs to dogs, cats what belongs to cats; only the little dog
+     is allowed on the sofa. One place, one animal; they lie down beside each
+     other, never on each other. */
 
-  const KINDS = ['cat', 'dog', 'pup'], named = k => typeof CHARACTERS === 'undefined' || !!CHARACTERS[k];
+  const isCat = k => CHARACTERS[k].kind === 'cat', BIG = k => k === 'dog' || k === 'saga';
+  // Beside whom they like to sleep
+  const FRIENDS = { pup: ['dog', 'saga'], saga: ['dog'], luna: ['cat'] };
   const taken = (S, me, key) => S.pets.some(o => o !== me && (o.mode === 'stay' ? o.spot && o.spot.key === key : o.to && o.to.key === key));
 
   function placesOfPets(S, me) {
@@ -1141,7 +1144,7 @@
     for (const T of S.things) {
       const p = T.it.pet, sofa = T.layer === 'floor' && T.it.sit && T.it.surface && T.it.surface.kind === 'seat' && T.it.w >= 150, rug = T.rug;
       if (!p || taken(S, me, T.key) && !sofa) continue;
-      if (p.who !== 'both' && p.who !== (kind === 'cat' ? 'cat' : 'dog') && !(sofa && kind === 'pup') || sofa && kind === 'dog') continue;
+      if (p.who !== 'both' && p.who !== CHARACTERS[kind].kind && !(sofa && kind === 'pup') || sofa && BIG(kind)) continue;
       const side = T.flip ? -1 : 1, h = rug ? 0 : T.h + T.it.h - p.y; let dx = side * (p.x - T.it.w / 2);
       if (sofa) {
         // At one end of it: not in the middle, not on a cushion, not on whoever was first
@@ -1152,13 +1155,12 @@
       }
       const x = T.x + dx, z = T.z + (rug ? 14 : 1);
       if (rug && here !== T.key && !clear(x, z)) continue;
-      const like = (p.pose === 'sleeping' ? 2.4 : 1.5) * (rug ? 0.7 : 1) * (T.it.tags && T.it.tags.includes(kind === 'cat' ? 'cat' : 'dog') ? 1.6 : 1) * (sofa && kind === 'pup' ? 2.2 : 1);
+      const like = (p.pose === 'sleeping' ? 2.4 : 1.5) * (rug ? 0.7 : 1) * (T.it.tags && T.it.tags.includes(CHARACTERS[kind].kind) ? 1.6 : 1) * (sofa && kind === 'pup' ? 2.2 : 1);
       out.push({ key: T.key, x, z, h, pose: sofa && kind === 'pup' ? 'lying' : p.pose, like, order: T.host ? order(T) + 0.3 : rug ? null : T.z + 4, base: T.layer === 'floor' || rug ? T.z + (rug ? 14 : 20) : T.z + 40 });
     }
     // Always good: close to the fire, and for the little one beside the big one
-    for (const x of kind === 'cat' ? [FIRE.x + 84, FIRE.x - 84] : [FIRE.x - 96, FIRE.x + 110, FIRE.x + 20]) if (free(S, x, 96, 0) && clear(x, 94)) { out.push({ key: 'fire', x, z: 94, h: 0, pose: kind === 'cat' ? 'loaf' : 'lying', like: 1.4, base: 94, order: null }); break; }
-    const big = kind === 'pup' && S.pets.find(o => o.kind === 'dog');
-    if (big && big.mode === 'stay' && big.spot && big.h < 45) for (const side of [1, -1]) {
+    for (const x of isCat(kind) ? [FIRE.x + 84, FIRE.x - 84] : [FIRE.x - 96, FIRE.x + 110, FIRE.x + 20]) if (free(S, x, 96, 0) && clear(x, 94)) { out.push({ key: 'fire', x, z: 94, h: 0, pose: isCat(kind) ? 'loaf' : 'lying', like: 1.4, base: 94, order: null }); break; }
+    for (const big of S.pets.filter(o => (FRIENDS[kind] || []).includes(o.kind))) if (big.mode === 'stay' && big.spot && big.spot.key !== 'beside' && big.h < (isCat(kind) ? 3 : 45)) for (const side of [1, -1]) {
       const at = S.byKey.get(big.spot.key), x = big.A.X + side * ((at && !at.rug ? at.it.w / 2 : girth(big)) + r + 7), z = clamp(big.A.Z + 6, 62, DEEP - 8);
       if (free(S, x, z, 0) && clear(x, z)) { out.push({ key: 'beside', x, z, h: 0, pose: 'sleeping', like: 3, base: z, order: null, look: side > 0 ? 'left' : 'right' }); break; }
     }
@@ -1167,8 +1169,7 @@
   function setupPets(S) {
     S.pets = []; S.romp = 30 + S.rand() * 60;
     if (!WOL.placePet) return;
-    for (const kind of KINDS) {
-      if (!named(kind)) continue;
+    for (const kind of PETS) {
       const A = WOL.placePet(S, { kind, x: 0, y: 0, scale: 175 * S.P.s(100), pose: 'lying', facing: S.rand() < 0.5 ? 'left' : 'right', context: 'default', lighting: { show: 0.86, rimPower: 0.5 } }), o = { kind, A, spot: null, mode: 'stay', left: 24 + S.rand() * 40, clock: 0, next: 5 + S.rand() * 9, up: 0, shine: 0, h: 99 };
       A.X = A.Z = 0; S.pets.push(o);
       const list = placesOfPets(S, o), p = list.sort((a, b) => b.like - a.like)[0] || stroll(S, o);
@@ -1188,9 +1189,9 @@
     return { key: 'walk', x: 0, z: 240, h: 0, pose: 'sitting', base: 240, order: null, brief: true };
   }
 
-  // The two dogs play: nose to nose, and then one runs and the other one after it
+  // Two of the dogs play: nose to nose, and then one runs and the other one after it
   function romp(S) {
-    const big = S.pets.find(o => o.kind === 'dog'), small = S.pets.find(o => o.kind === 'pup');
+    const pack = S.pets.filter(o => !isCat(o.kind) && o.mode === 'stay' && !o.A.busy).sort(() => S.rand() - 0.5), big = pack[0], small = pack[1];
     if (!big || !small || big.mode !== 'stay' || small.mode !== 'stay' || big.A.busy || small.A.busy) return false;
     const r = girth(big) + girth(small) + 8;
     for (let i = 0; i < 14; i++) {
@@ -1219,7 +1220,7 @@
         if ((o.next -= dt) <= 0) {
           // Asleep it only breathes; awake it washes, looks around, turns over
           o.next = 7 + R() * R() * 34;
-          if (!A.busy && A.name !== 'sleeping') { const r = R(); if (r < 0.3) A.pose(o.kind === 'cat' ? 'grooming' : 'happy', { then: [2.5 + R() * 3, p.pose] }); else if (r < 0.5 && p.pose !== 'sleeping') A.pose('sleeping'); else if (r < 0.7) A.look(S.couple.anchor('heads')); else A.look(null); }
+          if (!A.busy && A.name !== 'sleeping') { const r = R(); if (r < 0.3) A.pose(isCat(o.kind) ? 'grooming' : 'happy', { then: [2.5 + R() * 3, p.pose] }); else if (r < 0.5 && p.pose !== 'sleeping') A.pose('sleeping'); else if (r < 0.7) A.look(S.couple.anchor('heads')); else A.look(null); }
         }
         if (o.left > 0.8 && !S.still && !A.busy && inTheWay(S, o)) o.left = 0.3 + R() * 0.5;
         if (o.left <= 0) wakePet(S, o);
@@ -1231,7 +1232,7 @@
       } else if (o.mode === 'down' || o.mode === 'up') {
         // A leap: up in a bow, down in a bow
         const u = Math.min(1, o.clock / (0.42 + Math.abs(o.goal[2] - o.from[2]) / 420)), e = u, h = lerp(o.from[2], o.goal[2], e) + Math.sin(u * Math.PI) * (12 + Math.abs(o.goal[2] - o.from[2]) * 0.16);
-        put(S, o, lerp(o.from[0], o.goal[0], e), lerp(o.from[1], o.goal[1], e), h);
+        put(S, o, lerp(o.from[0], o.goal[0], e), lerp(o.from[1], o.goal[1], e), h); A.fly = u < 1 ? Math.cos(u * Math.PI) : null;
         o.air = o.mode === 'up' ? o.to.order : o.spot && o.spot.order;
         if (u >= 1) { if (o.mode === 'down') { A.pose('standing', { seconds: 0.25 }); walk(S, o); } else arrive(S, o); }
       } else if (o.mode === 'walk') {
@@ -1248,8 +1249,8 @@
     }
   }
   function walk(S, o) {
-    const A = o.A, t = o.to, z = clamp(t.base, 60, DEEP - 6), wide = girth(o) * 0.5, pts = wayTo(S, A.X, A.Z, t.x, z, wide, o) || wayTo(S, A.X, A.Z, t.x, z, 4) || [[A.X, A.Z], [t.x, z]], quick = t.key === 'romp' || (o.kind === 'cat' ? S.rand() < 0.15 : S.rand() < (o.kind === 'pup' ? 0.6 : 0.45));
-    o.spot = null; o.air = null; o.way = journey(pts, quick ? (o.kind === 'pup' ? 92 : 105) : o.kind === 'dog' ? 62 : o.kind === 'pup' ? 50 : 48); o.mode = 'walk'; o.headed = ''; A.pose(quick ? 'trotting' : 'walking', { seconds: 0.3 });
+    const A = o.A, t = o.to, z = clamp(t.base, 60, DEEP - 6), wide = girth(o) * 0.5, pts = wayTo(S, A.X, A.Z, t.x, z, wide, o) || wayTo(S, A.X, A.Z, t.x, z, 4) || [[A.X, A.Z], [t.x, z]], quick = t.key === 'romp' || (isCat(o.kind) ? S.rand() < 0.15 : S.rand() < (o.kind === 'pup' ? 0.6 : 0.45));
+    o.spot = null; o.air = null; o.way = journey(pts, quick ? (o.kind === 'pup' ? 92 : 105) : BIG(o.kind) ? 62 : o.kind === 'pup' ? 50 : 48); o.mode = 'walk'; o.headed = ''; A.pose(quick ? 'trotting' : 'walking', { seconds: 0.3 });
   }
   function arrive(S, o) {
     const p = o.spot = o.to, A = o.A, R = S.rand; o.air = null;
@@ -1261,7 +1262,7 @@
 
   function drawPet(fb, S, o) {
     const A = o.A, P = S.P, z = depthOf(o);
-    if (o.h < 3) footShadow(fb, S, A.X, A.Z, { dog: 34, pup: 24 }[o.kind] || 22, 0.42);
+    if (o.h < 3) footShadow(fb, S, A.X, A.Z, { dog: 34, saga: 34, pup: 24, luna: 25 }[o.kind] || 22, 0.42);
     A.draw(fb);
     const w = A.width || 14, h = A.height || 6;
     cover(fb, S, Math.floor(A.at.x - w), Math.floor(A.at.y - h * 1.6), Math.ceil(A.at.x + w), Math.ceil(A.at.y + 2), z + (o.spot && o.spot.order ? 0.2 : 3));
@@ -1330,7 +1331,7 @@
       T.jump = { t: 0, kind: use, dir: R() < 0.5 ? -1 : 1 }; S.sound(use === 'toy' ? 'hop' : 'shake', { x });
       if (use === 'shake') for (let i = 0; i < 16; i++) mote(S, { x: at.x + (R() - 0.5) * at.w * 1.5, y: at.y + (R() - 0.6) * 3, vx: (R() - 0.5) * 3, vy: 0.5 + R() * 1.2, life: 1.5 + R() * 1.6, wait: R() * 0.7, g: [G['*'], G['·'], G['•']][R() * 3 | 0], c: FLAKE, glow: 0.3 });
       // Whoever it belongs to comes to play
-      const kind = T.it.tags && T.it.tags.includes('dog') ? 'dog' : T.it.tags && T.it.tags.includes('cat') ? 'cat' : null, o = S.pets.filter(p => p.kind === kind || kind === 'dog' && p.kind === 'pup').sort((a, b) => Math.abs(a.A.X - T.x) - Math.abs(b.A.X - T.x))[0];
+      const kind = T.it.tags && T.it.tags.includes('dog') ? 'dog' : T.it.tags && T.it.tags.includes('cat') ? 'cat' : null, o = S.pets.filter(p => CHARACTERS[p.kind].kind === kind).sort((a, b) => Math.abs(a.A.X - T.x) - Math.abs(b.A.X - T.x))[0];
       if (o && T.layer === 'floor' && !o.A.busy && (o.mode === 'stay' || o.mode === 'walk')) {
         const reach = T.it.w / 2 + 16, good = n => free(S, T.x + n * reach, clamp(T.z + 2, 60, DEEP - 6), 0, o), near = o.A.X > T.x ? 1 : -1, side = good(near) || !good(-near) ? near : -near, px = T.x + side * reach, to = { key: 'toy', x: px, z: clamp(T.z + 2, 60, DEEP - 6), h: 0, pose: 'playing', base: T.z + 2, order: null, brief: true, look: side > 0 ? 'left' : 'right' };
         if (o.mode === 'stay') wakePet(S, o, to); else { o.to = to; walk(S, o); }

@@ -6,7 +6,7 @@
    picture. How to add one from a photo: docs/outfit-guide.md
 
    { id, name (Spanish), en, who, slot, price | free: true, tags, wear }
-     who    'him' | 'her' | 'both' | 'cat' | 'dog' | 'pup' | 'pets' (any of the three)
+     who    'him' | 'her' | 'both' | 'cat' | 'dog' | 'pup' | 'luna' | 'saga' | 'pets' (any of them)
      slot   dress | top | bottom | outer | shoes | hat | hair | glasses | scarf | jewelry | ears | wrist | gloves | bag
             (pets: collar | hat). One thing per slot; a dress takes the place of top and bottom.
             'scarf' is everything around the neck: ties too. 'jewelry' is a necklace, 'ears' earrings,
@@ -110,7 +110,9 @@ const ORIGINAL_OUTFITS = {
   },
   cat: { default: {} },
   dog: { default: {} },
-  pup: { default: {} }
+  pup: { default: {} },
+  luna: { default: {} },
+  saga: { default: {} }
 };
 
 const WEARABLES = [

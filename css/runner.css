@@ -18,7 +18,10 @@
 .runner-hearts { top: calc(clamp(16px, 4.4vh, 40px) + clamp(44px, 4.2vw, 62px)); display: flex; align-items: center; gap: 9px; font-size: 20px; font-weight: 700; transform-origin: 10px 50%; }
 .runner-hearts i { font-style: normal; font-size: 22px; line-height: 1; color: #ff8fb0; }
 .runner-hearts.beat i { animation: beat .4s ease-out; }
+.runner-lives { position: absolute; left: var(--edge); top: calc(clamp(16px, 4.4vh, 40px) + clamp(44px, 4.2vw, 62px) + 31px); font-size: 22px; line-height: 1; letter-spacing: 5px; color: #ffd9a0; transform-origin: 30px 50%; }
+.runner-lives.beat { animation: beat .5s ease-out; }
 .runner-streak { top: calc(clamp(16px, 4.4vh, 40px) + clamp(44px, 4.2vw, 62px) + 34px); font: 300 15px/1.7 var(--hand); }
+.runner-lives:not([hidden]) + .runner-streak { margin-top: 29px; }
 
 .run-stop { background: rgba(42, 11, 34, .4); box-shadow: inset 0 0 0 1px rgba(255, 246, 241, .4); position: absolute; right: var(--edge); top: clamp(14px, 4vh, 36px); width: 52px; height: 52px; }
 .run-stop svg { width: 28px; filter: drop-shadow(0 1px 4px rgba(20, 4, 24, .7)); }
@@ -45,7 +48,9 @@
 
 /* ---------- The panes ---------- */
 
-.runner-cast { display: flex; justify-content: center; gap: 2px; margin: 10px -8px 0; }
+/* A family picture: the two of them tall on the left, the animals in two rows beside them */
+.runner-cast { display: grid; grid-template-columns: repeat(2, auto) repeat(3, auto); justify-content: center; align-items: end; gap: 2px; margin: 6px -14px 0; }
+.runner-who.person { grid-row: span 2; align-self: stretch; justify-content: flex-end; }
 .runner-who { position: relative; flex: 0 1 auto; min-width: 0; padding: 10px 3px 11px; border-radius: 20px; display: flex; flex-direction: column; align-items: center; gap: 7px; font-size: 14.5px; font-weight: 600; text-shadow: inherit; color: rgba(255, 246, 241, .84); }
 .runner-who::before { content: ""; position: absolute; inset: 0; border-radius: inherit; background: rgba(255, 246, 241, .14); opacity: 0; transition: opacity .16s ease-out; }
 .runner-who:hover::before, .runner-who:focus-visible::before { opacity: .7; }
@@ -86,10 +91,10 @@
   .run-stop { top: 14px; right: 14px; width: 56px; height: 56px; }
   .is-running .sound { right: 78px; top: 16px; }
   .runner-cheer { left: 34%; top: 50%; }
-  .runner-cast { flex-wrap: wrap; gap: 4px 6px; margin: 6px 0 0; }
-  .runner-who { padding: 8px 6px 10px; }
+  .runner-cast { margin: 6px -8px 0; }
+  .runner-who { padding: 8px 1px 9px; font-size: 13.5px; }
   .runner-places { columns: 1; }
   .runner-foot { margin-top: 18px; }
 }
 @media (max-height: 470px) { .runner-place { top: 6vh; } .runner-low { width: 70px; height: 70px; } }
-@media (prefers-reduced-motion: reduce) { .runner-hearts.beat i, .runner-record { animation: none; } }
+@media (prefers-reduced-motion: reduce) { .runner-hearts.beat i, .runner-lives.beat, .runner-record { animation: none; } }
