@@ -68,7 +68,9 @@
   H.next = function (u) { const q = all[u]; if (!q.goal || q.goal === q.room) q.goal = wish(q); const n = q.goal && step(q.room, q.goal); if (!n) q.goal = null; return n; };
   H.call = (u, room, seconds) => { const q = all[u]; if (!q.room || q.room === room || u === 'two' && alone(room)) return; q.goal = room; q.left = seconds || 0; };
   H.gather = (room, came) => { H.join(room); for (const u of units) { if (isPet(u) && came && !came(u)) continue; all[u].room = room; all[u].goal = null; stay(all[u]); } };
+  H.clock = 0;                                       // seconds the house has lived
   H.tick = function (dt, seen, arrive) {
+    H.clock += dt;
     if (apart && all.he.room === all.she.room && all.he.room !== seen) H.join();
     for (const u of units) {
       const q = all[u]; if (!q.room || q.room === seen || (q.left -= dt) > 0) continue;
