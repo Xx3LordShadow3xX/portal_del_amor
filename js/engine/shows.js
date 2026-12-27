@@ -154,9 +154,11 @@
 
   /* ---------- What every screen shows ---------- */
 
-  const Q = new Map(), home = () => WOL.RoomKit.room, G = () => typeof GameState !== 'undefined' && GameState.screen ? GameState : null, met = new WeakMap(), SAVED = ['p', 'on', 'vol', 'play', 't', 'ch', 'done', 'marks'];
+  const Q = new Map(), home = () => WOL.RoomKit.room, G = () => typeof GameState !== 'undefined' && GameState.screen ? GameState : null, met = new WeakMap(), SAVED = ['p', 'on', 'vol', 'play', 't', 'ch', 'done', 'marks', 'hers'];
+  // The clock on the wall, in seconds: what she chose is left alone for ten minutes, also when the page was closed in between
+  const clock = () => Math.floor(Date.now() / 1000);
   A.of = function (key, kind) {
-    let q = Q.get(key); if (q) return q; const was = G() && G().screen(key) || null; q = Object.assign({ p: FIRST(kind), on: CINE(kind), vol: 0.7, play: true, t: 0, ch: 'chimenea', done: false, marks: {} }, was); q.known = !!was; q.key = key; q.kind = kind; q.fx = null; q.c = [0.5, 0.5, 0.6]; q.to = [0.4, 0.42, 0.5]; q.amb = {}; q.age = 0; q.hers = -1e9;
+    let q = Q.get(key); if (q) return q; const was = G() && G().screen(key) || null; q = Object.assign({ p: FIRST(kind), on: CINE(kind), vol: 0.7, play: true, t: 0, ch: 'chimenea', done: false, marks: {} }, was); q.known = !!was; q.key = key; q.kind = kind; q.fx = null; q.c = [0.5, 0.5, 0.6]; q.to = [0.4, 0.42, 0.5]; q.amb = {}; q.age = 0; q.hers = Number.isFinite(q.hers) ? Math.min(q.hers, clock()) : 0;
     // A programme this page does not know (a newer save): something else plays, and her choice stays written down
     if (!A.get(q.p)) { q.lost = q.p; q.p = FIRST(kind); q.t = 0; } if (!was && A.get(q.p).kind === 'channel') q.t = Date.now() / 1000 % A.long(q.p); Q.set(key, q); return q;
   };
@@ -173,18 +175,18 @@
   };
   A.power = function (S, T, on, o) {
     const q = A.at(T); if (on === A.lit(S, T)) return; q.on = on; q.fx = { kind: on ? 'on' : 'off', t: 0 }; if (on) { delete S.off[T.key]; if (q.done) A.again(S, T); q.play = true; } else S.off[T.key] = 1;
-    S.sound('switch', { x: across(S, T) }); WOL.RoomKit.refresh(S); if (WOL.RoomKit.remember) WOL.RoomKit.remember(S); if (o && o.by === 'her') q.hers = S.t; keep(q); tell(T, on ? 'on' : 'off', o);
+    S.sound('switch', { x: across(S, T) }); WOL.RoomKit.refresh(S); if (WOL.RoomKit.remember) WOL.RoomKit.remember(S); if (o && o.by === 'her') q.hers = clock(); keep(q); tell(T, on ? 'on' : 'off', o);
   };
   // Films that are left half way keep their place
   function leave(q) { const s = A.get(q.p); if (!s || s.kind !== 'film') return; if (!q.done && q.t > LEAD + TITLE + 6 && q.t < s.total - END - 2) q.marks[q.p] = Math.round(q.t); else if (q.done) delete q.marks[q.p]; }
   A.put = function (S, T, id, o) {
     const q = A.at(T), s = A.get(id); if (!s) return false; o = o || {}; const same = q.p === id && !q.lost; leave(q); q.lost = null; q.p = id; q.done = false; q.play = true; q.amb = {}; if (s.kind === 'channel') q.ch = id;
-    q.t = o.t !== undefined ? o.t : s.kind === 'film' ? 0 : same ? q.t : S.rand() * s.total * 0.8; if (o.by === 'her') q.hers = S.t; if (!A.lit(S, T)) A.power(S, T, true, o); else { q.fx = { kind: 'zap', t: 0 }; if (TUBE(q.kind)) hear(S, q, T, 'static', 0.7); } keep(q); tell(T, 'put', o); return true;
+    q.t = o.t !== undefined ? o.t : s.kind === 'film' ? 0 : same ? q.t : S.rand() * s.total * 0.8; if (o.by === 'her') q.hers = clock(); if (!A.lit(S, T)) A.power(S, T, true, o); else { q.fx = { kind: 'zap', t: 0 }; if (TUBE(q.kind)) hear(S, q, T, 'static', 0.7); } keep(q); tell(T, 'put', o); return true;
   };
   A.step = function (S, T, d, o) { const l = A.list('channel'), q = A.at(T), i = l.findIndex(s => s.id === (A.get(q.p).kind === 'channel' ? q.p : q.ch)); return A.put(S, T, l[(i + d + l.length) % l.length].id, o); };
   A.surprise = function (S, T, o) { const q = A.at(T), l = A.list(CINE(q.kind) || S.rand() < 0.35 ? 'film' : 'channel').filter(s => s.id !== q.p && s.id !== 'nieve' && !(q.past || []).includes(s.id)), s = l[S.rand() * l.length | 0]; q.past = (q.past || []).concat(s.id).slice(-5); A.put(S, T, s.id, o); return s.id; };
-  A.play = function (S, T, on, o) { const q = A.at(T); if (q.done && on) { A.again(S, T, o); return; } q.play = on; if (o && o.by === 'her') q.hers = S.t; keep(q); tell(T, on ? 'play' : 'pause', o); };
-  A.again = function (S, T, o) { const q = A.at(T); q.t = 0; q.done = false; q.play = true; q.amb = {}; delete q.marks[q.p]; if (o && o.by === 'her') q.hers = S.t; keep(q); };
+  A.play = function (S, T, on, o) { const q = A.at(T); if (q.done && on) { A.again(S, T, o); return; } q.play = on; if (o && o.by === 'her') q.hers = clock(); keep(q); tell(T, on ? 'play' : 'pause', o); };
+  A.again = function (S, T, o) { const q = A.at(T); q.t = 0; q.done = false; q.play = true; q.amb = {}; delete q.marks[q.p]; if (o && o.by === 'her') q.hers = clock(); keep(q); };
   A.seek = function (T, t) { const q = A.at(T); q.t = clamp(t, 0, A.long(q.p) - 0.05); q.done = false; q.amb = {}; keep(q); };
   // o.id: this film. Without it: the one that is on now
   A.mark = (T, id) => { const q = A.at(T), p = id || q.p, t = q.marks[p]; return t && A.get(p) ? { p, t } : null; };
@@ -245,7 +247,7 @@
     let n = w.reduce((a, b) => a + b, 0) * S.rand(); for (let i = 0; i < l.length; i++) if ((n -= w[i]) <= 0) { seen.push(l[i].id); if (seen.length > 3) seen.shift(); return l[i].id; } return l[0].id;
   };
   // Is somebody allowed to change it? Not for ten minutes after she did
-  A.free = (S, T) => S.t - A.at(T).hers > 600;
+  A.free = (S, T) => clock() - A.at(T).hers > 600;
 
   /* ---------- Posters ---------- */
 
