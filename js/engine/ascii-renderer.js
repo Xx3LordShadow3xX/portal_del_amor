@@ -21,7 +21,7 @@
 
   const ASCII = Array.from({ length: 94 }, (_, i) => String.fromCharCode(33 + i)).join('');
   const EXTRA = '·•∙°○●◦◌◯◎' + '░▒▓█▄▀▌▐▁▂▃▅▆▇' + '─│╱╲╳┼═║╭╮╰╯' +
-                '✻✼✽❄❅❆✦✧✶✴★☆⋆' + '♥♡♦◆◇♪♫' + '≈∿≋∽' + '❀✿❁' + '◜◝◞◟▲△▼▽∘∴∵⁘⁙' + 'ÁÉÍÓÚÑ';
+                '✻✼✽❄❅❆✦✧✶✴★☆⋆' + '♥♡♦◆◇♪♫' + '≈∿≋∽' + '❀✿❁' + '◜◝◞◟▲△▼▽∘∴∵⁘⁙' + 'ÁÉÍÓÚÑÜ¡¿';
   const CHARS = ' ' + ASCII + EXTRA;
   const INDEX = new Map(Array.from(CHARS).map((c, i) => [c, i]));
   const glyph = ch => INDEX.get(ch) || 0;

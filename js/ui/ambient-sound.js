@@ -651,7 +651,7 @@ const AmbientSound = (function () {
       if (!bed || !EVENTS[name] || this.patches.size > CROWD) return;
       if (now - (this.last[name] === undefined ? -99 : this.last[name]) < (APART[name] || 0.04)) return;
       this.last[name] = now;
-      bed.scale = LOUD[name] || 1;
+      bed.scale = (LOUD[name] || 1) * (o && o.gain !== undefined ? o.gain : 1);
       EVENTS[name](bed, now + 0.01, clamp(o.x === undefined ? 0.5 : o.x, 0, 1), o);
       bed.scale = 1;
     }

@@ -31,6 +31,7 @@
       const x = w * 0.42 + 8 * Math.sin(t * 0.6), y = h * 0.54 + 9 * Math.sin(t * 0.9); c.save(); c.translate(x, y); c.rotate(0.08 * Math.cos(t * 0.9)); const f = 17 + 8 * Math.abs(Math.sin(t * 9)); halo(c, -46, 0, 32, '#ffb050', 0.6); shape(c, '#ffb050', [-34, -8], [-36 - f, 0], [-34, 8]); shape(c, '#fff0b4', [-34, -4], [-36 - f * 0.5, 0], [-34, 4]); shape(c, '#d8486a', [-34, -9], [-22, -25], [-8, -13]); shape(c, '#d8486a', [-34, 9], [-22, 25], [-8, 13]); c.fillStyle = grad(c, 0, -16, 0, 16, '#fffaf0', '#e4d4dc', '#9c86a8'); c.beginPath(); c.moveTo(-34, -12); c.quadraticCurveTo(14, -20, 44, 0); c.quadraticCurveTo(14, 20, -34, 12); c.closePath(); c.fill(); ball(c, 9, -1, 8.4, 8.4, '#7fb6e8', 0.8); heart(c, -14, 0, 6.6, '#ff6f98'); c.restore();
     }
   ];
+  A.FILMS = FILMS;
   const FILM = { x: 26, y: 20, w: 268, h: 148 };
   /* A film in the space F of a screen. first: 0..1 the very first picture it shows. n: which one comes first */
   A.film = function (c, F, t, first, n) {
@@ -42,9 +43,9 @@
     c.fillStyle = 'rgba(255,244,220,' + (0.05 + 0.04 * Math.sin(t * 23)) + ')'; c.fillRect(0, 0, F.w, F.h); c.restore();
   };
   A.define('screen-cinema', (c, w, h, o) => {
-    const p = o.stage, on = o.on, t = o.t || 0, open = p === undefined ? on ? 1 : 0 : Math.min(1, p / 0.45), e = open * open * (3 - 2 * open), F = FILM, V = '#a02a48';
+    const own = o.stage === undefined && WOL.Shows ? Catalog.get('screen-cinema').screen : null, p = o.stage, on = o.on, t = o.t || 0, open = p === undefined ? on ? 1 : 0 : Math.min(1, p / 0.45), e = open * open * (3 - 2 * open), F = FILM, V = '#a02a48';
     box(c, 16, 12, w - 32, h - 24, 3, '#2a1c28', 0.8); flat(c, F.x, F.y, F.w, F.h, on ? '#d8dcee' : '#8d8a9c');
-    if (on && (p === undefined || p > 0.45)) {
+    if (own) WOL.Shows.paint(c, own, o); else if (on && (p === undefined || p > 0.45)) {
       c.save(); c.beginPath(); c.rect(F.x, F.y, F.w, F.h); c.clip(); c.translate(F.x, F.y);
       if (p === undefined) FILMS[Math.floor(t / 26) % 3](c, F.w, F.h, t); else {
         // The first picture it ever shows

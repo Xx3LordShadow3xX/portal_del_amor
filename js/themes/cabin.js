@@ -601,19 +601,21 @@
   function spriteOf(S, T, t) {
     const k = Math.round(Math.log(T.s) * 90) / 90;                      // a few sizes, not one for every depth
     const o = { flip: T.flip, on: lit(S, T), t: t || 0 };
-    Object.assign(o, doorLook(T)); if (S.bare && S.bare[T.key]) { o.bare = S.bare[T.key]; o.sig = 'bare' + o.bare; }      // bare: a part of it is in use and drawn by whoever uses it
+    Object.assign(o, doorLook(T)); if (S.bare && S.bare[T.key]) { o.bare = S.bare[T.key]; o.sig = 'bare' + o.bare; } Object.assign(o, played(S, T, t || 0)); if (o.screen) o.words = [];      // bare: a part of it is in use and drawn by whoever uses it
     if (T.show === 'top') o.high = T.rug ? RUG : SQUASH; else if (T.show === 'ghost' && S.P.view !== 'back') o.thin = thinOf(T);
     return WOL.ItemArt.sprite(S, T.it.id, Math.exp(k), o);
   }
+  // A screen shows what js/engine/shows.js says, and only then is it painted again
+  const played = (S, T, t) => T.it.screen && WOL.Shows ? { screen: T.key, sig: '@' + T.key, frame: WOL.Shows.frame(S, T, t) } : null;
   /* On a side wall: the drawing is cut into upright strips, each as tall as the wall is there */
   function bend(S, T, t) {
     const P = S.P, it = T.it, face = T.side < 0 ? 'left' : 'right', off = HALF - Math.abs(T.x), w = it.w, far = P.at(T.x, T.h, clamp(T.z - w / 2, 0, DEEP + 20)), near = P.at(T.x, T.h, clamp(T.z + w / 2, 0, DEEP + 20)), farT = P.at(T.x, T.h + it.h, T.z - w / 2), nearT = P.at(T.x, T.h + it.h, T.z + w / 2);
     const x0 = Math.min(far.X, near.X), x1 = Math.max(far.X, near.X), y0 = Math.min(farT.Y, nearT.Y), y1 = Math.max(far.Y, near.Y), wall = it.surface ? T.side * HALF : 0, deep = wall ? P.at(wall, T.h + it.h, T.z - w / 2) : null;
     const l = Math.floor(Math.min(x0, deep ? deep.X : x0)) - 1, r = Math.ceil(Math.max(x1, deep ? deep.X : x1)) + 1, top = Math.floor(y0 / P.a) - 1, cols = r - l + 1, rows = Math.ceil(y1 / P.a) + 1 - top;
-    const store = S.bent || (S.bent = new Map()), frame = it.fps ? Math.floor((t || 0) * it.fps) : 0, sig = [it.id, l, top, cols, rows, T.x, T.z, T.h, T.flip, lit(S, T), frame, T.door ? doorSig(T.door) : ''].join();
+    const store = S.bent || (S.bent = new Map()), show = played(S, T, t || 0), frame = show ? show.frame : it.fps ? Math.floor((t || 0) * it.fps) : 0, sig = [it.id, l, top, cols, rows, T.x, T.z, T.h, T.flip, lit(S, T), frame, T.door ? doorSig(T.door) : ''].join();
     let q = store.get(T.key);
     if (q && q.sig === sig) return q;
-    const q2 = 1.6 * P.a * 1.4, art = WOL.ItemArt.canvas(S, it.id, q2, Object.assign({ flip: T.flip, on: lit(S, T), t: t || 0 }, doorLook(T)));
+    const q2 = 1.6 * P.a * 1.4, art = WOL.ItemArt.canvas(S, it.id, q2, Object.assign({ flip: T.flip, on: lit(S, T), t: t || 0 }, doorLook(T), show));
     if (!art) return null;
     if (!q || q.cols !== cols || q.rows !== rows) q = { painter: S.painter(cols, rows), cols, rows };
     q.sig = sig; q.x = l; q.y = top; q.x0 = x0; q.x1 = x1; q.y0 = y0; q.y1 = y1; store.set(T.key, q);
@@ -632,6 +634,7 @@
       }
       c.restore();
     }, { fill: 0.9, ink: 1.2 });
+    if (show) WOL.Shows.finish(T.key, q.fb, [cols * 0.2, rows * 0.2, cols * 0.6, rows * 0.5]);
     return q;
   }
   function boxOf(S, T, t) {
@@ -655,7 +658,7 @@
     for (const d of DOORS) list.push(doorThing(S, d));
     (ROOMQ.lamps || []).forEach((x, n) => { const T = lampThing(S, x, n); byKey.set(T.key, T); list.push(T); });
     list.sort((a, b) => order(a) - order(b) || (a.host ? 1 : 0) - (b.host ? 1 : 0));
-    S.things = list; S.byKey = byKey;
+    S.things = list; S.byKey = byKey; if (WOL.Shows) WOL.Shows.meet(S);
     const fb = S.alb, M = S.M, B = S.shell.M;
     fb.copyFrom(S.shell.fb);
     for (const k in M) M[k].set(B[k]);
@@ -664,7 +667,7 @@
       const it = T.it;
       if (!T.show || S.away && S.away[T.key]) return;                // away: somebody has it in their hands, or sits on it (see js/themes/moments-sun.js)
       if (T.show === 'ghost') { hint(S, T); return; }
-      if (WOL.Stage[it.id] !== undefined || it.fps && (lit(S, T) || !it.light) || it.use === 'toy' || it.use === 'shake' || T.door) { T.under = null; S.moving.push(T); }
+      if (WOL.Stage[it.id] !== undefined || it.fps && (lit(S, T) || !it.light || it.screen) || it.use === 'toy' || it.use === 'shake' || T.door) { T.under = null; S.moving.push(T); }
       stampThing(S, T, n + 1, true);
       if (T.door) { T.frame = doorSig(T.door); plate(S, T, n + 1); }
     });
@@ -743,6 +746,7 @@
           // Shades and bulbs shine by themselves: what is painted bright near the light
           const l = Math.max(src.ir[j] * 0.35 + src.ig[j] * 0.5 + src.ib[j] * 0.15, src.br[j] * 0.35 + src.bg[j] * 0.5 + src.bb[j] * 0.15);
           const lx = T.flip ? T.it.w - L.x : L.x, p = bent ? P.hit(face, X + 0.5, (Y + 0.5) * P.a, HALF - Math.abs(T.x)) : null, d = p ? Math.hypot(T.it.w / 2 + T.side * (p[0] - T.z) - lx, T.h + T.it.h - p[1] - L.y) : Math.hypot((X + 0.5 - q.left - lx * T.s) / T.s, ((Y + 0.5 - q.top) * P.a - L.y * T.s * high) / T.s / high);
+          const G = T.it.screen; if (G) { const x = (X + 0.5 - q.left) / T.s, y = (Y + 0.5 - q.top) * P.a / T.s, gx = T.flip ? T.it.w - G.x - G.w : G.x, u = p ? T.it.w / 2 + T.side * (p[0] - T.z) : x, v = p ? T.h + T.it.h - p[1] : y; S.em[i] = u > gx && u < gx + G.w && v > G.y && v < G.y + G.h ? 2 : 0; } else          // 2: a picture, see relight
           S.em[i] = L.self ? (X + 0.5 - q.left) / T.s > L.self.x && (X + 0.5 - q.left) / T.s < L.self.x + L.self.w && (Y + 0.5 - q.top) * P.a / T.s > L.self.y && (Y + 0.5 - q.top) * P.a / T.s < L.self.y + L.self.h && L.self.shut !== true ? 0.82 : 0 : L.only ? smooth(L.only, L.only + 0.06, l) : L.wide || T.it.h > 120 && T.it.w > 100 ? smooth(0.62, 0.8, l) : smooth(0.42, 0.66, l) * smooth(L.reach * 0.32, L.reach * 0.16, d);
         }
       }
@@ -754,14 +758,17 @@
      when something is placed or switched; the sources breathe all the time. */
 
   function lampsOf(S) {
-    const out = [];
+    const out = [], pics = [];
     for (const T of S.things) {
       const L = T.it.light;
       if (!L || !lit(S, T)) continue;
-      const lx = T.flip ? T.it.w - L.x : L.x, c = H(L.color), n = L.wide ? Math.max(3, Math.round(L.wide / 60)) : 1;
+      const tv = T.it.screen && WOL.Shows ? WOL.Shows.at(T) : null;
+      const lx = T.flip ? T.it.w - L.x : L.x, c = tv ? tv.c : H(L.color), n = L.wide ? Math.max(3, Math.round(L.wide / 60)) : 1;
       if (T.side) { for (let i = 0; i < n; i++) out.push({ x: T.side * (HALF - (T.host ? 26 : 19)), h: T.h + T.it.h - L.y, z: T.z + T.side * (lx - T.it.w / 2 + (n > 1 ? (i / (n - 1) - 0.5) * L.wide : 0)), c, reach: L.reach * 1.25, power: L.power * (n > 1 ? 1.5 / n : 1), alive: L.flicker >= 0.15, T }); continue; }
       for (let i = 0; i < n; i++) out.push({ x: T.x + (lx - T.it.w / 2 + (n > 1 ? (i / (n - 1) - 0.5) * L.wide : 0)) * T.grow, h: T.h + (T.it.h - L.y) * T.grow, z: T.z + (T.layer === 'wall' ? 16 : 9), c, reach: L.reach * 1.25, power: L.power * (n > 1 ? 1.5 / n : 1), alive: L.flicker >= 0.15, T });
     }
+    // The colour of a screen follows its picture: two of them have a map of their own
+    for (const q of out) if (q.T.it.screen && WOL.Shows) { let n = pics.indexOf(q.T); if (n < 0) n = pics.push(q.T) - 1; q.tv = n < 2 ? n + 1 : 3; q.alive = false; }
     return out;
   }
 
@@ -826,7 +833,7 @@
       const kind = M.kind[i];
       if (kind < LAND) continue;
       const x = M.x[i], h = M.h[i], z = M.z[i], nx = M.nx[i], ny = M.ny[i], nz = M.nz[i], flat = kind === FLOOR || kind === SLAB || kind === THING && ny === 1;
-      let sr = 0, sg = 0, sb = 0, cr = 0, cg = 0, cb = 0;
+      let sr = 0, sg = 0, sb = 0, cr = 0, cg = 0, cb = 0; L.t1[i] = L.t2[i] = 0;
       if (kind === WATER || kind === LAND && SUN) { L.w[i] = L.f1[i] = L.f2[i] = L.sr[i] = L.sg[i] = L.sb[i] = L.cr[i] = L.cg[i] = L.cb[i] = 0; L.a[i] = 1; continue; }
       if (kind === LAND) {
         // Only the glow of the open room falls on the snow
@@ -835,7 +842,7 @@
       for (const q of lamps) {
         const v = arrives(q, x, h, z, nx, ny, nz, 0.45);
         if (v < 0.004) continue;
-        if (q.alive) { cr += v * q.c[0]; cg += v * q.c[1]; cb += v * q.c[2]; } else { sr += v * q.c[0]; sg += v * q.c[1]; sb += v * q.c[2]; }
+        if (q.tv === 1) L.t1[i] += v; else if (q.tv === 2) L.t2[i] += v; else if (q.alive) { cr += v * q.c[0]; cg += v * q.c[1]; cb += v * q.c[2]; } else { sr += v * q.c[0]; sg += v * q.c[1]; sb += v * q.c[2]; }
       }
       L.sr[i] = sr; L.sg[i] = sg; L.sb[i] = sb; L.cr[i] = cr; L.cg[i] = cg; L.cb[i] = cb;
 
@@ -875,7 +882,7 @@
         const w = T.it.w * 0.5, d = Math.pow((x - T.x) / (w * 1.04), 4) + Math.pow((z - T.z + 5) / (T.it.h < 45 ? 13 : 21), 2);
         if (d < 1.6) under = Math.min(under, 0.34 + 0.66 * smooth(0.35, 1.6, d));
       }
-      if (under < 1) { L.f1[i] *= under; L.f2[i] *= under; L.w[i] *= under; L.sr[i] *= 0.4 + 0.6 * under; L.sg[i] *= 0.4 + 0.6 * under; L.sb[i] *= 0.4 + 0.6 * under; }
+      if (under < 1) { L.f1[i] *= under; L.f2[i] *= under; L.w[i] *= under; L.t1[i] *= 0.4 + 0.6 * under; L.t2[i] *= 0.4 + 0.6 * under; L.sr[i] *= 0.4 + 0.6 * under; L.sg[i] *= 0.4 + 0.6 * under; L.sb[i] *= 0.4 + 0.6 * under; }
       L.a[i] = ao * (0.5 + 0.5 * under);
     }
   }
@@ -887,15 +894,17 @@
       for (let r = q.y; r < q.y + q.h + 1; r++) for (let c = q.x; c < q.x + q.w + 2; c++) {
         if (r < 1 || c < 1 || r >= P.rows || c >= W) continue;
         const i = r * W + c;
-        if (M.kind[i] === BACK || M.kind[i] === STONE || M.kind[i] === SIDE) if (own[i - W - 1] && S.things[own[i - W - 1] - 1] === T) { for (const k of ['a', 'sr', 'sg', 'sb', 'f1', 'f2']) L[k][i] *= 0.55; }
+        if (M.kind[i] === BACK || M.kind[i] === STONE || M.kind[i] === SIDE) if (own[i - W - 1] && S.things[own[i - W - 1] - 1] === T) { for (const k of ['a', 'sr', 'sg', 'sb', 'f1', 'f2', 't1', 't2']) L[k][i] *= 0.55; }
       }
     }
   }
 
+  // How far the lamps are turned down for a film
+  const dimmed = N => N.dim === undefined ? 1 : N.dim;
   // The light at one place, for whoever walks around there
   function lightAt(S, x, h, z, out) {
     const N = S.now, e = [0, 0, 0];
-    for (const q of S.lamps) { const v = arrives(q, x, h, z, 0, 0.1, 0.4, 0.6) * (q.alive ? N.candle : 1) * (N.lamps === undefined ? 1 : N.lamps); e[0] += v * q.c[0]; e[1] += v * q.c[1]; e[2] += v * q.c[2]; }
+    for (const q of S.lamps) { const v = arrives(q, x, h, z, 0, 0.1, 0.4, 0.6) * (q.alive ? N.candle : 1) * (q.tv ? 1 : (N.lamps === undefined ? 1 : N.lamps) * dimmed(N)); e[0] += v * q.c[0]; e[1] += v * q.c[1]; e[2] += v * q.c[2]; }
     const f = (hearth(FLAMES[0], x, h, z, 0, 0.1, 0.35) * N.f1 + hearth(FLAMES[1], x, h, z, 0, 0.1, 0.35) * N.f2), w = beam(x, h, z) * 0.6 + 0.08;
     out[0] = e[0] + f * N.fire[0] + w * N.moon[0] + N.air[0]; out[1] = e[1] + f * N.fire[1] + w * N.moon[1] + N.air[1]; out[2] = e[2] + f * N.fire[2] + w * N.moon[2] + N.air[2];
     return out;
@@ -945,7 +954,8 @@
   // Neutral picture x light = the room as we see it
   function relight(S) {
     const { alb, lit: B, L, em, P, own } = S, Q0 = S.shell.M, trial = S.trial, paste = S.paste, N = S.now, M = S.M.kind, c0 = S.cam, c1 = Math.min(P.cols, S.cam + S.cols + 1), wash = N.wash;
-    const fr = N.fire[0], fg = N.fire[1], fb = N.fire[2], mr = N.moon[0], mg = N.moon[1], mb = N.moon[2], ar = N.air[0], ag = N.air[1], ab = N.air[2], f1 = N.f1, f2 = N.f2, cd = N.candle, ld = N.land, warm = 0.5 * N.dark, lk = N.lamps === undefined ? 1 : N.lamps;
+    const fr = N.fire[0], fg = N.fire[1], fb = N.fire[2], mr = N.moon[0], mg = N.moon[1], mb = N.moon[2], ar = N.air[0], ag = N.air[1], ab = N.air[2], f1 = N.f1, f2 = N.f2, cd = N.candle, ld = N.land, warm = 0.5 * N.dark, dm = dimmed(N), lk = (N.lamps === undefined ? 1 : N.lamps) * dm;
+    let c1_ = null, c2_ = null; for (const q of S.lamps || []) if (q.tv === 1) c1_ = q.c; else if (q.tv === 2) c2_ = q.c;
     for (let r = 0; r < P.rows; r++) for (let i = r * P.cols + c0, e = r * P.cols + c1; i < e; i++) {
       const k = M[i]; let A = alb;
       if (paste && !own[i] && isPart(paste.part, k, Q0.x[i], Q0.h[i]) && !unrolled(paste, Q0, i)) A = paste.old;
@@ -957,8 +967,9 @@
         const w = L.w[i], a = L.a[i], c = L.cr[i];
         x = ((L.sr[i] + c * cd) * lk + f * fr + w * mr + a * ar) * wash; y = ((L.sg[i] + L.cg[i] * cd) * lk + f * fg + w * mg + a * ag) * wash; z = ((L.sb[i] + L.cb[i] * cd) * lk + f * fb + w * mb + a * ab) * wash;
       }
-      const g = em[i];
-      if (g > 0) { x += (1.02 - x) * g; y += (0.93 - y) * g; z += (0.82 - z) * g; }
+      let g = em[i];
+      if (c1_) { const v = L.t1[i]; if (v) { x += v * c1_[0]; y += v * c1_[1]; z += v * c1_[2]; } if (c2_) { const v = L.t2[i]; if (v) { x += v * c2_[0]; y += v * c2_[1]; z += v * c2_[2]; } } }
+      if (g > 1) { x = 0.93; y = 0.91; z = 0.9; g = 0.4; } else if (g > 0) { g *= 0.25 + 0.75 * dm; x += (1.02 - x) * g; y += (0.93 - y) * g; z += (0.82 - z) * g; }
       B.br[i] = A.br[i] * x; B.bg[i] = A.bg[i] * y; B.bb[i] = A.bb[i] * z; B.cov[i] = A.cov[i];
       B.lr[i] = A.lr[i] * x; B.lg[i] = A.lg[i] * y; B.lb[i] = A.lb[i] * z; B.lov[i] = A.lov[i];
       if (trial && !own[i] && trial.on[i]) {
@@ -1138,7 +1149,7 @@
       }
     };
     const f = P.at(FIRE.x, 38, FIRE.z); if (!FIRE.none) halo(f.X, f.Y, 96 * f.s, F, 0.1 * N.power);
-    for (const q of S.lamps) if (q.power > 0.3 && (q.T.show === 'front' || q.T.show === 'bent' || q.T.show === 'top')) { const p = P.at(q.x, q.h, q.z); halo(p.X, p.Y, (22 + q.reach * 0.13) * p.s, q.c, 0.15 * q.power * (q.alive ? N.candle : 1) * (N.lamps === undefined ? 1 : N.lamps)); }
+    for (const q of S.lamps) if (q.power > 0.3 && (q.T.show === 'front' || q.T.show === 'bent' || q.T.show === 'top')) { const p = P.at(q.x, q.h, q.z); halo(p.X, p.Y, (22 + q.reach * 0.13) * p.s, q.c, 0.15 * q.power * (q.alive ? N.candle : 1) * (q.tv ? 1 : (N.lamps === undefined ? 1 : N.lamps) * dimmed(N))); }
   }
 
   /* ---------- Actors: drawn live, and hidden behind what stands before them ---------- */
@@ -2220,7 +2231,8 @@
   const keen = (o, T) => Math.abs(o.A.X - T.x) - (o.A.ways.heed || 0) * 330 - (o.A.ways.play || 0) * 110;
   function useThing(S, T) {
     const use = T.it.use, x = across(S, T.x, T.z), at = topOf(S, T), R = S.rand;
-    if (use === 'lamp') {
+    if (T.it.screen && WOL.Shows) { if (typeof Remote !== 'undefined') Remote.show(T); else WOL.Shows.power(S, T, !!S.off[T.key], { by: 'her' });
+    } else if (use === 'lamp') {
       if (S.off[T.key]) delete S.off[T.key]; else S.off[T.key] = 1;
       S.sound('switch', { x }); furnish(S); remember(S);
     } else if (use === 'music') {
@@ -2720,7 +2732,7 @@
     if (!S.alb || S.alb.cols !== P.cols) {
       S.alb = new FrameBuffer(P.cols, P.rows, S.atlas); S.lit = new FrameBuffer(P.cols, P.rows, S.atlas);
       S.M = { kind: new Uint8Array(n), x: F32(n), h: F32(n), z: F32(n), nx: F32(n), ny: F32(n), nz: F32(n) };
-      const maps = () => ({ sr: F32(n), sg: F32(n), sb: F32(n), cr: F32(n), cg: F32(n), cb: F32(n), f1: F32(n), f2: F32(n), w: F32(n), a: F32(n) }); S.L = maps(); S.L2 = maps();
+      const maps = () => ({ sr: F32(n), sg: F32(n), sb: F32(n), cr: F32(n), cg: F32(n), cb: F32(n), f1: F32(n), f2: F32(n), w: F32(n), a: F32(n), t1: F32(n), t2: F32(n) }); S.L = maps(); S.L2 = maps();
       S.own = new Uint16Array(n); S.em = F32(n); S.gate = new Uint8Array(n);
     }
     S.motes = []; S.pan = { x: S.cam, v: 0, hold: 0, speed: 0 }; S.skyNext = 0; S.trial = S.paste = null; S.job = null;
@@ -3109,7 +3121,7 @@
   WOL.RoomKit = {
     // (somebody who is just doing what she asked for does not run after a ball)
     wakePet(S, o, to) { if (to && o.told > S.t + TOLD - 26) return; wakePet(S, o, to); },
-    stand, prop, blitLit, rowLit, mote, cloud, hearts, lightAt, shineOn, footShadow, cover, free, shoo, useThing, topOf, across, order, refresh: S => furnish(S), seat(S, o, p) { o.spot = p; o.to = null; o.mode = 'stay'; o.clock = 0; o.left = p.long || 20; put(S, o, p.x, p.z, p.h); o.A.pose(p.pose, { seconds: 0 }); if (p.look) o.A.face(p.look, 0); }, PINKS, STEAM, NOTES,
+    stand, prop, blitLit, rowLit, mote, cloud, hearts, lightAt, shineOn, footShadow, cover, free, shoo, useThing, topOf, across, order, remember, refresh: S => furnish(S), seat(S, o, p) { o.spot = p; o.to = null; o.mode = 'stay'; o.clock = 0; o.left = p.long || 20; put(S, o, p.x, p.z, p.h); o.A.pose(p.pose, { seconds: 0 }); if (p.look) o.A.face(p.look, 0); }, PINKS, STEAM, NOTES,
     get FIRE() { return FIRE; }, get WINDOW() { return WINDOW; }, get HALF() { return HALF; }, get DEEP() { return DEEP; }, get EAVE() { return EAVE; }, get room() { return FACE; }, get DOORS() { return DOORS; }, get POOL() { return POOL; }, get SUN() { return SUN; }, get OPEN() { return OPEN; },
     glow(fb, x, y, r, c, a) {
       const A = fb.rows && WOL.RoomKit.aspect || 1.9, y0 = Math.max(0, Math.floor(y - r / A)), y1 = Math.min(fb.rows - 1, Math.ceil(y + r / A)), x0 = Math.max(0, Math.floor(x - r)), x1 = Math.min(fb.cols - 1, Math.ceil(x + r));
@@ -3207,7 +3219,7 @@
     const P = S.P;
     // New pictures of whatever moves by itself
     for (const T of S.moving) {
-      const q = T.jump, part = WOL.Stage[T.it.id], f = part !== undefined ? 's' + Math.round(part * 48) : T.door ? doorSig(T.door) : Math.floor(t * (q ? 24 : T.it.fps || 0));
+      const q = T.jump, part = WOL.Stage[T.it.id], f = part !== undefined ? 's' + Math.round(part * 48) : T.door ? doorSig(T.door) : T.it.screen && WOL.Shows ? WOL.Shows.frame(S, T, t) : Math.floor(t * (q ? 24 : T.it.fps || 0));
       if (q) {
         q.t += S.dt; const u = q.t, e = Math.exp(-u * 3.2);
         if (u > 1.3) { T.jump = null; T.ox = T.oy = 0; T.frame = -1; } else if (q.kind === 'shake') { T.ox = Math.round(Math.sin(u * 27) * 2.4 * e); T.oy = 0; } else { T.oy = -Math.round(Math.abs(Math.sin(u * 7)) * 4.5 * e); T.ox = Math.round(Math.sin(u * 5) * 2.2 * e * q.dir); }

@@ -55,7 +55,7 @@
     if (!item || !arts[id] || !item.w) return null;
     o = Object.assign({ t: 0, on: true, flip: false }, o);
     const high = o.high || 1, thin = o.thin || 1;
-    const store = S.itemSprites || (S.itemSprites = new Map()), part = WOL.Stage && WOL.Stage[id], frame = part !== undefined ? 's' + Math.round(part * 48) : item.fps ? Math.floor(o.t * item.fps) : 0; o.stage = part;
+    const store = S.itemSprites || (S.itemSprites = new Map()), part = WOL.Stage && WOL.Stage[id], frame = part !== undefined ? 's' + Math.round(part * 48) : o.frame !== undefined ? o.frame : item.fps ? Math.floor(o.t * item.fps) : 0; o.stage = part;          // o.frame: whoever asks knows better when it changes (the screens)
     const key = id + '|' + k.toFixed(4) + '|' + (o.flip ? 1 : 0) + (o.on ? 1 : 0) + '|' + thin.toFixed(2) + '|' + high.toFixed(2) + (o.sig ? '|' + o.sig : '');
     let s = store.get(key);
     if (s && s.frame === frame) return s;
@@ -64,13 +64,14 @@
     // Feet rest on a full row
     s.fb = render(s.painter, id, item, cols, rows, k, PAD, (rows - PAD) * S.aspect - item.h * k * high, Object.assign({ S }, o));
     s.frame = frame;
+    if (item.screen && o.screen !== undefined && WOL.Shows) { const R = item.screen, x = o.flip ? item.w - R.x - R.w : R.x; WOL.Shows.finish(o.screen, s.fb, [PAD + x * k * thin, rows - PAD + (R.y - item.h) * k * high / S.aspect, R.w * k * thin, R.h * k * high / S.aspect], o.words); }
     return s;
   };
 
   // The plain drawing at `q` pixels per centimetre, for whoever bends it (the side walls of a room)
   A.canvas = function (S, id, q, o) {
     const it = itemFor(id); if (!it || !arts[id]) return null;
-    const store = S.itemPlates || (S.itemPlates = new Map()), t = o.t || 0, frame = it.fps ? Math.floor(t * it.fps) : 0, key = id + (o.flip ? 1 : 0) + (o.on ? 1 : 0) + (o.sig || '');
+    const store = S.itemPlates || (S.itemPlates = new Map()), t = o.t || 0, frame = o.frame !== undefined ? o.frame : it.fps ? Math.floor(t * it.fps) : 0, key = id + (o.flip ? 1 : 0) + (o.on ? 1 : 0) + (o.sig || '');
     let p = store.get(key);
     if (p && p.frame === frame) return p.canvas;
     if (!p) { p = { canvas: document.createElement('canvas') }; p.canvas.width = Math.ceil(it.w * q); p.canvas.height = Math.ceil(it.h * q); store.set(key, p); }
@@ -513,7 +514,7 @@
   A.define('tv-retro', (c, w, h, o) => {
     const on = o.on, t = o.t || 0; line(c, 5, tone(WOOD, -0.25), [20, 82], [12, 110]); line(c, 5, tone(WOOD, -0.35), [84, 82], [92, 110]); line(c, 2.4, '#cfd6da', [50, 12], [34, 0]); line(c, 2.4, '#cfd6da', [54, 12], [74, 1]); box(c, 2, 12, 100, 72, 9, OAK, 1.2); box(c, 8, 18, 68, 58, 10, '#2b2532', 0.6);
     c.save(); c.beginPath(); c.roundRect(12, 22, 60, 50, 9); c.clip();
-    if (!on) { c.fillStyle = grad(c, 12, 22, 72, 72, '#5d6478', '#343548', '#22202e'); c.fillRect(12, 22, 60, 50); shape(c, 'rgba(255,255,255,.16)', [20, 22], [38, 22], [24, 52], [12, 52]); }
+    if (WOL.Shows) WOL.Shows.paint(c, Catalog.get('tv-retro').screen, o); else if (!on) { c.fillStyle = grad(c, 12, 22, 72, 72, '#5d6478', '#343548', '#22202e'); c.fillRect(12, 22, 60, 50); shape(c, 'rgba(255,255,255,.16)', [20, 22], [38, 22], [24, 52], [12, 52]); }
     else {
       // Three channels: a boat under the moon, a cooking show for fish, and two hearts that dance
       const k = Math.floor(t / 14) % 3, u = t * 1.4; c.fillStyle = k === 0 ? grad(c, 0, 22, 0, 72, '#3e5fa8', '#7fa4dc', '#2f4f86') : k === 1 ? grad(c, 0, 22, 0, 72, '#7fdcd2', '#3fa0b4') : grad(c, 0, 22, 0, 72, '#ffb3c8', '#c86a9c'); c.fillRect(12, 22, 60, 50);

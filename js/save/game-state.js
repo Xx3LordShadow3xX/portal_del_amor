@@ -5,7 +5,7 @@
    changes it only through the functions here; nobody else touches storage.
 
    LISTEN   GameState.on('hearts', fn) -> a function that stops listening
-            topics: hearts, owned, placed, doors, looks, runner, found, settings
+            topics: hearts, owned, placed, doors, looks, runner, found, settings, screens
             fn(details). '*' hears everything; { all: true } after an import
    HEARTS   GameState.hearts
             GameState.earn(n, { why, x, y })        x, y: px on the screen, for the little animation
@@ -39,6 +39,8 @@
             GameState.recordRun({ score, metres, theme | themes: { id: metres } }) -> { record, themeRecord }
    FOUND    GameState.found(kind, key) -> true the first time. kinds: notes, cameos, things, weather
             GameState.has(kind, key)   GameState.total(kind)   GameState.add(counter, n)
+   SCREENS  GameState.screen('house/room:key') -> what this television or cinema is showing, or null
+            GameState.setScreen('house/room:key', state)      js/engine/shows.js says what a state is
    SETTINGS GameState.setting(name, fallback)   GameState.set(name, value)   GameState.keep(name, value): without telling anybody
    MOVE     GameState.exportCode()   GameState.importCode(text)   throws Error with a Spanish reason
             GameState.peekCode(text) -> { hearts, things }        what is inside, changes nothing; throws the same
@@ -96,7 +98,7 @@ const GameState = (function () {
       v: SaveFile.VERSION, hearts: whole(E.start, 0, RICH, 0), owned: {}, looks: {},
       casas: { nieve: { rooms: { sala: emptyRoom({ open: true }), dormitorio: emptyRoom({ open: true, gift: true }) } } }, letters: { dormitorio: 'new' }, granted: {}, flags: {},
       runner: { best: 0, byTheme: {}, runs: 0, metres: 0 }, found: {}, counters: {}, paid: {}, day: { date: '', paid: {} },
-      done: {}, codes: {}, settings: {}
+      done: {}, codes: {}, settings: {}, screens: {}
     };
   }
 
@@ -124,6 +126,13 @@ const GameState = (function () {
     for (const k of ['counters', 'paid', 'done', 'codes', 'settings', 'letters', 'granted', 'flags']) o[k] = plain(d[k]) ? d[k] : f[k];
     o.found = {};
     if (plain(d.found)) for (const k in d.found) if (plain(d.found[k])) o.found[k] = d.found[k];
+    o.screens = {};
+    if (plain(d.screens)) for (const k in d.screens) {
+      const q = d.screens[k]; if (!plain(q)) continue; const s = o.screens[k] = Object.assign({}, q), marks = {};
+      if (typeof q.p !== 'string') delete s.p; if (typeof q.ch !== 'string') delete s.ch;
+      s.vol = Number.isFinite(q.vol) ? Math.min(1, Math.max(0, q.vol)) : 0.7; s.t = Number.isFinite(q.t) ? Math.min(1e5, Math.max(0, q.t)) : 0; s.on = !!q.on; s.play = q.play !== false; s.done = !!q.done;
+      if (plain(q.marks)) for (const m in q.marks) if (Number.isFinite(q.marks[m]) && q.marks[m] > 0) marks[m] = Math.min(1e5, q.marks[m]); s.marks = marks;
+    }
     o.day = plain(d.day) && typeof d.day.date === 'string' ? { date: d.day.date, paid: plain(d.day.paid) ? d.day.paid : {} } : f.day;
     return o;
   }
@@ -342,7 +351,10 @@ const GameState = (function () {
   G.set = function (name, value) { D.settings[name] = copy(value); changed('settings', { name }); };
   G.keep = function (name, value) { D.settings[name] = copy(value); save(); };        // the same, and nobody has to hear of it
 
-  const everything = () => { grants(); for (const t of ['hearts', 'owned', 'placed', 'doors', 'looks', 'runner', 'found', 'settings']) for (const fn of ears[t] || []) { try { fn({ all: true }, t); } catch (e) { console.error(e); } } (ears['*'] || []).forEach(fn => fn({ all: true }, '*')); };
+  G.screen = key => copy(D.screens[key]) || null;
+  G.setScreen = (key, state) => { D.screens[key] = copy(state); save(); };
+
+  const everything = () => { grants(); for (const t of ['hearts', 'owned', 'placed', 'doors', 'looks', 'runner', 'found', 'settings', 'screens']) for (const fn of ears[t] || []) { try { fn({ all: true }, t); } catch (e) { console.error(e); } } (ears['*'] || []).forEach(fn => fn({ all: true }, '*')); };
   G.exportCode = () => SaveFile.pack(D);
   const inside = text => {
     const d = SaveFile.unpack(text);

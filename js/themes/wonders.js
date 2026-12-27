@@ -36,12 +36,12 @@
   /* ---------- The beam ---------- */
 
   function beam(fb, S, g) {
-    const T = find(S, it => it.beam); if (!T) return; const b = T.box, B = T.it.beam, lx = b.left - S.cam + B.x * b.wide / T.it.w, ly = b.top + B.y * b.tall / T.it.h, t = S.t, flick = 0.86 + 0.1 * noise2(t * 9, 1) + 0.04 * Math.sin(t * 41);
+    const T = find(S, it => it.beam); if (!T) return; const b = T.box, B = T.it.beam, lx = b.left - S.cam + B.x * b.wide / T.it.w, ly = b.top + B.y * b.tall / T.it.h, t = S.t, flick = 0.9 + 0.07 * noise2(t * 5, 1), q = WOL.Shows && g.T.it.screen ? WOL.Shows.at(g.T).c : null, lc = q ? [0.3 + 0.62 * q[0], 0.3 + 0.62 * q[1], 0.32 + 0.62 * q[2]] : [0.86, 0.9, 1];          // the beam has the colours of the picture
     const X0 = Math.max(0, Math.floor(Math.min(lx, g.x0))), X1 = Math.min(fb.cols - 1, Math.ceil(Math.max(lx, g.x1))), Y0 = Math.max(0, Math.floor(Math.min(ly, g.y0))), Y1 = Math.min(fb.rows - 1, Math.ceil(Math.max(ly, g.y1))), G = kit().GL;
     const span = (p, l, a, c) => { a -= l; c -= l; p -= l; let lo = 0, hi = 1; for (const [k, s] of [[a, 1], [c, -1]]) { if (Math.abs(k) < 0.001) { if (p * s < 0) return null; continue; } const v = p / k; if (k * s > 0) hi = Math.min(hi, v); else lo = Math.max(lo, v); } return [lo, hi]; };
     for (let y = Y0; y <= Y1; y++) { const v = span(y + 0.5, ly, g.y0, g.y1); if (!v || v[0] > v[1]) continue; for (let x = X0; x <= X1; x++) {
       const h = span(x + 0.5, lx, g.x0, g.x1); if (!h) continue; const lo = Math.max(v[0], h[0]), hi = Math.min(v[1], h[1]); if (lo > hi || lo > 0.985) continue;
-      const u = (lo + hi) / 2, edge = Math.min(1, (hi - lo) * 5), n = 0.62 + 0.5 * noise2(x * 0.09 - t * 0.35, y * 0.2 + u * 3), a = (0.21 * (1 - u) * (1 - u) + 0.045) * flick * n * (0.4 + 0.6 * edge), i = y * fb.cols + x; fb.light(i, 0.86, 0.9, 1, a);
+      const u = (lo + hi) / 2, edge = Math.min(1, (hi - lo) * 5), n = 0.62 + 0.5 * noise2(x * 0.09 - t * 0.35, y * 0.2 + u * 3), a = (0.21 * (1 - u) * (1 - u) + 0.045) * flick * n * (0.4 + 0.6 * edge), i = y * fb.cols + x; fb.light(i, lc[0], lc[1], lc[2], a);
       // Dust that drifts through the light
       const cx = Math.floor(x + t * 1.3), d = hash2(cx, y * 7 + Math.floor(t * 0.12 + hash2(cx, y) * 9)); if (d > 0.988) fb.ink(i, G['·'], 1, 0.97, 0.88, 0.75 * Math.sin((t * 0.12 + hash2(cx, y) * 9) % 1 * Math.PI), 0.3);
     } }
