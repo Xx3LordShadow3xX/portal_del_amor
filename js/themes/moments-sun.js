@@ -192,21 +192,30 @@
   D.patty = (c, w, h) => { c.fillStyle = '#5a2a1c'; c.beginPath(); c.ellipse(w / 2, h * 0.55, w * 0.48, h * 0.42, 0, 0, 7); c.fill(); c.fillStyle = '#a8543a'; c.beginPath(); c.ellipse(w / 2, h * 0.4, w * 0.42, h * 0.28, 0, 0, 7); c.fill(); };
   D.tacos = (c, w, h) => { c.fillStyle = '#f7fbff'; c.beginPath(); c.ellipse(w / 2, h * 0.8, w * 0.49, h * 0.18, 0, 0, 7); c.fill(); for (let i = 0; i < 3; i++) { const x = w * (0.24 + i * 0.26); c.fillStyle = '#7fb850'; c.beginPath(); c.arc(x, h * 0.62, w * 0.15, Math.PI, 0); c.fill(); c.fillStyle = '#e8b04a'; c.beginPath(); c.arc(x + 1.5, h * 0.76, w * 0.16, Math.PI, 0); c.fill(); c.fillStyle = '#d8483a'; c.fillRect(x - 3, h * 0.42, 5, 4); } };
   M.define('grill', {
-    calm: true,
-    begin(K, S, u, m) { const T = m.T = K.thing(S, u); m.flips = 0; if (S.off[T.key] && !S.tiny) { K.useThing(S, T); S.sound('match', { x: K.across(S, T.x, T.z) }); } K.pose(m, u.A, 'working', { look: 'down' }); u.A.busyness = 1; },
+    cast: true, calm: true,
+    begin(K, S, u, m) { const T = m.T = K.thing(S, u), p = m.cast[0]; m.dir = Math.abs(T.x - p.X) < 12 ? 1 : T.x > p.X ? 1 : -1; m.flips = 0; if (S.off[T.key] && !S.tiny) { K.useThing(S, T); S.sound('match', { x: K.across(S, T.x, T.z) }); } K.turn(m, p, m.dir * 2.3, 0.6); K.pose(m, p, 'standing', { hands: ['work', 'work'], look: 'down', fwd: 0.1 }); K.wait(m, p, 0.7, () => { p.free = true; }); },
     tick(K, S, u, m, dt) {
       const A = u.A, T = m.T, R = S.rand, x = K.across(S, T.x, T.z), he = u.who === 'he';
-      if (S.off[T.key]) return; const smoke = (n, k) => { const q = K.at(S, T.x - 8, 84, T.z); for (let i = 0; i < n; i++) { const g = 0.62 + R() * 0.26; K.mote(S, { x: q.x + (R() - 0.5) * 8 * k, y: q.y - R() * 2, vx: 0.8 + R() * 2 * k, vy: -2.4 - R() * 2.4, life: 1.8 + R() * 1.6, wait: R() * 0.6, g: K.GL[['~', 'o', '°', '∙'][R() * 4 | 0]], c: [g, g, g * 1.04], glow: 0, sway: 5 * k }); } };
+      if (S.off[T.key] || m.over) return; const smoke = (n, k) => { const q = K.at(S, T.x - 8, 84, T.z); for (let i = 0; i < n; i++) { const g = 0.62 + R() * 0.26; K.mote(S, { x: q.x + (R() - 0.5) * 8 * k, y: q.y - R() * 2, vx: 0.8 + R() * 2 * k, vy: -2.4 - R() * 2.4, life: 1.8 + R() * 1.6, wait: R() * 0.6, g: K.GL[['~', 'o', '°', '∙'][R() * 4 | 0]], c: [g, g, g * 1.04], glow: 0, sway: 5 * k }); } };
       K.every(m, 'sizzle', dt, 1.5, 2.4, () => { S.sound('sizzle', { x }); smoke(4, 1); });
-      if (m.t > 2) K.every(m, 'flip', dt, 3.2, 5.4, () => { const n = ++m.flips, dog = S.pets.find(q => ['dog', 'saga'].includes(q.kind) && there(q, 'watch')); S.sound('flip', { x });
+      const flip = () => { const n = ++m.flips, dog = S.pets.find(q => ['dog', 'saga'].includes(q.kind) && there(q, 'watch')); S.sound('flip', { x });
         if (dog && n % 3 === 0) K.toss(m, { name: 'patty', draw: D.patty, w: 20, high: 9, x: T.x - 6, z: T.z + 14, h: 80, vx: (dog.A.X - T.x) / 1.1, vh: 250, life: 1.5, rest: 14, land: f => { f.gone = true; dog.A.pose('jumping', { seconds: 0.2, then: [0.4, 'happy', 2, 'sitting'] }); S.sound('munch', { x: K.across(S, dog.A.X, dog.A.Z) }); const h = dog.A.anchor('head'); K.love(S, h.x, h.y - 1, 4); if (!A.busy) A.laugh(2); } });
-        else K.toss(m, { name: 'patty', draw: D.patty, w: 20, high: 9, x: T.x - 6, z: T.z + 4, h: 78, vh: 320 + R() * 60, life: 1.36, rest: 74, land: f => { f.gone = true; S.sound('sizzle', { x }); smoke(3, 1); } }); });
+        else K.toss(m, { name: 'patty', draw: D.patty, w: 20, high: 9, x: T.x - 6, z: T.z + 4, h: 78, vh: 320 + R() * 60, life: 1.36, rest: 74, land: f => { f.gone = true; S.sound('sizzle', { x }); smoke(3, 1); } }); };
+      const p = m.cast[0], d = m.dir, near = d > 0 ? 1 : 0, two = (a, b) => near ? [a, b] : [b, a], do_ = (hands, o) => A.pose('standing', Object.assign({ hands, look: 'down', fwd: 0.1, seconds: K.tempo(p, 0.5) }, o)), fan = '¡Fuera, humo!';
+      if (!m.plate && !m.coughs) WOL.Moments.busy(K, S, u, m, p, {
+        flip: [m.t > 2 ? 5 : 0, next => { do_(['work', 'work'], { fwd: 0.22 }); K.wait(m, p, 0.55, () => { flip(); do_(two('side', 'high'), { look: 'up', fwd: -0.05, seconds: 0.28 }); K.wait(m, p, 1.25, () => { do_(['work', 'work'], { seconds: 0.25 }); K.wait(m, p, 0.6, next); }); }); }],
+        press: [2.4, next => { do_(two('hips', 'work'), { fwd: 0.18 }); A.busyness = 1.2; S.sound('sizzle', { x }); smoke(5, 1.3); K.wait(m, p, 1.3, () => { A.busyness = 0; next(); }); }],
+        brow: [1.4, next => { do_(two('eyes', 'work'), { look: 'up', fwd: -0.02 }); K.wait(m, p, 1, next); }],
+        fan: [m.cloud ? 2 : 0.8, next => { do_(['high', 'high'], { look: 'out', fwd: -0.08 }); A.busyness = 1.6; if (m.cloud && !m.fanned) { m.fanned = 1; K.say(S, u.who, fan, 1.8); } K.wait(m, p, 1.3, () => { A.busyness = 0; next(); }); }],
+        taste: [m.t > 7 ? 1.6 : 0, next => { do_(two('side', 'mouth'), { look: 'out' }); K.wait(m, p, 0.8, () => { S.sound('munch', { x }); A.scrub = 0.4; K.wait(m, p, 0.8, () => { A.scrub = 0; const h = A.anchor('heads'); K.love(S, h.x, h.y - 2, 2); K.wait(m, p, 0.5, next); }); }); }],
+        look: [1.6, next => { K.turn(m, p, d * 0.9, 0.6); do_(['hips', 'hips'], { look: 'out', fwd: 0 }); K.wait(m, p, 1.6, () => { K.turn(m, p, d * 2.3, 0.6); do_(['work', 'work']); K.wait(m, p, 0.5, next); }); }]
+      });
       // Too much of everything at once
-      if (m.t > 12 && !m.cloud) { m.cloud = 1; S.sound('hiss', { x }); S.plumeAt = null; m.puffs = 0.01; later(S, u, m, 0.9, () => { K.say(S, u.who, '¡Cof, cof!', 2.2); S.sound('cough', { x }); A.pose('laughing', { then: [1.8, ['working', { look: 'down' }]] }); }); later(S, u, m, 4.2, () => K.say(S, u.who, he ? 'Todo bajo control.' : 'Así va, ¿no?', 2.4)); }
+      if (m.t > 12 && !m.cloud) { m.cloud = 1; S.sound('hiss', { x }); S.plumeAt = null; m.puffs = 0.01; later(S, u, m, 0.9, () => { K.say(S, u.who, '¡Cof, cof!', 2.2); S.sound('cough', { x }); m.coughs = 1; K.turn(m, p, d * 0.7, 0.4); do_(['mouth', 'nape'], { fwd: 0.4, seconds: 0.3 }); A.laugh(1.6); }); later(S, u, m, 2.9, () => { m.coughs = 0; K.turn(m, p, d * 2.3, 0.5); do_(['work', 'work']); K.wait(m, p, 0.5, () => { p.free = true; }); }); later(S, u, m, 4.2, () => K.say(S, u.who, he ? 'Todo bajo control.' : 'Así va, ¿no?', 2.4)); }
       if (m.puffs) { m.puffs += dt; if (m.puffs < 1.6) smoke(2, 2.4); }
       if (m.t > 1.5 && !m.called) { m.called = true; WOL.Household.smell(S.cabin.room); }
       K.every(m, 'dogs', dt, 3, 7, () => K.gather(S, ['dog', 'saga', 'pup'], [[u.place.x - 62, u.place.z + 30, 'right'], [u.place.x - 112, u.place.z + 44, 'right'], [u.place.x + 20, u.place.z + 64, 'away']], { long: 30 }));
-      if (u.left < 7 && !m.plate) { m.plate = 0.01; K.say(S, u.who, '¡A comer!', 2.4); S.sound('cup', { x }); A.face('front', 0.5); A.pose('offering', { look: 'out' }); A.busyness = undefined; for (const q of S.pets) if (there(q, 'watch')) q.A.pose('happy', { then: [3, 'sitting'] }); } if (m.plate) m.plate = Math.min(1, m.plate + dt * 2);
+      if (u.left < 7 && !m.plate) { m.plate = 0.01; K.say(S, u.who, '¡A comer!', 2.4); S.sound('cup', { x }); p.free = false; p.slide = null; K.turn(m, p, 0, 0.5); A.pose('offering', { look: 'out' }); A.busyness = undefined; for (const q of S.pets) if (there(q, 'watch')) q.A.pose('happy', { then: [3, 'sitting'] }); } if (m.plate) m.plate = Math.min(1, m.plate + dt * 2);
     },
     back(K, fb, S, u, m) { K.flying(fb, S, m, false); },
     front(K, fb, S, u, m) {
@@ -222,25 +231,34 @@
     cast: true, calm: true,
     begin(K, S, u, m) {
       const p = m.cast[0]; m.can = gives(S, 'can'); m.T = K.thing(S, u); m.list = [m.T].concat(S.things.filter(T => T.it.does === 'water' && T !== m.T && Math.abs(T.x - m.T.x) < 420 && T.it.stand)).slice(0, 3); m.n = 0; m.home = [clamp(m.can.x + 30, -K.HALF + 50, K.HALF - 50), clamp((m.can.host ? m.can.host.z : m.can.z) + 16, 66, K.DEEP - 12)];
-      m.next = () => { const T = m.list[m.n], z = Math.max(60, T.z + (T.it.stand.z || 26)), away = (T.it.stand.facing || 'away') === 'away', x = T.x + (T.it.stand.x - T.it.w / 2); m.pour = 0; K.go(m, p, x, z, () => { m.away = away; K.face(m, p, away ? 'away' : 'right'); K.pose(m, p, 'offering', { look: 'down' }); m.pour = 0.01; m.at = T; }); };
+      m.next = () => { const T = m.list[m.n], z = Math.max(60, T.z + (T.it.stand.z || 26)), away = (T.it.stand.facing || 'away') === 'away', x = T.x + (T.it.stand.x - T.it.w / 2); m.pour = 0; K.go(m, p, x, z, () => { m.away = away; m.x = x; m.z = z; K.turn(m, p, away ? Math.PI - 0.75 : Math.PI / 2, 0.6); K.pose(m, p, 'standing', { hands: ['side', 'out'], look: 'down', fwd: 0.12 }); K.wait(m, p, 0.5, () => { m.pour = 0.01; m.at = T; p.free = true; }); }); };
       if (m.fast) { m.held = 1; take(K, S, m, m.can); m.next(); return; }
       K.go(m, p, m.home[0], m.home[1], () => { K.face(m, p, 'left'); p.A.pose('picking-up', { seconds: 0.6 }); K.slide(m, p, {}, 1, () => { take(K, S, m, m.can); m.held = 1; S.sound('cup', { x: K.across(S, p.X, p.Z) }); m.next(); }); });
     },
     tick(K, S, u, m, dt) {
       const p = m.cast[0], R = S.rand; if (m.over) return;
+      // The can hangs from her hand, and tips over the flowers
+      if (!m.held) p.hold = null; else { const back = Math.sin(p.A.base) < -0.2, tip = m.pour > 0.2; p.hold = { name: 'can' + (tip ? 1 : 0) + (back ? 'l' : ''), w: 60, h: 58, up: tip ? 2 : -9, side: tip ? 20 : 0, hand: tip ? 1 : undefined, draw: (c, w, H) => { c.translate(w / 2, H / 2); if (back) c.scale(-1, 1); c.rotate(tip ? 0.55 : 0); c.translate(-25, -21); art('watering-can')(c, 50, 42, {}); } }; }
       if (m.pour) {
-        m.pour += dt; const T = m.at, x = K.across(S, T.x, T.z), sx = m.away ? T.x + 24 * Math.sin(m.pour * 0.9) : lerp(p.X + 46, T.x + T.it.w / 2 - 14, clamp(m.pour / 7, 0, 1) * 0.5), top = m.away ? Math.min(T.it.h - 4, 112) : 58;
+        m.pour += dt; const T = m.at, x = K.across(S, T.x, T.z), sx = p.X + (m.away ? 58 : 66), top = 74, water = (hands, o) => p.A.pose('standing', Object.assign({ hands, look: 'down', fwd: 0.12, seconds: K.tempo(p, 0.7) }, o));
+        // A little here, a little there, and one has to look at every flower
+        WOL.Moments.busy(K, S, u, m, p, {
+          along: [3, next => { p.A.pose('standing', { hands: ['side', 'out'], look: 'down', fwd: 0.1 }); K.slide(m, p, { x: m.x + (Math.random() - 0.5) * 34 }, 1.5, () => K.wait(m, p, 0.6, next)); }],
+          low: [2, next => { water(['knees', 'out'], { fwd: 0.38 }); K.wait(m, p, 1.7, next); }],
+          smell: [1.2, next => { water(['side', 'out'], { fwd: 0.3, look: 'out' }); K.wait(m, p, 1, () => { const h = p.A.anchor('heads'); K.love(S, h.x, h.y - 2, 2); K.wait(m, p, 0.6, next); }); }],
+          sun: [1, next => { water(['eyes', 'out'], { fwd: -0.03, look: 'up' }); K.wait(m, p, 1.5, next); }],
+          hips: [1, next => { water(['hips', 'out'], { fwd: 0.02 }); K.wait(m, p, 1.6, next); }]
+        });
         K.every(m, 'rain', dt, 0.06, 0.1, () => { for (let i = 0; i < 2; i++) { const q = K.at(S, sx + (R() - 0.5) * 22, top + 12, T.z + 3); K.mote(S, { x: q.x, y: q.y, vx: (R() - 0.5) * 1.6, vy: 7 + R() * 3, life: 0.5, g: K.GL["'"], c: [0.72, 0.93, 1], glow: 0.35, sway: 0 }); } }); K.every(m, 'sound', dt, 1.3, 1.7, () => S.sound('water', { x, power: 0.4 }));
         K.every(m, 'grow', dt, 0.8, 1.4, () => { const q = K.at(S, T.x + (R() - 0.5) * T.it.w * 0.8, T.it.h * (0.6 + 0.4 * R()), T.z + 2); K.mote(S, { x: q.x, y: q.y, vy: -1, life: 1.3, g: K.GL[R() < 0.5 ? '✿' : '✦'] || K.GL['*'], c: R() < 0.5 ? [1, 0.72, 0.82] : [0.8, 1, 0.6], glow: 0.4 }); });
         // One drop goes where it should not
         if (!m.cat && m.pour > 1.2) { m.cat = pet(S, ['cat', 'luna', 'pup']); if (m.cat) K.wakePet(S, m.cat, { key: 'watch', x: T.x + (m.away ? 74 : 30), z: Math.min(K.DEEP - 12, T.z + 44), h: 0, pose: 'sitting', base: Math.min(K.DEEP - 12, T.z + 44), order: null, look: 'left', long: 26 }); }
         if (m.cat && !m.nose && there(m.cat, 'watch')) { m.nose = 1; const c = m.cat; later(S, u, m, 0.6, () => { const h = c.A.anchor('head'); K.mote(S, { x: h.x, y: h.y - 5, vy: 9, life: 0.6, g: K.GL['•'] || K.GL.o, c: [0.7, 0.93, 1], glow: 0.6, sway: 0 }); }); later(S, u, m, 1.1, () => { c.A.pose('jumping', { seconds: 0.2, then: [0.5, 'playing'] }); K.say(S, c.kind, c.kind === 'pup' ? '¡Achú!' : '¿¡Miau!?', 2); S.sound(c.kind === 'pup' ? 'bark' : 'meow', { x: K.across(S, c.A.X, c.A.Z), power: 0.7 }); p.A.laugh(2); }); }
-        if (m.pour > 9) { m.pour = 0; m.n++; if (m.n < m.list.length && u.left > 14) m.next(); else m.n = 9; }
+        if (m.pour > 9 && p.free) { m.pour = 0; p.free = false; m.n++; if (m.n < m.list.length && u.left > 14) m.next(); else m.n = 9; }
       }
       if (m.held && (m.n === 9 || u.left < 5) && !m.done) { m.done = 1; m.pour = 0; u.left = 14; K.go(m, p, m.home[0], m.home[1], () => { K.face(m, p, 'left'); p.A.pose('picking-up', { seconds: 0.5 }); K.slide(m, p, {}, 0.8, () => { m.held = 0; give(K, S, m, m.can); u.left = 0.4; }); }); }
     },
-    front(K, fb, S, u, m, p) { if (!m.held || m.over) return; const s = S.P.s(p.Z), h = p.A.anchor('hands'), tip = m.pour ? smooth(0, 0.5, m.pour) : 0, left = p.A.facing === 'left', k = tip > 0.5 ? 1 : 0; const dx = m.pour ? m.away ? 13 : 9 : left ? -8 : 8; if (p.A.facing === 'away' && !m.pour) return; K.put(fb, S, 'can' + k + (left ? 'l' : ''), (c, w, H) => { c.translate(w / 2, H / 2); if (left) c.scale(-1, 1); c.rotate(k * 0.55); c.translate(-25, -21); art('watering-can')(c, 50, 42, {}); }, 60, 58, h.x + dx * s, h.y + (m.pour ? 0 : 5) * s / 1.9, s, K.light(S, p.X, 70, p.Z, 0.6)); },
-    end(K, S, u, m) { give(K, S, m); }
+    end(K, S, u, m) { m.cast[0].hold = null; give(K, S, m); }
   });
 
   /* ---------- Ball ---------- */
@@ -275,6 +293,7 @@
       const A = K.body(S, u), R = S.rand, x = K.across(S, u.place.x, u.place.z), P = u.place; if (S.dusk && !S.dusk.end && m.t > 5) { S.dusk.to = 20.35; S.dusk.v = 0.072; }
       K.every(m, 'breeze', dt, 5, 8, () => { S.sound('breeze', { x: R() }); for (let i = 0; i < 6; i++) K.mote(S, { x: R() * S.cols * 0.5, y: S.rows * (0.2 + R() * 0.4), vx: 9 + R() * 8, vy: 0.6 + R(), life: 4, wait: R() * 2, g: K.GL['•'] || K.GL['·'], c: R() < 0.5 ? [1, 0.7, 0.76] : [1, 0.86, 0.6], glow: 0.2, sway: 6 }); });
       if (m.t > 2) K.every(m, 'sit', dt, 3, 6, () => K.gather(S, null, [[P.x - 74, P.z + 12, 'away'], [P.x + 72, P.z + 14, 'away'], [P.x - 122, P.z + 22, 'away'], [P.x + 118, P.z + 26, 'away'], [P.x - 24, P.z + 44, 'away']], { long: 44 }));
+      if (m.t > 5) K.every(m, 'small', dt, 4, 8, () => { if (A.busy) return; const r = Math.random(); if (u.who) A.pose('standing', { hands: [['side', 'eyes'], ['hips', 'hips'], u.who === 'he' ? ['nape', 'nape'] : ['tuck', 'side'], ['stretch', 'stretch']][r * 4 | 0], look: r < 0.5 ? 'out' : 'up', then: [2 + Math.random() * 2, ['standing', { look: 'out' }]] }); else if (r < 0.35) A.look('each'); else if (r < 0.6) A.pose('leaning-together', { look: 'out', seconds: 1.2, then: [4, ['arm-around', { look: 'out' }]] }); else if (r < 0.8) A.look('up'); else A.look('out'); });
       if (!u.who && m.t > 13 && !m.said) { m.said = 1; K.say(S, 'she', 'Qué bonito…', 2.6); later(S, u, m, 3, () => K.say(S, 'he', 'Sí. El cielo también.', 3)); later(S, u, m, 6, () => { A.pose('leaning-together', { look: 'out' }); const h = A.anchor('heads'); K.love(S, h.x, h.y - 2, 8); }); }
       if (u.who && m.t > 13 && !m.said) { m.said = 1; K.say(S, u.who, 'Ojalá no se acabe.', 2.8); }
     },

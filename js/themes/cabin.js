@@ -1738,7 +1738,7 @@
   }
   // What they carry stays between their hands, or in the one that has it
   function held(fb, S, p) {
-    const h = p.hold, A = p.A, s = S.P.s(p.Z), a = A.joint_('hand' + (h.hand || 0), {}), b = h.hand === undefined ? A.joint_('hand1', {}) : a; WOL.RoomKit.put(fb, S, h.name, h.draw, h.w, h.h, (a.x + b.x) / 2, (a.y + b.y) / 2 - (h.up || 0) * s / S.P.a, s, WOL.RoomKit.light(S, p.X, 90, p.Z, 0.6));
+    const h = p.hold, A = p.A, s = S.P.s(p.Z), a = A.joint_('hand' + (h.hand || 0), {}), b = h.hand === undefined ? A.joint_('hand1', {}) : a; WOL.RoomKit.put(fb, S, h.name, h.draw, h.w, h.h, (a.x + b.x) / 2 + (h.side || 0) * s, (a.y + b.y) / 2 - (h.up || 0) * s / S.P.a, s, WOL.RoomKit.light(S, p.X, 90, p.Z, 0.6));
   }
   // Somebody who moves on their own in a moment for two
   function drawPuppet(fb, S, u, p) {
