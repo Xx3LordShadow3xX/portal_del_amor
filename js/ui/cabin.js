@@ -48,20 +48,20 @@ const Cabin = (function () {
     if (film || C.inside || !WOL.themes.cabin || !Weather.scene) return;
     if (house === 'sol') return enterSun();
     back = Weather.current; from = 'nieve'; WOL.CabinRoom.where = 'nieve/sala'; 
-    // Whoever was seen in a window is still in that room; those who were out in the snow come along
-    const outside = Weather.scene.S.pets; WOL.Household.gather('nieve/sala', back === 'love-snow' && Weather.scene.S.home ? k => !!outside && outside.out(k) : null);
+    // Everybody is where they are. Whoever ran about in the snow comes home later, through the front door
+    WOL.Household.wake();
     hold({});
     if (Weather.current !== 'love-snow' || still.matches) { Weather.start('cabin'); return; }
     film = { kind: 'in', t: 0, long: WALK, creak: false };
   };
   function enterSun() {
     const first = !GameState.setting('casa-sol', false), all = back = Weather.current; from = 'sol'; WOL.CabinRoom.where = 'sol/sala'; if (first) GameState.set('casa-sol', true);
-    // The first time everybody wants to see it. Later some have stayed where they were
-    WOL.Household.gather('sol/sala', first ? null : k => WOL.Household.where(k).startsWith('sol/') ? Math.random() < 0.3 : Math.random() < 0.5);
+    // The first time nobody is here yet. One of them and an animal or two get curious and walk over, each when they feel like it
+    const H = WOL.Household; H.wake(); if (first) { const mix = l => l.slice().sort(() => Math.random() - 0.5); mix(['he', 'she']).slice(0, H.apart ? 1 : 0).concat(H.apart ? [] : ['two'], mix(PETS).slice(0, 2)).forEach((u, i) => H.call(u, 'sol/sala', 12 + i * 30 + Math.random() * 40)); }
     hold({}); if (all !== 'sunny-bliss' || still.matches) { Weather.start('cabin'); return; }
     film = { kind: 'in', t: 0, long: WALK, creak: false };
   }
-  C.follow = u => { hers.unit = u; hers.on = true; };
+  C.follow = u => { hers.unit = hers.who = u; hers.on = true; };
   C.leave = function () {
     if (!C.inside || film) return;
     if (C.decorating) C.decorate(false);
@@ -137,10 +137,10 @@ const Cabin = (function () {
     const H = WOL.Household, t = R.touched, out = R.leaver;
     if (t && typeof Family !== 'undefined') Family.choose(t);
     if (hers.on) {
-      let u = hers.unit; if (!H.where(u)) u = hers.unit = u === 'two' ? 'he' : 'two';                // they parted, or found each other again
+      let u = hers.who && H.where(hers.who) ? hers.unit = hers.who : hers.unit; if (!H.where(u)) u = hers.unit = u === 'two' ? 'he' : 'two';                // they parted, or found each other again
       const at = H.where(u); if (at !== R.room && !asks.door) C.go(at, true);
     } else {
-      if (t) { hers.unit = t; hers.left = 6; } else if (out && (hers.left <= 0 || hers.unit === out)) { hers.unit = out; hers.left = 4.5; }
+      if (t) { hers.unit = hers.who = t; hers.left = 6; } else if (out && (hers.left <= 0 || hers.unit === out)) { hers.unit = hers.who = out; hers.left = 4.5; }
       hers.left -= dt;
     }
     want.follow = (hers.on || hers.left > 0) && !(typeof Family !== 'undefined' && Family.open) ? 1 : 0; if (!want.follow) return;
