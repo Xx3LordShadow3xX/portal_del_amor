@@ -639,6 +639,7 @@
       if (o.then !== undefined && o.then !== null) this.queue = Array.isArray(o.then) && !(typeof o.then[0] === 'string' && o.then[1] && typeof o.then[1] === 'object' && !Array.isArray(o.then[1])) ? o.then.slice() : [o.then];
       return snap ? 0 : this.seconds;
     }
+    // A point { x, y, part }: part, how far heads turn to it (1: all the way)
     look(name) {
       if (typeof name === 'object') { this.target = name; name = 'at'; }
       this.gaze = name;
@@ -955,7 +956,7 @@
       if (this.lookAt > 0.002 && this.target) {
         // Head up or down to it, and turned as far as it stands to one side
         this.towards(J[CHE], J[CHE + 1] + 0.12, J[CHE + 2]);
-        const w = this.lookAt * (1 - 0.75 * each), out = near(c[HY], V3[0] > 0 ? HALF : -HALF);
+        const w = this.lookAt * (1 - 0.75 * each), full = near(c[HY], V3[0] > 0 ? HALF : -HALF), out = this.target.part ? c[HY] + (full - c[HY]) * this.target.part : full;
         q.yaw += (out - q.yaw) * w * 0.8 * smooth(0.05, 0.75, Math.abs(V3[0]));
         q.pitch += (clamp(Math.asin(clamp(V3[1], -1, 1)) * 0.62, -0.5, 0.7) - q.pitch) * w;
       }

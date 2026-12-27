@@ -67,7 +67,7 @@
     if (!k || !living(K.room) || S.show || S.hush || S.still) { shade = null; return; }
     drops = drops.filter(d => (d.t += dt) < d.long || (d.on && d.on(), false));
     if ((sniff -= dt) <= 0) {
-      sniff = 30 + R() * 45; const D = WOL.CabinRoom.DOOR, w = PACK_WORDS.voices[k], p = K.at(S, D.x, 74, 0); S.sound(k === 'saga' ? 'cloth' : voice(k), { x: 0.08, power: 0.34 });
+      sniff = 30 + R() * 45; const D = WOL.CabinRoom.DOOR, w = PACK_WORDS.voices[k], p = K.at(S, D.x, 132, 0); S.sound(k === 'saga' ? 'cloth' : voice(k), { x: 0.08, power: 0.34 });
       (S.says = S.says || []).push({ unit: 'bell', text: w[R() * w.length | 0], left: 2.4, at: { x: p.x, y: p.y } });
       if (R() < 0.6) S.after.push([0.5, () => S.sound('piece', { x: 0.08, power: 0.4 })]);
     }
@@ -129,7 +129,9 @@
   const at = (q, x, h, z) => q.K.at(q.S, x, h, z), headOf = o => o.A.anchor('head');
   const love = (q, o, n) => { const h = headOf(o); burst(q, h.x, h.y - 1, n, { v: 9, from: -2.6, wide: 2.1, down: -2, drag: 1.2, life: 1.8, g: '♥♥♡' }); };
   // The camera. x, h, z in the room, zoom 1 = all of it. slow: how lazily it follows
-  function look(q, x, h, z, zoom, slow) { q.eye = { x, h, z, zoom, slow: slow || 1.6 }; }
+  function look(q, x, h, z, zoom, slow, low) { q.eye = { x, h, z, zoom, slow: slow || 1.6, low: low || 0 }; }
+  // Both turn their heads there, but one still sees their faces
+  const gaze = (q, p) => couple(q).look({ x: p.x, y: p.y, part: 0.56 });
   const wide = (q, slow) => look(q, 0, 90, 120, 1, slow);
 
   function put(q, o, x, z, h) { q.K.stand(q.S, o.A, x, z, h || 0); o.h = h || 0; }
@@ -168,7 +170,7 @@
   const glad = q => { for (const o of q.rest) { o.A.pose('happy', { then: [2.4, 'sitting'] }); if (dogs(o.kind)) o.A.hop(0.7); love(q, o, 3); } };
   const wobble = (q, x, r) => { for (const T of q.S.moving) if (!T.door && !T.jump && Math.abs(T.x - x) < r) T.jump = { kind: 'shake', t: 0, dir: 1 }; };
 
-  function name(q) { if (q.sign) return; const h = headOf(q.A); q.sign = { t: 0, x: h.x, y: h.y, px: letters(CHARACTERS[q.kind].name) }; q.S.sound('win', { x: 0.5 }); q.S.sound('secret', { x: 0.5 }); wide(q, 0.9); q.fade = 0.3; }
+  function name(q) { if (q.sign) return; const h = headOf(q.A); q.sign = { t: 0, x: h.x, y: h.y, px: letters(CHARACTERS[q.kind].name) }; q.S.sound('win', { x: 0.5 }); q.S.sound('secret', { x: 0.5 }); look(q, q.home[0], 44, q.home[1], 1.55, 0.9, 0.2); q.fade = 0.3; }
   const FONT = { A: '01110 10001 10001 11111 10001 10001 10001', B: '11110 10001 10001 11110 10001 10001 11110', C: '01111 10000 10000 10000 10000 10000 01111', D: '11110 10001 10001 10001 10001 10001 11110', E: '11111 10000 10000 11110 10000 10000 11111', F: '11111 10000 10000 11110 10000 10000 10000', G: '01111 10000 10000 10111 10001 10001 01111', H: '10001 10001 10001 11111 10001 10001 10001', I: '01110 00100 00100 00100 00100 00100 01110', J: '00111 00010 00010 00010 00010 10010 01100', K: '10001 10010 10100 11000 10100 10010 10001', L: '10000 10000 10000 10000 10000 10000 11111', M: '10001 11011 10101 10101 10001 10001 10001', N: '10001 11001 10101 10011 10001 10001 10001', O: '01110 10001 10001 10001 10001 10001 01110', P: '11110 10001 10001 11110 10000 10000 10000', Q: '01110 10001 10001 10001 10101 10010 01101', R: '11110 10001 10001 11110 10100 10010 10001', S: '01111 10000 10000 01110 00001 00001 11110', T: '11111 00100 00100 00100 00100 00100 00100', U: '10001 10001 10001 10001 10001 10001 01110', V: '10001 10001 10001 10001 10001 01010 00100', W: '10001 10001 10001 10101 10101 11011 10001', X: '10001 01010 00100 00100 00100 01010 10001', Y: '10001 01010 00100 00100 00100 00100 00100', Z: '11111 00001 00010 00100 01000 10000 11111' };
   function letters(text) { const px = []; let x = 0; for (const ch of text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()) { const f = FONT[ch]; if (f) f.split(' ').forEach((row, y) => { for (let i = 0; i < 5; i++) if (row[i] === '1') px.push([x + i, y]); }); x += f ? 6 : 3; } px.wide = Math.max(1, x - 1); return px; }
 
@@ -183,7 +185,7 @@
   };
   // Everybody on their places. Nobody sees this: the picture is closed at that moment
   function stage(q) {
-    const S = q.S, K = q.K, D = WOL.CabinRoom.DOOR; q.ready = true; q.door = [D.x, 60]; const goal = [30, K.DEEP * 0.74], spots = [[0, 0], [30, 6], [-40, 0], [60, 14], [-80, 10], [90, 20], [-20, 26], [40, 30]].map(([x, z]) => [goal[0] + x, Math.min(K.DEEP - 26, goal[1] + z)]);
+    const S = q.S, K = q.K, D = WOL.CabinRoom.DOOR; q.ready = true; q.door = [D.x, 60]; const F = FILMS[q.kind], goal = F.home ? F.home(K) : [30, K.DEEP * 0.74], spots = [[0, 0], [30, 6], [-40, 0], [60, 14], [-80, 10], [90, 20], [-20, 26], [40, 30]].map(([x, z]) => [goal[0] + x, Math.min(K.DEEP - 26, goal[1] + z)]);
     q.home = spots.find(([x, z]) => K.free(S, x, z, 38, 'two')) || goal; K.onStage(S, { name: 'stand', kind: 'floor', x: q.home[0], z: q.home[1], facing: 'front' });
     const was = S.pets.findIndex(o => o.kind === q.kind); if (was >= 0) S.pets.splice(was, 1); q.A = K.newPet(S, q.kind); q.A.mode = 'film'; q.A.spot = null; put(q, q.A, D.x, -26, 0); q.A.A.veil = 0; others(q, around(q));
     if (q.calm) { const C = couple(q); q.low = true; C.seat = 0; C.pose('sitting', { sit: true, seconds: 0, look: 'down' }); q.A.A.veil = 1; cuddle(q); return; }
@@ -220,7 +222,7 @@
   /* ---------- Over the picture ---------- */
 
   function move(q, dt) {
-    const S = q.S, e = q.eye, c = q.cam; if (e) { const p = at(q, e.x, e.h, e.z), k = q.cut ? 1 : damp(e.slow, dt); q.cut = false; c.x += (p.x - c.x) * k; c.y += (p.y * S.aspect - c.y) * k; c.z += (e.zoom - c.z) * k; }
+    const S = q.S, e = q.eye, c = q.cam; if (e) { const p = at(q, e.x, e.h, e.z), k = q.cut ? 1 : damp(e.slow, dt); q.cut = false; c.x += (p.x - c.x) * k; c.y += (p.y * S.aspect - e.low * S.H / e.zoom - c.y) * k; c.z += (e.zoom - c.z) * k; }
     if (q.dim !== undefined) q.dark += (q.dim - q.dark) * damp(1.6, dt); q.fade2 = (q.fade2 || 0) + ((q.sign ? 1 : 0) - (q.fade2 || 0)) * damp(2, dt); if (q.flash) { q.flash.k -= dt * 1.5; if (q.flash.k <= 0) q.flash = null; } if (q.shock > 0) q.shock -= dt;
     q.bits = q.bits.filter(b => { if ((b.wait -= dt) > 0) return true; b.t += dt; const d = Math.exp(-dt * b.drag); b.vx *= d; b.vy = b.vy * d + b.down * dt; b.x += (b.vx + (b.sway ? b.sway * noise2(S.t * 0.8, b.s) : 0)) * dt; b.y += b.vy * dt; return b.t < b.life && b.y < S.rows + 3; });
   }
@@ -233,13 +235,13 @@
     const dark = clamp(q.dark, 0, 0.94), warm = q.glow, sp = q.spot && at(q, q.spot[0], q.spot[1], q.spot[2]), rad = q.spot ? q.spot[3] : 0;
     if (dark > 0.01 || warm > 0.01 || q.flash) for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) {
       let d = dark; if (sp) { const n = Math.hypot(c - sp.x, (r - sp.y) * a) / rad; d *= smooth(0.35, 1.15, n); } const k = 1 - d, b = q.blue * d, f = q.flash ? q.flash.k * 0.34 * Math.exp(-Math.pow((c - q.flash.x) / (cols * 0.32), 2)) : 0, l = warm * (0.55 + 0.45 * smooth(rows * 0.2, rows, r)), F = q.flash ? q.flash.c : [0, 0, 0];
-      const mr = k * (1 + 0.24 * l) + f * F[0], mg = k * (1 + 0.08 * l) + f * F[1], mb = k * (1 - 0.1 * l) + f * F[2], pr = b * 0.035 + l * 0.075, pg = b * 0.055 + l * 0.026, pb = b * 0.14 + l * 0.022;
+      const mr = k * (1 + 0.24 * l) + f * F[0], mg = k * (1 + 0.08 * l) + f * F[1], mb = k * (1 - 0.1 * l) + f * F[2], pr = b * 0.035 + l * 0.05, pg = b * 0.055 + l * 0.016, pb = b * 0.14 + l * 0.018;
       fb.br[i] = fb.br[i] * mr + pr; fb.bg[i] = fb.bg[i] * mg + pg; fb.bb[i] = fb.bb[i] * mb + pb; fb.lr[i] = fb.lr[i] * mr + pr; fb.lg[i] = fb.lg[i] * mg + pg; fb.lb[i] = fb.lb[i] * mb + pb; fb.ir[i] = fb.ir[i] * mr + pr; fb.ig[i] = fb.ig[i] * mg + pg; fb.ib[i] = fb.ib[i] * mb + pb; fb.glow[i] *= k;
     }
     if (q.beam > 0.01) moonbeam(fb, q); if (q.lights) for (const l of q.lights) { const p = at(q, l.x, l.h, l.z); K.glow(fb, p.x, p.y, l.r * p.s, l.c, l.k * (l.beat ? 0.85 + 0.15 * Math.sin(S.t * 3 + l.x) : 1)); }
     if (q.eyes) { const e = q.eyes, p = at(q, e.x, e.h, e.z); if (e.k > 0.02 && !e.shut) eyes(fb, p.x, p.y, e.k, null, 3); }
     if (q.lid) { const h = q.A.A.anchor('top'), s = S.P.s(q.A.A.Z); K.put(fb, S, 'box-lid', LID, 82, 15, h.x, h.y - 1, s * 0.8, K.light(S, q.A.A.X, 40, q.A.A.Z, 0.7)); }
-    if (q.flower) { const p = q.flower === 'mouth' ? q.A.A.anchor('mouth') : at(q, q.flower[0], 4, q.flower[1]), s = S.P.s(q.flower === 'mouth' ? q.A.A.Z : q.flower[1]); K.put(fb, S, 'arrival-flower', FLOWER, 34, 26, p.x + (q.flower === 'mouth' ? q.A.A.dir * 5 * s : 0), p.y, s, [1.05, 1, 1]); }
+    if (q.flower && q.A.A.veil > 0.6) { const p = q.flower === 'mouth' ? q.A.A.anchor('mouth') : at(q, q.flower[0], 4, q.flower[1]), s = S.P.s(q.flower === 'mouth' ? q.A.A.Z : q.flower[1]); K.put(fb, S, 'arrival-flower', FLOWER, 26, 20, p.x + (q.flower === 'mouth' ? q.A.A.dir * 4 * s : 0), p.y, s, [1.05, 1, 1]); }
     for (const b of q.bits) if (b.wait <= 0) { const x = Math.round(b.x), y = Math.floor(b.y); if (!fb.inside(x, y) || b.sky && !K.outside(S, x, y)) continue; const k = Math.min(1, (b.life - b.t) * 2.4), i = y * cols + x, c = b.c; if (b.g) fb.ink(i, b.g, c[0], c[1], c[2], k, b.glow * k); else { const n = 0.4 + 0.6 * Math.abs(Math.sin(S.t * b.turn + b.s)), low = b.y - y > 0.5; fb.halves(i, c[0] * n, c[1] * n, c[2] * n, low ? 0 : k, c[0] * n, c[1] * n, c[2] * n, low ? k : 0); } }
     if (!q.calm && q.cam.z > 1.004) closer(fb, S, q);
     if (q.iris > 0.002) iris(fb, S, q);
@@ -248,7 +250,7 @@
   };
   // The finished picture, larger, with its characters
   function closer(fb, S, q) {
-    const { cols, rows } = fb, a = S.aspect, { x: cx, y: cy, z } = seen(q); if (!copy || copy.n !== fb.n) copy = new FrameBuffer(cols, rows, fb.atlas); const A = copy; A.copyFrom(fb); const j = q.shock > 0 ? Math.sin(S.t * 60) * q.shock * 1.6 : 0;
+    const { cols, rows } = fb, a = S.aspect, { x: cx, y: cy, z } = seen(q); if (!copy || copy.n !== fb.n) copy = new FrameBuffer(cols, rows, fb.atlas); const A = copy; A.copyFrom(fb); const j = q.shock > 0 ? Math.sin(S.t * 60) * q.shock * 1.6 : 0; let was = -1, k2 = 1;
     for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) {
       const x = (c + 0.5 + j - S.W / 2) / z + cx, x0 = clamp(Math.floor(x - 0.5), 0, cols - 1), x1 = Math.min(cols - 1, x0 + 1), fx = clamp(x - 0.5 - x0, 0, 1);
       for (let e = 0; e < 2; e++) {
@@ -256,7 +258,7 @@
         const k00 = (1 - fx) * (1 - fy), k10 = fx * (1 - fy), k01 = (1 - fx) * fy, k11 = fx * fy, mix = (p, n) => p[i0 + x0] * k00 + p[i0 + x1] * k10 + n[i1 + x0] * k01 + n[i1 + x1] * k11, R = mix(u ? A.lr : A.br, v ? A.lr : A.br), Gn = mix(u ? A.lg : A.bg, v ? A.lg : A.bg), B = mix(u ? A.lb : A.bb, v ? A.lb : A.bb);
         if (e) { fb.lr[i] = R; fb.lg[i] = Gn; fb.lb[i] = B; } else { fb.br[i] = R; fb.bg[i] = Gn; fb.bb[i] = B; }
       }
-      const n = clamp(Math.floor((((r + 0.5) * a - S.H / 2) / z + cy) / a), 0, rows - 1) * cols + clamp(Math.floor(x), 0, cols - 1); fb.gl[i] = A.gl[n]; fb.ir[i] = A.ir[n]; fb.ig[i] = A.ig[n]; fb.ib[i] = A.ib[n]; fb.ia[i] = A.ia[n]; fb.glow[i] = A.glow[n]; fb.cov[i] = fb.lov[i] = 1;
+      const n = clamp(Math.floor((((r + 0.5) * a - S.H / 2) / z + cy) / a), 0, rows - 1) * cols + clamp(Math.floor(x), 0, cols - 1); fb.gl[i] = A.gl[n]; if (n === was) k2 = 0.25; else k2 = 1; was = n; fb.ir[i] = A.ir[n]; fb.ig[i] = A.ig[n]; fb.ib[i] = A.ib[n]; fb.ia[i] = A.ia[n] * k2; fb.glow[i] = A.glow[n]; fb.cov[i] = fb.lov[i] = 1;
     }
   }
   // The picture closes to a heart, and opens again out of it
@@ -272,7 +274,7 @@
   function sign(fb, S, q) {
     const n = q.sign, k = Math.max(1, Math.min(4, Math.round(fb.cols * 0.44 / n.px.wide))), x0 = Math.round((fb.cols - n.px.wide * k) / 2), y0 = Math.round(fb.rows * 2 * 0.095), t = n.t, [low, top] = INK[q.kind] || INK.pup, hit = (x, y, c, a) => { const r = y >> 1; if (!fb.inside(x, r) || y < 0) return; const i = r * fb.cols + x, up = !(y & 1); fb.halves(i, c[0], c[1], c[2], up ? a : 0, c[0], c[1], c[2], up ? 0 : a); if (a > 0.6) fb.gl[i] = 0; };
     // It gets a little darker behind them
-    const D = 0.5 * over(t, 0, 0.8), H = (y0 + 7 * k) / 2 + 9; for (let r = 0; r < H; r++) { const d = D * smooth(H, H * 0.55, r); for (let c = 0; c < fb.cols; c++) { const i = r * fb.cols + c, m = 1 - d * smooth(0.62, 0.3, Math.abs(c / fb.cols - 0.5)); fb.br[i] *= m; fb.bg[i] *= m; fb.bb[i] *= m; fb.lr[i] *= m; fb.lg[i] *= m; fb.lb[i] *= m; fb.ia[i] *= m; fb.glow[i] *= m; } }
+    const D = 0.5 * over(t, 0, 0.8), H = Math.round(fb.rows * (q.closed ? 0.36 + 0.14 * Math.min(1, q.closed) : 0.36)); for (let r = 0; r < H; r++) { const d = D * smooth(H, H * 0.62, r); for (let c = 0; c < fb.cols; c++) { const i = r * fb.cols + c, m = 1 - d * smooth(0.62, 0.3, Math.abs(c / fb.cols - 0.5)); fb.br[i] *= m; fb.bg[i] *= m; fb.bb[i] *= m; fb.lr[i] *= m; fb.lg[i] *= m; fb.lb[i] *= m; fb.ia[i] *= m; fb.glow[i] *= m; } }
     for (let pass = 0; pass < 2; pass++) n.px.forEach(([px, py], i) => {
       const wait = 0.02 * px + 0.25 * Noise.hash2(i, 3), u = q.calm ? 1 : clamp((t - wait) / 0.8, 0, 1), e = 1 - Math.pow(1 - u, 3); if (u <= 0) return; const fx = x0 + px * k, fy = y0 + py * k, a = q.calm ? over(t, 0, 1.2) : Math.min(1, u * 5), arc = Math.sin(u * Math.PI) * 14 * (Noise.hash2(i, 8) - 0.5);
       const X = Math.round(lerp(n.x, fx, e) + arc), Y = Math.round(lerp(n.y * 2, fy, e) + (u < 1 || q.calm ? 0 : 0.8 * Math.sin(t * 2.2 + px * 0.5))), shine = smooth(3.2, 0, Math.abs(((t * 15) % 70) - px - py)), v = py / 6, c = [0, 1, 2].map(m => lerp(top[m], low[m], v) + 0.35 * shine);
@@ -297,20 +299,20 @@
       const K = q.K, S = q.S, X = q.door[0] + 8, b = q.box = { x: X, z: 58, h: 0, out: -40, tilt: 0, hop: 0, open: 0, paw: 0, ears: 0, z0: 58 };
       q.dim = 0.34; q.spot = [X, 40, 58, 46]; look(q, X + 40, 62, 60, 1.42, 2);
       q.props.push({ z: 58, draw(fb) {
-        if (b.out < -30) return; const wob = Math.sin(S.t * 31) * b.tilt, z = b.z, p = at(q, b.x + wob * 3, 29 + b.h, z), l = K.light(S, b.x, 40, z, 0.62); K.put(fb, S, 'cat-box-' + (b.open ? 2 : 1), BOX(b.open), 76, 58, p.x, p.y, p.s, l);
+        if (b.out < -30) return; const wob = Math.sin(S.t * 31) * b.tilt, z = b.z, p = at(q, b.x + wob * 3, 29 + b.h, z), l = K.light(S, b.x, 40, z, 0.86); K.put(fb, S, 'cat-box-' + (b.open ? 2 : 1), BOX(b.open), 76, 58, p.x, p.y, p.s, l);
         if (!b.open) { const v = at(q, b.x + wob * 5, 50 + b.h + Math.abs(wob) * 5 + b.ears * 9, z); K.put(fb, S, 'box-lid', LID, 82, 15, v.x, v.y, v.s, l); if (b.ears > 0.05) for (const s of [-1, 1]) { const e = at(q, b.x + s * 9, 48 + b.ears * 11, z); K.put(fb, S, 'box-ear' + s, (c, w, h) => { shape(c, s < 0 ? '#d9823e' : '#4a3a32', [0, h], [w / 2, 0], [w, h]); shape(c, '#f6b7ae', [w * 0.28, h], [w / 2, h * 0.36], [w * 0.72, h]); }, 13, 14, e.x, e.y, e.s, l); } }
         const h = at(q, b.x + wob * 3, 20 + b.h, z); if (b.look && (S.t % 1.9) > 0.14 && b.paw < 0.05 && !b.open) eyes(fb, h.x, h.y, 0.9, null, 2);
-        if (b.paw > 0.02) { const v = at(q, b.x + 9 + 12 * Math.sin(S.t * 5) * b.paw + 10 * b.paw, 24 - 9 * b.paw, z + 1); K.put(fb, S, 'box-paw', LEG, 13, 26, v.x, v.y, v.s * (0.4 + 0.6 * b.paw), l); }
+        if (b.paw > 0.02) { const v = at(q, b.x + 9 + 12 * Math.sin(S.t * 5) * b.paw + 10 * b.paw, 24 - 9 * b.paw, z + 1); K.put(fb, S, 'box-paw', LEG, 17, 34, v.x, v.y, v.s * (0.4 + 0.6 * b.paw), l); }
       } });
     },
     tick(q, t, once) {
       const S = q.S, K = q.K, b = q.box, C = couple(q), dt = q.dt, o = q.A, a = o.A, X = b.x;
       for (let i = 0; i < 3; i++) once('knock' + i, 0.7 + i * 0.24, () => { sound(q, 'place', X, { power: 0.9 }); q.shock = 0.12; });
-      once('turn', 1.1, () => { C.look({ x: at(q, X, 40, 58).x, y: at(q, X, 40, 58).y }); }); once('door', 1.6, () => { q.hold = true; });
+      once('turn', 1.1, () => { gaze(q, at(q, X, 40, 58)); }); once('door', 1.6, () => { q.hold = true; });
       if (q.hold) { const v = WOL.Doors.swing('front'), w = t < 3 ? 1 : 0; const d = K.FRONT; if (d) d.hold = w ? 0.5 : 0; void v; }
       once('push', 2, () => { b.out = 0; b.z = -10; sound(q, 'cloth', X); }); if (b.out === 0) b.z = lerp(-10, 58, ease(over(t, 2, 2.7))); once('thud', 2.7, () => { sound(q, 'hop', X); q.shock = 0.2; }); once('what', 3, () => say(q, 'he', '¿Pediste algo?', 1.7)); once('what2', 4.1, () => say(q, 'she', '¿Yo? No…', 1.6));
       // It rattles, it hops, and it says something
-      b.look = t > 3.2; const jig = [[3.5, 0.5], [4.6, 0.6], [5.35, 0.9], [7.4, 0.8]]; b.tilt = 0; b.h = 0; for (const [s, k] of jig) if (t > s && t < s + 0.55) { b.tilt = k; b.h = Math.abs(Math.sin((t - s) / 0.55 * TAU)) * 13 * k; } jig.forEach(([s], i) => { once('jig' + i, s, () => sound(q, 'hop', X, { power: 0.7 })); once('jog' + i, s + 0.28, () => sound(q, 'piece', X)); });
+      once('close', 3.3, () => look(q, X + 46, 46, 60, 1.95, 1.7)); b.look = t > 3.2; const jig = [[3.5, 0.5], [4.6, 0.6], [5.35, 0.9], [7.4, 0.8]]; b.tilt = 0; b.h = 0; for (const [s, k] of jig) if (t > s && t < s + 0.55) { b.tilt = k; b.h = Math.abs(Math.sin((t - s) / 0.55 * TAU)) * 13 * k; } jig.forEach(([s], i) => { once('jig' + i, s, () => sound(q, 'hop', X, { power: 0.7 })); once('jog' + i, s + 0.28, () => sound(q, 'piece', X)); });
       once('miau', 4.9, () => { S.sound('meow', { x: ear(q, X), power: 0.9 }); const p = at(q, X, 74, 58); (S.says = S.says || []).push({ unit: 'bell', text: '¿Miau?', left: 1.5, at: p }); });
       b.paw = ease(over(t, 6, 6.35)) * (1 - ease(over(t, 7.1, 7.35))); b.ears = ease(over(t, 7.5, 7.8)); once('paw', 6, () => sound(q, 'cloth', X, { power: 0.5 })); once('aw', 6.5, () => say(q, 'she', '¡Una patita!', 1.6));
       once('ready', 7.9, () => { sound(q, 'twinkle', X); q.heart = { t: 0, x: X, h: 80, z: 70 }; });
@@ -329,26 +331,30 @@
 
   function evening(q, h) { const S = q.S, now = S.hour(); if (now > 20.5 || now < 5) return; S.dusk = { h: now, to: h, v: Math.abs(h - now) / 3 }; }
   function moonbeam(fb, q) {
-    const S = q.S, W = q.K.WINDOW, p0 = at(q, W.x, W.y1 - 20, 4), p1 = at(q, q.foot[0], 0, q.foot[1]), a = S.aspect, dx = p1.x - p0.x, dy = (p1.y - p0.y) * a, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, w0 = W.half * 0.62 * S.P.s(4), w1 = 78 * S.P.s(q.foot[1]);
+    const S = q.S, W = q.K.WINDOW, p0 = at(q, W.x, W.y1 - 20, 4), p1 = at(q, q.foot[0], 0, q.foot[1]), a = S.aspect, dx = p1.x - p0.x, dy = (p1.y - p0.y) * a, L = Math.hypot(dx, dy), ux = dx / L, uy = dy / L, w0 = W.half * 0.62 * S.P.s(4), w1 = 78 * S.P.s(q.foot[1]), o = q.A, b = at(q, o.A.X, (o.h || 0) + 22, o.A.Z), me = { x: b.x, y: b.y, k: o.A.veil }, near = 44 * b.s;
     for (let r = Math.max(0, Math.floor(p0.y - 4)); r < Math.min(fb.rows, p1.y + 8); r++) for (let c = 0; c < fb.cols; c++) {
-      const x = c + 0.5 - p0.x, y = (r + 0.5 - p0.y) * a, u = (x * ux + y * uy) / L; if (u < -0.03 || u > 1.12) continue; const w = lerp(w0, w1, clamp(u, 0, 1)), d = Math.abs(x * uy - y * ux) / w; if (d > 1) continue;
-      const k = q.beam * (1 - d * d) * (0.2 + 0.1 * noise2(u * 5 - S.t * 0.15, d * 2 + x * 0.05)) * smooth(-0.03, 0.05, u) * smooth(1.12, 0.96, u), i = r * fb.cols + c; fb.br[i] += k * 0.52; fb.bg[i] += k * 0.64; fb.bb[i] += k; fb.lr[i] += k * 0.52; fb.lg[i] += k * 0.64; fb.lb[i] += k; if (fb.gl[i]) { fb.ir[i] += k * 0.4; fb.ig[i] += k * 0.5; fb.ib[i] += k * 0.8; }
+      const x = c + 0.5 - p0.x, y = (r + 0.5 - p0.y) * a, u = (x * ux + y * uy) / L; if (u < -0.03 || u > 1.12) continue; const w = lerp(w0, w1, clamp(u, 0, 1)), d = Math.abs(x * uy - y * ux) / w; if (d > 1) continue; const e = Math.hypot(c - me.x, (r - me.y) * a) / near;
+      const k = q.beam * (1 - d * d) * (0.34 + 0.14 * noise2(u * 5 - S.t * 0.15, d * 2 + x * 0.05)) * smooth(-0.03, 0.05, u) * smooth(1.12, 0.96, u) * (1 - 0.72 * me.k * smooth(1, 0.55, e)), i = r * fb.cols + c; fb.br[i] += k * 0.52; fb.bg[i] += k * 0.64; fb.bb[i] += k; fb.lr[i] += k * 0.52; fb.lg[i] += k * 0.64; fb.lb[i] += k; if (fb.gl[i]) { fb.ir[i] += k * 0.4; fb.ig[i] += k * 0.5; fb.ib[i] += k * 0.8; }
     }
     // The steps she has put a paw on
     q.steps.forEach((s, n) => { if (!s.on) return; const age = S.t - s.on, k = q.beam * (0.45 + 0.55 * Math.exp(-age * 1.6)), p = at(q, s.x, s.h - 2, s.z), w = Math.round(28 * p.s), y = Math.round(p.y); for (let c = -w; c <= w; c++) { const i = y * fb.cols + Math.round(p.x) + c, e = 1 - Math.abs(c) / (w + 1); if (!fb.inside(Math.round(p.x) + c, y)) continue; fb.halves(i, 0.8, 0.88, 1, 0.7 * k * e, 0.6, 0.7, 1, 0.24 * k * e); fb.glow[i] = Math.max(fb.glow[i], 0.5 * k * e); } if ((n * 7 + Math.floor(S.t * 2)) % 3) { const c = Math.round(p.x + Math.sin(n * 9) * w), r = y - 1 - n % 2; if (fb.inside(c, r)) fb.ink(r * fb.cols + c, G['✦'], 1, 0.97, 0.8, k, 0.9 * k); } });
   }
   film('luna', {
-    start(q) { const S = q.S, K = q.K, W = K.WINDOW; evening(q, 22.4); q.foot = [clamp(q.home[0] - 74, -K.HALF + 80, K.HALF - 80), q.home[1] - 4]; q.lamps = S.things.filter(T => T.it.light && !S.off[T.key] && !/^pack-/.test(T.it.id)).sort((a, b) => a.x - b.x); q.unlit = []; q.beam = 0; q.blue = 1; q.dim = 0; q.cut = true; wide(q, 99); const n = 9, x0 = W.x + 4, h0 = W.y0 + 26; q.steps = Array.from({ length: n }, (_, i) => { const u = (i + 1) / n; return { x: lerp(x0, q.foot[0], u), h: Math.max(0, h0 * (1 - u)), z: lerp(10, q.foot[1], u) }; }); q.sill = [x0, h0, 10]; couple(q).pose('arm-around', { seconds: 0 }); },
+    // Beside the window: the light falls past them
+    home: K => [Math.min(K.HALF - 120, K.WINDOW.x + 92), K.DEEP * 0.8],
+    start(q) { const S = q.S, K = q.K, W = K.WINDOW; evening(q, 22.4); q.foot = [clamp(q.home[0] - 190, -K.HALF + 90, K.HALF - 80), K.DEEP * 0.74]; const [hx, hz] = q.home; others(q, [[hx + 112, hz + 8, 'left'], [q.foot[0] - 92, q.foot[1] + 14, 'right'], [hx + 84, hz + 38, 'left'], [q.foot[0] - 60, q.foot[1] + 48, 'right']]); q.lamps = S.things.filter(T => T.it.light && !S.off[T.key] && !/^pack-/.test(T.it.id)).sort((a, b) => a.x - b.x); q.unlit = []; q.beam = 0; q.blue = 1; q.dim = 0; q.cut = true; wide(q, 99); const n = 9, x0 = W.x + 4, h0 = W.y0 + 26; q.steps = Array.from({ length: n }, (_, i) => { const u = (i + 1) / n; return { x: lerp(x0, q.foot[0], u), h: Math.max(0, h0 * (1 - u)), z: lerp(10, q.foot[1], u) }; }); q.sill = [x0, h0, 10]; couple(q).pose('arm-around', { seconds: 0 }); },
     tick(q, t, once) {
       const S = q.S, K = q.K, o = q.A, a = o.A, C = couple(q), W = K.WINDOW, L = q.lamps, gap = Math.min(0.5, 2.4 / Math.max(1, L.length));
       L.forEach((T, i) => once('off' + i, 1 + i * gap, () => { S.off[T.key] = 1; q.unlit.push(T.key); K.refresh(S); sound(q, 'switch', T.x); })); const dark = 1 + L.length * gap; q.dim = t < dark + 0.4 ? 0.62 * over(t, 0.8, dark + 0.4) : q.end ? 0.3 : 0.66;
-      once('huh', 2, () => say(q, 'she', '¿Se fue la luz?', 1.8)); once('close', 3.4, () => { say(q, 'he', 'Shhh… mira.', 1.8); C.look(at(q, W.x, 110, 4)); look(q, W.x, 110, 40, 1.4, 1); });
+      once('huh', 2, () => say(q, 'she', '¿Se fue la luz?', 1.8)); once('close', 3.4, () => { say(q, 'he', 'Shhh… mira.', 1.8); gaze(q, at(q, W.x, 110, 4)); look(q, W.x, 110, 40, 1.4, 1); });
       // Two eyes. They blink
       const e = q.eyes = q.eyes || { x: W.x + 4, h: W.y0 + 42, z: 6, k: 0 }; if (!q.walks) { e.k = over(t, 3.9, 4.5); e.shut = t > 5.1 && t < 5.24 || t > 5.9 && t < 6.02; } once('eyes', 3.9, () => S.sound('secret', { x: ear(q, W.x), power: 0.6 })); once('mrr', 5.4, () => { S.sound('purr', { x: ear(q, W.x) }); });
-      q.beam = q.end ? Math.max(0, 1 - (t - q.end) / 2.6) : ease(over(t, 5.8, 7)); once('beam', 5.9, () => { S.sound('shake', { x: 0.5 }); look(q, (W.x + q.foot[0]) / 2, 70, 110, 1.22, 0.9); });
-      once('out', 6.6, () => { a.veil = 0; q.walks = 0.001; a.face(Math.atan2(q.foot[0] - W.x, q.foot[1]), 0); a.pose('walking', { seconds: 0 }); });
+      q.beam = q.end ? Math.max(0, 1 - (t - q.end) / 2.6) : ease(over(t, 5.1, 6.2)); once('beam', 5.2, () => { S.sound('shake', { x: 0.5 }); look(q, (W.x + q.foot[0]) / 2 + 30, 70, 110, 1.4, 0.9); });
+      once('out', 5.8, () => { a.veil = 0; q.walks = 0.001; a.face(Math.atan2(q.foot[0] - W.x, q.foot[1]), 0); a.pose('walking', { seconds: 0 }); });
+      if (q.walks && !q.end) q.spot = [a.X, o.h + 22, a.Z, 46]; else q.spot = null;
+      if (q.beam > 0.4 && S.rand() < q.dt * 16) { const u = S.rand(), p = at(q, lerp(W.x, q.foot[0], u) + (S.rand() - 0.5) * 90, lerp(W.y1 - 40, 10, u), lerp(10, q.foot[1], u)); bit(q, { x: p.x, y: p.y, vy: 0.5, life: 2.4, sway: 3, g: G['·∙✦'[S.rand() * 3 | 0]], c: [0.8, 0.88, 1], glow: 0.6 }); }
       if (q.walks && !q.down) {
-        a.veil = Math.min(1, a.veil + q.dt * 2.2); e.k = 1 - a.veil; const n = q.steps.length, u = q.walks = q.walks + q.dt / 0.47, i = Math.floor(u), f = u - i, p = i ? q.steps[Math.min(n, i) - 1] : { x: q.sill[0], h: q.sill[1], z: q.sill[2] }, s = q.steps[Math.min(n - 1, i)], v = ease(clamp(f * 1.25, 0, 1)); put(q, o, lerp(p.x, s.x, v), lerp(p.z, s.z, v), lerp(p.h, s.h, v) + 7 * Math.sin(v * Math.PI)); o.air = 400; a.steer(Math.atan2(s.x - p.x, s.z - p.z), 46 * a.at.scale / 175 * q.dt, q.dt);
+        a.veil = Math.min(1, a.veil + q.dt * 2.2); e.k = 1 - a.veil; const n = q.steps.length, u = q.walks = q.walks + q.dt / 0.42, i = Math.floor(u), f = u - i, p = i ? q.steps[Math.min(n, i) - 1] : { x: q.sill[0], h: q.sill[1], z: q.sill[2] }, s = q.steps[Math.min(n - 1, i)], v = ease(clamp(f * 1.25, 0, 1)); put(q, o, lerp(p.x, s.x, v), lerp(p.z, s.z, v), lerp(p.h, s.h, v) + 7 * Math.sin(v * Math.PI)); o.air = 400; a.steer(Math.atan2(s.x - p.x, s.z - p.z), 46 * a.at.scale / 175 * q.dt, q.dt);
         for (let k = 0; k < Math.min(n, i); k++) once('step' + k, 0, () => { const g = q.steps[k], r = at(q, g.x, g.h, g.z); g.on = S.t; S.sound('piano', { x: ear(q, g.x), n: 84 - [0, 3, 5, 7, 10, 12, 15, 17, 19][k], power: 0.5 }); burst(q, r.x, r.y, 9, { v: 11, set: [[0.85, 0.9, 1], [1, 0.96, 0.78]], g: '✦✧·*', down: 5, life: 1.6, glow: 0.9 }); });
         if (u >= n) { q.down = t; o.air = null; o.h = 0; q.eyes = null; a.pose('sitting', { seconds: 0.6 }); a.face(0.7, 0.5); }
       }
@@ -365,10 +371,10 @@
     start(q) { q.wind = { k: 0, add: 0 }; look(q, q.door[0] + 60, 80, 80, 1.3, 2); couple(q).pose('holding-hands', { seconds: 0 }); },
     tick(q, t, once) {
       const S = q.S, K = q.K, o = q.A, a = o.A, C = couple(q), D = q.door[0], R = S.rand, [hx, hz] = q.home, sun = K.SUN, w = q.wind || { k: 0, add: 0 };
-      once('far', 0.6, () => { S.sound('bark', { x: 0.05, power: 0.35 }); say(q, 'she', '¿Oíste?', 1.4); C.look(at(q, D, 80, 0)); }); once('near', 1.5, () => { S.sound('bark', { x: 0.05, power: 0.7 }); q.shock = 0.15; }); once('hit', 2.1, () => { sound(q, 'place', D); q.shock = 0.25; });
+      once('far', 0.6, () => { S.sound('bark', { x: 0.05, power: 0.35 }); say(q, 'she', '¿Oíste?', 1.4); gaze(q, at(q, D, 80, 0)); }); once('near', 1.5, () => { S.sound('bark', { x: 0.05, power: 0.7 }); q.shock = 0.15; }); once('hit', 2.1, () => { sound(q, 'place', D); q.shock = 0.25; });
       if (K.FRONT) K.FRONT.hold = t > 2.5 && t < 6.4 ? 0.5 : K.FRONT.hold;
       once('open', 2.6, () => { q.shock = 0.4; S.sound('door', { x: 0.06 }); S.sound('pane', { x: 0.2 }); S.wind.gust(1.4, 5); w.on = true; look(q, 0, 80, 150, 1.05, 2.4); for (const T of S.things) if (T.it.light && T.it.light.flicker) T.it = T.it; });
-      if (w.on) { w.k = ease(over(t, 2.6, 3.1)) * (1 - over(t, 5.8, 8.4)); w.add += q.dt * 190 * w.k; while (w.add > 1) { w.add--; const p = at(q, D + (R() - 0.5) * 80, 20 + R() * 180, 4 + R() * 60), v = 34 + R() * 46; bit(q, { x: p.x, y: p.y, vx: v, vy: (R() - 0.42) * 13, down: 3, drag: 0.35, life: 2.2 + R() * 1.6, sway: 22, g: G[sun ? '•❀∙°'[R() * 4 | 0] : '*·•∙'[R() * 4 | 0]] || G['•'], c: sun ? [[1, 0.6, 0.72], [1, 0.84, 0.9], [1, 0.9, 0.6], [0.72, 0.9, 0.5]][R() * 4 | 0] : [0.9, 0.96, 1], glow: 0.25 }); } }
+      if (w.on) { w.k = ease(over(t, 2.6, 3.1)) * (1 - over(t, 5.8, 8.4)); w.add += q.dt * 430 * w.k; while (w.add > 1) { w.add--; const p = at(q, D + (R() - 0.5) * 80, 20 + R() * 180, 4 + R() * 60), v = 34 + R() * 46; bit(q, { x: p.x, y: p.y, vx: v, vy: (R() - 0.42) * 13, down: 3, drag: 0.35, life: 2.2 + R() * 1.6, sway: 22, g: R() < 0.45 ? 0 : G[sun ? '•❀~°'[R() * 4 | 0] : '*~•∙'[R() * 4 | 0]] || G['•'], turn: sun ? 6 : 1.5, c: sun ? [[1, 0.6, 0.72], [1, 0.84, 0.9], [1, 0.9, 0.6], [0.72, 0.9, 0.5]][R() * 4 | 0] : [0.9, 0.96, 1], glow: 0.25 }); } }
       once('in', 2.8, () => {
         a.veil = 1; put(q, o, D, -10, 0); const rx = Math.min(K.HALF - 90, 230), cz = K.DEEP * 0.66, rz = K.DEEP * 0.22, ring = []; for (let i = 0; i <= 15; i++) { const v = Math.PI + 0.5 - i / 8 * TAU; ring.push([Math.cos(v) * rx, cz - Math.sin(v) * rz]); }
         S.sound('bark', { x: 0.1 }); say(q, 'dog', '¡GUAU!', 1.4);
@@ -376,7 +382,7 @@
           // The brakes do not work on the rug
           a.pose('ducking', { seconds: 0.15 }); sound(q, 'cloth', a.X); q.skid = { t: 0, x0: a.X, x1: hx - 96 }; } });
       });
-      if (o.mv) { q.wob = (q.wob || 0) - q.dt; if (q.wob <= 0) { q.wob = 0.22; wobble(q, a.X, 90); if (R() < 0.35) sound(q, 'hop', a.X); } q.follow = (q.follow || 0) + 1; C.look(a.anchor('head')); }
+      if (o.mv) { q.wob = (q.wob || 0) - q.dt; if (q.wob <= 0) { q.wob = 0.22; wobble(q, a.X, 90); if (R() < 0.35) sound(q, 'hop', a.X); } q.follow = (q.follow || 0) + 1; gaze(q, a.anchor('head')); look(q, a.X * 0.55, 66, 150, 1.24, 3.2); }
       once('laugh', 3.7, () => { C.pose('laughing', { seconds: 0.4 }); C.laugh(4); S.sound('giggle', { x: 0.5, she: true }); }); once('shout', 4.6, () => say(q, 'he', '¡Espérate, espérate!', 1.6)); once('bark2', 5.3, () => { S.sound('bark', { x: ear(q, a.X) }); });
       if (q.skid && !q.up) { const s = q.skid; s.t += q.dt; const u = clamp(s.t / 0.8, 0, 1), x = lerp(s.x0, s.x1, 1 - (1 - u) * (1 - u)); put(q, o, x, hz + 12, 0); a.face(1.57, 0.1); if (R() < 0.7) { const f = at(q, x + 20, 2, hz + 12); bit(q, { x: f.x, y: f.y, vx: 12 + R() * 14, vy: -4 * R(), life: 0.5, g: G['~'], c: [1, 0.86, 0.7], glow: 0.1 }); } if (u >= 1) { q.up = t; } }
       if (q.up) { const d = q.up; once('leap', d + 0.15, () => { q.shock = 0.35; S.sound('bark', { x: 0.5 }); jumpTo(q, o, hx - 30, hz + 10, 26, { long: 0.45, high: 48, air: hz + 14, then: () => { sound(q, 'place', hx); q.shock = 0.4; kneel(q, 0.3); C.laugh(5); S.sound('giggle', { x: 0.5, she: true }); a.pose('begging', { seconds: 0.2 }); a.face(1.2, 0.2); o.air = hz + 14; const p = at(q, hx, 60, hz); burst(q, p.x, p.y, 40, { v: 28 }); } }); look(q, hx, 60, hz, 1.24, 3); });
@@ -388,21 +394,22 @@
   /* ---------- Saga: one step at a time ---------- */
 
   film('saga', {
-    start(q) { q.dim = 0.36; q.lights = []; q.flower = 'mouth'; look(q, q.door[0] + 50, 70, 60, 1.36, 2); couple(q).pose('leaning-together', { seconds: 0 }); },
+    start(q) { const [X, Z] = q.home; others(q, [[X + 128, Z + 8, 'left'], [X + 92, Z + 38, 'left'], [X + 176, Z - 12, 'left'], [X - 150, Z + 44, 'right']]); q.dim = 0.36; q.lights = []; q.flower = 'mouth'; look(q, q.door[0] + 50, 70, 60, 1.36, 2); couple(q).pose('leaning-together', { seconds: 0 }); },
     tick(q, t, once) {
       const S = q.S, K = q.K, o = q.A, a = o.A, C = couple(q), D = q.door[0], [hx, hz] = q.home, R = S.rand;
       if (K.FRONT) K.FRONT.hold = t > 0.9 && t < 5.4 ? 0.5 : K.FRONT.hold; once('creak', 0.9, () => S.sound('creak', { x: 0.06, power: 0.7 }));
       const day = q.lights[0] || (q.lights[0] = { x: D + 6, h: 70, z: 6, r: 150, c: K.SUN ? [1, 0.8, 0.5] : [0.6, 0.74, 1], k: 0 }); day.k = 0.42 * ease(over(t, 1, 2.2)) * (1 - ease(over(t, 4.6, 5.8)));
       once('there', 1.5, () => { put(q, o, D, -8, 0); go(q, o, [[D + 14, 54]], { v: 40, straight: true, then: () => { a.pose('sitting', { seconds: 0.9 }); a.face(0.5, 0.6); } }); }); if (t > 1.5) a.veil = Math.min(1, a.veil + q.dt * 1.4);
-      once('see', 2.4, () => { C.look(at(q, D + 14, 40, 54)); say(q, 'she', 'Ay… mira.', 1.8); }); once('tilt', 3.8, () => { a.habit('tilt'); S.sound('twinkle', { x: 0.1, power: 0.5 }); }); once('wide', 4.3, () => { kneel(q, 1.3); look(q, (D + hx) / 2, 60, 120, 1.14, 1); }); once('come', 5, () => say(q, 'she', 'Ven, no pasa nada.', 2.2));
+      once('see', 2.4, () => { gaze(q, at(q, D + 14, 40, 54)); say(q, 'she', 'Ay… mira.', 1.8); }); once('tilt', 3.8, () => { a.habit('tilt'); S.sound('twinkle', { x: 0.1, power: 0.5 }); }); once('wide', 4.3, () => { kneel(q, 1.3); look(q, (D + hx) / 2, 60, 120, 1.14, 1); }); once('come', 5, () => say(q, 'she', 'Ven, no pasa nada.', 2.2));
       // A step, a look. Another one. Behind her it gets warm
-      const N = 4, from = [D + 14, 60], to = [hx - 78, hz + 10]; for (let i = 1; i <= N; i++) once('step' + i, 5.4 + (i - 1) * 0.98, () => { const u = i / N, p = [lerp(from[0], to[0], u), lerp(from[1], to[1], u)]; go(q, o, [p], { v: 128, gait: 'walking', then: () => { a.pose(i % 2 ? 'alert' : 'standing', { seconds: 0.3 }); if (i < N) a.look(C.anchor('heads')); } }); q.lights.push({ x: p[0], h: 6, z: p[1], r: 84, c: [1, 0.55, 0.36], k: 0, up: 0.3, beat: 1 }); S.sound('piano', { x: ear(q, p[0]), n: 60 + [0, 4, 7, 12][i - 1], power: 0.6 }); look(q, lerp(p[0], hx, 0.5), 50, hz, 1.16 + 0.05 * i, 1.2); });
+      const N = 4, from = [D + 14, 60], to = [hx - 78, hz + 10]; for (let i = 1; i <= N; i++) once('step' + i, 4.9 + (i - 1) * 0.86, () => { const u = i / N, p = [lerp(from[0], to[0], u), lerp(from[1], to[1], u)]; go(q, o, [p], { v: 128, gait: 'walking', then: () => { a.pose(i % 2 ? 'alert' : 'standing', { seconds: 0.3 }); if (i < N) a.look(C.anchor('heads')); } }); q.lights.push({ x: p[0], h: 6, z: p[1], r: 84, c: [1, 0.55, 0.36], k: 0, up: 0.22, beat: 1 }); S.sound('piano', { x: ear(q, p[0]), n: 60 + [0, 4, 7, 12][i - 1], power: 0.6 }); look(q, lerp(p[0], hx, 0.5), 50, hz, 1.16 + 0.05 * i, 1.2); });
+      if (q.warm) for (const l of q.lights) if (l.up > 0.2) l.up = 0.08;
       for (const l of q.lights) if (l.up) l.k += (l.up - l.k) * damp(2, q.dt);
-      once('gift', 9.5, () => { a.look(null); a.pose('sniffing', { seconds: 0.4 }); }); once('lay', 10, () => { q.flower = [hx - 52, hz + 20]; sound(q, 'cloth', hx, { power: 0.4 }); S.sound('twinkle', { x: 0.5 }); say(q, 'he', '¿Es para nosotros?', 1.8); });
-      once('arm', 10.9, () => go(q, o, [[hx - 36, hz + 10]], { v: 60, gait: 'walking', straight: true, then: () => { a.face(1.5, 0.2); a.pose('nudging', { seconds: 0.5 }); o.air = hz + 13; } }));
+      once('gift', 8.4, () => { a.look(null); a.pose('sniffing', { seconds: 0.4 }); }); once('lay', 8.8, () => { q.flower = [hx - 52, hz + 20]; sound(q, 'cloth', hx, { power: 0.4 }); S.sound('twinkle', { x: 0.5 }); say(q, 'he', '¿Es para nosotros?', 1.8); });
+      once('arm', 9.6, () => go(q, o, [[hx - 36, hz + 10]], { v: 60, gait: 'walking', straight: true, then: () => { a.face(1.5, 0.2); a.pose('nudging', { seconds: 0.5 }); o.air = hz + 13; } }));
       // Every hand on her back makes the room a little warmer
-      for (let i = 0; i < 4; i++) once('pat' + i, 11.9 + i * 0.72, () => { q.warm = (i + 1) / 4; q.dim = 0.3 * (1 - q.warm) + 0.02; love(q, o, 4 + i * 2); S.sound('piano', { x: 0.5, n: 72 + [0, 4, 7, 12][i], power: 0.5 }); if (i === 1) cuddle(q); q.lights.push({ x: hx, h: 40, z: hz, r: 120 + i * 60, c: [1, 0.5, 0.34], k: 0, up: 0.13, beat: 1 }); for (let n = 0; n < 10 + i * 14; n++) { const p = at(q, (R() - 0.5) * K.HALF * 1.8, 0, 60 + R() * (K.DEEP - 70)); bit(q, { x: p.x, y: p.y, vy: -3 - R() * 4, life: 2.6 + R() * 2, wait: R() * 1.2, sway: 5, g: G['♥♥♡·'[R() * 4 | 0]], c: PINK[R() * 4 | 0], glow: 0.7 }); } });
-      q.glow += ((q.warm || 0) - q.glow) * damp(1.8, q.dt); once('soft', 13, () => { C.pose('arm-around', { sit: true, look: 'down' }); }); once('name', 14.6, () => { name(q); glad(q); }); once('card', 16, () => card(q)); once('more', 16.4, () => love(q, o, 6));
+      for (let i = 0; i < 4; i++) once('pat' + i, 10.5 + i * 0.66, () => { q.warm = (i + 1) / 4; q.dim = 0.3 * (1 - q.warm) + 0.02; love(q, o, 4 + i * 2); S.sound('piano', { x: 0.5, n: 72 + [0, 4, 7, 12][i], power: 0.5 }); if (i === 1) cuddle(q); q.lights.push({ x: hx, h: 40, z: hz, r: 120 + i * 60, c: [1, 0.5, 0.34], k: 0, up: 0.045, beat: 1 }); for (let n = 0; n < 10 + i * 14; n++) { const p = at(q, (R() - 0.5) * K.HALF * 1.8, 0, 60 + R() * (K.DEEP - 70)); bit(q, { x: p.x, y: p.y, vy: -3 - R() * 4, life: 2.6 + R() * 2, wait: R() * 1.2, sway: 5, g: G['♥♥♡·'[R() * 4 | 0]], c: PINK[R() * 4 | 0], glow: 0.7 }); } });
+      q.glow += ((q.warm || 0) - q.glow) * damp(1.8, q.dt); once('soft', 11.8, () => { C.pose('arm-around', { sit: true, look: 'down' }); }); once('name', 13.2, () => { name(q); glad(q); }); once('card', 14.6, () => card(q)); once('more', 15, () => love(q, o, 6));
       if (q.closed) { q.more = (q.more || 0) - q.dt; if (q.more <= 0) { q.more = 0.25; const p = at(q, (R() - 0.5) * K.HALF * 1.8, 0, 60 + R() * (K.DEEP - 70)); bit(q, { x: p.x, y: p.y, vy: -3 - R() * 3, life: 3, sway: 5, g: G['♥♡'[R() * 2 | 0]], c: PINK[R() * 4 | 0], glow: 0.6 }); } }
     }
   });
@@ -426,10 +433,10 @@
     },
     tick(q, t, once) {
       const S = q.S, K = q.K, P = q.gift, o = q.A, a = o.A, C = couple(q), R = S.rand, dt = q.dt, [hx, hz] = q.home; q.dim = q.end ? 0.2 : t < 6.6 ? 0.34 * over(t, 0.6, 2) : 0.16; q.blue = 0.6;
-      [1.1, 1.7, 2.5, 2.9, 3.6, 5, 6.2, 9.4, 10.3, 11.4, 12.4, 13.2, 14.2, 15, 16.2, 17.4].forEach((s, i) => once('sky' + i, s, () => rocket(q, (0.2 + i * 0.37) % 1))); once('wow', 1.6, () => { C.look(at(q, K.WINDOW.x, 170, 4)); say(q, 'she', '¡Mira el cielo!', 1.8); });
+      [1.1, 1.7, 2.5, 2.9, 3.6, 5, 6.2, 9.4, 10.3, 11.4, 12.4, 13.2, 14.2, 15, 16.2, 17.4].forEach((s, i) => once('sky' + i, s, () => rocket(q, (0.2 + i * 0.37) % 1))); once('wow', 1.6, () => { gaze(q, at(q, K.WINDOW.x, 170, 4)); say(q, 'she', '¡Mira el cielo!', 1.8); });
       // Down from the ceiling it comes, on two ribbons, and it is not light
-      once('what', 3.2, () => { S.sound('shake', { x: 0.5 }); C.look(at(q, P.x, 260, P.z)); for (const p of q.rest) p.A.look(at(q, P.x, 200, P.z)); say(q, 'he', '¿Y eso?', 1.5); }); P.ropes = over(t, 3, 3.4) * (1 - over(t, 6, 6.6)); if (t < 5.6) P.h = lerp(420, 74, ease(over(t, 3.1, 5.4))) + 5 * Math.sin(t * 3); else if (!P.down) { P.v = (P.v || 0) + 900 * dt; P.h -= P.v * dt; if (P.h <= 0) { P.h = 0; P.down = t; sound(q, 'place', P.x); S.sound('boom', { x: 0.45, power: 0.7 }); q.shock = 0.6; wobble(q, P.x, 999); for (let i = 0; i < 46; i++) { const s = i % 2 ? 1 : -1, p = at(q, P.x + s * BW / 2, 4, P.z + 6); bit(q, { x: p.x, y: p.y, vx: s * (6 + R() * 26), vy: -R() * 5, drag: 2, life: 1.1, g: G['·∙°'[R() * 3 | 0]], c: [1, 0.9, 0.78], glow: 0.1 }); } for (const p of q.rest) { p.A.hop(1); } C.pose('hugging', { seconds: 0.3 }); } }
-      if (P.down && !P.lid) { const d = P.down; look(q, P.x + 40, 80, P.z, 1.2, 0.9); [[0.9, 0.5], [1.7, 0.8], [2.4, 1.2]].forEach(([s, k], i) => { if (t > d + s && t < d + s + 0.5) P.sh = k; else if (t > d + s + 0.5 && t < d + s + 0.6) P.sh = 0; once('shake' + i, d + s, () => { sound(q, 'hop', P.x); q.shock = 0.14 * (i + 1); }); }); P.seam = 0.35 * over(t, d + 0.9, d + 1.4) + 0.65 * over(t, d + 1.7, d + 2.9); once('yip', d + 1.4, () => { S.sound('bark', { x: ear(q, P.x), power: 0.5 }); (S.says = S.says || []).push({ unit: 'bell', text: '¡yip!', left: 1.1, at: at(q, P.x, 176, P.z) }); C.pose('leaning-together', { seconds: 0.5 }); C.look(at(q, P.x, 120, P.z)); });
+      once('what', 3.2, () => { S.sound('shake', { x: 0.5 }); gaze(q, at(q, P.x, 260, P.z)); for (const p of q.rest) p.A.look(at(q, P.x, 200, P.z)); say(q, 'he', '¿Y eso?', 1.5); }); P.ropes = over(t, 3, 3.4) * (1 - over(t, 6, 6.6)); if (t < 5.6) P.h = lerp(420, 74, ease(over(t, 3.1, 5.4))) + 5 * Math.sin(t * 3); else if (!P.down) { P.v = (P.v || 0) + 900 * dt; P.h -= P.v * dt; if (P.h <= 0) { P.h = 0; P.down = t; sound(q, 'place', P.x); S.sound('boom', { x: 0.45, power: 0.7 }); q.shock = 0.6; wobble(q, P.x, 999); for (let i = 0; i < 46; i++) { const s = i % 2 ? 1 : -1, p = at(q, P.x + s * BW / 2, 4, P.z + 6); bit(q, { x: p.x, y: p.y, vx: s * (6 + R() * 26), vy: -R() * 5, drag: 2, life: 1.1, g: G['·∙°'[R() * 3 | 0]], c: [1, 0.9, 0.78], glow: 0.1 }); } for (const p of q.rest) { p.A.hop(1); } C.pose('hugging', { seconds: 0.3 }); } }
+      if (P.down && !P.lid) { const d = P.down; look(q, P.x + 40, 80, P.z, 1.2, 0.9); [[0.9, 0.5], [1.7, 0.8], [2.4, 1.2]].forEach(([s, k], i) => { if (t > d + s && t < d + s + 0.5) P.sh = k; else if (t > d + s + 0.5 && t < d + s + 0.6) P.sh = 0; once('shake' + i, d + s, () => { sound(q, 'hop', P.x); q.shock = 0.14 * (i + 1); }); }); P.seam = 0.35 * over(t, d + 0.9, d + 1.4) + 0.65 * over(t, d + 1.7, d + 2.9); once('yip', d + 1.4, () => { S.sound('bark', { x: ear(q, P.x), power: 0.5 }); (S.says = S.says || []).push({ unit: 'bell', text: '¡yip!', left: 1.1, at: at(q, P.x, 176, P.z) }); C.pose('leaning-together', { seconds: 0.5 }); gaze(q, at(q, P.x, 120, P.z)); });
         if (t > d + 2.95) { P.lid = { x: P.x, h: BH + 20, vx: -120, vh: 520 }; P.sh = P.seam = 0; q.white = 0.75; S.sound('boom', { x: 0.5 }); S.sound('win', { x: 0.5 }); S.sound('horn', { x: 0.3 }); const p = at(q, P.x, BH, P.z); burst(q, p.x, p.y, 210, { v: 74, from: -2.9, wide: 2.7, set: BRIGHT, block: true, down: 15, drag: 1.1, life: 5.4, sway: 7 }); burst(q, p.x, p.y, 60, { v: 52, from: -2.9, wide: 2.7, down: 10 }); C.pose('laughing', { seconds: 0.4 }); C.laugh(3);
           // And out she comes, as slowly as one wishes such a moment to pass
           a.veil = 1; put(q, o, P.x, P.z + 2, 70); jumpTo(q, o, P.x + 10, Math.min(K.DEEP - 16, P.z + 112), 0, { long: 2.5, high: 132, air: 995, then: () => { q.landed = q.t - q.t0; o.air = null; sound(q, 'hop', a.X); const f = at(q, a.X, 2, a.Z); burst(q, f.x, f.y, 14, { v: 14, g: '✦·', set: GOLD, from: -3, wide: 2.8 }); } }); a.face(0.35, 0.2); look(q, P.x + 10, 120, P.z + 60, 1.4, 2.4); }
