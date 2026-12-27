@@ -174,8 +174,9 @@
   const RING = { dog: [-176, 40, 'right'], saga: [168, 50, 'left'], pup: [84, 74, 'left'], cat: [-96, 78, 'right'], luna: [-34, 88, 'away'] };
   const sit = (S, K, T, pose) => { for (const o of S.pets) { const r = RING[o.kind]; if (r && T) K.seat(S, o, { key: 'watch', x: clamp(T.x + r[0], -K.HALF + 34, K.HALF - 34), z: Math.min(K.DEEP - 8, T.z + r[1]), h: 0, pose: pose || 'sitting', base: T.z + r[1], order: null, look: r[2], long: 90 }); } };
   const say = (a, b, soft) => { if (P.say) P.say(a, b, soft); }, W = () => SPECIAL_WORDS;
+  const some = kind => WOL.Pack.list().some(k => CHARACTERS[k].kind === kind), anyCat = () => some('cat');
   // In the dark: steps, whispers, somebody giggles
-  function dark(q, once) { const { S } = q; once('d1', 0.3, () => S.sound('cloth', { x: 0.3 })); once('d2', 0.7, () => { say(W().hush[0], '', true); S.sound('giggle', { x: 0.7, she: true }); }); once('d3', 1.3, () => S.sound('piece', { x: 0.55 })); once('d4', 1.8, () => { say(W().hush[1], '', true); S.sound('hop', { x: 0.4, power: 0.6 }); }); once('d5', 2.5, () => { say(W().hush[2], '', true); S.sound('meow', { x: 0.6, power: 0.4 }); }); once('d6', 3.3, () => say(W().open, '')); if (q.t > 3.7) P.shut = Math.max(0, P.shut - q.dt / 0.55); }
+  function dark(q, once) { const { S } = q; once('d1', 0.3, () => S.sound('cloth', { x: 0.3 })); once('d2', 0.7, () => { say(W().hush[0], '', true); S.sound('giggle', { x: 0.7, she: true }); }); once('d3', 1.3, () => S.sound('piece', { x: 0.55 })); once('d4', 1.8, () => { say(W().hush[1], '', true); S.sound('hop', { x: 0.4, power: 0.6 }); }); once('d5', 2.5, () => { say(W().hush[2], '', true); S.sound(anyCat() ? 'meow' : 'piece', { x: 0.6, power: 0.4 }); }); once('d6', 3.3, () => say(W().open, '')); if (q.t > 3.7) P.shut = Math.max(0, P.shut - q.dt / 0.55); }
 
   O.of.party = {
     long: 1e9,
@@ -185,7 +186,7 @@
       once('bang', bang, () => {
         say('', ''); q.cheer = true; S.sound('win', { x: 0.5 }); S.sound('horn', { x: 0.25 }); S.sound('clap', { x: 0.6 }); confetti(S, q, 90, S.cols * 0.2, S.rows * 0.7); confetti(S, q, 90, S.cols * 0.8, S.rows * 0.7); K.say(S, 'he', W().shout, 2); K.say(S, 'she', W().shout, 2);
         for (const o of S.pets) o.A.pose(CHARACTERS[o.kind].kind === 'cat' ? 'sitting' : 'happy', { then: [3, 'sitting'] });
-      }); once('horn2', bang + 0.7, () => S.sound('horn', { x: 0.8 })); once('bark', bang + 0.5, () => { S.sound('bark', { x: 0.2 }); S.sound('meow', { x: 0.6 }); }); once('bark2', bang + 1.1, () => S.sound('bark', { x: 0.75 }));
+      }); once('horn2', bang + 0.7, () => S.sound('horn', { x: 0.8 })); once('bark', bang + 0.5, () => { if (some('dog')) S.sound('bark', { x: 0.2 }); if (anyCat()) S.sound('meow', { x: 0.6 }); }); once('bark2', bang + 1.1, () => { if (some('dog')) S.sound('bark', { x: 0.75 }); });
       WOL.Stage['party-banner'] = clamp((t - bang) / 2.2, 0, 1); for (let i = 0; i < 11; i++) once('flag' + i, bang + 0.2 + i * 0.16, () => S.sound('piano', { x: 0.2 + i * 0.06, n: 72 + [0, 2, 4, 7, 9, 12, 14, 16, 19, 21, 24][i], power: 0.3 }));
       once('hello', bang + 1.9, () => say(w.hello.replace('{name}', q.day.name || ''), ''));
       once('match', bang + 4.6, () => S.sound('match', { x })); for (let i = 0; i < 5; i++) once('wick' + i, bang + 5 + i * 0.42, () => { q.burn = i + 1; if (!i && q.C) { delete S.off[q.C.key]; K.refresh(S); } S.sound('piano', { x, n: 79 + i * 2, power: 0.22 }); });
@@ -194,14 +195,14 @@
       once('how', bang + 22.4, () => { q.may = true; say(W().ask, W().how); });
       for (let i = 0; i < 5; i++) if (!q.gone || !q.gone[i]) q.fire[i] += ((q.burn > i ? 1 : 0) - q.fire[i]) * damp(5, dt);
       // Nobody blows? Then a certain nose does it, some time later
-      if (q.may && !q.out && t > bang + 110 && !q.sneeze) { q.sneeze = 1.6; K.say(S, 'dog', '¡A… chú!', 2); S.sound('bark', { x: 0.2, power: 0.5 }); } if (q.sneeze > 0) q.sneeze -= dt;
+      if (q.may && !q.out && t > bang + 110 && !q.sneeze) { q.sneeze = 1.6; const nose = WOL.Pack.has('dog'); K.say(S, nose ? 'dog' : 'he', '¡A… chú!', 2); S.sound(nose ? 'bark' : 'puff', { x: nose ? 0.2 : 0.5, power: 0.5 }); } if (q.sneeze > 0) q.sneeze -= dt;
       const blows = q.may && !q.out && (q.hold || q.sneeze > 0); q.wind += ((blows ? 1 : 0) - q.wind) * damp(blows ? 7 : 4, dt);
       if (blows) { q.puff += dt; K.every(q, 'air', dt, 0.3, 0.34, () => S.sound('puff', { x })); if (S.rand() < dt * 26 && q.C) { const p = K.at(S, q.C.x + 34, q.C.h + CAKE.h - 12, q.C.z); K.mote(S, { x: p.x, y: p.y, vx: -16 - S.rand() * 10, vy: -0.6 + S.rand(), life: 0.5, g: GL[S.rand() < 0.5 ? '~' : '·'], c: [0.9, 0.95, 1], glow: 0.1, sway: 2 }); } }
       for (let i = 0; i < 5; i++) if (q.puff > 0.55 + (4 - i) * 0.42) { q.gone = q.gone || []; if (!q.gone[i]) { q.gone[i] = 1; q.fire[i] = 0; const p = q.C && K.at(S, q.C.x + CANDLES[i], q.C.h + CAKE.h - 6, q.C.z); if (p) for (let k = 0; k < 5; k++) K.mote(S, { x: p.x, y: p.y, vy: -1.6 - S.rand() * 1.4, life: 1.6 + S.rand(), wait: k * 0.12, g: GL[k % 2 ? '~' : '°'], c: [0.72, 0.72, 0.8], glow: 0.05, sway: 4 }); S.sound('piece', { x }); } }
       if (q.gone && q.gone.filter(Boolean).length === 5 && !q.out) { q.out = t; if (q.C) { S.off[q.C.key] = 1; K.refresh(S); } say(w.wish, ''); S.sound('secret', { x }); }
       if (q.out) {
         const s = t - q.out, at = (n, a, fn) => once('z' + n, q.out + a, fn); at(1, 0.7, () => { S.sound('clap', { x: 0.5 }); S.sound('win', { x: 0.5 }); S.sound('horn', { x: 0.3 }); confetti(S, q, 110, S.cols * 0.5, S.rows * 0.6); for (const o of S.pets) { const h = o.A.anchor('head'); K.love(S, h.x, h.y - 1, 3); if (CHARACTERS[o.kind].kind !== 'cat') o.A.pose('happy', { then: [3, 'sitting'] }); } });
-        at(2, 1.6, () => { const T = q.T && K.at(S, q.T.x, 150, q.T.z); if (T) K.love(S, T.x, T.y, 14); S.sound('bark', { x: 0.7 }); }); at(3, 6.4, () => say('', '')); if (s > 7.2 && (q.played || s > 24)) q.fin = true;
+        at(2, 1.6, () => { const T = q.T && K.at(S, q.T.x, 150, q.T.z); if (T) K.love(S, T.x, T.y, 14); if (some('dog')) S.sound('bark', { x: 0.7 }); }); at(3, 6.4, () => say('', '')); if (s > 7.2 && (q.played || s > 24)) q.fin = true;
       }
     },
     end(q) { const S = q.S; P.shut = 0; say('', ''); if (q.C) delete S.off[q.C.key]; S.two.left = Math.min(S.two.left, 5); for (const o of S.pets) o.left = 2 + S.rand() * 12; P.run = q.bits && q.bits.length ? { bits: q.bits, day: q.day, over: true } : null; }

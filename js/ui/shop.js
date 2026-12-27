@@ -30,8 +30,10 @@
   const isWear = it => !!it.slot;
   const forWhom = it => (it.who === 'pets' || PETS.includes(it.who)) ? 'pets' : it.who;
   const inTab = (it, id) => id === 'all' ? true : isWear(it) ? forWhom(it) === id || it.who === 'both' && (id === 'her' || id === 'him') : it.category === id;
+  // Clothes for animals hang here as soon as one of them lives in the house
+  const fitsSomebody = it => !isWear(it) || forWhom(it) !== 'pets' || (it.who === 'pets' ? WOL.Pack.list().length > 0 : WOL.Pack.has(it.who));
   // What everybody has from the start and cannot get twice is not on the shelves
-  const goods = id => Catalog.all(it => inTab(it, id) && Number.isFinite(it.price) && !it.gift && !(it.secret && !GameState.lock(it.secret).open) && !(isWear(it) && it.free));
+  const goods = id => Catalog.all(it => inTab(it, id) && Number.isFinite(it.price) && !it.gift && !(it.secret && !GameState.lock(it.secret).open) && !(isWear(it) && it.free) && fitsSomebody(it));
   const price = n => n + ' ' + HEART;
 
   /* ---------- Looking for something ---------- */
@@ -74,7 +76,7 @@
   /* ---------- Pictures ---------- */
 
   /* Who shows it: him on his shelf, her on hers. On the shelf of the animals they take turns */
-  const model = it => it.who === 'both' ? tab === 'him' ? 'him' : 'her' : it.who === 'pets' ? PETS[Math.max(0, goods('pets').filter(isWear).indexOf(it)) % PETS.length] : it.who;
+  const model = it => it.who === 'both' ? tab === 'him' ? 'him' : 'her' : it.who === 'pets' ? WOL.Pack.list()[Math.max(0, goods('pets').filter(isWear).indexOf(it)) % WOL.Pack.list().length] || 'cat' : it.who;
   function draw(mini, it, o) {
     if (isWear(it)) { if (WOL.wearThumb) WOL.wearThumb(mini, it.id, o.t, model(it)); else mini.clear().show(); }
     else WOL.ItemArt.thumb(mini, it.id, o);
@@ -187,8 +189,8 @@
     if (!o.quiet) seen(it);
     held = it; tabOfHeld = tab; state = 'look'; lit = true; joy = null; dirty = true; el.shown.hidden = false;
     for (const q of tiles) { const on = q.it === it; q.el.setAttribute('aria-pressed', on); q.el.tabIndex = on ? 0 : -1; if (on && o.scroll) q.el.scrollIntoView({ block: 'nearest' }); }
-    el.name.textContent = it.name; el.about.textContent = it.about || '';
-    el.about.hidden = !it.about;
+    el.name.textContent = it.name; const about = !it.about || WOL.Pack.tell(it.about) ? it.about : it.early; el.about.textContent = (about || '').replace(/\{(\w+)\}/g, (_, w) => CHARACTERS[w].name);
+    el.about.hidden = !about;
     const touch = it.use === 'lamp' || it.use === 'music';
     el.picture.disabled = !touch; el.picture.setAttribute('aria-label', touch ? it.use === 'lamp' ? 'Prender o apagar' : 'Hacer sonar' : it.name); el.picture.title = touch ? it.use === 'lamp' ? 'Prender o apagar' : 'Probar' : '';
     facts(); deal(); for (const q of tiles) if (q.it === it) q.el.classList.toggle('fresh', fresh(it));

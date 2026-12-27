@@ -652,7 +652,7 @@
 
   /* Everything that changes when a thing is placed, moved or switched */
   function furnish(S, now) {
-    const P = S.P, byKey = new Map(), list = [], up = S.still ? [] : WOL.Party.extra(S), all = up.length ? S.entries.concat(up) : S.entries;          // a special day brings things along
+    const P = S.P, byKey = new Map(), list = [], up = S.still ? [] : WOL.Party.extra(S).concat(WOL.Arrivals ? WOL.Arrivals.extra(S) : []), all = up.length ? S.entries.concat(up) : S.entries;          // a special day brings things along
     for (const e of all) if (e.layer !== 'on' && !S.lifted.has(e.key)) { const T = locate(S, e, byKey); if (T) { byKey.set(e.key, T); list.push(T); } }
     for (const e of all) if (e.layer === 'on' && !S.lifted.has(e.key)) { const T = locate(S, e, byKey); if (T) { byKey.set(e.key, T); list.push(T); } }
     for (const d of DOORS) list.push(doorThing(S, d));
@@ -1440,7 +1440,7 @@
   /* What the room offers, for the director: every activity at every place that
      can hold it. And the time and the weather it decides by. */
   const nowOf = S => { const d = new Date().getDay(); return { t: WOL.Household.clock, hour: S.hour(), weekend: d === 0 || d === 6, storm: S.storm > 0.3 }; };
-  const has = (S, what) => !what || S.things.some(T => T.it.gives === what);
+  const has = (S, what) => !what || (what === 'dog' ? WOL.Pack.list().some(k => CHARACTERS[k].kind === 'dog') : S.things.some(T => T.it.gives === what));
   const intime = (a, h) => !a.only || (a.only.from <= a.only.to ? h >= a.only.from && h < a.only.to : h >= a.only.from || h < a.only.to);
   const actsAt = (S, p, unit) => Object.keys(ACTIVITIES).filter(a => intime(ACTIVITIES[a], S.hour()) && ACTIVITIES[a].at.includes(p.kind) && has(S, ACTIVITIES[a].needs) && WOL.Director.fits(a, unit) && (a === 'dance') === (p.name === 'dance'));
   const offers = (S, places, unit) => [].concat(...places.map(p => actsAt(S, p, unit).map(act => ({ act, place: p }))));
@@ -1786,7 +1786,13 @@
     S.solo = []; S.pets = []; S.says = []; S.after = []; S.coming = {}; S.call = null; S.sel = S.asked = null; WOL.Household.gather(FACE); furnish(S, true); const at = WOL.Party.place(); if (!at) return false;
     setupTwo(S); setupPets(S); const q = S.two, C = S.couple; q.m = null; q.gone = false; q.place = at; q.cover = q.book = q.mug = 0; q.way = null; C.pose('standing', { seconds: 0 }); C.face('front', 0); stand(S, C, at.x, at.z); settleDown(S, true); return true;
   }
+  // For an arrival the room is theirs alone. Everybody is here, and stands where the film wants them
+  function onStage(S, at) {
+    if (S.call) hangUp(S.call); S.solo = []; S.says = []; S.after = []; S.coming = {}; S.call = null; S.sel = S.asked = null; S.away = null; S.tune = null; WOL.CabinRoom.tune = null; WOL.Household.gather(FACE); furnish(S, true); setupTwo(S); setupPets(S);
+    const q = S.two, C = S.couple; q.m = null; q.gone = false; q.place = at; q.cover = q.book = q.mug = 0; q.want = {}; q.way = null; q.mode = 'film'; C.seat = 0; C.narrow = false; C.pose('standing', { seconds: 0 }); C.face('front', 0); stand(S, C, at.x, at.z);
+  }
   function play(S, kind, key) {
+    if (kind === 'arrival') { if (!FRONT || !WOL.Arrivals) return false; S.show = { kind, o: WOL.Arrivals.begin(S, key.kind, key.again), t: 0 }; return true; }
     if (kind === 'party') { if (!assemble(S)) return false; const o = WOL.Openings.begin(S, WOL.Party.day(FACE).kind === 'us' ? 'party-us' : 'party'); S.show = { kind, o, t: 0 }; return true; }
     if (kind === 'open') { const o = WOL.Openings.begin(S, WOL.Openings.keyOf(FACE)); if (o) S.show = { kind, o, t: 0 }; return !!o; }
     const door = key ? DOORS.find(d => d.key === key) : null; if (kind !== 'letter' && !door) return false;
@@ -1813,7 +1819,7 @@
     S.show.clouds = list.filter(q => q.t < q.life);
   }
   function updateShow(S) {
-    const q = S.show; if (!q || q.done) return; if (q.kind === 'open' || q.kind === 'party') { if (!S.film && WOL.Openings.tick(q.o, S.dt)) { WOL.Openings.end(q.o); q.done = true; } return; }
+    const q = S.show; if (!q || q.done) return; if (q.kind === 'open' || q.kind === 'party' || q.kind === 'arrival') { if (!S.film && WOL.Openings.tick(q.o, S.dt)) { WOL.Openings.end(q.o); q.done = true; } return; }
     const R = S.rand, t = q.t += S.dt, d = q.door, once = (name, at, fn) => { if (t >= at && !q.said[name]) { q.said[name] = 1; fn(); } }, px = d ? clamp(atDoor(S, d, 90).x / S.cols, 0, 1) : 0.5;
     const puff = (n, h, o) => { for (let i = 0; i < n; i++) { const p = atDoor(S, d, h + R() * 60); mote(S, Object.assign({ x: p.x + (R() - 0.5) * 78 * p.s, y: p.y }, o())); } };
     if (q.kind === 'letter') once('fall', 0, () => S.sound('paper', { x: 0.5 }));
@@ -1851,7 +1857,7 @@
     c.fillStyle = '#f2762c'; c.beginPath(); c.moveTo(w * 0.82, h * 0.28); c.lineTo(w * 1, h * 0.36); c.lineTo(w * 0.82, h * 0.43); c.fill(); c.fillStyle = '#2b1610'; c.beginPath(); c.arc(w * 0.71, h * 0.27, 2.6, 0, 7); c.fill();
   };
   function drawShow(fb, S) {
-    const q = S.show; if (!q) return; if (q.kind === 'open' || q.kind === 'party') { if (q.o.d.draw && !q.done) q.o.d.draw(fb, q.o); return; } const P = S.P, t = q.t;
+    const q = S.show; if (!q) return; if (q.kind === 'open' || q.kind === 'party' || q.kind === 'arrival') { if (q.o.d.draw && !q.done) q.o.d.draw(fb, q.o); return; } const P = S.P, t = q.t;
     const shine = (X, Y, r, c, k) => { for (let y = Math.max(0, Math.floor(Y - r / P.a)); y <= Math.min(fb.rows - 1, Y + r / P.a); y++) for (let x = Math.max(0, Math.floor(X - r)); x <= Math.min(fb.cols - 1, X + r); x++) { const dx = x + 0.5 - X, dy = (y + 0.5 - Y) * P.a, d = (dx * dx + dy * dy) / (r * r); if (d < 1) fb.light(y * fb.cols + x, c[0], c[1], c[2], (1 - d) * (1 - d) * k); } };
     if (q.kind === 'letter') {
       const e = 1 - Math.pow(1 - Math.min(1, t / 1.9), 3), s = P.s(DEEP * 0.7), k = s * 1.25, x = S.cols / 2 + Math.sin(t * 2.6) * 9 * (1 - e), y = lerp(-6, S.rows * 0.4, e), b = prop(S, 'envelope', ENVELOPE, 70, 46, k), one = [1, 1, 1];
@@ -2193,6 +2199,7 @@
     for (const u of [S.two].concat(S.solo)) if (!u.gone && WOL.Moments.cast(u)) for (const p of u.m.cast) list.push({ z: (p.order || p.Z) + (p.A.sits ? 2 : 0), puppet: p, u }); for (const u of [S.two].concat(S.solo)) if (!u.gone && u.m && u.m.d.layers) list.push(...u.m.d.layers(WOL.RoomKit, S, u, u.m)); for (const o of S.pets) list.push({ z: o.A.beyond ? -99 : depthOf(o), o });     // whoever is behind the wall comes first: what covers them would cover others too
     list.sort((a, b) => a.z - b.z);
     if (WOL.Party.run || WOL.Party.day(FACE)) { list.push(...WOL.Party.folk(S)); list.sort((a, b) => a.z - b.z); }
+    const door = WOL.Arrivals ? WOL.Arrivals.folk(S) : []; if (door.length) { list.push(...door); list.sort((a, b) => a.z - b.z); }
     for (const n of list) if (n.draw) n.draw(fb); else if (n.puppet) drawPuppet(fb, S, n.u, n.puppet); else if (n.two) drawTwo(fb, S); else if (n.solo) drawSolo(fb, S, n.solo); else drawPet(fb, S, n.o);
     for (const h of S.two.hearts) { const c = Math.round(h.x), r = Math.round(h.y); if (fb.inside(c, r)) fb.ink(r * fb.cols + c, h.g, h.c[0], h.c[1] + 0.12, h.c[2] + 0.1, Math.min(1, h.k * 1.6), 0.7 * Math.min(1, h.k)); }
   }
@@ -2240,6 +2247,7 @@
   // Who comes to a toy: not simply the nearest, some are listening for it
   const keen = (o, T) => Math.abs(o.A.X - T.x) - (o.A.ways.heed || 0) * 330 - (o.A.ways.play || 0) * 110;
   function useThing(S, T) {
+    if (T.it.use === 'bowl') { if (typeof Cabin !== 'undefined') Cabin.bowl(); return; }
     const use = T.it.use, x = across(S, T.x, T.z), at = topOf(S, T), R = S.rand;
     if (T.it.screen && WOL.Shows) { if (typeof Remote !== 'undefined') Remote.show(T); else WOL.Shows.power(S, T, !!S.off[T.key], { by: 'her' });
     } else if (use === 'lamp') {
@@ -3045,23 +3053,50 @@
   }
 
   /* ---------- "Buenas noches" ----------
-     js/ui/good-night.js says when. 'settle': into the bed and onto the rug.
-     'sill': the cat jumps up and looks out. 'lamp': one more goes out, false
-     when there is none left. 'morning': everything as it was */
-  function night(S, what) {
-    // They were in other rooms, and this one is the bedroom already
-    if (what === 'settle' && (S.two.gone || S.pets.length < WOL.Household.inside(FACE).filter(u => PETS.includes(u)).length)) { S.solo = []; setupTwo(S); setupPets(S); }
-    const q = S.two, K = WOL.Moments.kit(), cat = S.pets.find(o => o.kind === 'cat');
+     js/ui/good-night.js says when. 'map': everybody is on the way to bed, and only the map
+     shows them; o.hour: it was that late, and it gets dark in a few seconds. 'settle': this room is the bedroom now; o.from: { two: 'nieve/altillo', ... }
+     come in through that door and go to bed (the place of the bed, with the act 'sleep');
+     everybody else is there already. 'abed': are they? 'tuck': at once, without the way.
+     'sill': the cat jumps up and looks out. 'lamp': one more goes out, false when there is
+     none left. 'morning': everything as it was */
+  const bedFor = (S, u) => { const list = u === 'two' ? placesOfTwo(S, 'two') : placesOfSolo(S, { who: u }), bed = list.find(p => p.kind === 'bed'), sofa = !bed && list.find(p => p.kind === 'sofa' && p.front); return bed ? Object.assign({}, bed, { act: 'sleep' }) : sofa ? Object.assign({}, sofa, u === 'two' ? { act: 'cuddle' } : {}) : null; };
+  function night(S, what, o) {
+    const K = WOL.Moments.kit(), H = WOL.Household, cat = S.pets.find(o => o.kind === 'cat'), people = () => (S.two.gone ? [] : [S.two]).concat(S.solo);
+    const fresh = () => { if (S.call) hangUp(S.call); S.away = null; S.says = []; S.after = []; S.sel = S.asked = null; S.coming = {}; S.call = null; S.solo = []; setupTwo(S); setupPets(S); };
+    if (what === 'map') { const h = S.hour(), from = o && o.hour; S.dusk = from === undefined ? null : { h: from, to: h, v: Math.abs(h - from) / 4.5 }; S.bedtime = true; S.sel = null; if (S.call) hangUp(S.call); S.call = null; S.after = []; S.says = []; return true; }
     if (what === 'settle') {
-      S.hush = true; S.sel = null; hours(S); S.relit = -1; const bed = placesOfTwo(S, 'two').find(p => p.kind === 'bed');
-      if (bed && !q.gone) { const f = bed.front || [bed.x, bed.z]; q.place = Object.assign({}, bed, { act: 'sleep' }); q.to = null; stand(S, S.couple, f[0], f[1]); S.couple.pose('standing', { seconds: 0 }); S.couple.face('front', 0); settleDown(S); }
-      if (cat && !WINDOW.none) { K.seat(S, cat, { key: 'watch', x: clamp(WINDOW.x + 20, -HALF + 40, HALF - 40), z: 92, h: 0, pose: 'sitting', base: 92, order: null, look: 'away', long: 99 }); cat.next = 1e9; }
-      S.after.push([1.2, () => { if (!S.hush) return; const x = bed ? S.byKey.get(bed.key).x : 0; K.gather(S, ['dog', 'saga'], [[x + 40, DEEP * 0.66, 'left'], [x - 116, DEEP * 0.72, 'right'], [x + 130, DEEP * 0.7, 'left'], [x - 30, DEEP * 0.84, 'right']], { pose: 'sleeping', long: 99 }); }]);
+      S.bedtime = false; S.dusk = null; fresh(); S.hush = true; hours(S); S.relit = -1; const from = o && o.from || {};
+      for (const u of ['two', 'he', 'she']) {
+        const q = recordOf(S, u), to = q && bedFor(S, u); if (!to) continue; q.m = null; q.want = {};
+        if (from[u] && doorTo(from[u])) { if (u === 'two') q.gone = true; else S.solo = S.solo.filter(n => n !== q); comeIn(S, u, from[u]); recordOf(S, u).order = to; } else { q.place = { name: 'stand', x: to.front[0], z: to.front[1], facing: 'front', act: 'stand' }; q.order = to; const A = q.who ? q.A : S.couple; A.pose('standing', { seconds: 0 }); stand(S, A, to.front[0], to.front[1]); if (q.who) soloAct(S, q, true); else settleDown(S, true); q.left = q.quiet = 0; }
+      }
+      const pets = S.pets.slice(), cat = pets.find(o => o.kind === 'cat'), T = S.things.find(T => T.layer === 'floor' && T.it.does === 'bed'); if (cat && !WINDOW.none) { K.seat(S, cat, { key: 'watch', x: clamp(WINDOW.x + 20, -HALF + 40, HALF - 40), z: 92, h: 0, pose: 'sitting', base: 92, order: null, look: 'away', long: 99 }); cat.next = 1e9; }
+      if (T) S.after.push([1.2, () => { if (S.hush) K.gather(S, ['dog', 'saga'], [[T.x + 40, DEEP * 0.66, 'left'], [T.x - 116, DEEP * 0.72, 'right'], [T.x + 130, DEEP * 0.7, 'left'], [T.x - 30, DEEP * 0.84, 'right']], { pose: 'sleeping', long: 99 }); }]);
       return true;
     }
+    if (what === 'abed') return people().every(q => q.mode === 'stay' && !q.order && q.clock > (q.act === 'sleep' ? 4.6 : 2));
+    if (what === 'tuck') { for (const q of people()) { const to = [q.order, q.to, q.mode !== 'stay' && q.place].find(p => p && p.front && !p.door); if (!to) continue; const A = q.who ? q.A : S.couple; seenAgain(A); q.order = q.to = null; q.place = to; stand(S, A, to.x, to.z); if (q.who) { A.face('front', 0); soloAct(S, q, true); } else { A.face('front', 0); settleDown(S, true); } } return true; }
     if (what === 'sill') { if (cat && !WINDOW.none && !cat.up_) { cat.up_ = true; wakePet(S, cat, { key: 'watch', x: WINDOW.x + 6, z: 12, h: WINDOW.y0 - 9, pose: 'sitting', base: 74, order: 13, look: 'away', long: 99 }); } return true; }
     if (what === 'lamp') { const l = S.things.filter(T => T.it.light && lit(S, T)); if (!l.length) return false; for (const T of l.slice(0, Math.ceil(l.length / 3))) if (T.it.use === 'music') { S.tune = null; WOL.CabinRoom.tune = null; } else S.off[T.key] = 1; S.hearth.flare = 0; furnish(S); return true; }
-    if (!S.hush) return true; S.hush = false; S.off = offOf(); S.hourAt = 0; furnish(S); q.left = 2.5; S.romp = 40 + S.rand() * 60; for (const o of S.pets) { o.up_ = false; o.left = 2 + S.rand() * 14; o.next = 4 + S.rand() * 9; } return true;
+    if (S.bedtime) { S.bedtime = false; S.dusk = null; S.hourAt = 0; fresh(); return true; }
+    if (!S.hush) return true; S.hush = false; S.off = offOf(); S.hourAt = 0; furnish(S); for (const q of people()) q.left = 2.5; S.romp = 40 + S.rand() * 60; for (const o of S.pets) { o.up_ = false; o.left = 2 + S.rand() * 14; o.next = 4 + S.rand() * 9; } return true;
+  }
+  /* On the map they walk through the small rooms: figures of their own in a small scene.
+     p: { unit, x, z, h, pose, face, door, u } in cm; u: how far through the door to `door` */
+  function march(fb, S, list, dt) {
+    const acts = S.acts || (S.acts = new Map()), P = S.P;
+    for (const p of list) {
+      const pet = PETS.includes(p.unit), light = { rimSide: -1, rimPower: 0.5, show: 0.86 }; let A = acts.get(p.unit), first = !A;
+      if (first) acts.set(p.unit, A = pet ? WOL.placePet(S, { kind: p.unit, x: 0, y: 0, scale: 175 * P.s(100), pose: p.pose, facing: 'front', context: 'default', lighting: light }) : WOL.placeCouple(S, { only: p.unit === 'two' ? undefined : p.unit, x: 0, y: 0, scale: 175 * P.s(100), pose: p.pose, facing: 'front', context: 'default', lighting: light }));
+      if (A.asked !== p.pose) { A.pose(p.pose, { seconds: first ? 0 : 0.35 }); A.asked = p.pose; } if (A.turned !== p.face) { A.face(p.face, first ? 0 : 0.3); A.turned = p.face; }
+      const d = p.door && doorTo(p.door); seenAgain(A); A.narrow = !!d; if (d) pass(S, A, d, p.u, 0); else stand(S, A, p.x, p.z, p.h);
+      shineOn(S, A, A.X, A.Z, 60 + (p.h || 0), pet); A.update(dt); p.A = A;
+    }
+    for (const p of list.slice().sort((a, b) => (a.A.beyond ? -99 : a.A.Z) - (b.A.beyond ? -99 : b.A.Z))) {
+      const A = p.A, pet = PETS.includes(p.unit), w = pet ? A.width || 14 : A.at.scale * (p.unit === 'two' ? 0.8 : 0.6), h = pet ? (A.height || 6) * 1.6 : A.at.scale / P.a * 1.2;
+      if (!(p.h > 3) && !A.beyond) footShadow(fb, S, A.X, A.Z, pet ? 28 : p.unit === 'two' ? 40 : 24, 0.5); A.draw(fb, A.veil < 1 ? { alpha: A.veil } : undefined);
+      if (A.beyond) behindWall(fb, S, A, w, h); else cover(fb, S, Math.floor(A.at.x - w), Math.floor(A.at.y - h), Math.ceil(A.at.x + w), Math.ceil(A.at.y + 2), p.order ? p.order + 0.2 : A.Z + 3);
+    }
   }
 
   // What js/ui/cabin.js may do with the room
@@ -3096,7 +3131,7 @@
       play: (kind, key) => play(S, kind, key),
       get playing() { return S.show ? S.show.done ? 'done' : S.show.kind : ''; },
       stop() { if (S.show && S.show.o) WOL.Openings.end(S.show.o); if (S.show && S.show.door) { S.show.door.keep = false; S.show.door.reveal = 0; } S.show = null; },
-      doors: () => DOORS, night: what => night(S, what),
+      doors: () => DOORS, night: (what, o) => night(S, what, o),
       get call() { return S.call; }, get callAt() { const c = S.call, h = c && c.by && headOf(S, c.by); return h || null; },
       doorBox: key => { if (key === 'front' && FRONT) { const P = S.P, x = P.X(FRONT.at - DOOR.half, 0), y = P.Y(DOOR.high, 0) / P.a; return { x: x - S.cam, y, w: P.X(FRONT.at + DOOR.half, 0) - x, h: P.Y(0, 0) / P.a - y }; } const T = S.things.find(T => T.key === key), q = T && T.box; return q ? { x: q.left - S.cam, y: q.top, w: q.wide, h: q.tall } : null; },
       get view() { return S.view; },
@@ -3119,7 +3154,7 @@
       lift(key) { S.lifted = new Set(key ? [key] : []); again(); },
       ghost(q) { if (q && S.ghost && q.id === S.ghost.id) Object.assign(S.ghost, q); else S.ghost = q; },
       pick(key) { S.picked = key; },
-      still(on) { S.still = on; S.last = null; if (WOL.Party.day(FACE)) furnish(S, true); if (!on) { S.picked = S.ghost = null; tryOn(S, null); if (S.view !== 'room') turnTo(S, 'room', { calm: true }); } },
+      still(on) { S.still = on; S.last = null; if (WOL.Party.day(FACE) || WOL.Pack.next()) furnish(S, true); if (!on) { S.picked = S.ghost = null; tryOn(S, null); if (S.view !== 'room') turnTo(S, 'room', { calm: true }); } },
       drag(cells, done) { const q = S.pan; if (S.P.cols <= S.cols) return; q.hold = 9; q.down = !done; if (done) return; q.v = q.v * 0.6 + cells / Math.max(0.008, S.dt) * 0.4; look(S, q.x + cells); },
       look(cells) { look(S, S.pan.x + cells); S.pan.hold = 9; },
       under: (x, y) => { const u = under(S, x, y); return u ? u.what : null; },
@@ -3131,8 +3166,8 @@
   WOL.RoomKit = {
     // (somebody who is just doing what she asked for does not run after a ball)
     wakePet(S, o, to) { if (to && o.told > S.t + TOLD - 26) return; wakePet(S, o, to); },
-    stand, prop, blitLit, rowLit, mote, cloud, hearts, lightAt, shineOn, footShadow, cover, free, shoo, useThing, topOf, across, order, remember, refresh: S => furnish(S), seat(S, o, p) { o.spot = p; o.to = null; o.mode = 'stay'; o.clock = 0; o.left = p.long || 20; put(S, o, p.x, p.z, p.h); o.A.pose(p.pose, { seconds: 0 }); if (p.look) o.A.face(p.look, 0); }, PINKS, STEAM, NOTES,
-    get FIRE() { return FIRE; }, get WINDOW() { return WINDOW; }, get HALF() { return HALF; }, get DEEP() { return DEEP; }, get EAVE() { return EAVE; }, get room() { return FACE; }, get DOORS() { return DOORS; }, get POOL() { return POOL; }, get SUN() { return SUN; }, get OPEN() { return OPEN; },
+    stand, prop, blitLit, rowLit, mote, cloud, hearts, lightAt, shineOn, footShadow, cover, free, shoo, useThing, newPet, onStage, panTo: look, settleDown, wayTo, outside: (S, c, r) => { const j = r * S.P.cols + c + S.cam; return c >= 0 && r >= 0 && c < S.cols && r < S.P.rows && !S.own[j] && S.M.kind[j] <= LAND; }, topOf, across, order, remember, refresh: S => furnish(S), seat(S, o, p) { o.spot = p; o.to = null; o.mode = 'stay'; o.clock = 0; o.left = p.long || 20; put(S, o, p.x, p.z, p.h); o.A.pose(p.pose, { seconds: 0 }); if (p.look) o.A.face(p.look, 0); }, PINKS, STEAM, NOTES,
+    get FIRE() { return FIRE; }, get WINDOW() { return WINDOW; }, get HALF() { return HALF; }, get DEEP() { return DEEP; }, get EAVE() { return EAVE; }, get room() { return FACE; }, get DOORS() { return DOORS; }, get FRONT() { return FRONT; }, get POOL() { return POOL; }, get SUN() { return SUN; }, get OPEN() { return OPEN; },
     glow(fb, x, y, r, c, a) {
       const A = fb.rows && WOL.RoomKit.aspect || 1.9, y0 = Math.max(0, Math.floor(y - r / A)), y1 = Math.min(fb.rows - 1, Math.ceil(y + r / A)), x0 = Math.max(0, Math.floor(x - r)), x1 = Math.min(fb.cols - 1, Math.ceil(x + r));
       for (let l = y0; l <= y1; l++) for (let k = x0; k <= x1; k++) { const d = Math.hypot(k - x, (l - y) * A) / r; if (d >= 1) continue; const v = a * (1 - d) * (1 - d), i = l * fb.cols + k; fb.br[i] += c[0] * v; fb.bg[i] += c[1] * v; fb.bb[i] += c[2] * v; fb.lr[i] += c[0] * v; fb.lg[i] += c[1] * v; fb.lb[i] += c[2] * v; if (fb.gl[i]) { fb.ir[i] += c[0] * v * 0.8; fb.ig[i] += c[1] * v * 0.8; fb.ib[i] += c[2] * v * 0.8; } }
@@ -3147,12 +3182,19 @@
      knows whatever the big one knows.
        q = small(S, 'nieve/cocina', cols, rows)
        q.box = { x, y, w, h }     the inside of the room in that picture, in cells
-       q.live(dt) -> FrameBuffer  the same with whoever is there now, a moment later */
+       q.live(dt) -> FrameBuffer  the same with whoever is there now, a moment later
+     For "Buenas noches" (js/ui/good-night.js):
+       q.walk(dt, list)           those who have not got up yet, and `list` on their way (march above)
+       q.hold()                   whoever is there stays until rise(), also when the household says otherwise
+       q.rise(unit)               that one gets up: [x, z], and is no longer among the others
+       q.door(to) .way(a, b)      the door to a room { front, face, back, stairs }, the way over the floor
+       q.bed(unit)                where that one sleeps best in here, or null
+       q.wake()                   back to live() */
   function small(S, name, cols, rows) {
     const inside = fn => { const was = FACE, skin = SKIN, where = WOL.CabinRoom.where, tune = WOL.CabinRoom.tune; try { return fn(); } finally { useRoom(was); SKIN = skin; WOL.CabinRoom.where = where; WOL.CabinRoom.tune = tune; } };
     const q = Object.assign(Object.create(S), {
       cols, rows, W: cols, H: rows * S.aspect, sub: new SubBuffer(cols, rows, S.atlas), shake: [0, 0], sound() {}, note() {}, mood: {}, foot: 0, wind: { x: 0, at: () => 0, gust() {} }, painter: S.painter, dt: 0.1,
-      itemSprites: new Map(), props: null, itemPlates: null, bent: null, leaf: null, alb: null, tmp: null, map: false, tiny: true, still: false
+      itemSprites: new Map(), props: null, itemPlates: null, bent: null, leaf: null, alb: null, tmp: null, map: false, tiny: true, still: false, dusk: null
     });
     const base = new FrameBuffer(cols, rows, S.atlas), out = new FrameBuffer(cols, rows, S.atlas), here = () => WOL.Household.inside(name).join(); let who = here();
     inside(() => { WOL.CabinRoom.where = name; setup(q); q.arrive = 0; breathe(q); q.relit = -1; q.skyNext = -1; drawRoom(base, q.t, q); if (!FIRE.none) { for (let i = 0; i < 30; i++) burn(q, q.t + i / 24); drawFire(base, q.t, q); } });
@@ -3170,7 +3212,21 @@
           drawFolk(out, q.t, q);
         });
         return out;
-      }
+      },
+      walk(dt, list) { out.copyFrom(base); inside(() => { useRoom(name); q.dt = dt; q.t += dt; if (!q.two.gone && !WOL.Moments.cast(q.two)) q.couple.update(dt); for (const o of q.solo) if (!WOL.Moments.cast(o)) o.A.update(dt); for (const o of q.pets) o.A.update(dt); q.motes.length = 0; drawFolk(out, q.t, q); march(out, q, list, dt); }); return out; },
+      hold() { inside(() => { useRoom(name); if (here() !== who) { setupTwo(q); setupPets(q); } who = null; }); },
+      rise: u => inside(() => {
+        useRoom(name); const o = recordOf(q, u), p = o && (o.kind ? [o.A.X, clamp(o.spot && o.spot.base || o.A.Z, 60, DEEP - 6)] : o.place.front || [o.place.x, o.place.z]);
+        if (u === 'two') q.two.gone = true; else if (o && o.kind) q.pets = q.pets.filter(n => n !== o); else q.solo = q.solo.filter(n => n !== o); return p || [0, DEEP * 0.75];
+      }),
+      door: to => inside(() => { useRoom(name); const d = doorTo(to); return d && Object.assign({ stairs: d.stairs }, doorway(d)); }),
+      way: (a, b) => inside(() => { useRoom(name); return wayTo(q, a[0], a[1], b[0], b[1], 12) || wayTo(q, a[0], a[1], b[0], b[1], 0) || [a, b]; }),
+      bed: u => inside(() => {
+        useRoom(name); if (!PETS.includes(u)) { const p = bedFor(q, u); return p && Object.assign({ to: p.front }, p); }
+        const were = q.pets; q.pets = []; const o = newPet(q, u), kind = CHARACTERS[u].kind, list = placesForPets(q, o).map(p => { const T = q.byKey.get(p.key), own = !!T && T.it.pet && T.it.pet.who === kind && T.it.pet.pose === 'sleeping' && T.it.tags.includes(kind); return Object.assign({ to: [p.x, clamp(p.base, 60, DEEP - 6)], own }, p); }); q.pets = were;
+        return list.sort((a, b) => b.own - a.own || b.like - a.like)[0] || null;
+      }),
+      wake() { who = null; q.acts = null; }
     };
   }
   /* The house from outside, behind the map: only the sky and the falling snow */
@@ -3220,8 +3276,9 @@
     updateView(S); updateTune(S);
     if (S.paste) { S.paste.u += dt / 0.7; S.relit = -1; if (S.paste.u > 1.15) S.paste = null; }
     // While she looks at a wall the others have a rest: nobody would see them
-    if (S.view === 'room') { updateShow(S); updateTwo(S); updateSolo(S); updatePets(S); updateDoors(S); updateChosen(S); updateCall(S, dt); tend(S, dt); WOL.Wonders.tick(S, dt); WOL.Party.tick(S); WOL.Party.rest(S); }
-    WOL.Household.hour = S.hour(); WOL.Household.tick(dt, FACE, (unit, from) => { if (S.view === 'room') comeIn(S, unit, from); else S.late = (S.late || []).concat([[unit, from]]); });
+    if (S.view === 'room' && !S.bedtime) { updateShow(S); updateTwo(S); updateSolo(S); updatePets(S); updateDoors(S); updateChosen(S); updateCall(S, dt); tend(S, dt); WOL.Wonders.tick(S, dt); WOL.Party.tick(S); WOL.Party.rest(S); if (WOL.Arrivals) WOL.Arrivals.tick(S); }
+    // "Buenas noches": first everybody walks, wherever she was looking, then nobody gets up any more
+    if (S.hush) { for (const o of S.solo) if (o.mode === 'stay' && o.act === 'sleep') o.left = 30; } else { WOL.Household.hour = S.hour(); WOL.Household.tick(dt, S.bedtime ? '' : FACE, (unit, from) => { if (S.view === 'room') comeIn(S, unit, from); else S.late = (S.late || []).concat([[unit, from]]); }); }
     if (S.late && S.view === 'room') { const l = S.late; S.late = null; for (const [u, from] of l) comeIn(S, u, from); }
   }
 
@@ -3284,6 +3341,7 @@
       { name: 'folk', draw: drawFolk, when: S => !S.map && S.view === 'room' },
       { name: 'air', when: S => !S.map, draw(fb, t, S) { const flat = S.view === 'room' || S.view === 'back'; if (flat) drawSparks(fb, S); drawHalos(fb, S); if (S.view === 'room') WOL.Wonders.front(fb, S); if (S.glow && flat) drawGlow(fb, S); if (S.fogged && flat) drawMist(fb, S); if (S.show && S.view === 'room') drawShow(fb, S); drawMotes(fb, S); } },
       { name: 'lids', draw(fb, t, S) { WOL.Party.lids(fb, S); }, when: S => WOL.Party.shut > 0.004 && !S.map },
+      { name: 'arrival', draw(fb, t, S) { WOL.Arrivals.over(fb, S); }, when: S => !!WOL.Arrivals && !!WOL.Arrivals.run && !S.map },
       { name: 'chosen', draw(fb, t, S) { drawChosen(fb, S); }, when: S => !!S.sel && !S.map && S.view === 'room' && !S.still },
       { name: 'hand', draw(fb, t, S) { if (!S.last || S.last.n !== fb.n) S.last = new FrameBuffer(fb.cols, fb.rows, S.atlas); S.last.copyFrom(fb); drawPicked(fb, S); drawGhost(fb, S); }, when: S => S.still },
       { name: 'turn', draw(fb, t, S) { drawTurn(fb, S); }, when: S => !!S.film },

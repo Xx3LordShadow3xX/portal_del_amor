@@ -68,7 +68,7 @@
   let ui = null;
   const learned = () => GameState.setting('runner-learned', false);
   const calm = () => !!GameState.setting('runner-calm', false);
-  const open = id => { const R = RUNNERS[id]; return !!R && !!CHARACTERS[R.who] && (!R.pet || !!WOL.placePet) && !(R.needs > GameState.runner.metres); };
+  const open = id => { const R = RUNNERS[id]; return !!R && !!CHARACTERS[R.who] && (!R.pet || !!WOL.placePet && WOL.Pack.has(R.who)) && !(R.needs > GameState.runner.metres); };
   const chosen = () => { const id = GameState.setting('runner-who', 'she'); return open(id) ? id : 'she'; };
   const say = (name, o) => { if (Weather.scene) Weather.scene.S.sound(name, Object.assign({ x: G && G.view ? G.view.x / G.view.cols : 0.3 }, o)); };
 
@@ -630,19 +630,20 @@
     for (const id of ['she', 'he', 'cat', 'luna', 'pup', 'dog', 'saga']) {
       const R = RUNNERS[id];
       if (!CHARACTERS[R.who] || R.pet && !WOL.placePet) continue;
-      const ok = open(id), wide = wideOf(R), tall = tallOf(R), b = el('button', 'runner-who' + (R.pet ? '' : ' person')); b.type = 'button'; b.setAttribute('role', 'radio');
+      const ok = open(id), here = !R.pet || WOL.Pack.has(R.who), wide = wideOf(R), tall = tallOf(R), b = el('button', 'runner-who' + (R.pet ? '' : ' person')); b.type = 'button'; b.setAttribute('role', 'radio');
       const c = document.createElement('canvas'); c.setAttribute('aria-hidden', 'true');
-      b.append(c, el('span', '', nameOf(id)));
+      b.append(c, el('span', '', here ? nameOf(id) : PACK_WORDS.hidden));
       const m = new WOL.Mini(c, { cols: Math.round(wide / cw), rows: Math.round(tall / ch), size: fine, seed: 3 + cast.list.length });
-      const u = m.S, o = { x: u.W * (R.pet ? 0.54 : 0.5), y: u.rows - 1, scale: R.pet ? Math.min(u.W * ({ cat: 1.5, luna: 1.5, pup: 1.35 }[id] || 1.14), u.H * ({ cat: 2.6, luna: 2.6, pup: 3 }[id] || 2)) : u.H * 0.88, facing: 'right', pose: 'standing', context, lighting: { body: '#8a6a90', shade: '#5a4470', rim: '#fff0e4', rimPower: 0.7, show: ok ? 0.86 : 0.1 } };
+      const u = m.S, o = { x: u.W * (R.pet ? 0.54 : 0.5), y: u.rows - 1, scale: R.pet ? Math.min(u.W * ({ cat: 1.5, luna: 1.5, pup: 1.35 }[id] || 1.14), u.H * ({ cat: 2.6, luna: 2.6, pup: 3 }[id] || 2)) : u.H * 0.88, facing: 'right', pose: 'standing', context, lighting: { body: '#8a6a90', shade: '#5a4470', rim: '#fff0e4', rimPower: 0.7, show: ok ? 0.86 : here ? 0.1 : 0.03 } };
       const who = figure(u, id, o);
       const p = { id, b, m, who, ok };
       b.addEventListener('click', () => {
         const left = Math.ceil(R.needs - GameState.runner.metres);
+        if (!here) { note.textContent = PACK_WORDS.absent; return; }
         if (!ok) { note.textContent = nameOf(id) + ' se anima cuando juntes ' + number(R.needs) + ' metros. ' + (left > 1 ? 'Faltan ' + number(left) + '.' : 'Falta uno.'); return; }
         GameState.set('runner-who', id); note.textContent = ''; mark(); recast();
       });
-      if (!ok) b.setAttribute('aria-label', nameOf(id) + ', todavía no');
+      if (!ok) b.setAttribute('aria-label', here ? nameOf(id) + ', todavía no' : PACK_WORDS.absent);
       box.append(b); cast.list.push(p);
     }
     mark(); cast.age = 9;

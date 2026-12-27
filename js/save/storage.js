@@ -34,6 +34,8 @@ const SaveFile = (function () {
       delete d.placed;
       return d;
     },
+    // The animals arrive one after the other. Nobody is here yet, whatever was found before stays found
+    2: d => { if (!isData(d.pack)) d.pack = { v: 1, has: {}, bowl: 0 }; return d; },
     // Every screen in the houses remembers what is on. Nothing is written for the old ones: they begin as js/engine/shows.js says
     3: d => { if (!isData(d.screens)) d.screens = {}; return d; }
   };

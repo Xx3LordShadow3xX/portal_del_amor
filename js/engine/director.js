@@ -47,7 +47,9 @@
   D.room = busy => busy < CROWD;
   D.forget = () => { for (const k in past) delete past[k]; dear = -1e9; };
   // What the tag says
-  D.doing = (unit, act, sun) => { const a = ACTIVITIES[act]; return a ? (sun && a.sun || a.doing)[unit === 'he' ? 0 : unit === 'she' ? 1 : 2] || a.name.toLowerCase() : ''; };
+  // {dogs}: those who live here, with their names
+  const dogs = () => { const l = WOL.Pack.list().filter(k => CHARACTERS[k].kind === 'dog'), big = l.filter(k => k !== 'pup'); return (big.length ? big : l).map(k => CHARACTERS[k].name).join(' y '); };
+  D.doing = (unit, act, sun) => { const a = ACTIVITIES[act]; return a ? ((sun && a.sun || a.doing)[unit === 'he' ? 0 : unit === 'she' ? 1 : 2] || a.name.toLowerCase()).replace('{dogs}', dogs) : ''; };
 
   WOL.Director = D;
 })(window);
