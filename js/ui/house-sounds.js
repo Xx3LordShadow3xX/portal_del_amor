@@ -88,7 +88,8 @@
   Object.assign(A.APART, { creak: 0.4, breeze: 3, leaves: 1.5, hiss: 0.6, whir: 1.2, piano: 1e-6, string: 1e-6, sing: 1e-6, pen: 1, sizzle: 1.1, water: 1.1, sleep: 3, telly: 2, hum: 2, hey: 0.3 });
 
   /* ---------- What the television and the cinema say (js/data/shows.js, js/data/films.js) ----------
-     All of it a little muffled, as it comes out of a small loudspeaker. */
+     All of it a little muffled, as it comes out of a small loudspeaker. The animals in them
+     have the voices of ours (js/engine/companions.js). */
 
   // One tone that slides from one note to the next. list: [second, hz] ...
   function glide(bed, at, x, g, list, o) { o = o || {}; const P = bed.voice({ x, g, wet: o.wet === undefined ? 0.4 : o.wet, cut: o.cut || 3200 }), v = P.gain(0, P.out), T = list[list.length - 1][0], q = P.osc(o.wave || 'sine', list[0][1], v, at); q.frequency.setValueAtTime(list[0][1], at); for (const [t, f] of list.slice(1)) q.frequency.exponentialRampToValueAtTime(f, at + t); v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(1, at + (o.in || Math.min(0.03, T * 0.3))); v.gain.setValueAtTime(1, at + T * 0.6); v.gain.linearRampToValueAtTime(0, at + T); P.until(at + T + 0.1); }
@@ -102,8 +103,6 @@
     sip(bed, at, x) { air(bed, at, x, 0.02, 900, 2600, 0.42, 1.6, 0.1); tap(bed, at + 0.5, x, 0.012, 1.4, 2400); },
     stir(bed, at, x) { for (let i = 0; i < 5; i++) { const P = bed.voice({ x, g: 0.009, wet: 0.4 }); ring(P, at + i * 0.3 + R() * 0.04, 1450 + 180 * (i % 2), 0.6, 0.3, 0.6); P.until(at + i * 0.3 + 0.5); } },
     fizz(bed, at, x) { air(bed, at, x, 0.02, 4200, 1500, 0.7, 0.7, 0.2); glide(bed, at, x, 0.012, [[0, 620], [0.6, 190]]); },
-    meow(bed, at, x) { const k = between(0.94, 1.1); mouth(bed, at, x, { g: 0.026, long: 0.62, f: [520 * k, 700 * k, 640 * k, 430 * k], a: [520, 900], b: [1900, 1300] }); },
-    purr(bed, at, x) { const P = bed.voice({ x, g: 0.03, wet: 0.1, cut: 520 }), v = P.gain(0, P.out), m = P.gain(0.5, v), f = P.filter('lowpass', 300, 0.6, m), l = P.osc('sine', 23, P.gain(0.5, m.gain), at); P.noise(f, at); v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(1, at + 0.3); v.gain.linearRampToValueAtTime(0.35, at + 0.95); v.gain.linearRampToValueAtTime(0.85, at + 1.3); v.gain.linearRampToValueAtTime(0, at + 2); P.until(at + 2.1); return l; },
     whimper(bed, at, x) { for (let i = 0; i < 2; i++) glide(bed, at + i * 0.36, x, 0.012, [[0, 640], [0.12, 760], [0.3, 540]], { wave: 'triangle' }); },
     hiccup(bed, at, x) { mouth(bed, at, x, { g: 0.03, long: 0.13, f: [280, 520, 430], a: [420, 520], b: [1400, 1500] }); },
     sneeze(bed, at, x) { mouth(bed, at, x, { g: 0.018, long: 0.34, f: [250, 330], a: [520, 680], b: [1300, 1500] }); air(bed, at + 0.42, x, 0.04, 2600, 1500, 0.24, 0.5, 0.2); },
@@ -121,5 +120,5 @@
     waves(bed, at, x) { air(bed, at, x, 0.034, 420, 1300, 1.8, 0.4, 0.4); air(bed, at + 1.5, x, 0.022, 1700, 700, 2.2, 0.4, 0.4); },
     fire(bed, at, x) { for (let i = 0; i < 5; i++) bed.sample('crack', at + R() * 1.4, { x, g: 0.004 + 0.012 * R(), speed: between(0.8, 1.5), wet: 0.2, cut: 3800 }); }
   });
-  for (const k of ['static', 'tock', 'tap', 'step', 'pop', 'plop', 'sip', 'stir', 'fizz', 'meow', 'purr', 'whimper', 'hiccup', 'sneeze', 'mumble', 'cricket', 'gull', 'whale', 'foghorn', 'toot', 'chuff', 'rocket', 'snow', 'wind', 'slide', 'waves', 'fire']) A.LOUD[k] = 2.2;
+  for (const k of ['static', 'tock', 'tap', 'step', 'pop', 'plop', 'sip', 'stir', 'fizz', 'whimper', 'hiccup', 'sneeze', 'mumble', 'cricket', 'gull', 'whale', 'foghorn', 'toot', 'chuff', 'rocket', 'snow', 'wind', 'slide', 'waves', 'fire']) A.LOUD[k] = 2.2;
 })();

@@ -28,7 +28,7 @@ const SHOWS = (function () {
       const x = P.key([[0, P.R + 30], [5, 22]]), w = P.t < 5 ? P.t * 1.3 : 0, down = P.k(6.5, 7.6) * (1 - P.k(10.5, 11.4)); P.critter(x, 93 + down * 3, 60, { kind: 'fox', col: '#e07a3a', walk: w, flip: false, turn: -0.8, lean: -down * 0.5, mood: down > 0.5 ? 'shut' : P.t > 12 ? 'wow' : 'smile', look: [-1, P.t > 12 ? -1 : 0.4] });
       if (down > 0.6) P.burst(7.6, x - 26, 82, 5, '#eaf6ff', { far: 9, long: 1.2 }); const b = P.lin(10.5, 16.5); if (b > 0 && b < 1) { P.bird(P.L - 12 + b * (P.W + 26), 30 - 8 * sin(b * 3.1), 17, { col: '#e8586a', fly: P.t * 2.2 }); }
     } },
-    { long: 18, amb: [['chirp', 1.4, 3, 0.9], ['leaves', 4, 7, 0.4]], snd: [[8.2, 'flip', 0.7], [12.4, 'giggle', 0.5, { she: 1 }]], draw(P) {
+    { long: 18, birds: true, amb: [['chirp', 1.4, 3, 0.9], ['leaves', 4, 7, 0.4]], snd: [[8.2, 'flip', 0.7], [12.4, 'giggle', 0.5, { she: 1 }]], draw(P) {
       P.sky('#a8dcf0', '#d8f2e0'); P.cloud(P.L * 0.5 + P.t * 1.4, 22, 44, '#ffffff', { edge: 0 }); P.bend(6, '#7a5038', P.L - 5, 78, 0, 70, P.R + 5, 76); for (const [x, y] of [[-46, 80], [40, 82], [54, 66], [-58, 66]]) P.oval(x, y, 9, 5, '#6fae52', x * 0.02);
       // Three on a branch, and there is always room for one more
       const push = P.k(8, 9), n = [-26, -4, 18], C = ['#4f9ad8', '#f0b840', '#7fc08a'], f = P.lin(5, 8.1); n.forEach((x, i) => { const d = push * (i === 0 ? -13 : i === 1 ? -9 : 12), hop = P.hop(8 + i * 0.12, 0.5, 9); P.bird(x + d, 72 - hop, 25, { col: C[i], flip: i === 2, mood: P.t > 8 && P.t < 9 ? 'oh' : P.t > 12 ? 'happy' : 'smile' }); });

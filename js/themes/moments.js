@@ -242,17 +242,7 @@
 
   /* ---------- Living room ---------- */
 
-  M.define('tv', {
-    calm: true,
-    begin(K, S, u, m) { m.T = S.things.find(T => T.it.gives === 'tv'); const A = K.body(S, u); K.pose(m, A, 'sitting', { sit: true }); if (!u.who) u.want.cover = S.rand() < 0.6 ? 1 : 0; m.nap = 14 + S.rand() * 10; if (m.T && S.off[m.T.key] && !S.tiny) { K.useThing(S, m.T); } },
-    tick(K, S, u, m, dt) {
-      const A = K.body(S, u), T = m.T && S.byKey.get(m.T.key); if (!T) { u.left = 0; return; }
-      if (m.looked !== T.key + T.x) { m.looked = T.key + T.x; const q = K.at(S, T.x, 70, T.z); A.look({ x: q.x, y: q.y }); }
-      K.every(m, 'tv', dt, 2.4, 4.5, () => S.sound('telly', { x: K.across(S, T.x, T.z) })); K.every(m, 'fun', dt, 7, 13, () => { if (!m.sleep) A.laugh(1.8); });
-      // He falls asleep, she covers him
-      if (!u.who && m.t > m.nap && !m.sleep) { m.sleep = true; u.want.cover = 1; A.pose('leaning-together', { sit: true, look: 'down' }); K.say(S, 'she', '¿Ya te dormiste?', 2.6); } if (m.sleep) { m.zz = (m.zz || 0) - dt; if (m.zz <= 0) { m.zz = 1.6; const h = A.anchor('his-head'); K.mote(S, { x: h.x - 1, y: h.y - 2.4, vx: -1, vy: -1.2, life: 2.6, g: K.GL.z, c: [0.82, 0.86, 1], glow: 0.25 }); } }
-    }
-  });
+  // 'tv' and 'cinema': js/themes/moments-shows.js
   M.define('lava', {
     calm: true,
     begin(K, S, u, m) { m.T = K.thing(S, u); const A = K.body(S, u); K.pose(m, A, 'sitting', { sit: true }); if (S.off[m.T.key] && !S.tiny) K.useThing(S, m.T); },

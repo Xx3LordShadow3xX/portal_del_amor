@@ -8,34 +8,6 @@
   const WOL = root.WOL, { clamp, Noise } = WOL, { noise2 } = Noise, M = WOL.Moments, D = M.D, W = WOL.Wonders;
   const near = (S, id) => S.things.find(T => T.it.id === id), call = u => u.who || 'two', seated = (m, n) => m.cast.filter(p => p.sat).length >= n;
 
-  /* ---------- The cinema ----------
-     The lights go down, the film runs. He does not see the end of it. */
-
-  M.define('cinema', {
-    cast: true, calm: true,
-    begin(K, S, u, m) {
-      const T = m.T = K.thing(S, u), two = m.cast.length > 1; m.screen = S.things.find(q => q.it.gives === 'cinema'); m.nap = 24 + S.rand() * 8;
-      // Only for as long as they watch: the lamps come back by themselves
-      m.dim = S.things.filter(q => q.it.id === 'house-lamp' && !S.off[q.key]).map(q => q.key); for (const k of m.dim) S.off[k] = 1; if (m.screen && !S.tiny) delete S.off[m.screen.key]; if (m.dim.length && !S.tiny) { K.refresh(S); S.sound('switch', { x: 0.5 }); }
-      m.cast.forEach(p => { const x = T.x + (two ? p.who === 'he' ? -25 : 25 : 0); K.go(m, p, x, T.z - 66, () => K.sit(m, p, { x, z: T.z - 20, seat: 46, facing: 'away', pose: 'sitting', look: 'up' }, () => { p.sat = 1; })); });
-    },
-    tick(K, S, u, m, dt) {
-      if (m.over) return; const T = m.T, x = K.across(S, T.x, T.z), R = S.rand, he = m.he, she = m.she, two = m.cast.length > 1; if (!seated(m, m.cast.length)) return;
-      K.every(m, 'whir', dt, 1.5, 1.9, () => S.sound('whir', { x: 0.7 })); K.every(m, 'talk', dt, 6, 11, () => S.sound('telly', { x: 0.5, power: 0.5 }));
-      if (!m.sleep) K.every(m, 'corn', dt, 3, 6, () => { const p = m.cast[R() * m.cast.length | 0], h = p.A.anchor('heads'); S.sound('munch', { x }); for (let i = 0; i < 3; i++) K.mote(S, { x: h.x + (R() - 0.5) * 3, y: h.y - 1, vx: (R() - 0.5) * 4, vy: -2.4 - R(), life: 0.8, g: K.GL.o, c: [1, 0.96, 0.82], glow: 0.2 }); });
-      // Somebody small walks through the light and is enormous
-      K.every(m, 'shadow', dt, 11, 17, () => { const l = S.pets.map(q => q.kind); if (!l.length) return; const k = l[R() * l.length | 0]; if (W.shadow(S, k)) S.after.push([4, () => { if (u.m !== m || m.over) return; for (const p of m.cast) if (!m.sleep || p !== he) p.A.laugh(2); S.sound('giggle', { x, she: !!she }); }]); });
-      K.every(m, 'come', dt, 5, 9, () => K.gather(S, ['dog', 'saga', 'luna', 'cat'], [[T.x - 146, T.z - 26, 'away'], [T.x + 142, T.z - 30, 'away'], [T.x - 60, T.z - 104, 'away'], [T.x + 66, T.z - 108, 'away']], { long: 34 }));
-      const cart = near(S, 'popcorn-cart') || near(S, 'popcorn-machine') || near(S, 'cart-cotton'); if (cart && !m.stolen && m.t > 14) { const q = S.pets.find(q => q.kind === 'pup' && q.mode === 'stay' && !q.A.busy); if (q) { m.stolen = 1; K.wakePet(S, q, { key: 'watch', x: cart.x + 58, z: cart.z + 26, h: 0, pose: 'playing', base: cart.z + 26, order: null, look: 'left', long: 12 }); m.thief = q; } }
-      if (m.thief && m.thief.mode === 'stay' && m.thief.spot && m.thief.spot.key === 'watch' && !m.crunch) { m.crunch = 1; const q = K.at(S, cart.x + 34, 26, cart.z + 20); S.sound('munch', { x: K.across(S, cart.x, cart.z) }); K.say(S, 'pup', '¡crunch!', 2); for (let i = 0; i < 14; i++) K.mote(S, { x: q.x, y: q.y, vx: (R() - 0.3) * 8, vy: -3 - R() * 4, life: 1.1, g: K.GL.o, c: [1, 0.96, 0.82], glow: 0.2 }); }
-      if (two && m.t > m.nap && !m.sleep) { m.sleep = 1; K.slide(m, he, { lie: 0.09 }, 1.6); he.A.pose('sitting', { sit: true, look: 'down' }); S.after.push([2.2, () => { if (u.m !== m || m.over) return; K.say(S, 'she', '¿Ya te dormiste?', 2.4); K.slide(m, she, { x: she.X - 5, lie: -0.05 }, 1.2); }], [5, () => { if (u.m !== m || m.over) return; m.cover = 0.01; S.sound('cloth', { x }); const h = he.A.anchor('heads'); K.love(S, h.x + 3, h.y - 2, 5); }]); }
-      if (m.sleep) K.sleepy(S, he, m, dt); if (m.cover) m.cover = Math.min(1, m.cover + dt / 1.4);
-    },
-    front(K, fb, S, u, m, p) { if (p.who !== 'he' || !m.cover || !p.A.sits || m.over) return; const h = p.A.anchor('heads'), s = S.P.s(p.Z), T = m.T, q = K.at(S, p.X, 104 - 12 * (1 - m.cover), T.z - 8); K.put(fb, S, 'coverlet', D.coverlet, 74, 34, q.x, q.y, s, K.light(S, p.X, 90, p.Z, 0.55), m.cover); },
-    end(K, S, u, m) { for (const p of m.cast) p.lieAt = 0; for (const k of m.dim) delete S.off[k]; if (m.dim.length) { K.refresh(S); S.sound('switch', { x: 0.5 }); } }
-  });
-  D.coverlet = (c, w, h) => { c.fillStyle = '#c8485e'; c.beginPath(); c.moveTo(2, h); c.quadraticCurveTo(0, h * 0.3, w * 0.24, h * 0.16); c.quadraticCurveTo(w * 0.5, -h * 0.06, w * 0.76, h * 0.16); c.quadraticCurveTo(w, h * 0.3, w - 2, h); c.fill(); c.fillStyle = 'rgba(255,226,196,.8)'; for (let i = 0; i < 4; i++) c.fillRect(w * (0.16 + i * 0.22), h * 0.14, 3.6, h); c.fillRect(2, h * 0.52, w - 4, 3.4); };
-
   /* ---------- The spa ----------
      Behind the folding screen in what they wear, out in a robe. Then feet into
      the hot water, a green face, and tea. */
