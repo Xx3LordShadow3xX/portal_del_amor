@@ -149,8 +149,8 @@
     /* Animals come to watch. spots: [[x, z, look], ...] from the best place on */
     gather(S, kinds, spots, o) {
       if (S.tiny) return; let n = 0; const used = new Set(S.pets.filter(q => q.to && q.to.key === 'watch' || q.spot && q.spot.key === 'watch').map(q => q.kind));
-      const list = S.pets.filter(q => (!kinds || kinds.includes(q.kind)) && !used.has(q.kind) && (q.mode === 'stay' && !q.A.busy && !WOL.Household.goal(q.kind))).sort(() => S.rand() - 0.5);
-      for (const q of list) { const p = spots[n++]; if (!p) break; if (!this.free(S, p[0], p[1], 0, q)) { continue; } this.wakePet(S, q, Object.assign({ key: 'watch', x: p[0], z: p[1], h: 0, pose: 'sitting', base: p[1], order: null, look: p[2], long: 22 }, o)); }
+      const list = S.pets.filter(q => (!kinds || kinds.includes(q.kind)) && !used.has(q.kind) && (q.mode === 'stay' && !q.A.busy && !WOL.Household.goal(q.kind))).sort(() => S.rand() - 0.5); if (WOL.PetLife) list.sort((a, b) => WOL.PetLife.hunger(S, b) - WOL.PetLife.hunger(S, a));   // food: whoever cares most is first
+      for (const q of list) { while (spots[n] && !this.free(S, spots[n][0], spots[n][1], 0, q)) n++; const p = spots[n++]; if (!p) break; this.wakePet(S, q, Object.assign({ key: 'watch', x: p[0], z: p[1], h: 0, pose: 'sitting', base: p[1], order: null, look: p[2], long: 22 }, o)); }
     },
     // One animal onto something: a bed, a lap, a table
     perch(S, kind, o) { const q = S.pets.find(q => q.kind === kind); if (S.tiny || !q || q.mode !== 'stay' || q.A.busy || WOL.Household.goal(q.kind) || q.spot && q.spot.key === o.key) return false; this.wakePet(S, q, Object.assign({ pose: 'sleeping', long: 60 }, o)); return true; },

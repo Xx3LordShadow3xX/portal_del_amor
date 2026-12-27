@@ -1972,6 +1972,7 @@
         if ((o.next -= dt) <= 0) idle(S, o, p);
         if (o.left > 0.8 && !S.still && !A.busy && inTheWay(S, o)) o.left = 0.3 + R() * 0.5;
         if (A.fedUp) { A.fedUp = false; if (o.left > 3) o.left = 2.2; }
+        if (o.left <= 0 && !A.busy && p.key === 'watch' && !H.goal(o.kind) && WOL.PetLife && WOL.PetLife.hungry(S, o)) o.left = 6 + R() * 9;   // as long as there is something in the pan
         if (o.left <= 0 && !A.busy) { if (H.goal(o.kind) || WOL.Director.room(astir(S))) wakePet(S, o); else o.left = 2 + R() * 5; }
       } else if (o.mode === 'rise') {
         put(S, o, A.X, A.Z, o.h);
@@ -2091,8 +2092,9 @@
     put(S, o, W.x, W.z, 0); A.steer(aim, step * A.at.scale / 175, dt);
     // Walk, trot or gallop, not at every wobble of the speed
     o.gaitFor += dt; o.stood = W.v < 4 && wait ? o.stood + dt : 0;
-    const g = o.stood > 0.35 ? 'standing' : t.gait && W.v < P[0] ? t.gait : W.v > (P[1] + P[2]) * 0.46 * w.pace ? 'running' : W.v > (P[0] + P[1]) * 0.47 * w.pace ? 'trotting' : 'walking';
-    if (g !== A.name && !A.queue.length && (o.gaitFor > 0.3 || g === 'standing')) { o.gaitFor = 0; A.pose(g, { seconds: 0.3 }); }
+    const now = A.name, up = W.v * (now === 'running' ? 1.12 : 1), on = W.v * (now === 'walking' ? 0.93 : 1.08);
+    const g = o.stood > 0.35 ? 'standing' : t.gait && W.v < P[0] ? t.gait : up > (P[1] + P[2]) * 0.46 * w.pace ? 'running' : on > (P[0] + P[1]) * 0.47 * w.pace ? 'trotting' : 'walking';
+    if (g !== now && !A.queue.length && (o.gaitFor > 0.5 || g === 'standing')) { o.gaitFor = 0; A.pose(g, { seconds: 0.3 }); }
     if (W.tier > 1 && w.bounce > 1.4 && W.v > P[1] && S.rand() < dt * 1.1) A.hop(0.55 + 0.3 * S.rand());
     return W.at >= W.long - 0.4;
   }
@@ -2194,7 +2196,7 @@
   const NOTES = ['#ffe2a0', '#ffc6d8', '#fff2dc', '#ffb98a'].map(H), PINKS = Color.palettes.hearts, STEAM = H('#fff1e4'), FLAKE = H('#eaf4ff');
 
   // Who comes to a toy: not simply the nearest, some are listening for it
-  const keen = (o, T) => Math.abs(o.A.X - T.x) - ((o.A.ways.heed || 0) + (o.A.ways.play || 0)) * 160;
+  const keen = (o, T) => Math.abs(o.A.X - T.x) - (o.A.ways.heed || 0) * 330 - (o.A.ways.play || 0) * 110;
   function useThing(S, T) {
     const use = T.it.use, x = across(S, T.x, T.z), at = topOf(S, T), R = S.rand;
     if (use === 'lamp') {
