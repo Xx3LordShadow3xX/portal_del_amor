@@ -152,8 +152,8 @@
     /* Animals come to watch. spots: [[x, z, look], ...] from the best place on */
     gather(S, kinds, spots, o) {
       if (S.tiny) return; let n = 0; const used = new Set(S.pets.filter(q => q.to && q.to.key === 'watch' || q.spot && q.spot.key === 'watch').map(q => q.kind));
-      const list = S.pets.filter(q => (!kinds || kinds.includes(q.kind)) && !used.has(q.kind) && (q.mode === 'stay' && !q.A.busy && !WOL.Household.goal(q.kind))).sort(() => S.rand() - 0.5);
-      for (const q of list) { const p = spots[n++]; if (!p) break; if (!this.free(S, p[0], p[1], 0, q)) { continue; } this.wakePet(S, q, Object.assign({ key: 'watch', x: p[0], z: p[1], h: 0, pose: 'sitting', base: p[1], order: null, look: p[2], long: 22 }, o)); }
+      const list = S.pets.filter(q => (!kinds || kinds.includes(q.kind)) && !used.has(q.kind) && (q.mode === 'stay' && !q.A.busy && !WOL.Household.goal(q.kind))).sort(() => S.rand() - 0.5); if (WOL.PetLife) list.sort((a, b) => WOL.PetLife.hunger(S, b) - WOL.PetLife.hunger(S, a));   // food: whoever cares most is first
+      for (const q of list) { while (spots[n] && !this.free(S, spots[n][0], spots[n][1], 0, q)) n++; const p = spots[n++]; if (!p) break; this.wakePet(S, q, Object.assign({ key: 'watch', x: p[0], z: p[1], h: 0, pose: 'sitting', base: p[1], order: null, look: p[2], long: 22 }, o)); }
     },
     // One animal onto something: a bed, a lap, a table
     perch(S, kind, o) { const q = S.pets.find(q => q.kind === kind); if (S.tiny || !q || q.mode !== 'stay' || q.A.busy || WOL.Household.goal(q.kind) || q.spot && q.spot.key === o.key) return false; this.wakePet(S, q, Object.assign({ pose: 'sleeping', long: 60 }, o)); return true; },
@@ -485,8 +485,7 @@
     calm: true,
     begin(K, S, u, m) { const A = K.body(S, u), p = u.place; if (p.pet) { K.face(m, A, p.facing); K.pose(m, A, 'sitting', { sit: true, look: 'down' }); A.seat = 0; } },
     tick(K, S, u, m, dt) {
-      const q = S.pets.find(q => q.kind === u.place.pet), A = K.body(S, u); if (!q || Math.hypot(q.A.X - A.X, q.A.Z - A.Z) > 150) { u.left = Math.min(u.left, 1); return; } if (!A.busy && A.name !== 'offering') A.pose('offering', { sit: true, look: 'down' });
-      K.every(m, 'hand', dt, 1.6, 3, () => { const h = q.A.anchor('head'), x = K.across(S, q.A.X, q.A.Z); K.love(S, h.x, h.y - 1, 2); S.sound(isCat(q.kind) ? 'purr' : 'hop', { x, power: 0.4 }); if (!q.A.busy && q.mode === 'stay' && q.A.name !== 'sleeping') q.A.pose(isCat(q.kind) ? 'loaf' : 'happy', { then: [2, 'sitting'] }); });
+      const q = S.pets.find(q => q.kind === u.place.pet), A = K.body(S, u); if (!q || Math.hypot(q.A.X - A.X, q.A.Z - A.Z) > 150) { u.left = Math.min(u.left, 1); return; } WOL.PetLife.pat(K, S, u, m, q, A, dt);
     }
   });
   // A hand for whoever is lying around
