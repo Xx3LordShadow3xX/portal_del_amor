@@ -501,8 +501,8 @@
     bend(c, 2.4, tone(B, -0.42), 48, 4, 26, 24, 14, 50); bend(c, 2.4, tone(B, -0.5), 57, 4, 80, 26, 92, 52); c.fillStyle = grad(c, 20, 36, 80, 62, tone(B, 0.5), tone(B, 0.2), tone(B, -0.1)); c.beginPath(); c.ellipse(52, 48, 35, 13, 0, 0, 7); c.fill(); bend(c, 3, tone(B, -0.5), 19, 50, 52, 72, 85, 50); bend(c, 2, tone(B, -0.3), 30, 66, 34, 72, 32, 79); bend(c, 2, tone(B, -0.35), 72, 65, 69, 72, 72, 79); bend(c, 3, tone(B, 0.75), 34, 12, 27, 24, 22, 34); box(c, 47, 0, 11, 6, 3, '#f0b85a', 1.1); for (const [x, y] of [[40, 24], [62, 22], [51, 33]]) star(c, x, y, 5, '#ffe6b0', 5);
   });
   A.define('riser-cinema', (c, w, h, o) => {
-    const V = '#7f2740'; box(c, 0, 14, w, h - 14, 2, tone(V, -0.34)); shape(c, grad(c, 0, 0, w * 0.5, 16, tone(V, 0.3), V, tone(V, -0.2)), [12, 1], [w - 12, 1], [w, 15], [0, 15]); for (let i = 0; i < 15; i++) { const x = 18 + i * 19; star(c, x, 8, 3.4, i % 2 ? '#d88a5a' : '#c25a6a', 4, 0.5); } flat(c, 0, 13.4, w, 4, GOLD); flat(c, 0, 13.4, w, 1.5, '#fff0bc');
-    for (let i = 0; i < 9; i++) { const x = 18 + i * (w - 36) / 8; if (o.on) halo(c, x, 25, 13, '#ffb860', 0.55); box(c, x - 6, 21.4, 12, 7, 3.4, o.on ? '#ffe2a0' : '#8a7a74', 0.4); if (o.on) oval(c, x, 24.6, 4, 2.4, '#fffbe8'); }
+    const V = '#8f2c48'; box(c, 0, 5, w, h - 5, 2, tone(V, -0.4)); shape(c, grad(c, 0, 0, w * 0.5, 6, tone(V, 0.3), V, tone(V, -0.2)), [7, 0], [w - 7, 0], [w, 5], [0, 5]); flat(c, 0, 4, w, 2.6, GOLD);
+    for (let i = 0; i < 9; i++) { const x = 18 + i * (w - 36) / 8; if (o.on) halo(c, x, 10, 10, '#ffb860', 0.55); box(c, x - 6, 7.6, 12, 5.4, 2.6, o.on ? '#ffe2a0' : '#8a7a74', 0.4); if (o.on) oval(c, x, 10, 4, 2, '#fffbe8'); }
   });
   A.define('curtain-stage', (c, w, h) => {
     const V = '#b02c48', n = 7; line(c, 5, GOLD, [0, 6], [w, 6]); ball(c, w - 3, 6, 5, 5, GOLD, 1.2);
@@ -559,7 +559,7 @@
     const on = o.on, k = Math.floor((o.t || 0) * 2); box(c, 2, 14, w - 4, h - 20, 7, '#b52e48', 1.1); c.fillStyle = grad(c, 0, 0, 0, 24, tone(GOLD, 0.4), GOLD, tone(GOLD, -0.3)); c.beginPath(); c.moveTo(46, 16); c.quadraticCurveTo(62, 14, 72, 6); c.quadraticCurveTo(103, -4, 134, 6); c.quadraticCurveTo(144, 14, 160, 16); c.closePath(); c.fill(); star(c, 103, 9.6, 7, RED);
     flat(c, 16, 26, w - 32, h - 44, tone(GOLD, -0.3), 4); flat(c, 18, 28, w - 36, h - 48, on ? '#fff4d4' : '#b8a894', 3); if (on) { c.fillStyle = round(c, 103, 50, 96, 'rgba(255,250,226,.9)', 'rgba(255,206,130,.4)'); c.fillRect(18, 28, w - 36, h - 48); }
     // Four letters built of beams, thick enough to be read
-    const K = on ? '#a81f3e' : '#5a2436', L = (x, ...p) => line(c, 7.4, K, ...p.map(([a, b]) => [x + a, 31.5 + b])); c.lineCap = 'butt'; c.lineJoin = 'miter'; L(36, [24, 3.7], [3.7, 3.7], [3.7, 35], [24, 35]); L(72, [4, 0], [4, 38.6]); L(90, [3.7, 38.6], [3.7, 3], [21, 35], [21, 0]); L(128, [26, 3.7], [3.7, 3.7], [3.7, 35], [26, 35]); L(128, [3, 19.3], [22, 19.3]); c.lineCap = c.lineJoin = 'round';
+    const K = on ? '#a81f3e' : '#5a2436', L = (x, ...p) => line(c, 7.4, K, ...p.map(([a, b]) => [x + a, 31.5 + b])); c.lineCap = 'butt'; c.lineJoin = 'miter'; L(36, [24, 3.7], [3.7, 3.7], [3.7, 35], [24, 35]); L(72, [4, 0], [4, 38.6]); L(90, [3.7, 38.6], [3.7, 3], [21, 35], [21, 0]); L(128, [26, 3.7], [3.7, 3.7], [3.7, 35], [26, 35]); flat(c, 131, 45.6, 21, 10.6, K); c.lineCap = c.lineJoin = 'round';
     const bulb = (x, y, i) => { const l = on && (i + k) % 3 !== 0; if (l) halo(c, x, y, 7.4, '#ffc868', 0.6); ball(c, x, y, 3.8, 3.8, on ? l ? '#fff6cc' : '#f0b860' : '#9a7f74', 0.5); }; let n = 0; for (let i = 0; i < 16; i++) bulb(12 + i * 12.1, 21, n++); for (const y of [36, 50, 64]) bulb(w - 9.6, y, n++); for (let i = 15; i >= 0; i--) bulb(12 + i * 12.1, h - 13, n++); for (const y of [64, 50, 36]) bulb(9.6, y, n++);
   });
   A.define('arrow-bulbs', (c, w, h, o) => {
@@ -568,7 +568,7 @@
     [[15, 33], [30, 33], [45, 33], [60, 33], [75, 33], [94, 33], [74, 18.6], [74, 47.4], [85, 25], [85, 41]].forEach(([x, y], i) => { const l = on && (i + k) % 4 !== 0; if (l) halo(c, x, y, 10, '#ffc060', 0.6); ball(c, x, y, 4.8, 4.8, on ? l ? '#fff7d0' : '#ffc266' : '#a88a80', 0.5); });
   });
   A.define('lights-aisle', (c, w, h, o) => {
-    line(c, 3, tone(IRON, -0.2), [4, h - 3], [w - 4, h - 3]); for (let i = 0; i < 6; i++) { const x = 13 + i * (w - 26) / 5; if (o.on) halo(c, x, 9, 15, '#ffb458', 0.6); c.fillStyle = o.on ? round(c, x, 9, 9, '#fffbe6', '#ffd88a', '#f5a844') : grad(c, x - 8, 2, x + 8, 14, '#b0a4a8', '#6d6270'); c.beginPath(); c.arc(x, 13, 9, Math.PI, TAU); c.fill(); box(c, x - 11, 12, 22, 7, 2.4, tone(BRASS, -0.06), 1.25); }
+    line(c, 2.6, tone(IRON, -0.2), [4, h - 1.6], [w - 4, h - 1.6]); for (let i = 0; i < 6; i++) { const x = 13 + i * (w - 26) / 5; if (o.on) halo(c, x, 6, 13, '#ffb458', 0.6); c.fillStyle = o.on ? round(c, x, 6, 9, '#fffbe6', '#ffd88a', '#f5a844') : grad(c, x - 8, 0, x + 8, 10, '#b0a4a8', '#6d6270'); c.beginPath(); c.arc(x, 9, 8.4, Math.PI, TAU); c.fill(); box(c, x - 10.4, 8.4, 20.8, 5.4, 2, tone(BRASS, -0.06), 1.25); }
   });
   A.define('rope-velvet', (c, w, h) => {
     for (const [d, col, q] of [[2, tone(VELVET, -0.5), 10], [0, VELVET, 9]]) bend(c, q, col, 18, 24 + d, w / 2, 86 + d, w - 18, 24 + d); bend(c, 2.4, tone(VELVET, 0.6), 20, 23, w / 2, 82, w - 22, 23); for (const x of [18, w - 18]) { oval(c, x, h - 4, 17, 4.4, tone(GOLD, -0.42)); oval(c, x, h - 6.4, 17, 4.4, GOLD); oval(c, x - 3, h - 7.4, 9, 1.8, tone(GOLD, 0.6)); box(c, x - 4, 16, 8, h - 23, 3, GOLD, 1.3); line(c, 1.8, '#fff3c4', [x - 1.6, 20], [x - 1.6, h - 12]); ball(c, x, 9, 9, 8.6, GOLD, 1.25); box(c, x - 6, 17, 12, 5, 2, GOLD, 1.2); box(c, x < 50 ? x + 2 : x - 10, 22, 8, 8, 2, GOLD, 1.2); }
@@ -611,7 +611,7 @@
   /* ---------- The television ---------- */
 
   A.define('tv-flat', (c, w, h, o) => {
-    box(c, 0, 0, w, 87, 4, '#34323f', 1.1); flat(c, 2, 1, w - 8, 1.8, '#8a8798', 1); flat(c, 3.4, 3.6, w - 6.8, 81, '#16141c', 2); glass(c, 'tv-flat', o); box(c, 36, 86, 80, 8, 3, '#4a4756', 1.2); for (let i = 0; i < 9; i++) flat(c, 44 + i * 7.4, 88.6, 4, 2.6, '#2a2834', 1); oval(c, w / 2, 85.4, 1.8, 1.2, o.on ? '#8ff0b0' : '#e8604e');
+    box(c, 0, 0, w, 87, 4, '#6a6878', 1.1); flat(c, 2, 1, w - 8, 2.2, '#b4b0c2', 1); flat(c, 3.4, 3.6, w - 6.8, 81, '#16141c', 2); glass(c, 'tv-flat', o); box(c, 36, 86, 80, 8, 3, '#4a4756', 1.2); for (let i = 0; i < 9; i++) flat(c, 44 + i * 7.4, 88.6, 4, 2.6, '#2a2834', 1); oval(c, w / 2, 85.4, 1.8, 1.2, o.on ? '#8ff0b0' : '#e8604e');
   });
   A.define('tv-console', (c, w, h, o) => {
     const W = '#a5683c'; for (const [x, d] of [[18, -6], [w - 18, 6]]) { line(c, 6, tone(W, x < 50 ? -0.2 : -0.4), [x, 88], [x + d, h - 2]); box(c, x + d - 3, h - 5, 6, 5, 1, BRASS, 1.2); } box(c, 2, 12, w - 4, 80, 5, W, 1.15); boards(c, 0, 4, w, 10, 3, W, true); flat(c, 0, 4, w, 3, tone(W, 0.6)); flat(c, 0, 12, w, 2.4, tone(W, -0.5));
