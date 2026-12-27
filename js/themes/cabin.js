@@ -2821,7 +2821,7 @@
   }
   // An animal lets go of what it is at and sets off
   function petGo(S, o, to) {
-    o.eager = !isCat(o.kind) || S.rand() < 0.3; o.order = null; o.box = 0; o.held = 0; o.round = false;
+    o.eager = !isCat(o.kind) || S.rand() < 0.3 || Math.hypot(to.x - o.A.X, to.z - o.A.Z) > 150; o.order = null; o.box = 0; o.held = 0; o.round = false;
     if (o.mode === 'stay' || o.mode === 'wait') wakePet(S, o, to); else if (o.mode === 'rise' || o.mode === 'down') o.to = to; else if (o.mode === 'walk') { o.to = to; walk(S, o); }
     else { if (o.mode === 'through') turnBack(S, o, o.A); if (!to.door) o.order = to; }
     return 'ok';
@@ -3017,7 +3017,9 @@
 
   // The brushes of the room, for js/themes/moments.js and everything else that happens in it
   WOL.RoomKit = {
-    stand, prop, blitLit, rowLit, mote, cloud, hearts, lightAt, shineOn, footShadow, cover, free, wakePet, shoo, useThing, topOf, across, order, refresh: S => furnish(S), seat(S, o, p) { o.spot = p; o.to = null; o.mode = 'stay'; o.clock = 0; o.left = p.long || 20; put(S, o, p.x, p.z, p.h); o.A.pose(p.pose, { seconds: 0 }); if (p.look) o.A.face(p.look, 0); }, PINKS, STEAM, NOTES,
+    // (somebody who is just doing what she asked for does not run after a ball)
+    wakePet(S, o, to) { if (to && o.told > S.t + TOLD - 26) return; wakePet(S, o, to); },
+    stand, prop, blitLit, rowLit, mote, cloud, hearts, lightAt, shineOn, footShadow, cover, free, shoo, useThing, topOf, across, order, refresh: S => furnish(S), seat(S, o, p) { o.spot = p; o.to = null; o.mode = 'stay'; o.clock = 0; o.left = p.long || 20; put(S, o, p.x, p.z, p.h); o.A.pose(p.pose, { seconds: 0 }); if (p.look) o.A.face(p.look, 0); }, PINKS, STEAM, NOTES,
     get FIRE() { return FIRE; }, get WINDOW() { return WINDOW; }, get HALF() { return HALF; }, get DEEP() { return DEEP; }, get EAVE() { return EAVE; }, get room() { return FACE; }, get DOORS() { return DOORS; }, get POOL() { return POOL; }, get SUN() { return SUN; }, get OPEN() { return OPEN; },
     glow(fb, x, y, r, c, a) {
       const A = fb.rows && WOL.RoomKit.aspect || 1.9, y0 = Math.max(0, Math.floor(y - r / A)), y1 = Math.min(fb.rows - 1, Math.ceil(y + r / A)), x0 = Math.max(0, Math.floor(x - r)), x1 = Math.min(fb.cols - 1, Math.ceil(x + r));
