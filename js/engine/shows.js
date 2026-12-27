@@ -140,7 +140,7 @@
   A.write = function (fb, words, box) {
     const X0 = box ? Math.ceil(box[0] + 0.3) : 0, X1 = box ? Math.floor(box[0] + box[2] - 0.3) : fb.cols;
     for (const o of words) {
-      if (o.a < 0.05) continue; let text = o.text; const room = X1 - X0 - 2; if (o.big && text.length * 2 - 1 < room * 0.62) text = Array.from(text).join(' ').replace(/ {3}/g, '   '); if (o.run) { /* it runs through, and is cut at both sides */ } else if (text.length > room) { if (o.small) continue; text = text.slice(0, room); }
+      if (o.a < 0.05) continue; let text = o.text; const room = X1 - X0 - 2; if (o.big && text.length * 2 - 1 < room * 0.75) text = Array.from(text).join(' ').replace(/ {3}/g, '   '); if (o.run) { /* it runs through, and is cut at both sides */ } else if (text.length > room) { if (o.small) continue; while (text.length > room && text.includes(' ')) text = text.slice(0, text.lastIndexOf(' ')); text = text.slice(0, room); }
       const l = Array.from(text), r = Math.floor(o.y / 3), x0 = Math.round(o.run ? X1 - o.run * (o.fast || 1) : o.x / 2 - l.length / 2), c = rgb(o.c); if (r < 0 || r >= fb.rows) continue;
       for (let i = -1; i <= l.length; i++) { const x = x0 + i; if (x < X0 || x >= X1 || !fb.inside(x, r)) continue; const j = r * fb.cols + x, ch = l[i]; if (o.plate) { const k = o.a * (i < 0 || i === l.length ? 0.35 : 0.62); fb.halves(j, DARK[0], DARK[1], DARK[2], k, DARK[0], DARK[1], DARK[2], k); fb.ia[j] *= 1 - o.a; } if (ch && ch !== ' ') { if (o.a > 0.3 || !fb.gl[j]) fb.ink(j, glyph(ch), c[0], c[1], c[2], o.a, 0.25, WOL.BOLD || 0); } }
     }

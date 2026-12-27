@@ -1,1 +1,65 @@
-/* */
+/* ========================================
+   REMOTE (js/ui/remote.js)
+   A tall remote control on the side of the picture where the screen is not.
+   Keys on top, a wall of little living pictures below. On a phone it lies at
+   the bottom.
+   ======================================== */
+
+.remote { position: fixed; right: clamp(14px, 4.5vw, 70px); bottom: calc(clamp(14px, 4.4vh, 40px) + 62px + env(safe-area-inset-bottom, 0px)); width: 364px; max-height: min(690px, calc(100vh - 150px)); padding: 13px 14px 14px; border-radius: 26px; display: flex; flex-direction: column; opacity: 0; visibility: hidden; text-shadow: 0 1px 6px rgba(20, 4, 24, .6); }
+.remote.left { right: auto; left: clamp(14px, 4.5vw, 70px); }
+.remote-top { display: flex; align-items: center; justify-content: space-between; margin: -4px -4px 0 4px; }
+.remote-top h2 { margin: 0; font: 700 17px/1.2 var(--typed); }
+.remote-now { min-height: 58px; margin: 2px 4px 9px; }
+.remote-now p { margin: 0; }
+.remote-name { font: 700 15.5px/1.35 var(--typed); color: var(--accent-light); white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.remote-about { font-size: 13.5px; line-height: 1.35; opacity: .88; text-wrap: balance; }
+.remote-way { position: relative; height: 4px; margin: 0 4px 22px; border-radius: 2px; background: rgba(20, 4, 24, .5); }
+.remote-way[hidden] { display: none; }
+.remote-way i { display: block; height: 100%; border-radius: 2px; background: var(--accent); transform-origin: left; transform: scaleX(0); }
+.remote-way span { position: absolute; right: 0; top: 7px; font: 600 12px/1 var(--typed); opacity: .8; }
+
+/* The keys are thick, and go down */
+.remote-pad { display: flex; align-items: center; gap: 8px; margin-bottom: 11px; }
+.remote .key { position: relative; flex: none; width: 46px; height: 42px; border-radius: 13px; display: grid; place-items: center; background: rgba(255, 246, 241, .14); box-shadow: inset 0 1px 0 rgba(255, 246, 241, .22), 0 4px 0 rgba(20, 4, 24, .55); transition: transform .08s ease-out, box-shadow .08s ease-out, background .16s ease-out; }
+.remote .key:hover, .remote .key:focus-visible { background: rgba(255, 246, 241, .25); }
+.remote .key:active { transform: translateY(3px); box-shadow: inset 0 1px 0 rgba(255, 246, 241, .16), 0 1px 0 rgba(20, 4, 24, .55); }
+.remote .key svg { width: 22px; }
+.remote .key:disabled { opacity: .38; cursor: default; }
+.remote .power { border-radius: 50%; width: 44px; height: 44px; background: #b93a55; }
+.remote .power:hover, .remote .power:focus-visible { background: #d04a66; }
+.remote .power[aria-pressed="true"] { background: #e2566f; box-shadow: inset 0 1px 0 rgba(255, 246, 241, .4), 0 4px 0 rgba(20, 4, 24, .55), 0 0 16px rgba(255, 110, 130, .5); }
+.remote .rocker { display: flex; align-items: center; border-radius: 13px; background: rgba(20, 4, 24, .3); }
+.remote .rocker .key { width: 38px; }
+.remote .rocker span { width: 48px; font: 700 12px/1 var(--typed); text-align: center; }
+.remote .luck { flex: 1; width: auto; display: flex; align-items: center; justify-content: center; gap: 5px; padding: 0 9px; }
+.remote .luck span { display: none; }
+
+.remote-vol { display: flex; align-items: center; gap: 9px; margin: 0 4px 10px; font-size: 13px; }
+.remote-vol > svg { flex: none; width: 21px; }
+.remote-vol .sound-level { position: static; flex: 1; width: auto; min-width: 60px; height: 24px; margin: 0; padding: 0; opacity: 1; visibility: visible; transform: none; }
+.remote-note { flex: none; min-width: 44px; text-align: right; opacity: .88; }
+.remote-on { margin: 0 0 10px; padding: .5em 1em .56em; font-size: 14px; }
+.remote-on[hidden] { display: none; }
+
+.remote-tabs { display: flex; gap: 5px; margin-bottom: 9px; }
+.remote-tabs .chip { flex: 1; padding: .42em 1em .48em; }
+.remote-wall { flex: 1; min-height: 116px; display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 0 -5px -5px; padding: 5px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 246, 241, .4) transparent; align-content: start; grid-auto-rows: max-content; }
+.remote-wall.film { grid-template-columns: 1fr 1fr 1fr; }
+.tile { position: relative; display: block; padding: 0 0 5px; border-radius: 9px; background: rgba(20, 4, 24, .42); overflow: hidden; text-align: center; transition: background .16s ease-out; }
+.tile canvas { display: block; }
+.tile-name { display: block; padding: 5px 5px 1px; font: 600 12.5px/1.2 var(--typed); }
+.film .tile-name { min-height: 2.6em; font-size: 12px; }
+.tile-mark { position: absolute; left: 5px; top: 5px; padding: 2px 6px 3px; border-radius: 6px; background: rgba(20, 4, 24, .74); font: 700 12px/1 var(--typed); }
+.tile-mark[hidden] { display: none; }
+.tile:hover { background: rgba(255, 246, 241, .2); }
+.tile:focus-visible { outline: 2px solid var(--paper); outline-offset: 2px; }
+.tile[aria-selected="true"] { background: var(--accent); color: var(--accent-ink); text-shadow: none; box-shadow: 0 0 0 3px var(--accent); }
+
+.at-remote .cabin-follow { display: none; }
+.no-stage .remote { display: none; }
+@media (max-width: 760px) {
+  .remote, .remote.left { left: 10px; right: 10px; width: auto; bottom: calc(clamp(14px, 4.4vh, 40px) + 122px + env(safe-area-inset-bottom, 0px)); max-height: 47vh; padding: 9px 11px 11px; border-radius: 22px; }
+  .remote-now { min-height: 0; margin-bottom: 6px; } .remote-about { display: none; } .remote-wall { grid-template-columns: repeat(3, 1fr); } .remote-wall.film { grid-template-columns: repeat(4, 1fr); }
+}
+@media (max-height: 640px) { .remote-about { display: none; } .remote-now { min-height: 0; } }
+@media (prefers-reduced-motion: reduce) { .remote .key, .tile { transition: none; } }

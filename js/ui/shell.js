@@ -35,6 +35,7 @@ const Shell = (function () {
   define('sound', 0);   // js/ui/ambient-sound.js: 1 when its slider is out
   define('panel', 0);   // js/ui/panels.js
   define('piano', 0);   // js/ui/piano.js
+  define('remote', 0);  // js/ui/remote.js
   define('solo', 1);    // 0 while something takes the whole screen: letter and weather button
   define('soloDock', 1); define('soloSound', 1);
   define('soloMusic', 0);   // 1 where the letter is away and the small player stands in for it
