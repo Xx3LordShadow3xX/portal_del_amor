@@ -50,7 +50,7 @@ const Arrival = (function () {
 
   // "Alguien ronda por aquí...": over the bowl when she comes in, and whenever she points at it
   Weather.overlays.push({ update(S) {
-    const R = room(), k = P.next(), at = R && k && living(R) && Cabin.mine && !Cabin.busy && R.view === 'room' && !R.map && !Cabin.decorating ? R.doorBox('pack-bowl') : null;
+    const R = room(), k = P.next(), at = R && k && living(R) && Cabin.mine && !Cabin.busy && !Panels.current && R.view === 'room' && !R.map && !Cabin.decorating ? R.doorBox('pack-bowl') : null;
     if (!at) { if (sign.shown) { sign.shown = false; sign.classList.remove('on'); } V.warm = 0; told = R && R.room === told.room ? told : 0; return; }
     if (!told || told.room !== R.room || told.k !== k) told = { room: R.room, k, t: 0 }; told.t += S.dt;
     const m = S.pointer, over = !!m && m.inside !== false && m.x >= at.x - 2 && m.x <= at.x + at.w + 2 && m.y >= at.y - 3 && m.y <= at.y + at.h + 1; V.warm += ((over ? 1 : 0) - V.warm) * Math.min(1, S.dt * 9);

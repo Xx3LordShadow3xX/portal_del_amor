@@ -169,7 +169,7 @@ const Family = (function () {
   }
   // What they say. A bubble stays with whoever speaks, or at the door they come through
   function speak(R, px, py) {
-    const now = R ? R.says : [];
+    const now = R && !Panels.current ? R.says : [];        // not over the shop or the wardrobe
     for (const s of now) { let b = bubbles.get(s); if (!b) { b = make('p', 'family-bubble', s.text); b.setAttribute('role', 'status'); document.body.append(b); bubbles.set(s, b); }
       let x = innerWidth / 2, y = innerHeight * 0.3; if (s.at) { x = s.at.x * px; y = s.at.y * py; } else if (s.unit.startsWith('door:')) { const q = R.doorBox(s.unit.slice(5)); if (q) { x = (q.x + q.w / 2) * px; y = (q.y + q.h * 0.3) * py; } } else if (s.unit !== 'bell') { const h = R.head(s.unit); if (h) { x = h.x * px; y = h.y * py; } }
       if (WOL.Arrivals && WOL.Arrivals.run) { const v = WOL.Arrivals.view(x / px, y / py); if (v) { x = v.x * px; y = v.y * py; } }
