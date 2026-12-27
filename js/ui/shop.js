@@ -6,6 +6,10 @@
      Panels.open('shop')                        where she was last
      Panels.open('shop', { tab: 'her' })        furniture | decor | plants | cozy | covers | pets | her | him | effects | gift
      Panels.open('shop', { id: 'lamp-paper' })  with this thing in her hand
+     Panels.open('shop', { room: 'cocina' })    everything for one room, see js/data/item-tags.js
+
+   Looking for something: a word (accents do not matter, it looks on every
+   shelf), a room, a style or a set, what is not at home yet, and the order.
 
    Everything comes from js/data/items.js and js/data/outfits.js, the pictures
    from js/engine/item-art.js and WOL.wearThumb. One small painter makes all
@@ -15,7 +19,7 @@
 
 (function () {
   const { glyph, Color } = WOL;
-  const TABS = [['furniture', 'Muebles'], ['decor', 'Adornos'], ['plants', 'Plantas'], ['cozy', 'Calorcito'], ['covers', 'Papeles y suelos'], ['pets', 'Mascotas'], ['her', 'Para ti'], ['him', 'Para él'], ['effects', 'Efectos'], ['gift', 'Regalo']];
+  const TABS = [['all', 'Todo'], ['furniture', 'Muebles'], ['decor', 'Adornos'], ['plants', 'Plantas'], ['cozy', 'Calorcito'], ['covers', 'Papeles y suelos'], ['pets', 'Mascotas'], ['her', 'Para ti'], ['him', 'Para él'], ['effects', 'Efectos'], ['gift', 'Regalo']];
   const HEART = '♥\uFE0E', KISS = glyph('♥'), LAST = glyph('♡');
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
@@ -25,10 +29,47 @@
 
   const isWear = it => !!it.slot;
   const forWhom = it => (it.who === 'pets' || PETS.includes(it.who)) ? 'pets' : it.who;
-  const inTab = (it, id) => isWear(it) ? forWhom(it) === id || it.who === 'both' && (id === 'her' || id === 'him') : it.category === id;
+  const inTab = (it, id) => id === 'all' ? true : isWear(it) ? forWhom(it) === id || it.who === 'both' && (id === 'her' || id === 'him') : it.category === id;
   // What everybody has from the start and cannot get twice is not on the shelves
   const goods = id => Catalog.all(it => inTab(it, id) && Number.isFinite(it.price) && !it.gift && !(it.secret && !GameState.lock(it.secret).open) && !(isWear(it) && it.free));
   const price = n => n + ' ' + HEART;
+
+  /* ---------- Looking for something ---------- */
+
+  const F = { word: '', room: '', kind: '', sort: 'new', missing: false };      // kind: 'style:cabana' | 'set:cocina-menta'
+  const plain = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
+  const known = new Map(), wordsOf = it => { let w = known.get(it.id); if (!w) known.set(it.id, w = plain([it.name, it.about, it.set && SETS[it.set], it.style && STYLES[it.style], (it.rooms || []).map(r => SHOP_ROOMS[r] && SHOP_ROOMS[r].name.replace(/^Para (el|la) /, '')).join(' ')].join(' '))); return w; };
+  const rooms = () => Object.keys(SHOP_ROOMS).filter(r => !SHOP_ROOMS[r].need || SHOP_ROOMS[r].need.some(n => GameState.lock(n).open));
+  const plainly = () => !F.word && !F.room && !F.kind && !F.missing;
+  /* New is what came after she last had everything in sight. Whoever starts today finds
+     nothing marked: to them the whole shop is new. NOW: the newest delivery (`since` of an item) */
+  const NOW = 2, since_ = it => it.since || (isWear(it) || it.kind && !it.rooms ? 1 : NOW);
+  const fresh = it => { let v = GameState.setting('shop-seen', null); if (!v) { v = { upto: GameState.hearts !== ECONOMY.start || Catalog.all(q => Number.isFinite(q.price) && !q.free && GameState.count_(q.id)).length ? 1 : NOW, ids: [] }; GameState.set('shop-seen', v); } return since_(it) > v.upto && !v.ids.includes(it.id); };
+  const seen = it => { if (!fresh(it)) return; const v = GameState.setting('shop-seen', null); GameState.set('shop-seen', { upto: v.upto, ids: v.ids.concat(it.id) }); };
+  const ORDER = { new: (a, b) => fresh(b) - fresh(a) || since_(b) - since_(a), low: (a, b) => a.price - b.price, high: (a, b) => b.price - a.price, name: (a, b) => a.name.localeCompare(b.name, 'es') };
+  function found() {
+    const w = plain(F.word).split(/\s+/).filter(Boolean), [by, what] = F.kind.split(':');
+    // Names first, then what is written about it
+    const hit = it => w.every(q => wordsOf(it).includes(q)), list = goods(tab).filter(it => (!w.length || hit(it)) && (!F.room || (it.rooms || []).includes(F.room)) && (!by || it[by] === what) && (!F.missing || !GameState.count_(it.id)));
+    list.sort(ORDER[F.sort]); if (w.length) { const top = it => w.every(q => plain(it.name).includes(q)) ? 0 : 1; list.sort((a, b) => top(a) - top(b)); } return list;
+  }
+  const option = (v, text) => { const o = document.createElement('option'); o.value = v; o.textContent = text; return o; };
+  // Only what leads somewhere can be chosen
+  function choices() {
+    const list = goods(tab), has = (k, v) => list.some(it => k === 'rooms' ? (it.rooms || []).includes(v) : it[k] === v), group = (name, opts) => { const g = document.createElement('optgroup'); g.label = name; g.append(...opts); return g; };
+    const R = rooms().filter(r => has('rooms', r)); if (F.room && !R.includes(F.room)) F.room = '';
+    el.room.replaceChildren(option('', 'Cualquier lugar'), ...R.map(r => option(r, SHOP_ROOMS[r].name))); el.room.value = F.room; el.room.parentNode.hidden = !R.length;
+    const st = Object.keys(STYLES).filter(k => has('style', k)), se = Object.keys(SETS).filter(k => has('set', k)); const [by, what] = F.kind.split(':'); if (F.kind && !(by === 'style' ? st : se).includes(what)) F.kind = '';
+    el.kind.replaceChildren(option('', 'Cualquier estilo'), ...(st.length ? [group('Estilos', st.map(k => option('style:' + k, STYLES[k])))] : []), ...(se.length ? [group('Juegos', se.map(k => option('set:' + k, SETS[k])))] : [])); el.kind.value = F.kind; el.kind.parentNode.hidden = !(st.length + se.length);
+    el.sort.value = F.sort; el.missing.setAttribute('aria-pressed', F.missing); if (el.word.value !== F.word) el.word.value = F.word;
+    for (const s of [el.room, el.kind]) s.parentNode.classList.toggle('on', !!s.value);
+  }
+  // Something was chosen: the shelves again, and in her hand what she already had, if it is still there
+  function sift(o) {
+    if (F.word && tab !== 'all' && o && o.typed) { show('all', { again: true, keep: true }); return; }
+    choices(); shelves(); pick(tiles.some(q => q.it === held) ? held : tiles.length ? tiles[0].it : null, { quiet: true });
+  }
+  function clear() { F.word = F.room = F.kind = ''; F.missing = false; sift(); }
 
   /* ---------- Pictures ---------- */
 
@@ -63,13 +104,14 @@
   }
 
   function large() {
-    if (loose(held) !== big.loose) counter(loose(held));
-    draw(big, held, { t, on: lit, stand: false, over: joy ? hearts : null });
+    const here = inside && roomy(), kind = loose(held) ? 'loose' : here ? 'room' : 'plain'; if (kind !== big.kind) counter(kind);
+    el.picture.classList.toggle('roomy', here); if (here) { indoors(); return; }
+    draw(big, held, { t, on: lit, over: joy ? hearts : null });
     if (joy && (isWear(held) || loose(held))) glyphs();
   }
   // The large picture has bigger characters for a trail than for a sofa
-  function counter(far) {
-    big = new WOL.Mini(el.canvas, far ? { cols: 27, rows: 13 } : { cols: 46, rows: 22 }); big.loose = far;
+  function counter(kind) {
+    big = new WOL.Mini(el.canvas, kind === 'loose' ? { cols: 27, rows: 13 } : kind === 'room' ? { cols: 69, rows: 33 } : { cols: 46, rows: 22 }); big.kind = kind;
     el.canvas.style.width = el.canvas.style.height = '';
   }
 
@@ -101,7 +143,7 @@
   function tags() {
     for (const q of tiles) {
       const n = GameState.count_(q.it.id);
-      q.tag.textContent = tag(q.it); q.el.classList.toggle('mine', n > 0);
+      q.tag.textContent = tag(q.it); q.el.classList.toggle('mine', n > 0); q.el.classList.toggle('fresh', fresh(q.it));
       q.el.setAttribute('aria-label', q.it.name + ', ' + tag(q.it).replace(HEART, 'corazones'));
     }
   }
@@ -109,14 +151,15 @@
   function shelves() {
     eye.disconnect(); waiting = [];
     tiles.forEach(drop);
-    tiles = goods(tab).map(it => {
+    tiles = found().map(it => {
       const b = document.createElement('button');
       b.type = 'button'; b.className = 'good'; b.tabIndex = -1;
       b.innerHTML = '<span class="good-spot"><canvas width="0" height="0" aria-hidden="true"></canvas></span><span class="good-name"></span><span class="good-tag"></span>';
       b.children[1].textContent = it.name;
       return { it, el: b, canvas: b.querySelector('canvas'), tag: b.children[2], done: false };
     });
-    el.shelves.replaceChildren(...tiles.map(q => q.el));
+    const none = document.createElement('div'); none.className = 'shelves-none'; if (!tiles.length) none.append(say(F.word ? 'Con esas letras no hay nada en los estantes.' : F.missing ? 'De aquí ya lo tienes todo.' : 'Aquí no hay nada así, todavía.'), button('Ver todo otra vez', true, clear));
+    el.shelves.replaceChildren(...tiles.length ? tiles.map(q => q.el) : [none]); el.many.textContent = plainly() ? '' : tiles.length === 1 ? 'Una cosa' : tiles.length + ' cosas';
     el.shelves.scrollTop = 0;
     tags();
     tiles.forEach(q => eye.observe(q.el));
@@ -125,15 +168,15 @@
   function show(id, o) {
     o = o || {};
     if (tab === id && tiles.length && !o.again) return;
-    tab = id;
+    tab = id; if (!o.keep && !o.again) F.word = '';
     for (const b of el.tabs.children) { const on = b.dataset.tab === id; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; if (on && o.reveal !== false) b.scrollIntoView({ block: 'nearest', inline: 'center' }); }
     el.page.dataset.tab = id;
     const box = id === 'gift';
-    el.gift.hidden = !box; el.shelves.hidden = el.shown.hidden = box;
+    el.gift.hidden = !box; el.shelves.hidden = el.shown.hidden = el.sift.hidden = box;
     if (box) { eye.disconnect(); tiles.forEach(drop); tiles = []; wrap(); return; }
     unwrap();
+    choices(); let it = o.id && Catalog.get(o.id); if (it && !found().includes(it)) { F.word = F.room = F.kind = ''; F.missing = false; choices(); }
     shelves();
-    const it = o.id && Catalog.get(o.id);
     pick(it && tiles.some(q => q.it === it) ? it : tiles.length ? tiles[0].it : null, { quiet: !o.id });
   }
 
@@ -141,14 +184,61 @@
   function pick(it, o) {
     o = o || {};
     if (!it) { held = null; el.shown.hidden = true; return; }
+    if (!o.quiet) seen(it);
     held = it; tabOfHeld = tab; state = 'look'; lit = true; joy = null; dirty = true; el.shown.hidden = false;
     for (const q of tiles) { const on = q.it === it; q.el.setAttribute('aria-pressed', on); q.el.tabIndex = on ? 0 : -1; if (on && o.scroll) q.el.scrollIntoView({ block: 'nearest' }); }
     el.name.textContent = it.name; el.about.textContent = it.about || '';
     el.about.hidden = !it.about;
     const touch = it.use === 'lamp' || it.use === 'music';
     el.picture.disabled = !touch; el.picture.setAttribute('aria-label', touch ? it.use === 'lamp' ? 'Prender o apagar' : 'Hacer sonar' : it.name); el.picture.title = touch ? it.use === 'lamp' ? 'Prender o apagar' : 'Probar' : '';
-    deal();
+    facts(); deal(); for (const q of tiles) if (q.it === it) q.el.classList.toggle('fresh', fresh(it));
     if (!o.quiet) el.page.classList.add('close-up');          // on a phone it covers the shelves
+  }
+
+  /* ---------- Where it goes, and with what ---------- */
+
+  const WHERE = { floor: 'en el piso', rug: 'como tapete', wall: 'en la pared', shelf: 'en una repisa', table: 'sobre una mesa', seat: 'en un sofá o una cama', ceiling: 'colgando del techo', window: 'en la ventana' }, COVER = { wall: 'en las paredes', floor: 'en el piso', trim: 'en los zócalos' };
+  const list = l => l.length > 1 ? l.slice(0, -1).join(', ') + (/^i/.test(l[l.length - 1]) ? ' e ' : ' o ') + l[l.length - 1] : l[0] || '';
+  const roomy = () => !!held && !isWear(held) && !loose(held) && !!(held.on || held.cover);
+  function facts() {
+    const it = held, out = [], metres = v => v >= 100 ? (v / 100).toFixed(2).replace('.', ',').replace(/,?0+$/, '') + ' m' : v + ' cm';
+    if (!isWear(it) && (it.on || it.cover)) { const p = say('Va ' + (it.cover ? COVER[it.cover] : list(it.on.map(o => WHERE[o]))) + (it.w && !it.cover ? '. Mide ' + metres(it.w) + (it.on[0] === 'rug' ? ' de largo' : ' por ' + metres(it.h)) : '') + '.', 'shown-where'); out.push(p); }
+    const kin = it.set ? Catalog.all(q => q.set === it.set && Number.isFinite(q.price) && !(q.secret && !GameState.lock(q.secret).open)) : [];
+    if (kin.length > 1) {
+      const n = kin.filter(q => GameState.count_(q.id)).length, box = document.createElement('div'), h = document.createElement('button'); box.className = 'kin'; h.type = 'button'; h.className = 'kin-name'; h.textContent = SETS[it.set] + ' · ' + (n === kin.length ? '¡completo!' : n + ' de ' + kin.length); h.title = 'Ver el juego completo';
+      h.addEventListener('click', () => { F.kind = 'set:' + it.set; F.word = F.room = ''; F.missing = false; show('all', { again: true, keep: true, id: it.id }); }); const row = document.createElement('div'); row.className = 'kin-row';
+      for (const q of kin) { const b = document.createElement('button'), c = document.createElement('canvas'); b.type = 'button'; b.className = 'kin-one' + (GameState.count_(q.id) ? ' mine' : ''); b.title = q.name; b.setAttribute('aria-label', q.name); b.setAttribute('aria-pressed', q === it); b.append(c); picture({ it: q, canvas: c }); b.addEventListener('click', () => { const t = tiles.find(k => k.it === q); if (t) pick(q, { scroll: true }); else show('all', { again: true, keep: true, id: q.id }); }); row.append(b); }
+      box.append(h, row); out.push(box);
+    }
+    el.facts.replaceChildren(...out); el.home.hidden = !roomy(); el.home.setAttribute('aria-pressed', inside);
+  }
+  // The wall and the floor of the room she is in, behind the thing in her hand
+  let inside = false;
+  const GRAIN = Array.from('oxs%#&aZ=+dk').map(WOL.glyph), LOGS = ['#ad7f58', '#96694a', '#bd8f62'].map(Color.hex), LIME = Color.hex('#f1dfc3'), BOARD = Color.hex('#b98457');
+  // The house's own wall and floor, where nothing was put up
+  const BARE = {
+    nieve: { wall: (a, b, o) => { const n = Math.floor(b / 21), v = b / 21 - n, c = LOGS[n * 7 % 3], l = 0.72 + 0.42 * Math.sin(v * Math.PI) + 0.05 * Math.sin(a * 0.11 + n * 5); o[0] = c[0] * l; o[1] = c[1] * l; o[2] = c[2] * l; }, floor: 'floor-honey', trim: 'trim-wood' },
+    sol: { wall: (a, b, o) => { const l = 0.97 + 0.03 * Math.sin(a * 0.06 + 2 * Math.sin(b * 0.04)); o[0] = LIME[0] * l; o[1] = LIME[1] * l; o[2] = LIME[2] * l; }, floor: 'floor-clay', trim: 'trim-wood' }
+  };
+  // How it is held into the room: where the floor begins and where it stands, as shares of the picture
+  const LAID = { floor: [0.7, 0.86], rug: [0.2, 0], table: [1, 0.74], shelf: [1, 0.74], seat: [1, 0.74], wall: [0.88, 0], window: [0.88, 0], ceiling: [0.9, 0] };
+  const laid = () => held.cover ? held.cover === 'floor' ? [0.34, 0] : held.cover === 'trim' ? [0.66, 0] : [0.8, 0] : LAID[held.on[0]] || LAID.floor;
+  function wallpaper(mini, k, wide, high) {
+    const [h, q] = (WOL.CabinRoom && WOL.CabinRoom.where || 'nieve/sala').split('/'), worn = GameState.covers(h + '/' + q), own = (HOUSES[h].rooms[q] || {}).own || {}, C = WOL.Covers, bare = BARE[h] || BARE.nieve, one = (...l) => l.find(i => i && C.has(i));
+    const wall = one(held.cover === 'wall' && held.id, worn.back, own.back), floor = one(held.cover === 'floor' && held.id, worn.floor, own.floor, bare.floor), trim = one(held.cover === 'trim' && held.id, worn.trim, own.trim, bare.trim);
+    const [edge, foot] = laid(), a = mini.S.aspect, H = mini.rows * a, W = mini.cols, E = edge * H, top = foot && edge === 1 ? foot * H : 1e9, fb = mini.fb, o = [0, 0, 0], g = held.cover ? 0.46 : Math.min(k, 0.34);
+    for (let r = 0; r < mini.rows; r++) for (let c = 0; c < W; c++) {
+      const y = (r + 0.5) * a, u = (c / W - 0.5) * 2, v = y / H; let l;
+      if (y >= top) { const d = (y - top) / k; const e = d < 5 ? 1.12 : 0.62 - d * 0.004; o[0] = BOARD[0] * e; o[1] = BOARD[1] * e; o[2] = BOARD[2] * e; l = 1; if (d < 5 && Math.abs(c + 0.5 - W / 2) < wide * 0.5) l = 0.7; }
+      else if (y >= E) { const d = (y - E) / g; C.color(floor, (c - W / 2) / g / (1 + d * 0.0016) , d * 2.1, o); l = 0.8 + 0.12 * (y - E) / (H - E + 0.01); if (y - E < a) l *= 0.72; if (foot) l *= 1 - 0.55 * Math.exp(-Math.pow((c + 0.5 - W / 2) / (wide * 0.52), 6) - Math.pow((y - foot * H) / (1.6 * a), 2)); }
+      else { const b = (E - y) / g + (edge === 1 ? 70 : 0); if (b < 15) C.color(trim, c / g, b, o); else if (wall) C.color(wall, c / g + 14, b, o); else bare.wall(c / g + 14, b, o); l = 0.84 - 0.1 * v; }
+      // The light of a lamp from above on the left
+      l *= 1.12 - 0.34 * Math.hypot((u + 0.25) * 0.8, (v - 0.36) * 1.1); const R = Math.min(1, o[0] * l * 1.04), G = Math.min(1, o[1] * l * 0.97), B = Math.min(1, o[2] * l * 0.9), i = r * W + c, n = WOL.Noise.hash2(c, r); fb.back(i, R * 0.9, G * 0.9, B * 0.9, 1); fb.ink(i, GRAIN[(n * GRAIN.length) | 0], R * 1.16, G * 1.16, B * 1.16, 0.3 + 0.3 * n, 0, 0);
+    }
+  }
+  function indoors() {
+    if (held.cover) { big.clear(); wallpaper(big, 0.3, 0, 0); big.show(); return; }
+    const on = held.on[0], foot = laid()[1]; draw(big, held, { t, on: lit, foot, fit: on === 'rug' ? 0.9 : foot ? 0.74 : 0.66, over: joy ? hearts : null, under: wallpaper });
   }
 
   /* ---------- Taking it home ---------- */
@@ -168,10 +258,10 @@
   function place(it) {
     if (isWear(it)) return ['Está en el armario.', hasWardrobe() ? button('Probárselo', true, wardrobe) : null];
     if (it.kind) {
-      const on = GameState.setting(it.kind, null) === it.id, where = it.kind === 'trail' ? on ? 'Ya va detrás de ti.' : 'Está guardado.' : on ? 'Puesto. Se ve dentro de la cabaña.' : 'Está guardado.';
+      const on = GameState.setting(it.kind, null) === it.id, where = it.kind === 'trail' ? on ? 'Ya va detrás de ti.' : 'Está guardado.' : on ? 'Puesto. Se ve dentro de la casa.' : 'Está guardado.';
       return [where, button(on ? 'Quitarlo' : 'Ponerlo', !on, () => { Effect.toggle(it.id); deal(true); })];
     }
-    return [GameState.isPlaced(it.id) ? 'Está en la cabaña.' : 'Está en la cabaña, esperando su lugar.', awayFromHome() ? button('Ir a la cabaña', false, home) : Weather.current === 'cabin' ? button('Acomodarlo', false, () => { Panels.close(); if (Cabin.decorate) Cabin.decorate(true, it.id); }) : null];
+    return [GameState.isPlaced(it.id) ? 'Está en casa.' : 'Está en el Inventario, esperando su lugar.', awayFromHome() ? button('Ir a la cabaña', false, home) : Weather.current === 'cabin' ? button('Acomodarlo', false, () => { Panels.close(); if (Cabin.decorate) Cabin.decorate(true, it.id); }) : null];
   }
 
   function deal(focus) {
@@ -273,13 +363,23 @@
   function build(body) {
     body.innerHTML =
       '<div class="tabs" role="tablist" aria-label="Estantes"></div>' +
+      '<div class="sift" role="search"><label class="sift-word"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg><input type="search" autocomplete="off" spellcheck="false" placeholder="Buscar" aria-label="Buscar en la tiendita"></label>' +
+        '<label class="sift-pick"><select aria-label="Para qué cuarto"></select></label><label class="sift-pick"><select aria-label="Estilo o juego"></select></label>' +
+        '<label class="sift-pick"><select aria-label="Orden"><option value="new">Lo nuevo primero</option><option value="low">Lo más barato primero</option><option value="high">Lo más caro primero</option><option value="name">De la A a la Z</option></select></label>' +
+        '<button class="chip sift-missing" type="button" aria-pressed="false">Lo que me falta</button><span class="sift-many" role="status"></span></div>' +
       '<div class="shelves" role="group" aria-label="Cosas"></div>' +
       '<section class="shown" aria-label="Lo que estás viendo"><button class="round shown-back" type="button" aria-label="Volver a los estantes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5.5-7 6.5 7 6.5"/></svg></button>' +
-        '<button class="shown-picture" type="button"><canvas aria-hidden="true"></canvas></button><h3 class="shown-name"></h3><p class="hint shown-about"></p><div class="deal" aria-live="polite"></div></section>' +
+        '<button class="shown-picture" type="button"><canvas aria-hidden="true"></canvas></button><button class="shown-home" type="button" aria-pressed="false">Verlo en el cuarto</button><h3 class="shown-name"></h3><p class="hint shown-about"></p><div class="shown-facts"></div><div class="deal" aria-live="polite"></div></section>' +
       '<section class="gift" hidden aria-label="Regalo"><canvas aria-hidden="true"></canvas><p class="hint gift-said" role="status"></p>' +
         '<form class="gift-form"><input class="field" type="text" maxlength="600" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Palabra secreta" placeholder="Tu palabra secreta"><button class="pill main" type="submit">Abrir</button></form><div class="gift-got"></div></section>';
     const $ = s => body.querySelector(s);
     el = { page: body, tabs: $('.tabs'), shelves: $('.shelves'), shown: $('.shown'), picture: $('.shown-picture'), canvas: $('.shown-picture canvas'), name: $('.shown-name'), about: $('.shown-about'), deal: $('.deal'), gift: $('.gift'), said: $('.gift-said'), form: $('.gift-form'), code: $('.gift-form input'), got: $('.gift-got') };
+    const picks = body.querySelectorAll('.sift select'); Object.assign(el, { sift: $('.sift'), word: $('.sift input'), room: picks[0], kind: picks[1], sort: picks[2], missing: $('.sift-missing'), many: $('.sift-many'), facts: $('.shown-facts'), home: $('.shown-home') });
+    let typing = 0; el.word.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => { F.word = el.word.value; sift({ typed: true }); }, 140); });
+    el.word.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { if (el.word.value) { e.preventDefault(); el.word.value = F.word = ''; sift(); } else el.word.blur(); } else if (e.key === 'Enter' && tiles.length) { clearTimeout(typing); F.word = el.word.value; sift({ typed: true }); if (tiles.length) { pick(tiles[0].it); tiles[0].el.focus({ preventScroll: true }); } } });
+    for (const [s, k] of [[el.room, 'room'], [el.kind, 'kind'], [el.sort, 'sort']]) s.addEventListener('change', () => { F[k] = s.value; if (k !== 'sort' && s.value && tab !== 'all') show('all', { again: true, keep: true }); else sift(); });
+    el.missing.addEventListener('click', () => { F.missing = !F.missing; sift(); });
+    el.home.addEventListener('click', () => { inside = !inside; el.home.setAttribute('aria-pressed', inside); dirty = true; });
     for (const [id, name] of TABS) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.tab = id; b.setAttribute('role', 'tab'); b.textContent = name; el.tabs.append(b); }
     eye = new IntersectionObserver(look, { root: el.shelves, rootMargin: '220px 0px' });
 
@@ -301,19 +401,20 @@
     el.form.addEventListener('submit', open);
 
     GameState.on('hearts', refresh); GameState.on('owned', refresh); GameState.on('settings', refresh);
-    counter(false);
+    counter('plain');
   }
   function refresh() { if (Panels.current !== 'shop' || !el) return; tags(); if (state === 'look') deal(el.deal.contains(document.activeElement)); }
 
   Panels.define('shop', {
-    title: 'Tiendita',
+    title: 'Tiendita', size: 'large',
     build,
     open(body, o) {
       o = o || {};
       const it = o.id && Catalog.get(o.id);
       body.classList.remove('close-up');
       let where = TABS.some(q => q[0] === o.tab) ? o.tab : tab;
-      if (it && !inTab(it, where)) where = (TABS.find(q => inTab(it, q[0])) || [tab])[0];
+      if (o.room && SHOP_ROOMS[o.room]) { F.word = F.kind = ''; F.missing = false; F.room = o.room; where = 'all'; } else if (o.tab || it) F.word = '';
+      if (it && !inTab(it, where)) where = (TABS.slice(1).find(q => inTab(it, q[0])) || [tab])[0];
       show(where, { again: true, id: it ? it.id : held && inTab(held, where) ? held.id : null });
       if (!it) body.classList.remove('close-up');
     },
