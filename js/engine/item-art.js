@@ -98,7 +98,7 @@
   };
 
   // In the shop rugs are seen from higher up (`high`), and long things show only a part of themselves: [from, how much] in cm
-  const PART = { 'fairy-lights': [40, 100], 'string-globes': [8, 140], 'garland-pine': [50, 130], 'bunting': [62, 96], 'photo-string': [36, 118], 'ivy-roses': [0, 120], 'lanterns-paper': [58, 168], 'garland-hearts': [54, 128] };
+  const PART = { 'fairy-lights': [40, 100], 'string-globes': [8, 140], 'garland-pine': [50, 130], 'bunting': [62, 96], 'photo-string': [36, 118], 'ivy-roses': [0, 120], 'lanterns-paper': [58, 168], 'garland-hearts': [54, 128], 'garland-felt': [46, 118] };
 
   /* Effects made of characters are shown with those characters */
   function trailThumb(m, item, t) {

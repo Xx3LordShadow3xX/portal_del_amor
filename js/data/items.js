@@ -208,7 +208,7 @@ const ITEMS = [
   { id: 'bunting', name: 'Banderines', en: 'cloth bunting', about: 'Hoy se celebra cualquier cosa.', category: 'decor', price: 18, tags: ['fabric'], w: 250, h: 42, on: ['wall', 'ceiling'] },
   { id: 'mirror-round', name: 'Espejo redondo', en: 'round mirror with a gold rim', about: 'Para verte bonita al pasar.', category: 'decor', price: 32, tags: ['mirror'], w: 66, h: 66, on: ['wall'] },
   { id: 'clock-cuckoo', name: 'Reloj cucú', en: 'cuckoo clock', about: 'Aquí nunca es tarde.', category: 'decor', price: 58, tags: ['wood'], w: 54, h: 92, on: ['wall'], fps: 8, flip: false },
-  { id: 'gramophone', name: 'Gramófono', en: 'gramophone with a brass horn', about: 'Para bailar en calcetines.', category: 'decor', price: 210, tags: ['music'], w: 74, h: 92, on: ['table', 'floor'], fps: 6, use: 'music', most: 1 },
+  { id: 'gramophone', name: 'Gramófono', en: 'gramophone with a brass horn', about: 'Para bailar en calcetines.', category: 'decor', price: 210, tags: ['music'], w: 74, h: 92, on: ['table', 'floor'], fps: 6, use: 'music', waltz: true, most: 1 },
   { id: 'snow-globe', name: 'Bola de nieve', en: 'snow globe with a tiny cabin', about: 'Adentro hay otra cabañita.', category: 'decor', price: 36, tags: ['winter'], w: 36, h: 42, on: ['table', 'shelf'], fps: 8, use: 'shake' },
   { id: 'wreath', name: 'Corona de pino', en: 'pine wreath with a red bow', about: 'Huele a bosque.', category: 'decor', price: 28, tags: ['christmas', 'green'], w: 66, h: 70, on: ['wall'] },
   { id: 'garland-pine', name: 'Guirnalda de pino', en: 'pine garland with berries', about: 'Con bolitas rojas.', category: 'decor', price: 34, tags: ['christmas', 'green'], w: 230, h: 46, on: ['wall', 'ceiling'] },

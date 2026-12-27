@@ -393,7 +393,7 @@
 
   // The gramophone first, then they dance, and the animals sit around them
   M.define('dance', {
-    begin(K, S, u, m) { const T = S.things.find(T => T.it.id === 'gramophone'); if (T && !S.tiny && !(S.tune && S.tune.on) && !S.music.playing) { K.useThing(S, T); m.mine = true; S.tune.left = Math.min(S.tune.left, 46 + S.rand() * 20); } },
+    begin(K, S, u, m) { const T = S.things.find(T => T.it.id === 'gramophone') || S.things.find(T => T.it.waltz); if (T && !S.tiny && !(S.tune && S.tune.on) && !S.music.playing) { K.useThing(S, T); m.mine = true; S.tune.left = Math.min(S.tune.left, 46 + S.rand() * 20); } },
     tick(K, S, u, m, dt) {
       const p = u.place; if (m.t > 3) K.every(m, 'ring', dt, 4, 8, () => K.gather(S, null, [[p.x - 104, p.z + 6, 'right'], [p.x + 104, p.z + 4, 'left'], [p.x - 72, p.z - 44, 'right'], [p.x + 76, p.z - 42, 'left'], [p.x + 130, p.z - 30, 'left']]));
       K.every(m, 'beg', dt, 5, 9, () => { const q = S.pets.find(q => !isCat(q.kind) && q.mode === 'stay' && q.spot && q.spot.key === 'watch' && !q.A.busy); if (q) q.A.pose('begging', { then: [2.4, 'sitting'] }); });
