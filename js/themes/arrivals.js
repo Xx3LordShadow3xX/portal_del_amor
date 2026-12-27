@@ -64,7 +64,7 @@
   let sniff = 9, pass = 26, shade = null, drops = [];
   V.tick = function (S) {
     const K = M.kit(), k = Pack.next(), dt = S.dt, R = S.rand; if (S.tiny) return; if (V.guide) lead(S, K, dt);
-    if (!k || !living(K.room) || S.show || S.hush || S.still) { shade = null; return; }
+    if (!k || !living(K.room) || S.show || S.hush || S.still || typeof LoveNotes !== 'undefined' && LoveNotes.open) { shade = null; return; }
     drops = drops.filter(d => (d.t += dt) < d.long || (d.on && d.on(), false));
     if ((sniff -= dt) <= 0) {
       sniff = 30 + R() * 45; const D = WOL.CabinRoom.DOOR, w = PACK_WORDS.voices[k], p = K.at(S, D.x, 132, 0); S.sound(k === 'saga' ? 'cloth' : voice(k), { x: 0.08, power: 0.34 });
