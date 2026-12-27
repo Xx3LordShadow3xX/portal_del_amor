@@ -1454,8 +1454,8 @@
     // A place for this animal: free, or with room beside whoever is there already. near: this place and no other
     choose(v, near) {
       const S = this.S, kind = v.kind, cat = CHARACTERS[kind].kind === 'cat', only = this.only, n = {}, all = [], both = only === 'both' || only === 'sisters';
-      // Before a house (S.land): whoever is in the other one seldom comes all the way over
-      if (S.land && !only && WOL.Household && WOL.Household.known(S.land) && WOL.Household.abroad(kind, S.land) && this.met(kind) && this.rand() < 0.85) return null;
+      // Before a house (S.yard): whoever is in the other one seldom comes all the way over
+      if (S.yard && !only && WOL.Household && WOL.Household.known(S.yard) && WOL.Household.abroad(kind, S.yard) && this.met(kind) && this.rand() < 0.85) return null;
       for (const q of this.spots(S)) if (q) {
         const tag = q.kind + (n[q.kind] = (n[q.kind] || 0) + 1), own = q.kind === kind || LIKE[q.kind] === kind && q[kind] !== false;
         if (near ? q.id !== near : q.there && !this.first || both && !q.pair || (only === tag || only === q.id) && q.kind !== kind) continue;

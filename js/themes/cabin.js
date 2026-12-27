@@ -2873,6 +2873,8 @@
       q.mode = 'stay'; q.clock = 0; q.to = null; q.left = 1;
     }
     if ((S.count = (S.count || 0) - dt) > 0) return; S.count = 1;
+    // The household says they went different ways, or found each other: so be it
+    if (!S.two.gone && H.apart) partTwo(S, 'he'); else if (S.solo.length && !H.apart) H.split();
     for (const u of H.units) { const at = H.where(u) === FACE && !H.out(u), q = recordOf(S, u); if (q && !at) H.here(u, FACE); else if (at && !q && (S.missing = (S.missing || 0) + 1) > 2) { S.missing = 0; const d = DOORS[0] || FRONT; if (d) comeIn(S, u, d.to); } else if (at && q) S.missing = 0; }
   }
   /* "¡Ven aquí!" Whoever is in the room calls. Nobody there: the bell for people, a
@@ -2883,7 +2885,7 @@
   function summon(S, u) {
     const H = WOL.Household, pet = PETS.includes(u), late = (t, fn) => S.after.push([t, fn]), say = (unit, text, left, at) => (S.says = S.says || []).push({ unit, text, left: left || 2, at });
     const person = !S.two.gone ? u === 'he' ? 'she' : u === 'she' ? 'he' : u === 'two' ? null : S.rand() < 0.5 ? 'he' : 'she' : (S.solo.find(o => o.who !== u) || {}).who || null, text = pet ? '¡' + CHARACTERS[u].name + '!' : NAMES[u];
-    const spot = () => { const A = person ? S.two.gone ? recordOf(S, person).A : S.couple : null; return A ? { x: A.X + (A.X > 0 ? -78 : 78), z: A.Z + 24, look: A.X > 0 ? 'right' : 'left' } : { x: 0, z: DEEP * 0.72 }; };
+    const spot = () => { const A = person && callerOf(S, person); return A ? { x: A.X + (A.X > 0 ? -78 : 78), z: A.Z + 24, look: A.X > 0 ? 'right' : 'left' } : { x: 0, z: DEEP * 0.72 }; };
     const inside = here(S, u);
     // The call
     const voice = () => {

@@ -902,7 +902,7 @@
     // The sky is only painted where the land leaves it open
     S.open = new Uint8Array(land.n); for (let i = 0; i < land.n; i++) S.open[i] = land.cov[i] > 0.99 && land.lov[i] > 0.99 ? 0 : 1;
     S.bank = paintBank(S, P);
-    if (P.bench.on) { setupPair(S, P); S.land = 'nieve'; S.pets = WOL.cameos(S, pets); }
+    if (P.bench.on) { setupPair(S, P); S.yard = 'nieve'; S.pets = WOL.cameos(S, pets); }
     setupSky(S, P);
     setupWater(S, P);
     setupWoods(S, P);

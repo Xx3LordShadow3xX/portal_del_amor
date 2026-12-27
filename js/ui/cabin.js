@@ -56,8 +56,8 @@ const Cabin = (function () {
   };
   function enterSun() {
     const first = !GameState.setting('casa-sol', false), all = back = Weather.current; from = 'sol'; WOL.CabinRoom.where = 'sol/sala'; if (first) GameState.set('casa-sol', true);
-    // Empty, the first time. From now on now and then somebody comes over, and whoever is called
-    WOL.Household.wake();
+    // The first time nobody is here yet. One of them and an animal or two get curious and walk over, each when they feel like it
+    const H = WOL.Household; H.wake(); if (first) { const mix = l => l.slice().sort(() => Math.random() - 0.5); mix(['he', 'she']).slice(0, H.apart ? 1 : 0).concat(H.apart ? [] : ['two'], mix(PETS).slice(0, 2)).forEach((u, i) => H.call(u, 'sol/sala', 12 + i * 30 + Math.random() * 40)); }
     hold({}); if (all !== 'sunny-bliss' || still.matches) { Weather.start('cabin'); return; }
     film = { kind: 'in', t: 0, long: WALK, creak: false };
   }
