@@ -5,7 +5,7 @@
    the bottom.
    ======================================== */
 
-.remote { position: fixed; right: clamp(14px, 4.5vw, 70px); bottom: calc(clamp(14px, 4.4vh, 40px) + 62px + env(safe-area-inset-bottom, 0px)); width: 364px; max-height: min(690px, calc(100vh - 150px)); padding: 13px 14px 14px; border-radius: 26px; display: flex; flex-direction: column; opacity: 0; visibility: hidden; text-shadow: 0 1px 6px rgba(20, 4, 24, .6); }
+.remote { position: fixed; z-index: 1; right: clamp(14px, 4.5vw, 70px); bottom: calc(clamp(14px, 4.4vh, 40px) + 62px + env(safe-area-inset-bottom, 0px)); width: 364px; max-height: min(690px, calc(100vh - 150px)); padding: 13px 14px 14px; border-radius: 26px; display: flex; flex-direction: column; opacity: 0; visibility: hidden; text-shadow: 0 1px 6px rgba(20, 4, 24, .6); }
 .remote.left { right: auto; left: clamp(14px, 4.5vw, 70px); }
 .remote-top { display: flex; align-items: center; justify-content: space-between; margin: -4px -4px 0 4px; }
 .remote-top h2 { margin: 0; font: 700 17px/1.2 var(--typed); }

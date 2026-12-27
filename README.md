@@ -18,14 +18,17 @@ No framework, no build step, no server: open `index.html` in a browser.
 
 ## Things to come back for
 
-- **Misi and Luna** (cats), **Haru, Saga and Bambi** (dogs; Haru and Saga are sisters) turn up in every weather. They like to be petted.
+- **Misi and Luna** (cats), **Haru, Saga and Bambi** (dogs; Haru and Saga are sisters) turn up in every weather. They like to be petted. In the houses they arrive one after the other: there is a bowl by the front door of the living room, hearts fill it, and each of them makes an entrance.
 - **Corre conmigo**: a gentle runner through all seven weathers. One life, or three in the slower mode "Más tranqui". No hearts are ever lost.
-- **Hearts** come from finding things, never from pressure. The **Tiendita** has furniture, plants, toys and clothes for them.
+- **Hearts** come from finding things, never from pressure. The **Tiendita** has almost 800 things, from sofas and wallpapers to toys and clothes, with a search, filters by room, style and set, and a look at each thing inside the room.
 - **The cabin** in Cabaña Nevada can be entered, furnished and lived in. Click the house. "Decorar" (or `D`) shows every wall straight on and the floor from above, with wallpapers, floors, three saved styles and 20 steps of undo.
 - **The house grows.** Doors with a heart-shaped lock lead to more rooms, and hearts open them. What is in a lock is never lost. Outside, the cabin gets a wing for every room, and a window is lit when somebody is in there.
 - **A second house** stands in Día Soleado, with rooms of its own and some that have no walls. Everybody and everything can move from one to the other, and calling somebody who is over there takes a phone.
 - **Mapa de la casa** (`M`) shows the house cut open, with everybody where they are. `[` and `]` go from room to room, and whoever leaves can be followed.
 - **A life of their own.** They cook pancakes, have dinner by candlelight, watch television, sleep, shower behind a lot of steam, roast marshmallows and build a blanket fort. Click one of them to see what they are doing and where they could go, or open "Llamar" (`L`) to call somebody from another room. Everybody has their own rooms, hours and pace, keeps their place when the page is closed, and does at once what they are told; "Deja eso" (`X`) stops whatever they are at. With the keyboard: `Tab`, arrows, `Enter`, `Esc`.
+- **¿Qué ponemos?** Click any television or cinema screen, or press `T`: thirteen channels and eleven short films, all drawn and played by the page itself. `T` closes it again, the arrows choose, `Space` pauses. Every screen remembers what was on.
+- **Notitas de la casa.** Each house and each room has a small note the first time. They can be read again in "Mis corazones".
+- **Buenas noches** in "Llamar" sends everybody to bed on the map, and the lights go out behind them.
 - **The music comes along.** In the house and in the runner a small button with a bit of water in it opens the same player, only smaller.
 - **Armario**: what everybody wears, for each kind of weather.
 - **Photo mode** hides everything but the picture and saves it. Sometimes there is a **rainbow** in Día Soleado.
@@ -40,14 +43,14 @@ css/      fonts.css (embedded handwriting), styles.css, one file per panel
 docs/     how to add notes, clothes, things and gift codes
 js/
   engine/   noise, color, ascii-renderer, raster, physics, composer, interactive, couple, looks,
-            companions, rainbow, mini, item-art, covers, doors, household
+            companions, rainbow, mini, item-art, covers, doors, household, pack (which animals are here), shows (what is on the screens)
   weather.js    the stage: one canvas, one loop, one scene at a time
-  themes/   one file per weather, the inside of the cabin, what they do there (moments.js, moments-more.js), light, steam and paw prints (wonders.js) and the first time a door opens (openings.js). The sunny house: sunny-house.js (light, walls, water), moments-sun.js, openings-sun.js, villa.js (from outside). party.js: a special day in the living room
+  themes/   one file per weather, the inside of the cabin, what they do there (moments.js, moments-more.js), light, steam and paw prints (wonders.js) and the first time a door opens (openings.js). The sunny house: sunny-house.js (light, walls, water), moments-sun.js, openings-sun.js, villa.js (from outside). party.js: a special day in the living room. How they sit, lie down, eat and work: rest.js, manners.js, crafts.js. The animals among themselves: pet-life.js, and how they arrive: arrivals.js. In front of a screen: moments-shows.js
   ui/       shell, loader, weather-menu, music-visualizer, song-pulse, heart-burst, ambient-sound, love-notes,
-            music-panel, piano, dock, panels, shop, wardrobe, progress, rewards, cabin, house-map, good-night, family, party, house-sounds, photo-mode
+            music-panel, piano, dock, panels, shop, wardrobe, progress, rewards, cabin, house-map, good-night, family, party, house-sounds, arrivals, remote, photo-mode
   game/     the runner
   save/     storage (versions, export, import) and game-state (hearts, things, outfits, records), special-days (kept only in the browser)
-  data/     love-notes, letters, characters, outfits, items, rooms, economy, gifts, special-words
+  data/     love-notes, letters, characters, outfits, items, rooms, economy, gifts, special-words, pack, shows, films
   song-store.js downloads each song completely before it plays
   music.js      the player
   main.js       puts it all together
