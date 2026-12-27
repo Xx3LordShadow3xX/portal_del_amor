@@ -62,7 +62,7 @@ const ACTIVITIES = {
   grill: { name: 'Hacer carne asada', doing: ['echándose una carne asada', 'echándose una carne asada', ''], at: ['grill'], who: 'one', like: 2.4, last: [34, 44], hours: { from: 12, to: 20, more: 1.6 }, weekend: 1.6, glyph: '~' },
   hammock: { name: 'Echarse en la hamaca', doing: ['en la hamaca', 'en la hamaca', 'juntitos en la hamaca'], at: ['hammock'], who: 'any', like: 2.4, last: [40, 56], hours: { from: 13, to: 18, more: 1.5 }, glyph: 'z' },
   water: { name: 'Regar las plantas', doing: ['regando las plantas', 'regando las plantas', ''], at: ['water'], needs: 'can', who: 'one', like: 1.8, last: [30, 42], hours: { from: 7, to: 11, more: 1.7 }, glyph: "'" },
-  fetch: { name: 'Jugar a la pelota', doing: ['jugando con Haru y Saga', 'jugando con Haru y Saga', 'jugando con Haru y Saga'], at: ['fetch'], who: 'any', like: 1.8, last: [34, 46], glyph: 'o' },
+  fetch: { name: 'Jugar a la pelota', doing: ['jugando con {dogs}', 'jugando con {dogs}', 'jugando con {dogs}'], at: ['fetch'], needs: 'dog', who: 'any', like: 1.8, last: [34, 46], glyph: 'o' },
   sunset: { name: 'Ver el atardecer', doing: ['viendo el atardecer', 'viendo el atardecer', 'viendo el atardecer'], at: ['rail'], who: 'any', like: 2.4, last: [40, 48], only: { from: 7, to: 20.6 }, hours: { from: 17, to: 20, more: 2 }, dear: true, glyph: '☼' },
   stars: { name: 'Buscar estrellas', doing: ['buscando estrellas', 'buscando estrellas', 'buscando estrellas'], at: ['rail'], who: 'any', like: 2.2, last: [28, 40], only: { from: 20.6, to: 5.6 }, glyph: '✦' },
   scope: { name: 'Ver por el telescopio', doing: ['viendo por el telescopio', 'viendo por el telescopio', ''], at: ['telescope'], who: 'one', like: 2, last: [20, 32], hours: { from: 20, to: 5, more: 2 }, glyph: '✦' },

@@ -47,7 +47,8 @@
 (function (root) {
   const WOL = root.WOL, R = Math.random, { exp, max, min, pow } = Math;
   const all = {}, isPet = u => PETS.includes(u), OTHER = { he: 'she', she: 'he' };
-  let apart = true, units = ['he', 'she'].concat(PETS);
+  // Only the animals that have arrived live here (js/engine/pack.js)
+  let apart = true, units = ['he', 'she'].concat(WOL.Pack.list());
   const HOP = 4.5;                                   // seconds through one room nobody looks at
   // How gladly somebody stays in a kind of room. Landings are mostly passed through
   const LIKE = { sala: 2.8, dormitorio: 2.2, cocina: 2.3, bano: 0.8, pasillo: 0.8, altillo: 0.8, sotano: 0.6, vestidor: 1, estudio: 1.8, musica: 2, cine: 1.6, spa: 1.2, sauna: 0.7, terraza: 1.8, jardin: 2.8, piscina: 2.4, invernadero: 1.5, taller: 1.6, verano: 1.2, arbol: 1.1 };
@@ -65,7 +66,7 @@
   };
 
   const H = { get units() { return units; }, get apart() { return apart; }, hour: null };
-  for (const u of ['two', 'he', 'she'].concat(PETS)) all[u] = { u, room: u === 'two' ? '' : 'nieve/sala', left: 20 + R() * 100, goal: null, out: 0, from: null };
+  for (const u of ['two', 'he', 'she'].concat(PETS)) all[u] = { u, room: u === 'two' || isPet(u) && !WOL.Pack.has(u) ? '' : 'nieve/sala', left: 20 + R() * 100, goal: null, out: 0, from: null };
 
   const houseOf = name => name.split('/')[0], hallOf = h => h + '/' + HOUSES[h].start, others = h => Object.keys(HOUSES).filter(k => k !== h), kindOf = name => name.split('/')[1];
   // Nobody wanders over to a house she has never been in
@@ -133,8 +134,8 @@
 
   /* ---------- The two ---------- */
 
-  H.split = function () { if (apart) return; apart = true; units = ['he', 'she'].concat(PETS); for (const u of ['he', 'she']) { all[u].out = all.two.out; all[u].from = all.two.from; all[u].room = all.two.room; all[u].goal = null; stay(all[u]); } if (H.sent('two')) for (const u of ['he', 'she']) sent[u] = Object.assign({}, sent.two); delete sent.two; all.two.room = ''; all.two.goal = null; all.two.out = 0; H.parted = H.clock; dirty = true; };
-  H.join = function (room) { if (!apart) return; const s = H.sent('he') ? sent.he : H.sent('she') ? sent.she : null; apart = false; if (s) sent.two = s; delete sent.he; delete sent.she; H.tray = room ? H.tray : null; units = ['two'].concat(PETS); all.two.out = all.he.out = all.she.out = 0; all.two.room = room || all.he.room; all.two.goal = null; all.he.room = all.she.room = ''; all.he.goal = all.she.goal = null; stay(all.two); dirty = true;
+  H.split = function () { if (apart) return; apart = true; units = ['he', 'she'].concat(WOL.Pack.list()); for (const u of ['he', 'she']) { all[u].out = all.two.out; all[u].from = all.two.from; all[u].room = all.two.room; all[u].goal = null; stay(all[u]); } if (H.sent('two')) for (const u of ['he', 'she']) sent[u] = Object.assign({}, sent.two); delete sent.two; all.two.room = ''; all.two.goal = null; all.two.out = 0; H.parted = H.clock; dirty = true; };
+  H.join = function (room) { if (!apart) return; const s = H.sent('he') ? sent.he : H.sent('she') ? sent.she : null; apart = false; if (s) sent.two = s; delete sent.he; delete sent.she; H.tray = room ? H.tray : null; units = ['two'].concat(WOL.Pack.list()); all.two.out = all.he.out = all.she.out = 0; all.two.room = room || all.he.room; all.two.goal = null; all.he.room = all.she.room = ''; all.he.goal = all.she.goal = null; stay(all.two); dirty = true;
     // One of them was called, and met the other on the way: then both come
     if (s && s.room !== all.two.room) { all.two.goal = s.room; all.two.left = 1; } };
   H.parted = -1e9;                                   // when they last went different ways
@@ -142,11 +143,13 @@
   H.where = u => all[u].room;
   H.inside = room => units.filter(u => all[u].room === room && !(all[u].out > 0));
   H.goal = u => all[u].goal;
+  // Nobody can be anywhere before they have arrived
+  const absent = u => isPet(u) && !WOL.Pack.has(u);
   H.move = function (u, room) {
-    const q = all[u], s = H.sent(u); dirty = true; if (H.far(q.room, room)) { q.from = q.room; q.out = 7 + R() * 4; } else q.out = 0; q.room = room; if (q.goal === room) q.goal = null;
+    if (absent(u)) return; const q = all[u], s = H.sent(u); dirty = true; if (H.far(q.room, room)) { q.from = q.room; q.out = 7 + R() * 4; } else q.out = 0; q.room = room; if (q.goal === room) q.goal = null;
     if (q.goal) q.left = s ? isPet(u) && CHARACTERS[u].kind === 'cat' ? 3.4 : 1.7 : HOP; else { stay(q); if (s === room) { sent[u].until = H.clock + SENT; q.left = SENT; } }
   };
-  H.here = (u, room) => { const q = all[u]; if (q.room === room && !(q.out > 0)) return; q.room = room; q.out = 0; if (q.goal === room) q.goal = null; dirty = true; };
+  H.here = (u, room) => { if (absent(u)) return; const q = all[u]; if (q.room === room && !(q.out > 0)) return; q.room = room; q.out = 0; if (q.goal === room) q.goal = null; dirty = true; };
   H.next = function (u) { const q = all[u], s = H.sent(u); if (s && s !== q.room) q.goal = s; if (!q.goal || q.goal === q.room) q.goal = wish(q); const n = q.goal && step(q.room, q.goal); if (!n) q.goal = null; return n; };
   // The room through which somebody from `from` comes in at `to`
   H.first = (from, to) => { if (!from || from === to) return null; let at = from; for (let i = 0; i < 12; i++) { const n = step(at, to); if (!n) return null; if (n === to) return at; at = n; } return null; };
@@ -161,6 +164,7 @@
   };
   // Over from the other house: some seconds under the open sky, then the front door, then the way through the rooms
   H.travel = function (u, room, seconds) {
+    if (absent(u)) return;
     if (u === 'two' && apart) { ['he', 'she'].forEach((k, i) => { if (H.far(all[k].room, room)) H.travel(k, room, seconds + i * 0.9); else H.send(k, room, 0); }); return; }
     if (u !== 'two' && OTHER[u] && !apart) H.split(); if (!H.climbs(u, room)) room = H.ground(room); const q = all[u], hall = hallOf(houseOf(room)); let n = 0; for (let at = hall; at && at !== room && n < 12; n++) at = step(at, room);
     q.from = hallOf(houseOf(q.room)); q.room = hall; q.goal = room === hall ? null : room; q.out = max(2.5, seconds - n * 1.7); q.left = SENT; sent[u] = { room, until: H.clock + 240 }; dirty = true;
@@ -173,7 +177,7 @@
   // Who is so busy that nobody may disturb: under the shower
   H.engaged = u => !isPet(u) && !!all[u].room && alone(all[u].room);
   // Seen in the snow or in the grass before that house: then it is not inside
-  H.outdoors = (u, h) => { if (!H.known(h)) return; const q = all[u], o = others(h)[0]; q.room = hallOf(h); q.from = o ? hallOf(o) : null; q.goal = null; if (!(q.out > 0)) q.soon = 8 + R() * 45; q.out = q.soon; delete sent[u]; dirty = true; };
+  H.outdoors = (u, h) => { if (!H.known(h) || absent(u)) return; const q = all[u], o = others(h)[0]; q.room = hallOf(h); q.from = o ? hallOf(o) : null; q.goal = null; if (!(q.out > 0)) q.soon = 8 + R() * 45; q.out = q.soon; delete sent[u]; dirty = true; };
   H.abroad = (u, h) => { const q = all[u]; return !!q && !!q.room && houseOf(q.room) !== h; };
   H.tray = null;                                     // who carries the breakfast upstairs
   H.clock = 0;                                       // seconds the house has lived
@@ -202,9 +206,9 @@
      are forgotten. While she was away the house went on: after a long time
      nearly everybody is somewhere else, and one or another in the other house */
 
-  const NAME = 'casa-donde', WHO = ['he', 'she'].concat(PETS); let dirty = false, kept = 0;
+  const NAME = 'casa-donde', living = () => ['he', 'she'].concat(WOL.Pack.list()); let dirty = false, kept = 0;
   function keep() {
-    if (typeof GameState === 'undefined') return; const at = {}; for (const u of WHO) at[u] = all[u].room || all.two.room; kept = Date.now(); dirty = false;
+    if (typeof GameState === 'undefined') return; const at = {}; for (const u of living()) at[u] = all[u].room || all.two.room; kept = Date.now(); dirty = false;
     const d = { v: 1, t: kept, at }; if (GameState.keep) GameState.keep(NAME, d); else GameState.set(NAME, d);
   }
   const settle = (u, room) => { all[u].room = room; all[u].goal = null; all[u].out = 0; stay(all[u]); all[u].left *= R(); };
@@ -218,9 +222,20 @@
     dirty = true;
   }
   H.wake = () => { const now = Date.now(); if (now - awake > 90000) pass((now - awake) / 1000, null); awake = now; };
+  /* Somebody has arrived, or her progress came from another browser and other animals live
+     here now. room: where whoever is new stands */
+  function roster(room) {
+    units = (apart ? ['he', 'she'] : ['two']).concat(WOL.Pack.list());
+    for (const k of PETS) {
+      if (absent(k)) { all[k].room = ''; all[k].goal = null; all[k].out = 0; delete sent[k]; }
+      else if (!all[k].room) settle(k, room || taste(k, 'nieve', null) || 'nieve/sala');
+    }
+    dirty = true;
+  }
+  WOL.Pack.on(d => roster(d.room));
   function begin() {
     let d = null; try { d = GameState.setting(NAME, null); } catch (e) { d = null; }
-    const at = d && typeof d === 'object' && d.at && typeof d.at === 'object' ? d.at : {}, new_ = !d || !d.at; for (const u of WHO) all[u].room = '';
+    const at = d && typeof d === 'object' && d.at && typeof d.at === 'object' ? d.at : {}, new_ = !d || !d.at; const WHO = living(); for (const u of WHO) all[u].room = '';
     for (const u of WHO.slice().sort(() => R() - 0.5)) { const r = typeof at[u] === 'string' && at[u]; all[u].room = r && roomOf(r) && H.known(houseOf(r)) && canBe(u, r) ? r : ''; }
     // The first time: each somewhere in the house
     for (const u of WHO.slice().sort(() => R() - 0.5)) if (!all[u].room) all[u].room = taste(u, 'nieve', null) || 'nieve/sala';

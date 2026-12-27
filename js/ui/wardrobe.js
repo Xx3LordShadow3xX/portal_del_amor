@@ -36,7 +36,8 @@
 
   const Looks = () => WOL.Looks;
   const isPet = w => PETS.includes(w);
-  const there = w => typeof CHARACTERS !== 'undefined' && !!CHARACTERS[w];
+  // An animal that has not arrived has no hangers yet
+  const there = w => typeof CHARACTERS !== 'undefined' && !!CHARACTERS[w] && (!isPet(w) || WOL.Pack.has(w));
   const fits = it => it.who === who || (isPet(who) ? it.who === 'pets' : it.who === 'both');
   const mine = it => !!it.free || GameState.owns(it.id);
   const tagOf = context => WHEN.find(w => w[0] === context)[2];
@@ -396,6 +397,15 @@
     return list[j];
   }
 
+  // Everybody who is here, and a paw for each who is still to come
+  function people() {
+    el.who.replaceChildren(...['her', 'him', ...WOL.Pack.order].map(w => {
+      const on = there(w), b = element('button', 'chip', on ? CHARACTERS[w].name : PACK_WORDS.hidden); b.setAttribute('role', 'tab'); b.dataset.who = w;
+      if (!on) { b.disabled = true; b.classList.add('absent'); b.title = PACK_WORDS.absent; b.setAttribute('aria-label', PACK_WORDS.absent); }
+      return b;
+    }));
+  }
+
   function build(body) {
     body.innerHTML =
       '<div class="mirror"><canvas role="img" tabindex="0"></canvas></div>' +
@@ -407,7 +417,7 @@
     const $ = s => body.querySelector(s);
     el = { page: body, canvas: $('canvas'), who: $('.who'), when: $('.when .tabs'), where: $('.where'), same: $('.switch'), parts: $('.parts'), rail: $('.rail'), said: $('.said'), view: $('.view'), back: $('.back') };
     el.canvas.setAttribute('aria-label', 'Espejo. Con las flechas se da la vuelta');
-    for (const w of ['her', 'him', ...PETS]) if (there(w)) { const b = element('button', 'chip', CHARACTERS[w].name); b.dataset.who = w; b.setAttribute('role', 'tab'); el.who.append(b); }
+    people();
     for (const [id, name] of WHEN) { const b = element('button', 'chip', name); b.dataset.when = id; b.setAttribute('role', 'tab'); el.when.append(b); }
 
     eye = new IntersectionObserver(look, { root: el.rail, rootMargin: '160px 0px' });
@@ -443,7 +453,7 @@
     title: 'Armario',
     build,
     open(body, o) {
-      o = o || {};
+      o = o || {}; people(); if (!there(who)) who = 'her';
       const it = o.id && Catalog.get(o.id), S = Weather.scene && Weather.scene.S;
       const w = there(o.who) ? o.who : it && it.who && there(it.who) ? it.who : who;
       // It begins with what is worn in the weather outside, so she sees it change

@@ -12,6 +12,10 @@
      HouseMap.close()
      HouseMap.other                 called with 'nieve' or 'sol' when she looks at the other house
      HouseMap.tick(dt)              paints a little, one window at a time
+     HouseMap.folk                  "Buenas noches": folk(name) says who walks through that room just now
+     HouseMap.small(name)           the small picture of a room (small() in js/themes/cabin.js), once it is
+                                    painted. ready: all of them are
+     HouseMap.dim(name)             the light goes out there. wake(): all as before
      HouseMap.focus(name)           .step(dx, dy) to the next window in that direction
    Where the rooms lie: `map` in js/data/rooms.js.
    ======================================== */
@@ -50,7 +54,7 @@ const HouseMap = (function () {
   function stateOf(name) { const L = GameState.lock(name); return L.open && L.built ? 'open' : L.secret ? 'secret' : L.built ? 'locked' : 'soon'; }
   function words(t) {
     const L = GameState.lock(t.name), room = HOUSES[house].rooms[t.name.split('/')[1]], s = t.state = stateOf(t.name), here = WOL.Household.inside(t.name);
-    const NAMES = { two: 'los dos', he: 'él', she: 'ella' }, who = here.map(u => NAMES[u] || CHARACTERS[u].name);
+    const NAMES = { two: 'los dos', he: 'él', she: 'ella' }, who = (M.folk ? M.folk(t.name).map(p => p.unit) : here).map(u => NAMES[u] || CHARACTERS[u].name);
     t.el.dataset.state = s; t.el.classList.toggle('here', !!R && R.room === t.name);
     t.label.textContent = s === 'secret' ? '???' : room.name;
     t.note.textContent = s === 'locked' ? L.has + ' de ' + L.need : s === 'soon' ? 'Muy pronto' : '';
@@ -75,8 +79,8 @@ const HouseMap = (function () {
     t.q = R.small(t.name, COLS, ROWS); const b = t.q.box; t.mini = new WOL.Mini(t.canvas, { cols: b.w, rows: b.h, size: SIZE }); t.stale = false; t.who = null; paint(t, 0.1); t.el.classList.add('lit');
   }
   function paint(t, dt) {
-    const b = t.q.box, fb = t.q.live(Math.min(0.4, dt)), m = t.mini; for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) m.fb.copyCell(y * b.w + x, fb, (y + b.y) * fb.cols + x + b.x);
-    m.show(); t.who = WOL.Household.inside(t.name).join(); t.next = 0;
+    const folk = M.folk && M.folk(t.name).filter(p => p.up), b = t.q.box, fb = folk ? t.q.walk(Math.min(0.4, dt), folk) : t.q.live(Math.min(0.4, dt)), m = t.mini; for (let y = 0; y < b.h; y++) for (let x = 0; x < b.w; x++) m.fb.copyCell(y * b.w + x, fb, (y + b.y) * fb.cols + x + b.x);
+    m.show(); t.who = (M.folk ? M.folk(t.name).map(p => p.unit) : WOL.Household.inside(t.name)).join(); t.next = 0;
   }
 
   /* ---------- The house itself ---------- */
@@ -169,11 +173,13 @@ const HouseMap = (function () {
     const here = place(R.room.split('/')[0] === h ? R.room : h + '/' + HOUSES[h].start); queue = [...tiles.values()].filter(t => t.stale).sort((a, b) => far(a, here) - far(b, here)); wait = 0.12;
   }
   const far = (t, h) => { const p = place(t.name); return Math.hypot(p.x + p.w / 2 - h.x - h.w / 2, (p.y - h.y) * 2); };
-  M.title = t => { title.asks = t || ''; title.textContent = t || HOUSES[house].name; };
+  M.title = (t, alone) => { if (alone) tabs.hidden = true; title.asks = t || ''; title.textContent = t || HOUSES[house].name; };
   M.close = function () { M.isOpen = false; };
   // The light in that window goes out, until everybody wakes up (js/ui/good-night.js)
   M.dim = name => { const t = tiles.get(name); if (t) t.el.classList.add('asleep'); };
-  M.wake = () => { for (const t of tiles.values()) t.el.classList.remove('asleep'); };
+  M.wake = () => { M.folk = null; for (const t of tiles.values()) { t.el.classList.remove('asleep'); if (t.q && t.q.wake) t.q.wake(); } };
+  M.small = name => { const t = tiles.get(name); return t && !t.stale && t.q || null; };
+  Object.defineProperty(M, 'ready', { get: () => M.isOpen && !queue.length });
   M.across = name => { const p = place(name); return Math.min(1, (p.x + p.w / 2) / HOUSES[house].map.wide); };
   M.dive = function (name) {
     const t = tiles.get(name), a = t.el.getBoundingClientRect(), b = body.getBoundingClientRect(); M.isOpen = false;
@@ -193,8 +199,11 @@ const HouseMap = (function () {
     for (const t of tiles.values()) t.next = (t.next || 0) + dt;
     if ((wait -= dt) > 0) return;
     if (queue.length) { const t = queue.shift(); words(t); if (t.state === 'open') light(t); else dark(t); wait = 0.05; return; }
+    const all = [...tiles.values()];
+    // On the way to bed: every window somebody walks through, as often as it goes
+    if (M.folk) { let n = 0; wait = 0; const from = turn; for (let i = 0; i < all.length && n < 2; i++) { const t = all[(from + i) % all.length]; if (!t.q || !M.folk(t.name).length && !t.who || t.next < (M.folk(t.name).some(p => p.up && !p.rest) ? 0.07 : 0.3)) continue; n++; turn = (all.indexOf(t) + 1) % all.length; const was = t.who; paint(t, t.next); if (was !== t.who) words(t); } return; }
     // One window at a time gets its next picture, and only where somebody is
-    const all = [...tiles.values()]; wait = 0.045;
+    wait = 0.045;
     for (let i = 0; i < all.length; i++) { const t = all[(turn + i) % all.length]; if (!t.q || t.q.empty && t.who === '') continue; if (t.next < 0.12) continue; turn = (turn + i + 1) % all.length; const was = t.who; paint(t, t.next || 0.1); if (was !== t.who) words(t); return; }
   };
   window.addEventListener('resize', () => { size = ''; });

@@ -5,7 +5,7 @@
    changes it only through the functions here; nobody else touches storage.
 
    LISTEN   GameState.on('hearts', fn) -> a function that stops listening
-            topics: hearts, owned, placed, doors, looks, runner, found, settings
+            topics: hearts, owned, placed, doors, pack, looks, runner, found, settings
             fn(details). '*' hears everything; { all: true } after an import
    HEARTS   GameState.hearts
             GameState.earn(n, { why, x, y })        x, y: px on the screen, for the little animation
@@ -30,6 +30,9 @@
    DOORS    GameState.lock(room) -> { need, has, open, built, secret }     secret: its name is still covered
             GameState.fill(n, room) -> how many hearts went from her into the lock. They stay in it
             GameState.letter(id) -> 'new' | 'read' | null        GameState.readLetter(id)
+   ANIMALS  Who is here, and who comes next: ask WOL.Pack (js/engine/pack.js), not this
+            GameState.pack() -> { has: { cat: date }, bowl }       GameState.receive(kind)
+            GameState.fillBowl(n, need) -> how many hearts went from her into the bowl. They stay in it
    LOOKS    GameState.look(who, context) -> { slot: itemId } what she chose, or null
             GameState.setLook(who, context, slots | null)     null = back to the original
             GameState.sameLook(who) / GameState.setSameLook(who, true|false)
@@ -94,7 +97,7 @@ const GameState = (function () {
   function fresh() {
     return {
       v: SaveFile.VERSION, hearts: whole(E.start, 0, RICH, 0), owned: {}, looks: {},
-      casas: { nieve: { rooms: { sala: emptyRoom({ open: true }), dormitorio: emptyRoom({ open: true, gift: true }) } } }, letters: { dormitorio: 'new' }, granted: {}, flags: {},
+      casas: { nieve: { rooms: { sala: emptyRoom({ open: true }), dormitorio: emptyRoom({ open: true, gift: true }) } } }, letters: { dormitorio: 'new' }, pack: { v: 1, has: {}, bowl: 0 }, granted: {}, flags: {},
       runner: { best: 0, byTheme: {}, runs: 0, metres: 0 }, found: {}, counters: {}, paid: {}, day: { date: '', paid: {} },
       done: {}, codes: {}, settings: {}
     };
@@ -122,6 +125,9 @@ const GameState = (function () {
     o.runner = Object.assign({}, r, { best: whole(r.best, 0, 1e9, 0), runs: whole(r.runs, 0, 1e9, 0), metres: whole(r.metres, 0, 1e9, 0), byTheme: {} });
     if (plain(r.byTheme)) for (const k in r.byTheme) o.runner.byTheme[k] = whole(r.byTheme[k], 0, 1e9, 0);
     for (const k of ['counters', 'paid', 'done', 'codes', 'settings', 'letters', 'granted', 'flags']) o[k] = plain(d[k]) ? d[k] : f[k];
+    const p = plain(d.pack) ? d.pack : {};
+    o.pack = Object.assign({}, p, { v: 1, has: {}, bowl: whole(p.bowl, 0, RICH, 0) });
+    if (plain(p.has)) for (const k in p.has) if (p.has[k]) o.pack.has[k] = String(p.has[k]);
     o.found = {};
     if (plain(d.found)) for (const k in d.found) if (plain(d.found[k])) o.found[k] = d.found[k];
     o.day = plain(d.day) && typeof d.day.date === 'string' ? { date: d.day.date, paid: plain(d.day.paid) ? d.day.paid : {} } : f.day;
@@ -277,6 +283,25 @@ const GameState = (function () {
   G.letter = id => D.letters[id] || null;
   G.readLetter = id => { if (D.letters[id] === 'new') { D.letters[id] = 'read'; changed('doors', { letter: id }); } };
 
+  /* ---------- The animals ---------- */
+
+  G.pack = () => copy(D.pack);
+  G.fillBowl = function (n, need) {
+    n = Math.min(whole(n, 0, RICH, 0), Math.max(0, need - D.pack.bowl), D.hearts);
+    if (n <= 0) return 0;
+    D.hearts -= n; D.pack.bowl += n;                   // in one step, as with the doors
+    save(); tell('hearts', { change: -n, why: 'bowl' }); tell('pack', { bowl: true, full: D.pack.bowl >= need });
+    return n;
+  };
+  // Here for good. The bowl is empty again for the next one; what was too much goes back to her
+  G.receive = function (kind, need) {
+    if (D.pack.has[kind]) return false;
+    const over = Math.max(0, D.pack.bowl - need);
+    D.pack.has[kind] = today(); D.pack.bowl = 0; D.hearts = Math.min(RICH, D.hearts + over);
+    changed('pack', { came: kind }); if (over) tell('hearts', { change: over });
+    return true;
+  };
+
   // Presents of the house: each one is given a single time, whatever happens afterwards
   function grants() {
     const list = typeof STARTERS === 'undefined' ? {} : STARTERS;
@@ -342,7 +367,7 @@ const GameState = (function () {
   G.set = function (name, value) { D.settings[name] = copy(value); changed('settings', { name }); };
   G.keep = function (name, value) { D.settings[name] = copy(value); save(); };        // the same, and nobody has to hear of it
 
-  const everything = () => { grants(); for (const t of ['hearts', 'owned', 'placed', 'doors', 'looks', 'runner', 'found', 'settings']) for (const fn of ears[t] || []) { try { fn({ all: true }, t); } catch (e) { console.error(e); } } (ears['*'] || []).forEach(fn => fn({ all: true }, '*')); };
+  const everything = () => { grants(); for (const t of ['hearts', 'owned', 'pack', 'placed', 'doors', 'looks', 'runner', 'found', 'settings']) for (const fn of ears[t] || []) { try { fn({ all: true }, t); } catch (e) { console.error(e); } } (ears['*'] || []).forEach(fn => fn({ all: true }, '*')); };
   G.exportCode = () => SaveFile.pack(D);
   const inside = text => {
     const d = SaveFile.unpack(text);

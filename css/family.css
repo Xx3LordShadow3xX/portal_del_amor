@@ -64,3 +64,10 @@
 
 @media (max-width: 1000px) { .family-face { width: 82px; } .family-what { flex-wrap: wrap; } .family-say { flex-basis: 100%; } }
 .no-stage .family-tag, .no-stage .family-menu, .no-stage .family-tray, .no-stage .family-phone { display: none; }
+
+/* Somebody who has not arrived yet: a dark shape, a paw, and what is missing (js/engine/pack.js) */
+.family-paw { display: none; position: absolute; left: 50%; top: 38px; width: 24px; margin-left: -12px; fill: rgba(255, 214, 224, .5); pointer-events: none; }
+.family-face.absent { color: rgba(255, 236, 228, .62); }
+.family-face.absent .family-paw { display: block; }
+.family-face.next .family-paw { fill: #ff8fae; }
+.family-face.next small { color: #ffb3c8; font-weight: 700; }

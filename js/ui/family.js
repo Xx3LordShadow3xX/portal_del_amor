@@ -8,6 +8,8 @@
      "Deja eso" (X) stops whatever they are at. Of the two together a touch chooses the
      one it hits; "Los dos" is beside it in the tag.
      "Llamar" (L) opens the row of portraits: "¡Ven aquí!", "Ve a…", "A lo suyo".
+     Who has not arrived yet is a dark shape in that row, with a paw and what is missing
+     (js/engine/pack.js). A touch on the next one leads to the bowl by the front door.
      With the keyboard: Tab and Shift+Tab from one to the next, the arrows from
      one place to the next, Enter sends, Escape lets go.
 
@@ -20,13 +22,20 @@
 const Family = (function () {
   const F = { open: false }, still = window.matchMedia('(prefers-reduced-motion: reduce)');
   const room = () => Cabin.inside && Weather.scene && Weather.scene.S.cabin || null, name = u => u === 'two' ? 'Los dos' : u === 'he' ? 'Él' : u === 'she' ? 'Ella' : CHARACTERS[u].name;
-  const ALL = ['two', 'he', 'she', 'cat', 'luna', 'pup', 'dog', 'saga'], isPet = u => PETS.includes(u), el = {};
+  const ALL = ['two', 'he', 'she'].concat(WOL.Pack.order), isPet = u => PETS.includes(u), away = u => isPet(u) && !WOL.Pack.has(u), el = {};
   const seen = { tag: 0, tray: 0, menu: 0 }, want = { tag: 0, tray: 0, menu: 0 };
   let menu = null, picked = null, told = '', saidFor = 0, bubbles = new Map(), portraits = new Map(), queue = [];
 
   const make = (tag, cls, text) => { const e = document.createElement(tag); if (cls) e.className = cls; if (text) e.textContent = text; return e; };
   const button = (cls, text, fn) => { const b = make('button', cls, text); b.type = 'button'; b.addEventListener('click', fn); return b; };
   const sound = (n, o) => { if (Weather.sound) Weather.sound(n, o || { x: 0.3 }); };
+
+  const PAW = '<svg class="family-paw" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="16" rx="5.4" ry="4.4"/><ellipse cx="4.6" cy="10.6" rx="2.1" ry="2.8"/><ellipse cx="9.2" cy="6.2" rx="2.1" ry="2.9"/><ellipse cx="14.8" cy="6.2" rx="2.1" ry="2.9"/><ellipse cx="19.4" cy="10.6" rx="2.1" ry="2.8"/></svg>';
+  // Names, dark shapes, and how many hearts are missing for the next one
+  function roll() {
+    const next = WOL.Pack.next(); for (const [u, q] of portraits) { if (!isPet(u)) continue; const no = away(u), n = no ? PACK_WORDS.hidden : name(u), s = no ? u === next ? PACK_WORDS.missing.replace('{n}', WOL.Pack.left()) : PACK_WORDS.after : null; if (q.label.textContent !== n) q.label.textContent = n; if (no && q.where.textContent !== s) q.where.textContent = s; q.b.classList.toggle('absent', no); q.b.classList.toggle('next', no && u === next); if (no) q.b.setAttribute('aria-label', PACK_WORDS.hidden + ' ' + s); else q.b.removeAttribute('aria-label'); }
+  }
+  WOL.Pack.on(d => { if (d.came || !d.bowl) for (const u of WOL.Pack.order) { const q = portraits.get(u); if (q) q.version = null; } if (picked && away(picked)) picked = null; roll(); if (F.open) queue.push(...WOL.Pack.order.filter(u => portraits.get(u).version === null && !queue.includes(u))); });
 
   function build() {
     el.tag = make('section', 'family-tag'); el.tag.dataset.ui = ''; el.tag.setAttribute('aria-live', 'polite');
@@ -42,7 +51,7 @@ const Family = (function () {
     el.tray = make('section', 'family-tray'); el.tray.dataset.ui = ''; el.tray.setAttribute('aria-label', 'Llamar a alguien');
     el.row = make('div', 'family-row'); el.what = make('div', 'family-what'); el.say = make('p', 'family-say', '¿A quién llamas?'); el.say.setAttribute('aria-live', 'polite');
     for (const u of ALL) {
-      const b = button('family-face', '', () => pick(u)); b.dataset.unit = u; const c = make('canvas'); c.setAttribute('aria-hidden', 'true'); b.append(c, make('span', '', name(u)), make('small')); b.setAttribute('aria-pressed', 'false'); el.row.append(b); portraits.set(u, { b, c, mini: null, where: b.lastChild });
+      const b = button('family-face', '', () => pick(u)); b.dataset.unit = u; const c = make('canvas'); c.setAttribute('aria-hidden', 'true'); b.append(c, make('span', '', name(u)), make('small')); b.setAttribute('aria-pressed', 'false'); if (isPet(u)) b.insertAdjacentHTML('beforeend', PAW); el.row.append(b); portraits.set(u, { b, c, mini: null, where: b.querySelector('small'), label: b.querySelector('span') });
     }
     el.come = button('pill main', '¡Ven aquí!', () => act('come')); el.go = button('pill', 'Ve a…', () => act('go')); el.free = button('pill', 'A lo suyo', () => act('free')); el.night = button('pill family-night', 'Buenas noches', () => { F.toggle(false); GoodNight.start(); }); el.night.title = 'Apagar la casa y mandar a todos a dormir';
     el.night.insertAdjacentHTML('afterbegin', '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M19.6 14.4A8 8 0 0 1 9.6 4.4a8 8 0 1 0 10 10Z"/></svg>'); el.what.append(el.say, el.come, el.go, el.free, el.night); el.tray.append(el.row, el.what);
@@ -53,7 +62,7 @@ const Family = (function () {
   /* ---------- Portraits, in the same characters as the house ---------- */
 
   function portrait(u) {
-    const q = portraits.get(u), m = q.mini = new WOL.Mini(q.c, { cols: 20, rows: 9, size: 0.86 }), S = m.S, light = isPet(u) ? { body: '#8d6a6c', shade: '#4c3148', rim: '#ffd9c0', rimPower: 0.35, show: 0.86 } : { body: '#6d5152', shade: '#3c2840', rim: '#e8b8a4', rimPower: 0.2, show: 0.8 }; m.clear();
+    const q = portraits.get(u), m = q.mini = new WOL.Mini(q.c, { cols: 20, rows: 9, size: 0.86 }), S = m.S, light = isPet(u) ? { body: '#8d6a6c', shade: '#4c3148', rim: '#ffd9c0', rimPower: 0.35, show: 0.86 } : { body: '#6d5152', shade: '#3c2840', rim: '#e8b8a4', rimPower: 0.2, show: 0.8 }; if (away(u)) Object.assign(light, { body: '#1c0d22', shade: '#120817', rim: '#8a5d86', rimPower: 0.5, show: 0.02 }); m.clear();
     if (isPet(u)) { const p = WOL.placePet(S, { kind: u, x: 9.7, y: 9, scale: 88 * (u === 'pup' ? 1.2 : u === 'dog' || u === 'saga' ? 0.8 : 1), pose: 'sitting', facing: 'front', context: 'default', lighting: light, shy: true }); p.update(0.01); const h = p.anchor('head'); p.at.x += 9.7 - h.x; p.at.y += 5.1 - h.y; p.update(0.01); p.draw(m.fb); }
     else { const c = WOL.placeCouple(S, { x: 9.7, y: 30, scale: u === 'two' ? 54 : 76, only: u === 'two' ? undefined : u, pose: u === 'two' ? 'leaning-together' : 'standing', facing: 'front', context: 'default', lighting: light }); c.glance = [0, 0]; c.update(0); const h = c.anchor('heads'); c.at.x += 9.7 - h.x; c.at.y += (u === 'two' ? 4.4 : 4.9) - h.y; c.repaint(); c.update(0); c.draw(m.fb); }
     m.show();
@@ -72,6 +81,7 @@ const Family = (function () {
     else if (el.tray.contains(document.activeElement)) Cabin.callKey.focus({ preventScroll: true });
   };
   function pick(u, quiet) {
+    if (away(u)) { if (quiet) return; if (u === WOL.Pack.next()) { F.toggle(false); Cabin.toBowl(); } else { sound('switch'); line(PACK_WORDS.turn); } return; }
     picked = u; for (const [k, q] of portraits) q.b.setAttribute('aria-pressed', k === u); const R = room(); if (R && !quiet) { F.choose(R.here(u) ? u : null); sound('switch'); } line();
   }
   function line(text) { if (text) { told = text; saidFor = 4; } else if (saidFor > 0) return; const u = picked || 'two'; el.say.textContent = text || name(u) + ': ' + whereIs(u); el.come.textContent = u === 'two' ? '¡Vengan aquí!' : '¡Ven aquí!'; el.go.textContent = u === 'two' ? 'Vayan a…' : 'Ve a…'; }
@@ -126,7 +136,7 @@ const Family = (function () {
 
   F.key = function (e, letter) {
     const R = room(); if (!R || !Cabin.mine) return false; const focus = document.activeElement, free = !focus || focus === document.body || focus.id === 'sky' || el.tag.contains(focus) || el.menu.contains(focus);
-    if (letter === 'l') { F.toggle(); if (F.open) portraits.get(picked).b.focus({ preventScroll: true }); return true; }
+    if (letter === 'l') { F.toggle(); if (F.open) portraits.get(picked || 'two').b.focus({ preventScroll: true }); return true; }
     if (e.key === 'Escape') { if (menu) { shut(); return true; } if (F.open) { F.toggle(false); return true; } if (R.chosen) { F.choose(null); return true; } return false; }
     if (F.open && el.tray.contains(focus)) { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key], i = Array.from(el.row.children).indexOf(focus); if (d && i >= 0) { const b = el.row.children[(i + d + ALL.length) % ALL.length]; b.focus({ preventScroll: true }); pick(b.dataset.unit, true); return true; } return false; }
     // Tab: everybody who is here, one after the other, and then on to the buttons
@@ -153,20 +163,21 @@ const Family = (function () {
       const text = m && !menu ? m.name : R.doing(u); if (el.doing.textContent !== text) el.doing.textContent = text; el.tag.toggleAttribute('data-aim', !!m && !menu); if (h) put(el.tag, h.x * px, h.y * py, el.tag.offsetWidth, el.tag.offsetHeight, 16);
     }
     if (menu) put(el.menu, menu.m.x * px, menu.m.y * py, el.menu.offsetWidth, el.menu.offsetHeight, menu.m.y * py < el.menu.offsetHeight + 60 ? -el.menu.offsetHeight - 10 : 26);
-    if (F.open) { if (queue.length) { const k = queue.shift(), q = portraits.get(k); portrait(k); q.version = WOL.Looks.version; q.atlas = r.atlas; } if (saidFor > 0) { saidFor -= dt; if (saidFor <= 0) line(); } el.t = (el.t || 0) - dt; if (el.t <= 0) { el.t = 0.5; line(); for (const [k, q] of portraits) { const w = whereIs(k, true); if (q.where.textContent !== w) q.where.textContent = w; } } }
+    if (F.open) { if (queue.length) { const k = queue.shift(), q = portraits.get(k); portrait(k); q.version = WOL.Looks.version; q.atlas = r.atlas; } if (saidFor > 0) { saidFor -= dt; if (saidFor <= 0) line(); } el.t = (el.t || 0) - dt; if (el.t <= 0) { el.t = 0.5; line(); roll(); for (const [k, q] of portraits) { if (away(k)) continue; const w = whereIs(k, true); if (q.where.textContent !== w) q.where.textContent = w; } } }
     if (hint && hint.left > 0) { hint.left -= dt; hint.style.opacity = Math.min(1, hint.left * 3); } else if (hint) hint.style.opacity = 0;
     speak(mine ? R : null, px, py); telephone(mine ? R : null, px, py, dt);
   }
   // What they say. A bubble stays with whoever speaks, or at the door they come through
   function speak(R, px, py) {
-    const now = R ? R.says : [];
+    const now = R && !Panels.current ? R.says : [];        // not over the shop or the wardrobe
     for (const s of now) { let b = bubbles.get(s); if (!b) { b = make('p', 'family-bubble', s.text); b.setAttribute('role', 'status'); document.body.append(b); bubbles.set(s, b); }
       let x = innerWidth / 2, y = innerHeight * 0.3; if (s.at) { x = s.at.x * px; y = s.at.y * py; } else if (s.unit.startsWith('door:')) { const q = R.doorBox(s.unit.slice(5)); if (q) { x = (q.x + q.w / 2) * px; y = (q.y + q.h * 0.3) * py; } } else if (s.unit !== 'bell') { const h = R.head(s.unit); if (h) { x = h.x * px; y = h.y * py; } }
+      if (WOL.Arrivals && WOL.Arrivals.run) { const v = WOL.Arrivals.view(x / px, y / py); if (v) { x = v.x * px; y = v.y * py; } }
       const w = b.offsetWidth; if (now.length > 1 && (s.unit === 'he' || s.unit === 'she')) x += (s.unit === 'he' ? -1 : 1) * w * 0.55; if (seen.tag > 0.1 && s.unit !== 'bell') { const q = el.tag.getBoundingClientRect(); if (x + w / 2 > q.left && x - w / 2 < q.right && y - 14 > q.top - 6 && y - b.offsetHeight - 14 < q.bottom + 6) y = q.top + 6; } put(b, x, y, w, b.offsetHeight, 14); b.style.opacity = Math.min(1, s.left * 4); }
     for (const [s, b] of bubbles) if (!now.includes(s)) { b.remove(); bubbles.delete(s); }
   }
 
-  build();
+  build(); roll();
   Weather.overlays.push({ update(S) { if (Cabin.inside || seen.tray || seen.tag || dialSeen || bubbles.size) tick(S); } });
   return F;
 })();

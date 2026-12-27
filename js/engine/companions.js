@@ -1705,7 +1705,7 @@
       this.S = S; this.spots = spots; this.first = true; this.pet = null;
       this.rand = Noise.rng((((WOL.petSeed = (WOL.petSeed || 0) + 1) * 104729) + ((typeof Weather !== 'undefined' && Weather.seed) || Date.now())) >>> 0);
       const o = S.options || {}; this.only = o.pet && o.pet !== '1' ? String(o.pet) : ''; this.now = !!(o.now || o.pet);
-      this.list = Object.keys(ACTS).filter(k => CHARACTERS[k]).map(k => new Visit(this, k));
+      this.list = Object.keys(ACTS).filter(k => CHARACTERS[k] && WOL.Pack.has(k)).map(k => new Visit(this, k));
     }
     here() { return this.list.filter(v => v.pet); }
     met(kind) { return typeof GameState !== 'undefined' && !!GameState.has && GameState.has('cameos', kind + ':' + this.S.id); }
@@ -1802,7 +1802,7 @@
       for (const v of this.here()) v.click(x, y);
       return false;
     }
-    about() { const h = this.here(); return Object.assign({}, (h[0] || this.list[0]).about(), { all: this.list.map(v => v.about()) }); }
+    about() { const h = this.here(); return Object.assign({}, h[0] || this.list[0] ? (h[0] || this.list[0]).about() : null, { all: this.list.map(v => v.about()) }); }
   }
 
   Cameos.prototype.out = function (kind) { return this.list.some(v => v.kind === kind && !!v.pet); };

@@ -19,3 +19,10 @@
 .party-says.mid { top: 45vh; }
 .party-says.soft { opacity: 0; }
 .party-says.soft.on { opacity: .78; }
+
+/* Somebody arrives: js/ui/arrivals.js. The name above it is drawn in characters */
+.arrival-says { inset: 32vh 0 auto; }
+.arrival-says p { max-width: 32em; font-size: clamp(22px, 2.6vw, 36px); text-wrap: balance; }
+.arrival-says small { font-size: 16px; font-weight: 600; opacity: 1; }
+.arrival-sign { position: fixed; left: 0; top: 0; margin: 0; padding: 6px 14px 8px; border-radius: 16px 16px 16px 5px; background: rgba(46, 12, 36, .86); color: #ffe6dc; font-size: 15px; font-weight: 600; white-space: nowrap; opacity: 0; pointer-events: none; transition: opacity .5s ease-out; }
+.arrival-sign.on { opacity: 1; }

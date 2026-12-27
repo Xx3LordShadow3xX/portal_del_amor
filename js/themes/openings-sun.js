@@ -28,13 +28,13 @@
     guest: 'pup',
     start(q) { q.list = [one(q, 'fridge-sun'), one(q, 'stove-sun'), one(q, 'counter-sun'), one(q, 'table-sun'), ...all(q, 'chair-sun'), one(q, 'basket-fruit')].filter(Boolean); hide(q, q.list); },
     tick(q, once) { const { S, K } = q; q.list.forEach((T, i) => once('pop' + i, 0.7 + i * 0.42, () => show(q, T, i, i % 2 ? [1, 0.9, 0.5] : [0.7, 0.94, 1])));
-      once('smell', 4, () => { S.sound('sizzle', { x: xOf(q, q.list[1]), power: 0.6 }); const T = one(q, 'stove-sun'); if (T) { const p = K.at(S, T.x, T.h + T.it.h, T.z); K.steam(S, p.x, p.y, 14, 8); } }); once('sniff', 4.8, () => { if (S.pets.some(o => o.kind === 'pup')) { K.say(S, 'pup', '¡guau!', 1.6); S.sound('bark', { x: 0.6, power: 0.5 }); } }); }
+      once('smell', 4, () => { S.sound('sizzle', { x: xOf(q, q.list[1]), power: 0.6 }); const T = one(q, 'stove-sun'); if (T) { const p = K.at(S, T.x, T.h + T.it.h, T.z); K.steam(S, p.x, p.y, 14, 8); } }); once('sniff', 4.8, () => { if (S.pets.some(o => o.kind === 'pup')) { K.say(S, 'pup', '¡guau!', 1.6); S.sound('bark', { x: 0.6, power: 0.5 }); } else if (!S.two.gone) K.say(S, 'she', 'Mmm…', 1.8); }); }
   });
   // The window is open. The morning blows in, and the cat takes the bed
   O.of['sol-dormitorio'] = S_(7, {
     guest: 'cat', start(q) { q.B = one(q, 'bed-sun'); q.C = q.S.pets.find(o => o.kind === 'cat'); },
     tick(q, once) { const { S, K } = q, W = K.WINDOW; once('air', 0.5, () => { S.sound('breeze', { x: 0.3 }); drift(q, 60, { x: W.x, h: (W.y0 + W.y1) / 2, w: 130, t: 120, g: '∙•°*', c: PETAL, wait: 3.6, vx: 11 }); S.wind.gust(0.8, 3); }); once('air2', 2.4, () => S.sound('leaves', { x: 0.4 }));
-      once('cat', 2, () => { if (q.C && q.B) K.wakePet(S, q.C, { key: q.B.key + '-cat', x: q.B.x + 30, z: q.B.z + 6, h: 60, pose: 'sleeping', order: q.B.z + 8, base: q.B.z + 60, look: 'left', long: 60 }); }); once('chirp', 3.4, () => S.sound('chirp', { x: 0.25 })); once('chirp2', 4.6, () => S.sound('chirp', { x: 0.2 })); once('purr', 5.4, () => { if (q.C) { S.sound('meow', { x: 0.6, power: 0.4 }); const h = q.C.A.anchor('head'); K.love(S, h.x, h.y - 1, 4); } }); }
+      once('cat', 2, () => { if (q.C && q.B) K.wakePet(S, q.C, { key: q.B.key + '-cat', x: q.B.x + 30, z: q.B.z + 6, h: 60, pose: 'sleeping', order: q.B.z + 8, base: q.B.z + 60, look: 'left', long: 60 }); }); once('chirp', 3.4, () => S.sound('chirp', { x: 0.25 })); once('chirp2', 4.6, () => S.sound('chirp', { x: 0.2 })); once('purr', 5.4, () => { if (q.C) { S.sound('meow', { x: 0.6, power: 0.4 }); const h = q.C.A.anchor('head'); K.love(S, h.x, h.y - 1, 4); } else if (q.B) { const p = K.at(S, q.B.x, 70, q.B.z); K.love(S, p.x, p.y, 7); S.sound('twinkle', { x: 0.6 }); } }); }
   });
   // One bubble, two bubbles, far too many. The duck has a word to say
   O.of['sol-bano'] = S_(6, {
@@ -49,7 +49,7 @@
     tick(q, once) {
       const { S, K } = q, R = S.rand, COL = [[1, 0.36, 0.44], [1, 0.72, 0.2], [0.3, 0.76, 0.92], [0.5, 0.84, 0.4], [0.74, 0.48, 0.96]];
       q.list.forEach((T, i) => { once('burst' + i, 1 + i * 0.95, () => { const c = COL[i]; S.sound('splash', { x: xOf(q, T), power: 0.35 }); for (let k = 0; k < 40; k++) { const a = R() * TAU, v = 0.3 + R(), p = K.at(S, T.x, T.rug ? 6 : T.h + Math.min(110, T.it.h * 0.6), T.z + 8); K.mote(S, { x: p.x, y: p.y, vx: Math.cos(a) * 22 * v, vy: Math.sin(a) * 11 * v - 2, life: 0.8 + R() * 0.8, g: K.GL[['•', '●', '∙', 'o'][R() * 4 | 0]] || K.GL['•'], c: R() < 0.75 ? c : COL[R() * 5 | 0], glow: 0.35 }); } show(q, T, i * 2, COL[i]); }); });
-      once('what', 5, () => { if (!S.two.gone) { K.say(S, 'she', '¿Quién abrió la pintura?', 2.2); S.couple.laugh(2.4); } }); once('giggle', 5.3, () => S.sound('giggle', { x: 0.5, she: true })); once('him', 6.2, () => { if (!S.two.gone) K.say(S, 'he', 'Fue el perro.', 1.8); });
+      once('what', 5, () => { if (!S.two.gone) { K.say(S, 'she', '¿Quién abrió la pintura?', 2.2); S.couple.laugh(2.4); } }); once('giggle', 5.3, () => S.sound('giggle', { x: 0.5, she: true })); once('him', 6.2, () => { if (!S.two.gone) K.say(S, 'he', ['dog', 'saga', 'pup'].some(WOL.Pack.has) ? 'Fue el perro.' : 'Fue el viento.', 1.8); });
     }
   });
   // Bed by bed, everything comes into flower. Then somebody runs right through it
@@ -58,7 +58,7 @@
     tick(q, once) {
       const { S, K } = q; once('air', 0.2, () => { S.sound('leaves', { x: 0.3 }); S.wind.gust(0.7, 3); drift(q, 50, { x: -K.HALF, h: 150, w: 260, t: 160, z: 90, g: '∙•*°', c: PETAL.concat(GREEN), wait: 4, vx: 13 }); });
       q.beds.forEach((T, i) => { once('bed' + i, 0.9 + i * 0.7, () => { show(q, T, i * 2, PETAL[i % 3]); puff(q, T, 22, PETAL[(i + 1) % 3]); }); }); q.more.forEach((T, i) => once('more' + i, 3.2 + i * 0.5, () => show(q, T, 5 + i)));
-      once('run', 4.4, () => { const D = q.D; if (!D) return; S.sound('bark', { x: 0.2 }); D.eager = true; K.wakePet(S, D, { key: 'watch', x: K.HALF * 0.5, z: K.DEEP * 0.72, h: 0, pose: 'happy', base: K.DEEP * 0.72, order: null, look: 'left', long: 12 }); }); once('bulbs', 5.6, () => q.L.forEach(T => light(q, T))); once('bird', 6.2, () => S.sound('chirp', { x: 0.8 })); once('win', 6.6, () => S.sound('twinkle', { x: 0.5 }));
+      once('run', 4.4, () => { const D = q.D; if (!D) { S.wind.gust(0.9, 2.4); drift(q, 40, { x: -K.HALF, h: 60, w: 200, t: 80, z: 140, g: '∙•*✧', c: PETAL, wait: 1.4, vx: 22, vy: 0.6 }); return; } S.sound('bark', { x: 0.2 }); D.eager = true; K.wakePet(S, D, { key: 'watch', x: K.HALF * 0.5, z: K.DEEP * 0.72, h: 0, pose: 'happy', base: K.DEEP * 0.72, order: null, look: 'left', long: 12 }); }); once('bulbs', 5.6, () => q.L.forEach(T => light(q, T))); once('bird', 6.2, () => S.sound('chirp', { x: 0.8 })); once('win', 6.6, () => S.sound('twinkle', { x: 0.5 }));
     }
   });
   // Nobody on the water. And then somebody is
@@ -66,11 +66,11 @@
     guest: 'dog', start(q) { const { S, K } = q, P = q.P = K.POOL; q.D = S.pets.find(o => o.kind === 'dog'); if (q.D && P) K.seat(S, q.D, { key: 'watch', x: -K.HALF + 60, z: P.z0 - 30, h: 0, pose: 'happy', base: P.z0 - 30, order: null, look: 'right', long: 60 }); },
     tick(q, once) {
       const { S, K, P } = q, D = q.D; if (!P) return; const mid = (P.x0 + P.x1) / 2 - 30, z = P.z0 + 62;
-      once('bark', 0.5, () => { S.sound('bark', { x: 0.1 }); if (D) K.say(S, 'dog', '¡Guau!', 1.2); }); once('go', 1.1, () => { if (!D) return; D.eager = true; K.wakePet(S, D, { key: 'swim', swim: true, fx: mid - 60, x: mid, z, h: -52, base: P.z0 - 14, pose: 'standing', order: null, look: 'right', long: 9 }); D.eager = true; });
+      once('bark', 0.5, () => { if (!D) return S.sound('breeze', { x: 0.2 }); S.sound('bark', { x: 0.1 }); K.say(S, 'dog', '¡Guau!', 1.2); }); once('go', 1.1, () => { if (!D) return; D.eager = true; K.wakePet(S, D, { key: 'swim', swim: true, fx: mid - 60, x: mid, z, h: -52, base: P.z0 - 14, pose: 'standing', order: null, look: 'right', long: 9 }); D.eager = true; });
       // As soon as he is in it, and at the latest now: up it goes, and there is a rainbow in the spray
       if (!q.wet && (D && D.h < -20 || q.t > 4.4)) { q.wet = q.t; WOL.Sunny.plunge(S, mid, z, 2.1, true); for (let i = 0; i < 5; i++) WOL.Sunny.drops(S, mid + (S.rand() - 0.5) * 160, 10 + S.rand() * 60, z, 22, 1.9); S.sound('win', { x: 0.5 }); }
       if (q.wet && q.t > q.wet + 0.9) once('rain', 0, () => { for (let i = 0; i < 40; i++) { const p = K.at(S, mid + (S.rand() - 0.5) * 420, 150 + S.rand() * 70, z); K.mote(S, { x: p.x, y: p.y, vy: 9 + S.rand() * 7, life: 0.7, wait: S.rand() * 1.2, g: K.GL["'"], c: [0.82, 0.96, 1], glow: 0.4 }); } S.sound('splash', { x: 0.55, power: 0.4 }); });
-      if (q.wet && q.t > q.wet + 2) once('happy', 0, () => { S.sound('bark', { x: 0.5, power: 0.7 }); const h = D && D.A.anchor('head'); if (h) K.love(S, h.x, h.y - 1, 6); });
+      if (q.wet && q.t > q.wet + 2) once('happy', 0, () => { S.sound(D ? 'bark' : 'twinkle', { x: 0.5, power: 0.7 }); const h = D && D.A.anchor('head'); if (h) K.love(S, h.x, h.y - 1, 6); });
     }
   });
   // Mist from the pipes under the glass, and after it everything is twice as green
@@ -95,9 +95,9 @@
   O.of['sol-arbol'] = S_(8, {
     guest: 'luna', start(q) { const { S, K } = q; for (const u of ['dog', 'saga']) WOL.Household.send(u, 'sol/jardin', 0); q.L = S.pets.find(o => o.kind === 'luna'); q.lamp = one(q, 'lantern-tree'); if (q.lamp) unlit(q, [q.lamp]); if (q.L) K.seat(S, q.L, { key: 'watch', x: 30, z: K.DEEP * 0.62, h: 0, pose: 'sitting', base: K.DEEP * 0.62, order: null, look: 'front', long: 40 }); },
     tick(q, once) {
-      const { S, K } = q, below = (text, x) => (S.says = S.says || []).push({ unit: 'bell', text, left: 1.7, at: { x: S.cols * x, y: S.rows * 0.95 } });
+      const { S, K } = q, big = ['dog', 'saga'].some(WOL.Pack.has), below = (text, x) => (S.says = S.says || []).push({ unit: 'bell', text, left: 1.7, at: { x: S.cols * x, y: S.rows * 0.95 } });
       once('leaves', 0.4, () => { S.sound('leaves', { x: 0.5 }); drift(q, 46, { x: -40, h: 190, w: 380, t: 40, z: 60, g: '∙•°', c: GREEN, vx: 3, vy: 5, wait: 3.4 }); }); once('creak', 1.1, () => S.sound('creak', { x: 0.2 })); once('luna', 1.8, () => { if (q.L) { K.say(S, 'luna', '¡Miau!', 1.7); S.sound('meow', { x: 0.5 }); q.L.A.pose('happy', { then: [1.6, 'sitting'] }); } });
-      once('wuf', 3.4, () => { below('¡Guau!', 0.3); S.sound('bark', { x: 0.3, power: 0.4 }); }); once('wuf2', 4.2, () => { below('¿Guau?', 0.42); S.sound('bark', { x: 0.4, power: 0.34 }); }); once('lamp', 5, () => light(q, q.lamp)); once('look', 5.6, () => { if (q.L) q.L.A.look('down'); }); once('bird', 6, () => S.sound('chirp', { x: 0.8 })); once('love', 6.6, () => { if (q.L) { const h = q.L.A.anchor('head'); K.love(S, h.x, h.y - 1, 4); } });
+      once('wuf', 3.4, () => { if (!big) return S.sound('chirp', { x: 0.2 }); below('¡Guau!', 0.3); S.sound('bark', { x: 0.3, power: 0.4 }); }); once('wuf2', 4.2, () => { if (!big) return S.sound('leaves', { x: 0.6 }); below('¿Guau?', 0.42); S.sound('bark', { x: 0.4, power: 0.34 }); }); once('lamp', 5, () => light(q, q.lamp)); once('look', 5.6, () => { if (q.L) q.L.A.look('down'); }); once('bird', 6, () => S.sound('chirp', { x: 0.8 })); once('love', 6.6, () => { if (q.L) { const h = q.L.A.anchor('head'); K.love(S, h.x, h.y - 1, 4); } });
     }
   });
 })(typeof window !== 'undefined' ? window : globalThis);

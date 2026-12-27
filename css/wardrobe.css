@@ -46,6 +46,7 @@
 
 .wardrobe .who { grid-area: who; }
 .wardrobe .who .chip { font-size: 15.5px; }
+.wardrobe .who .chip:disabled { opacity: .4; cursor: default; }
 .wardrobe .parts { grid-area: parts; padding-top: 8px; border-top: 1px solid rgba(255, 246, 241, .2); }
 .wardrobe .parts .chip { padding: .42em .8em .48em; font-size: 13.5px; }
 .when { grid-area: when; display: flex; flex-wrap: wrap; align-items: center; gap: 4px 14px; }
