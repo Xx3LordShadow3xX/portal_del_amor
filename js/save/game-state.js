@@ -39,7 +39,7 @@
             GameState.recordRun({ score, metres, theme | themes: { id: metres } }) -> { record, themeRecord }
    FOUND    GameState.found(kind, key) -> true the first time. kinds: notes, cameos, things, weather
             GameState.has(kind, key)   GameState.total(kind)   GameState.add(counter, n)
-   SETTINGS GameState.setting(name, fallback)   GameState.set(name, value)
+   SETTINGS GameState.setting(name, fallback)   GameState.set(name, value)   GameState.keep(name, value): without telling anybody
    MOVE     GameState.exportCode()   GameState.importCode(text)   throws Error with a Spanish reason
             GameState.peekCode(text) -> { hearts, things }        what is inside, changes nothing; throws the same
    ======================================== */
@@ -340,6 +340,7 @@ const GameState = (function () {
 
   G.setting = (name, or) => D.settings[name] === undefined ? or : copy(D.settings[name]);
   G.set = function (name, value) { D.settings[name] = copy(value); changed('settings', { name }); };
+  G.keep = function (name, value) { D.settings[name] = copy(value); save(); };        // the same, and nobody has to hear of it
 
   const everything = () => { grants(); for (const t of ['hearts', 'owned', 'placed', 'doors', 'looks', 'runner', 'found', 'settings']) for (const fn of ears[t] || []) { try { fn({ all: true }, t); } catch (e) { console.error(e); } } (ears['*'] || []).forEach(fn => fn({ all: true }, '*')); };
   G.exportCode = () => SaveFile.pack(D);

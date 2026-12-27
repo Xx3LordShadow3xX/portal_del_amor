@@ -88,9 +88,10 @@
     if (item && item.trail) trailThumb(mini, item, o.t);
     else if (item && item.glow) glowThumb(mini, item, o.t);
     else if (arts[id]) {
-      const it = item || {}, w = it.w || (id === 'gift-box' ? 96 : 60), high = it.on && it.on[0] === 'rug' ? 2.3 : 1, h = (it.h || (id === 'gift-box' ? 88 : 60)) * high, [cx, cw] = PART[id] || [0, w], k = Math.min((mini.cols - 2) / cw, (mini.rows - 1) * S.aspect / h, mini.cols * 0.031);
+      const it = item || {}, w = it.w || (id === 'gift-box' ? 96 : 60), high = it.on && it.on[0] === 'rug' ? 2.3 : 1, h = (it.h || (id === 'gift-box' ? 88 : 60)) * high, [cx, cw] = PART[id] || [0, w], k = Math.min((mini.cols - 2) / cw, (mini.rows - 1) * S.aspect / h, mini.cols * 0.031) * (o.fit || 1);
+      if (o.under) o.under(mini, k, w * k, h * k);                                      // what is behind it, painted in cells
       const p = mini.itemPainter || (mini.itemPainter = S.painter(mini.cols, mini.rows));
-      const fb = render(p, id, Object.assign({}, item, { w, h: h / high }), mini.cols, mini.rows, k, (mini.cols - cw * k) / 2 - cx * k, o.stand ? mini.rows * S.aspect - h * k : (mini.rows * S.aspect - h * k) / 2, Object.assign({ high }, o));
+      const fb = render(p, id, Object.assign({}, item, { w, h: h / high }), mini.cols, mini.rows, k, (mini.cols - cw * k) / 2 - cx * k, o.foot ? mini.rows * S.aspect * o.foot - h * k : o.stand ? mini.rows * S.aspect - h * k : (mini.rows * S.aspect - h * k) / 2, Object.assign({ high }, o));
       mini.fb.blit(fb, 0, 0);
     }
     return mini.show();

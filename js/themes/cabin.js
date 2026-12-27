@@ -1206,19 +1206,11 @@
   }
   const cellOf = (x, z) => clamp((z - Z0) / CZ | 0, 0, GZ - 1) * GX + clamp((x + HALF - 14) / CW | 0, 0, GX - 1);
 
-  // The shortest way over free floor, with the corners taken out. null: there is none
-  function wayTo(S, x0, z0, x1, z1, wide, me) {
-    const m = floorMap(S, wide, me), from = cellOf(x0, z0), to = cellOf(x1, z1), prev = new Int16Array(GX * GZ).fill(-1), line = [from];
-    m[from] = m[to] = 0; prev[from] = from;
-    for (let k = 0; k < line.length && prev[to] < 0; k++) {
-      const c = line[k], i = c % GX, j = c / GX | 0;
-      for (const [di, dj] of [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]]) {
-        const a = i + di, b = j + dj, n = b * GX + a;
-        if (a < 0 || b < 0 || a >= GX || b >= GZ || prev[n] >= 0 || m[n] || di && dj && (m[j * GX + a] || m[b * GX + i])) continue;
-        prev[n] = c; line.push(n);
-      }
-    }
-    if (prev[to] < 0) return null;
+  /* The shortest way over free floor, with the corners taken out. null: there is none.
+     soft (and always when nobody asks): then the way that squeezes past as little as possible */
+  function wayTo(S, x0, z0, x1, z1, wide, me, soft) {
+    const m = floorMap(S, wide, me), from = cellOf(x0, z0), to = cellOf(x1, z1); m[from] = m[to] = 0;
+    const { prev } = flood(m, from, soft || !me ? 40 : 0); if (prev[to] < 0) return null;
     const pts = [[x1, z1]]; let c = prev[to];
     while (c !== from && c !== prev[c]) { pts.push([cellX(c % GX), cellZ(c / GX | 0)]); c = prev[c]; }
     pts.push([x0, z0]); pts.reverse();
@@ -1226,6 +1218,28 @@
     const out = [pts[0]]; let at = 0;
     while (at < pts.length - 1) { let n = pts.length - 1; while (n > at + 1 && !clear(pts[at], pts[n])) n--; out.push(pts[n]); at = n; }
     return out;
+  }
+  // From one cell to all others. dear: what a step over something costs, 0: nobody steps there
+  const AROUND = [[1, 0], [-1, 0], [0, 1], [0, -1], [1, 1], [-1, 1], [1, -1], [-1, -1]];
+  function flood(m, from, dear) {
+    const prev = new Int16Array(GX * GZ).fill(-1), cost = new Float32Array(GX * GZ).fill(1e9), line = [from]; prev[from] = from; cost[from] = 0;
+    for (let k = 0; k < line.length; k++) {
+      const c = line[k], i = c % GX, j = c / GX | 0;
+      for (const [di, dj] of AROUND) {
+        const a = i + di, b = j + dj, n = b * GX + a; if (a < 0 || b < 0 || a >= GX || b >= GZ || !dear && (m[n] || di && dj && (m[j * GX + a] || m[b * GX + i]))) continue;
+        const v = cost[c] + (di && dj ? 1.4 : 1) * (m[n] || di && dj && (m[j * GX + a] || m[b * GX + i]) ? dear : 1); if (v < cost[n] - 0.01) { cost[n] = v; prev[n] = c; line.push(n); }
+      }
+    }
+    return { prev, cost };
+  }
+  /* The place they can really walk to that is closest to x, z: that spot itself when it is
+     free. Whoever stands between furniture gets out of there first */
+  function reachNear(S, me, x, z, wide) {
+    const A = me === 'two' ? S.couple : me.A, m = floorMap(S, wide || 0, me), from = cellOf(A.X, A.Z), tight = m.slice(); m[from] = 0; let q = flood(m, from, 0), n = 0; for (const c of q.cost) if (c < 1e8) n++;
+    if (n < 6) { const s = flood(m, from, 40); let best = -1; for (let c = 0; c < m.length; c++) if (!m[c] && c !== from && (best < 0 || s.cost[c] < s.cost[best])) best = c; if (best >= 0) q = flood(m, best, 0); }
+    const goal = cellOf(x, z), ok = c => q.cost[c] < 1e8 && !tight[c] && Math.abs(cellX(c % GX)) < HALF - 40; if (ok(goal)) return [clamp(x, -HALF + 40, HALF - 40), clamp(z, 62, DEEP - 10), 0];
+    let best = -1, far = 1e9; for (let c = 0; c < m.length; c++) if (ok(c)) { const d = Math.hypot(cellX(c % GX) - x, (cellZ(c / GX | 0) - z) * 1.3); if (d < far) { far = d; best = c; } }
+    return best < 0 ? null : [cellX(best % GX), Math.min(DEEP - 10, cellZ(best / GX | 0)), far];
   }
   const free = (S, x, z, wide, me) => Math.abs(x) < HALF - 40 && !floorMap(S, wide, me)[cellOf(x, z)];
 
@@ -1296,20 +1310,14 @@
   const lowDoor = (d, unit) => { const H = WOL.Household; return PETS.includes(unit) && !d.stairs && !d.out && H.flap() && (H.busy(d.to) || H.busy(FACE) || WOL.Doors.swing(d.key) < 0.05); };
   // Called by name: to the middle of the room first, or to whoever called
   function called(S, u, q) {
-    if (!S.coming || !S.coming[u]) return null; delete S.coming[u]; const pet = PETS.includes(u), a = S.solo.find(o => o !== q && o.mode === 'stay'), A = !S.two.gone && q !== S.two ? S.couple : a ? a.A : null, f = A ? floorNear(S, q, A.X + (A.X > 0 ? -84 : 84), A.Z + 22) : floorNear(S, q, 0, DEEP * 0.7, u === 'two' ? 20 : 4); if (!f) return null; if (!pet && S.solo.length === 2) S.meet = 0.8;
+    if (!S.coming || !S.coming[u]) return null; delete S.coming[u]; const pet = PETS.includes(u), a = S.solo.find(o => o !== q && o.mode === 'stay'), A = !S.two.gone && q !== S.two ? S.couple : a ? a.A : null, f = A ? floorNear(S, q, A.X + (A.X > 0 ? -84 : 84), A.Z + 22) : floorNear(S, q, 0, DEEP * 0.7, u === 'two' ? 20 : 4); if (!f) return null; if (S.bring && S.solo.length === 2) { S.bring = false; S.meet = 0; }
     S.after.push([0.2, () => { const h = headOf(S, u); if (h) WOL.RoomKit.love(S, h.x, h.y - 1, 3); }]);
     return pet ? { key: 'come', x: f[0], z: f[1], h: 0, pose: 'sitting', base: f[1], order: null, long: 24, look: A ? A.X > f[0] ? 'right' : 'left' : null } : { name: 'stand', kind: 'floor', key: 'come', x: f[0], z: f[1], facing: 'front', act: 'stand', quiet: true };
   }
-  /* A room she looks at is never empty for long, and now and then somebody else drops by */
-  function lively(S, dt) {
-    const H = WOL.Household, n = (S.two.gone ? 0 : 2) + S.solo.length + S.pets.length; if (n < (S.crowd || 0)) S.idle = Math.max(S.idle, n ? 14 : 30); S.crowd = n; S.idle = (S.idle === undefined ? 14 : S.idle) - dt * (n === 0 ? 3 : n < 3 ? 1.4 : n < 5 ? 0.7 : 0.25); if (S.idle > 0 || S.still) return; S.idle = 16 + S.rand() * 22;
-    if (H.alone(FACE) && n) return; const people = S.two.gone && !S.solo.length, all = H.units.filter(u => H.where(u) !== FACE && !H.out(u) && !(H.far(H.where(u), FACE) && S.rand() < 0.95) && !H.goal(u) && !H.sent(u) && !(u === 'two' && H.alone(FACE)) && !H.engaged(u)), list = people && S.rand() < 0.7 ? all.filter(u => !PETS.includes(u)) : all; if (list.length) H.call(list[S.rand() * list.length | 0], FACE, 0.5 + S.rand() * 3);
-  }
-
   // Somebody comes in
   function comeIn(S, unit, from) {
-    const d = doorTo(from); if (!d) return;
-    if (unit === 'two') { const q = S.two, C = S.couple; q.gone = false; q.mode = 'enter'; q.clock = 0; q.want = {}; q.cover = q.book = q.mug = 0; q.slide = 0; q.place = q.to = wayIn(d); C.narrow = true; C.pose('walking', { seconds: 0 }); C.face(doorway(d).back, 0); pass(S, C, d, 1); return; }
+    const d = doorTo(from) || DOORS[0] || FRONT; if (!d || recordOf(S, unit)) return;
+    if (unit === 'two') { const q = S.two, C = S.couple; q.gone = false; q.order = q.askSolo = q.m = null; q.go = false; q.part = ''; q.mode = 'enter'; q.clock = 0; q.want = {}; q.cover = q.book = q.mug = 0; q.slide = 0; q.place = q.to = wayIn(d); C.narrow = true; C.pose('walking', { seconds: 0 }); C.face(doorway(d).back, 0); pass(S, C, d, 1); return; }
     if (unit === 'he' || unit === 'she') { const w = doorway(d), o = newSolo(S, unit, w.deep[0], w.deep[1]); o.mode = 'enter'; o.clock = 0; o.place = o.to = wayIn(d); o.A.pose('walking', { seconds: 0 }); o.A.face(doorway(d).back, 0); pass(S, o.A, d, 1); return; }
     const o = newPet(S, unit); o.mode = 'enter'; o.clock = 0; o.to = wayIn(d); o.to.low = o.A.low = lowDoor(d, unit); o.A.pose('walking', { seconds: 0 }); o.A.face(doorway(d).back, 0); pass(S, o.A, d, 1); o.h = 0;
   }
@@ -1341,6 +1349,22 @@
     for (const o of S.solo) if (o !== me && !o.A.sits && near(o.A.X, o.A.Z, 24)) return true;
     for (const o of S.pets) { if (o === me) break; if (me !== 'two' && o.h < 6 && o.mode === 'walk' && near(o.A.X, o.A.Z, girth(o))) return true; }
     return false;
+  }
+
+  // The same for people. They wait for each other; an animal that lies there is asked to move over
+  function inTheirPath(S, me, W, r) {
+    const l = Math.hypot(W.dx, W.dz) + 0.01, near = (X, Z, R) => { const u = ((X - W.x) * W.dx + (Z - W.z) * W.dz) / l, v = Math.abs((X - W.x) * W.dz - (Z - W.z) * W.dx) / l; return u > 0 && u < r + R + 8 && v < (r + R) * 0.5 && u < W.long - W.at + R; };
+    if (me !== 'two' && !S.two.gone && S.two.mode !== 'through' && !(S.couple.sits && S.two.place.seat) && near(S.couple.X, S.couple.Z, 40)) return S.two;
+    for (const o of S.solo) { if (o === me || o.mode === 'through' || o.mode === 'enter' || o.A.sits && o.place.seat || o.to && o.to.name === 'meet') continue; if (o.mode === 'walk' && me !== 'two' && S.solo.indexOf(o) > S.solo.indexOf(me)) continue; if (near(o.A.X, o.A.Z, 22)) return o; }
+    for (const o of S.pets) if (o.h < 6 && o.mode === 'stay' && near(o.A.X, o.A.Z, girth(o) * 0.8)) return o;
+    return null;
+  }
+  // A step further on the way. True: they are there. again: looks for another way
+  function goOn(S, q, me, W, dt, r, again) {
+    const by = inTheirPath(S, me, W, r); q.held = by ? (q.held || 0) + dt : Math.max(0, (q.held || 0) - dt * 2);
+    if (by && by.kind && q.held > 0.3 && !(by.moved > S.t)) { by.moved = S.t + 5; wakePet(S, by, stroll(S, by)); }
+    if (q.held > 1 && !(q.round > S.t)) { q.round = S.t + 4; again(); return false; }
+    return follow(S, q.way, dt, by && q.held < 2.4);
   }
 
   // Puts somebody at a place of the room (his height is 175 cm)
@@ -1418,7 +1442,6 @@
   const astir = S => (!S.two.gone && S.two.mode !== 'stay' ? 1 : 0) + S.solo.filter(o => o.mode !== 'stay').length + S.pets.filter(o => o.mode !== 'stay' && o.mode !== 'wait').length;
 
   function setupTwo(S) {
-    const H = WOL.Household; if (H.apart && H.where('he') === H.where('she') && !H.out('he') && !H.out('she')) H.join();
     const places = placesOfTwo(S), first = S.found ? decide(S, 'two', places) : places[0], q = S.two = { place: first, mode: 'stay', clock: 0, act: '', left: 0, way: null, book: 0, mug: 0, cover: 0, want: {}, hearts: [], notes: [], wait: 0 };
     const C = S.couple = WOL.placeCouple(S, { x: 0, y: 0, scale: 175 * S.P.s(first.z), pose: first.seat === undefined ? 'standing' : 'sitting', facing: first.facing, seat: (first.seat || 0) * S.P.s(first.z), context: 'default', lighting: { rimSide: -1, rimPower: 0.5, show: 0.86 } });
     stand(S, C, first.x, first.z); settleDown(S, true); q.gone = WOL.Household.where('two') !== FACE || WOL.Household.out('two');
@@ -1431,7 +1454,7 @@
   // Arrived: what do they do here?
   function settleDown(S, first) {
     const q = S.two, C = S.couple, p = q.place, R = S.rand, sit = p.seat !== undefined, slow = first ? { seconds: 0 } : {};
-    q.mode = 'stay'; q.clock = 0; q.act = first && p.kind === 'sofa' ? 'cuddle' : p.act || decide(S, 'two', [p]).act || 'stand'; q.left = begun(S, 'two', q.act); q.next = 7 + R() * 9; q.want = {};
+    q.deeds = (q.deeds || 0) + 1; q.mode = 'stay'; q.clock = 0; q.act = first && p.kind === 'sofa' ? 'cuddle' : p.act || decide(S, 'two', [p]).act || 'stand'; q.left = begun(S, 'two', q.act); q.next = 7 + R() * 9; q.want = {};
     if (p.name !== 'dance' && WOL.Household.goal('two')) q.left = 2.5 + R() * 2;
     if (S.tune && S.tune.on && p.name === 'dance') q.left = 1e9;
     if (sit) C.seat = p.seat * S.P.s(p.z);
@@ -1443,7 +1466,7 @@
     else if (q.act === 'rest') C.pose('sitting', slow);
     else if (q.act === 'hug') C.pose('leaning-together', slow);
     else if (q.act === 'dance') { C.pose('dancing'); q.turn = 0; }
-    WOL.Moments.begin(S, q, first); if (q.order || q.askSolo || !S.tiny && WOL.Household.goal('two')) q.left = Math.min(q.left, 1.5);
+    WOL.Moments.begin(S, q, first); if (!S.tiny && WOL.Household.goal('two')) q.left = Math.min(q.left, 1.5);
   }
 
   // The pose they come back to after a small moment
@@ -1482,8 +1505,8 @@
   }
   function setOff(S) {
     const q = S.two, C = S.couple, t = q.to, goal = t.front || [t.x, t.z]; giveWay(S, t);
-    const pts = wayTo(S, C.X, C.Z, goal[0], goal[1], 30, 'two') || wayTo(S, C.X, C.Z, goal[0], goal[1], 8, 'two') || wayTo(S, C.X, C.Z, goal[0], goal[1], 8) || [[C.X, C.Z], goal];
-    q.way = journey(pts, 62); q.mode = 'walk'; q.clock = 0; q.headed = ''; C.pose('walking', { seconds: 0.7 });
+    const pts = wayTo(S, C.X, C.Z, goal[0], goal[1], 30, 'two') || wayTo(S, C.X, C.Z, goal[0], goal[1], 8, 'two') || wayTo(S, C.X, C.Z, goal[0], goal[1], 8, 'two', true);
+    q.way = journey(pts, 62 * brisk(S, q)); q.mode = 'walk'; q.clock = 0; q.headed = ''; C.pose('walking', { seconds: 0.7 });
   }
   // Which way they show themselves while they go along (dx, dz)
   const heading = (dx, dz) => Math.abs(dx) > Math.abs(dz) * 0.8 ? dx > 0 ? 'right' : 'left' : dz > 0 ? 'front' : 'away';
@@ -1491,7 +1514,7 @@
   function updateTwo(S) {
     const q = S.two, C = S.couple, dt = S.dt, P = S.P, R = S.rand;
     if (q.gone) return;
-    q.clock += dt; if (q.quiet > 0) q.quiet -= dt;
+    q.clock += dt; if (q.quiet > 0) q.quiet -= dt; if (asked(q)) { obeyTwo(S); if (q.gone) return; }
     if (q.puff > 0 && (q.puff -= dt) <= 0) hearts(S, 5 + R() * 4 | 0);
     if (q.glance > 0 && (q.glance -= dt) <= 0 && !C.busy) C.look(q.act === 'read' ? 'down' : 'out');
     const tune = S.tune && S.tune.on, song = S.music.playing;
@@ -1511,14 +1534,12 @@
       }
       // Music from the gramophone gets them on their feet
       if (tune && p.name !== 'dance' && !WOL.Moments.calm(q) && q.clock > 1.5 && !(q.quiet > 0)) q.left = 0;
-      if (q.left <= 0 && !tune && !q.order && !q.askSolo && !WOL.Household.goal('two') && !WOL.Director.room(astir(S))) q.left = 2 + R() * 4;
+      if (q.left <= 0 && !tune && !WOL.Household.goal('two') && !WOL.Director.room(astir(S))) q.left = 2 + R() * 4;
       if (q.left <= 0 && !(q.quiet > 0) && !C.busy && !S.still) {
-        if (q.askSolo) { const [who, to] = q.askSolo; q.askSolo = null; q.then = [who, to]; q.part = who; leavePlace(S, p); return finishTwo(S); }
-        const kept = WOL.Household.sent('two') === FACE, out = !q.order && !(tune || song && q.act === 'dance') && (WOL.Household.goal('two') || !kept && R() < 0.3) && wayOut(S, 'two');
+        // They have done something together. Mostly each goes on alone then; now and then they stay with it, or go elsewhere hand in hand
+        const H = WOL.Household, kept = H.sent('two') === FACE, late = S.hour() >= 23 || S.hour() < 6, busy = tune || song && q.act === 'dance' || kept || H.goal('two'), part = !busy && R() < (q.deeds > 1 ? late ? 0.35 : 0.72 : 0.1), out = !part && !(tune || song && q.act === 'dance') && (H.goal('two') || R() < H.restless('two')) && (wayOut(S, 'two') || H.sent('two') && queueAt(S, 'two'));
         const places = placesOfTwo(S, 'two').filter(n => n.name !== p.name || n.key !== p.key), dance = places.find(n => n.name === 'dance');
-        // Now and then one of them only goes to get something, or simply wanders off
-        if (q.order) { const to = q.order; q.order = null; leavePlace(S, to); }
-        else if (!out && !tune && q.act !== 'dance' && !WOL.Household.goal('two') && !kept && R() < 0.3) { leavePlace(S, p); q.part = R() < 0.5 ? 'he' : 'she'; }
+        if (part) { leavePlace(S, p); q.part = R() < 0.5 ? 'he' : 'she'; }
         else if (out) leavePlace(S, out);
         else if (tune && dance) leavePlace(S, dance);
         else if (places.length) leavePlace(S, song && dance && R() < 0.3 ? dance : decide(S, 'two', places));
@@ -1534,7 +1555,7 @@
       if (C.whirl) { const to = Math.round(C.whirl / TAU) * TAU; C.whirl += (to - C.whirl) * damp(4, dt); if (Math.abs(C.whirl - to) < 0.03) C.whirl = 0; }
       if (q.clock > 1.6) { C.whirl = 0; if (q.part) { const who = q.part; q.part = ''; partTwo(S, who); return; } setOff(S); }
     } else if (q.mode === 'walk') {
-      const W = q.way, x0 = C.X, z0 = C.Z, there = follow(S, W, dt);
+      const x0 = C.X, z0 = C.Z, there = goOn(S, q, 'two', q.way, dt, 40, () => setOff(S)), W = q.way;
       stand(S, C, W.x, W.z);
       const side = Math.abs(W.x - x0), all = Math.hypot(side, W.z - z0); if (all > side) C.travel((all - side) / 175);
       const face = heading(W.dx, W.dz);
@@ -1549,7 +1570,7 @@
       const u = clamp((q.clock - (q.mode === 'through' ? 0.5 : 0.35)) / passing(q.place.door), 0, 1), z = C.Z, x = C.X; pass(S, C, q.place.door, q.mode === 'through' ? u : 1 - u); C.travel(q.place.door.stairs ? dt * 0.34 : Math.max(0, Math.abs(C.Z - z) - Math.abs(C.X - x) * 0.2) / 175);
       if (u >= 1) {
         if (q.mode === 'through') { q.gone = true; if (C.house) { C.dress(null); C.house = ''; } WOL.Household.move('two', q.place.door.to); seenAgain(C); return; }
-        seenAgain(C); const on = WOL.Household.goal('two') && wayOut(S, 'two'), places = placesOfTwo(S, 'two'); q.to = q.order || on || called(S, 'two', q) || decide(S, 'two', places); q.order = null; setOff(S);
+        seenAgain(C); q.go = false; if (q.askSolo) { const [who, to] = q.askSolo; q.askSolo = null; q.then = [who, to]; partTwo(S, who); return; } const on = WOL.Household.goal('two') && (wayOut(S, 'two') || WOL.Household.sent('two') && queueAt(S, 'two')), places = placesOfTwo(S, 'two'); q.to = q.order || on || called(S, 'two', q) || decide(S, 'two', places); q.order = null; setOff(S);
       }
     } else if (q.mode === 'turn') { if (q.clock > 0.8) settleDown(S); }
     else if (q.mode === 'sit') {
@@ -1611,15 +1632,15 @@
     return out.length ? out : [{ name: 'stand', kind: 'floor', x: 0, z: DEEP * 0.75, facing: 'front', like: 1 }];
   }
   function setupSolo(S) {
-    S.solo = []; S.meet = 1e9; if (!WOL.Household.apart) return;
+    S.solo = []; S.meet = 1e9; S.bring = false; if (!WOL.Household.apart) return;
     for (const who of ['he', 'she']) if (WOL.Household.where(who) === FACE && !WOL.Household.out(who)) { const p = decide(S, who, placesOfSolo(S, { who })), o = newSolo(S, who, p.x, p.z); o.place = p; stand(S, o.A, p.x, p.z); o.A.face(p.facing, 0); soloAct(S, o, true); }
   }
   // Two figures where the pair stood
   function partTwo(S, who) {
-    const q = S.two, C = S.couple, f = C.facing, H = WOL.Household, robe = C.house && C.own; C.dress(null); C.house = ''; H.split(); q.gone = true; S.meet = 16 + S.rand() * 14;
-    for (const u of ['he', 'she']) { const o = newSolo(S, u, C.X + (u === 'he' ? -1 : 1) * 0.152 * 175, C.Z); o.A.face(f, 0); o.place.facing = f; o.left = u === who ? 0.2 : 1.6 + S.rand() * 2; o.off = u === who; const mine = u === 'he' ? 'him' : 'her'; if (robe && robe[mine]) { o.A.dress({ [mine]: robe[mine] }); o.A.house = 'robe'; } }
+    const q = S.two, C = S.couple, f = C.facing, H = WOL.Household, robe = C.house && C.own; C.dress(null); C.house = ''; H.split(); q.gone = true; q.deeds = 0; S.meet = 1e9; q.order = q.askSolo = null; q.go = false;
+    for (const u of ['he', 'she']) { const o = newSolo(S, u, C.X + (u === 'he' ? -1 : 1) * 0.152 * 175, C.Z); o.A.face(f, 0); o.place.facing = f; o.left = u === who ? 0.2 : 1.6 + S.rand() * 2; o.off = u === who && S.rand() < 0.5; const mine = u === 'he' ? 'him' : 'her'; if (robe && robe[mine]) { o.A.dress({ [mine]: robe[mine] }); o.A.house = 'robe'; } }
     // She asked for exactly this
-    if (q.then) { const [u, to] = q.then, o = S.solo.find(o => o.who === u); q.then = null; o.off = false; S.meet = 60; if (to.room) o.away = to.room; else if (send(S, u, to) !== 'ok') o.left = 4; }
+    if (q.then) { const [u, to] = q.then, o = S.solo.find(o => o.who === u), rest = S.solo.find(o => o.who !== u); q.then = null; o.off = false; rest.left = 2 + S.rand() * 5; if (to.room) sendAway(S, u, to.room, true); else if (to.halt) halt(S, u, true); else send(S, u, to, true); }
   }
   function soloAct(S, o, first) {
     const A = o.A, p = o.place, R = S.rand, sit = p.seat !== undefined, slow = first ? { seconds: 0 } : { seconds: 0.8 }, act = o.act = p.act || (p.kind ? decide(S, o.who, [p]).act : '') || 'stand', long = begun(S, o.who, act);
@@ -1628,12 +1649,13 @@
     else A.pose('standing', Object.assign({ look: p.name === 'busy' ? 'down' : 'out' }, slow));
     if (first) { o.book = o.want.book || 0; o.mug = o.want.mug || 0; }
     if (act === 'tea') A.pose('sipping', slow);
-    WOL.Moments.begin(S, o, first); if (o.order || o.away) o.left = Math.min(o.left, 1.5); else if (p.quiet) o.left = Math.max(o.left, 14);
+    WOL.Moments.begin(S, o, first); if (p.quiet) o.left = Math.max(o.left, 14); if (H_goal(o)) o.left = Math.min(o.left, 2.5);
   }
+  const H_goal = o => WOL.Household.goal(o.who);
   function soloGo(S, o, to) { o.to = to; o.want = {}; o.mode = 'rise'; o.clock = 0; if (WOL.Moments.end(S, o)) { o.mode = 'unwind'; return; } o.A.pose('standing', { seconds: o.A.sits ? 1.2 : 0.4 }); }
   function soloWalk(S, o) {
-    const A = o.A, t = o.to, goal = t.front || [t.x, t.z]; giveWay(S, t); const pts = wayTo(S, A.X, A.Z, goal[0], goal[1], 16, o) || wayTo(S, A.X, A.Z, goal[0], goal[1], 6) || [[A.X, A.Z], goal];
-    o.way = journey(pts, o.who === 'he' ? 68 : 64); o.mode = 'walk'; o.clock = 0; o.headed = ''; A.pose('walking', { seconds: 0.45 });
+    const A = o.A, t = o.to, goal = t.front || [t.x, t.z]; giveWay(S, t); const pts = wayTo(S, A.X, A.Z, goal[0], goal[1], 16, o) || wayTo(S, A.X, A.Z, goal[0], goal[1], 4, o) || wayTo(S, A.X, A.Z, goal[0], goal[1], 4, o, true);
+    o.way = journey(pts, (o.who === 'he' ? 68 : 64) * brisk(S, o)); o.mode = 'walk'; o.clock = 0; o.headed = ''; A.pose('walking', { seconds: 0.45 });
   }
   // They have seen each other: both come, and hug
   function meetUp(S) {
@@ -1655,19 +1677,21 @@
     if (!S.solo.length) return;
     if (S.solo.length === 2) {
       const calm = S.solo.every(o => o.mode === 'stay' || o.mode === 'walk' && !(o.to && o.to.door));
-      if (!S.still && calm && (S.meet -= dt) <= 0 && !S.solo.some(o => o.told > S.t)) meetUp(S);
-      if (S.solo.every(o => o.mode === 'await') || S.met > 14 && calm) { together(S); return; }
+      if (!S.still && calm && S.meet <= 0) meetUp(S);
+      if (S.solo.every(o => o.mode === 'await')) { together(S); return; } if (S.met > 26) dropMeeting(S);
       if (S.solo[0].to && S.solo[0].to.name === 'meet') S.met += dt;
     }
     for (const o of S.solo) {
-      const A = o.A; o.clock += dt;
+      const A = o.A; o.clock += dt; if (asked(o)) obeySolo(S, o);
       if (o.mode === 'stay') {
         const p = o.place; if (!WOL.Moments.cast(o)) stand(S, A, p.x, p.z); if (!S.still) o.left -= dt; WOL.Moments.tick(S, o, dt);
         if ((o.next -= dt) <= 0 && !WOL.Moments.calm(o)) { o.next = 6 + R() * 14; if (!A.busy && !o.want.book && !o.want.mug && !o.m && R() < 0.6) { WOL.Moments.fidget(S, o); o.next *= 0.7; } else if (!A.busy && R() < 0.4) A.look(p.name === 'busy' ? R() < 0.5 ? 'out' : 'down' : o.want.book ? 'down' : R() < 0.3 ? 'up' : 'out'); }
-        if (o.left <= 0 && !o.off && !o.order && !o.away && !H.goal(o.who) && !WOL.Director.room(astir(S))) o.left = 2 + R() * 4;
+        if (o.left <= 0 && !o.off && !H.goal(o.who) && !WOL.Director.room(astir(S))) o.left = 2 + R() * 4;
         if (o.left <= 0 && !S.still && (!A.busy || WOL.Moments.cast(o))) {
-          const kept = H.sent(o.who) === FACE, out = !o.order && (o.off || H.goal(o.who) || !kept && R() < 0.45) && wayOut(S, o.who); o.off = false;
-          const list = placesOfSolo(S, o).filter(n => n.key !== p.key || !p.key); const to = o.order; o.order = null; if (o.away) { const r = o.away; o.away = null; H.send(o.who, r, 0); soloGo(S, o, wayOut(S, o.who) || decide(S, o.who, list)); } else soloGo(S, o, to || out || decide(S, o.who, list));
+          // Something else here, or somewhere else. Seldom the other one, if they are here too and have been apart for a while
+          if (!o.off && longing(S, o)) { S.meet = 0; o.left = 3; continue; }
+          const out = (o.off || H.goal(o.who) || R() < H.restless(o.who)) && (wayOut(S, o.who) || H.sent(o.who) && queueAt(S, o.who)); o.off = false;
+          const list = placesOfSolo(S, o).filter(n => n.key !== p.key || !p.key); if (out && out.key === 'queue' && p.key === 'queue') { o.left = 1.5; continue; } soloGo(S, o, out || decide(S, o.who, list));
         }
       } else if (o.mode === 'unwind') {
         WOL.Moments.tick(S, o, dt); if (WOL.Moments.back(S, o, dt)) { if (o.to) soloWalk(S, o); }
@@ -1675,7 +1699,7 @@
         const p = o.place, f = p.front || [p.x, p.z], sat = p.front && A.X !== f[0] || p.front, e = smooth(0.2, 1.1, o.clock); if (sat) stand(S, A, lerp(p.x, f[0], e), lerp(p.z, f[1], e)); else stand(S, A, A.X, A.Z);
         if (o.clock > (p.front ? 1.25 : 0.4)) soloWalk(S, o);
       } else if (o.mode === 'walk') {
-        const W = o.way, x0 = A.X, z0 = A.Z, there = follow(S, W, dt); stand(S, A, W.x, W.z);
+        const x0 = A.X, z0 = A.Z, there = goOn(S, o, o, o.way, dt, 22, () => soloWalk(S, o)), W = o.way; stand(S, A, W.x, W.z);
         const side = Math.abs(W.x - x0), all = Math.hypot(side, W.z - z0); if (all > side) A.travel((all - side) / 175);
         // First the turn, then the way: whoever has to go back turns round on the spot
         if (W.long - W.at > 6 && (W.dx || W.dz)) W.brake = clamp(1.25 - A.steer(W.dx, W.dz, dt) * 0.8, 0.06, 1);
@@ -1687,8 +1711,8 @@
         const gone = o.mode === 'through', d = o.place.door, u = clamp((o.clock - 0.35) / passing(d), 0, 1), z = A.Z, x = A.X; pass(S, A, d, gone ? u : 1 - u); A.travel(d.stairs ? dt * 0.34 : Math.max(0, Math.abs(A.Z - z) - Math.abs(A.X - x) * 0.2) / 175);
         if (u >= 1) {
           if (gone) { o.gone = true; H.move(o.who, d.to); continue; }
-          seenAgain(A); if (S.solo.length === 2) S.meet = 0.6;
-          const on = H.goal(o.who) && wayOut(S, o.who); o.to = o.order || on || called(S, o.who, o) || decide(S, o.who, placesOfSolo(S, o)); o.order = null; soloWalk(S, o);
+          seenAgain(A); o.go = false;
+          const on = H.goal(o.who) && (wayOut(S, o.who) || H.sent(o.who) && queueAt(S, o.who)); o.to = o.order || on || called(S, o.who, o) || decide(S, o.who, placesOfSolo(S, o)); o.order = null; soloWalk(S, o);
         }
       } else if (o.mode === 'turn') { if (o.clock > 0.6) soloAct(S, o); }
       else if (o.mode === 'sit') {
@@ -1937,7 +1961,7 @@
   // to.hurry: it has heard something, no time to stretch
   function wakePet(S, o, to) {
     const A = o.A, list = placesOfPets(S, o).filter(p => !o.spot || p.key !== o.spot.key);
-    const out = !to && !S.hush && (WOL.Household.goal(o.kind) || WOL.Household.sent(o.kind) !== FACE && S.rand() < 0.3) && wayOut(S, o.kind);
+    const out = !to && !S.hush && (WOL.Household.goal(o.kind) || WOL.Household.sent(o.kind) !== FACE && S.rand() < WOL.Household.restless(o.kind)) && wayOut(S, o.kind);
     o.to = to || out || (S.rand() < 0.2 || !list.length ? stroll(S, o) : choose(S, list.map(p => [p, p.like])));
     o.mode = 'rise'; o.clock = 0; o.eye = null; A.look(null);
     if (!A.P.rest && !A.busy) A.pose('standing', { seconds: 0.35 }); else A.rise('standing', !!(o.eager || o.to.hurry || to && to.key === 'watch' && WOL.PetLife && WOL.PetLife.hungry(S, o)));
@@ -2124,7 +2148,7 @@
   }
   const POSED = { lying: 'down', loaf: 'down', sleeping: 'down', cuddling: 'down', flopped: 'down' };
   // For js/themes/pet-life.js: what they do with each other and with the two
-  WOL.PetRoom = { isCat, BIG, wakePet, walk, stroll, free, others, girth, placesOfPets, wayOut, choose, leap, astir, beside: besideOf, floorNear, settle, across: (S, x, z) => across(S, x, z), record: (S, u) => recordOf(S, u), get HALF() { return HALF; }, get DEEP() { return DEEP; }, get room() { return FACE; }, get DOORS() { return DOORS; } };
+  WOL.PetRoom = { isCat, BIG, wakePet: (S, o, to) => WOL.RoomKit.wakePet(S, o, to), walk, stroll, free, others, girth, placesOfPets, wayOut, choose, leap, astir, beside: besideOf, floorNear, settle, across: (S, x, z) => across(S, x, z), record: (S, u) => recordOf(S, u), get HALF() { return HALF; }, get DEEP() { return DEEP; }, get room() { return FACE; }, get DOORS() { return DOORS; } };
   const depthOf = o => o.air || o.spot && o.mode !== 'down' && o.spot.order || o.A.Z;
 
   function drawPet(fb, S, o) {
@@ -2265,7 +2289,7 @@
     const c = Math.floor(x), r = Math.floor(y), P = S.P;
     if (c < 0 || r < 0 || c >= S.cols || r >= P.rows) return null;
     for (const o of S.pets) if (o.A.hit(x, y)) return { what: 'pet', o };
-    const cast = WOL.Moments.cast(S.two); if (!S.two.gone && (cast ? cast.some(p => p.A.hit(x, y)) : S.couple.hit(x, y))) return { what: 'two' };
+    const cast = WOL.Moments.cast(S.two); if (!S.two.gone && (cast ? cast.some(p => p.A.hit(x, y)) : S.couple.hit(x, y))) return { what: 'two', who: whoOf(S, cast, x, y) };
     for (const o of S.solo) if (!WOL.Moments.hidden(o) && o.A.hit(x, y)) return { what: 'one', o };
     const j = r * P.cols + c + S.cam, T = thingAt(S, x, y, true);
     if (T) return { what: 'thing', o: T };
@@ -2275,6 +2299,12 @@
     if (!S.own[j] && Math.abs(wx - DOOR.x) < DOOR.half && h > 0 && h < DOOR.high && (k === DOORK || k === PANE)) return { what: 'door' };
     if ((k === PANE || k === FRAME) && Math.abs(wx - WINDOW.x) < WINDOW.half + 4 && h > WINDOW.y0 && h < WINDOW.y1) return { what: 'window' };
     return null;
+  }
+  // Of the two of them, the one she really touched
+  function whoOf(S, cast, x, y) {
+    if (cast) { const p = cast.find(p => p.A.hit(x, y)); if (p) return p.who; } const C = S.couple, a = Object.assign({}, C.anchor('his-head')), b = C.anchor('her-head'), k = S.aspect;
+    // Up at the heads the closer head, further down the closer side
+    const d = p => Math.abs(x - p.x) + Math.max(0, Math.abs(y - p.y) * k - 6) * 0.15; return d(a) <= d(b) ? 'he' : 'she';
   }
   // useful: only things that do something. Small things give the finger a little room
   function thingAt(S, x, y, useful) {
@@ -2295,7 +2325,7 @@
   function litAt(S, x, y) {
     let best = null, far = 5.5; if (!S.sel) return null;
     for (const m of S.sel.list) { const d = Math.hypot((x - m.x) * 0.62, y - (m.y - 1.6)); if (d < far * 0.6) { best = m; far = d; } } if (best) return best;
-    const u = under(S, x, y); if (u && u.what !== 'thing' && u.what !== 'fire' && u.what !== 'window' && u.what !== 'door') { const v = u.what === 'two' ? 'two' : u.o.who || u.o.kind; return S.sel.list.find(m => m.unit === v) || null; }
+    const u = under(S, x, y); if (u && u.what !== 'thing' && u.what !== 'fire' && u.what !== 'window' && u.what !== 'door') { const v = u.what === 'two' ? 'two' : u.o.who || u.o.kind; return S.sel.list.find(m => m.unit === v || v === 'two' && m.unit === u.who) || null; }
     if (u && u.what === 'fire') return S.sel.list.find(m => m.key === 'hearth' || m.key === 'fire') || null; if (u && u.what === 'window') return S.sel.list.find(m => m.key === 'pane' || m.key === 'window') || null;
     const T = thingAt(S, x, y, false); if (!T) return null; for (let q = T; q; q = q.host) { const m = S.sel.list.find(m => m.T === q); if (m) return m; } return null;
   }
@@ -2709,9 +2739,8 @@
     WOL.Stage = {}; S.hush = false; useRoom(name); WOL.CabinRoom.where = name; S.bed = SUN ? 'casa-sol' : null;
     SKIN = papers(GameState.covers(FACE)); S.plans = {}; S.shells = {}; S.film = S.last = null; S.alb = null; S.tune = null; WOL.CabinRoom.tune = null; S.ghost = S.picked = null; S.lifted.clear(); S.bent = null; S.itemPlates = null;
     enter(S, 'room'); effects(S); hours(S); breathe(S);
-    // Whoever was on the way between two rooms is there now, and some of them come along
-    const near = H.units.filter(u => H.where(u) !== name && !H.far(H.where(u), name)).sort(() => S.rand() - 0.5); S.late = null;
-    near.slice(0, 2 + S.rand() * 2 | 0).forEach((u, i) => H.call(u, name, 2 + i * 3 + S.rand() * 3));
+    // Whoever was on the way between two rooms is there now. Nobody else comes along: they have their own things to do
+    S.late = null;
     S.off = offOf(); makeWay(S); S.cast = []; S.pets = [];
     S.map = S.show = null; S.away = S.dusk = S.bare = null; S.rings = []; S.fogged = null; S.says = []; S.after = []; S.sel = S.asked = null; S.coming = {}; S.call = null; S.solo = []; S.found = true; setupTwo(S); setupPets(S);          // she finds them in the middle of something
     // They were just coming through that door
@@ -2751,7 +2780,8 @@
 
   /* ---------- She tells them what to do ----------
      js/ui/family.js asks what somebody can do here (targets), and sends them
-     (send). They finish what they are at, nod, and go. */
+     (send). They answer at once, let go of whatever
+     they are at, and go. Nothing is in the way of what she asks for. */
 
   const recordOf = (S, u) => u === 'two' ? S.two.gone ? null : S.two : u === 'he' || u === 'she' ? S.solo.find(o => o.who === u) || null : S.pets.find(o => o.kind === u) || null;
   const here = (S, u) => !!recordOf(S, u) || (u === 'he' || u === 'she') && !S.two.gone;
@@ -2791,46 +2821,161 @@
   }
   // A bit of floor that is free, as close as possible to x, z
   function floorNear(S, me, x, z, wide) { for (let r = 0; r < 9; r++) for (let i = 0; i < (r ? 10 : 1); i++) { const a = i * 0.63, X = clamp(x + Math.cos(a) * r * 22, -HALF + 48, HALF - 48), Z = clamp(z + Math.sin(a) * r * 14, 66, DEEP - 12); if (free(S, X, Z, wide || 0, me)) return [X, Z]; } return null; }
-  // to: { place, act } from targets(), { unit }, { x, z } on the floor
-  function send(S, u, to) {
-    let q = recordOf(S, u); const solo = u === 'he' || u === 'she', pet = PETS.includes(u);
-    if (!q && solo && !S.two.gone) {
-      // The other one lets go of their hand first
-      const o = S.two; if (o.mode === 'stay' || o.mode === 'walk') { o.askSolo = [u, to]; o.left = Math.min(o.left, 1.2); if (o.mode === 'walk') { o.mode = 'stay'; o.place = { name: 'stand', x: S.couple.X, z: S.couple.Z, facing: 'front' }; o.act = 'stand'; o.clock = 0; S.couple.pose('standing', { seconds: 0.4 }); } return 'ok'; } o.askSolo = [u, to]; return 'ok';
-    }
-    if (!q) return ''; let p = null;
-    if (to.unit) {
-      if (!pet && !PETS.includes(to.unit)) { if (S.solo.length === 2) { S.meet = 0; return 'ok'; } return ''; }
-      const b = besideOf(S, q, to.unit); if (!b) return 'full'; const look = b.s > 0 ? 'left' : 'right';
-      p = pet ? { key: 'watch', x: b.x, z: b.z, h: 0, pose: 'sitting', base: b.z, order: null, look, long: 30 } : { name: 'beside', kind: 'pet', key: 'pet', pet: to.unit, x: b.x, z: b.z, facing: look, act: 'pet' };
-      const v = recordOf(S, to.unit); if (v && v.kind && v.mode === 'stay') v.left = Math.max(v.left, 16);
-    } else if (to.place) p = Object.assign({}, to.place, to.act && to.act !== 'pet' ? { act: to.act } : {}, pet ? { long: 45 } : {});
-    else { const f = floorNear(S, q, to.x, to.z, u === 'two' ? 20 : 4); if (!f) return 'full'; p = pet ? { key: 'come', x: f[0], z: f[1], h: 0, pose: 'sitting', base: f[1], order: null, long: 26, look: to.look } : { name: 'stand', kind: 'floor', key: 'come', x: f[0], z: f[1], facing: to.facing || 'front', act: 'stand', quiet: true }; }
-    WOL.Household.free(u);
-    if (pet) { q.eager = !isCat(u) || S.rand() < 0.3; if (q.mode === 'stay') wakePet(S, q, p); else if (q.mode === 'walk') { q.to = p; walk(S, q); } else q.order = p; return 'ok'; }
-    if (q.mode === 'walk') { q.to = p; if (u === 'two') setOff(S); else soloWalk(S, q); return 'ok'; }
-    q.order = p; if (q.who) q.told = S.t + 34; if (S.solo.length === 2) S.meet = Math.max(S.meet, 45); return hurry(S, q);     // what she asked for comes before a hug
+  /* An order waits with whoever it is for: `order` (a place in this room), `go` (off to the
+     room the household knows), and with the pair `askSolo` [who, to] for one of them. In every
+     frame obeyTwo and obeySolo look for the quickest decent way out of what they are in the
+     middle of: whoever sits gets up, whoever walks turns, whoever is half through a door comes
+     back. `nod`: until then they only look up */
+  const asked = q => !!(q.order || q.go || q.askSolo), NOD = 0.28;
+  const spotAt = (x, z, facing, more) => Object.assign({ name: 'stand', kind: 'floor', key: 'come', x, z, facing: facing || 'front', act: 'stand', quiet: true }, more);
+  // Where to now? The place she said, the door on the way to that room, or before it while somebody is in there
+  function whereTo(S, q, u) { if (q.order) { const to = q.order; q.order = null; q.go = false; return to; } q.go = false; return wayOut(S, u) || queueAt(S, u); }
+  // Occupied: they wait before that door until it opens
+  function queueAt(S, u) {
+    const H = WOL.Household, d = doorTo(H.next(u)), q = recordOf(S, u); if (!d || !q) return null; const w = doorway(d), s = SIDES[d.wall], f = reachNear(S, u === 'two' ? 'two' : q, w.front[0] - s * 40 + (s ? 0 : w.front[0] > 0 ? -70 : 70), w.front[1] + (s ? 34 : 26), 4);
+    return f ? spotAt(f[0], f[1], s ? w.face : f[0] < w.front[0] ? 'right' : 'left', { quiet: false, key: 'queue' }) : null;
   }
-  // They finish the small thing they are at, and nod
-  function hurry(S, q) {
-    if (WOL.Moments.firm(q)) { q.left = Math.min(q.left, 9); return 'busy'; }
-    q.left = Math.min(q.left, q.mode === 'stay' ? 1.4 : 0); const A = q.who ? q.A : S.couple; if (q.mode === 'stay' && !A.busy && !WOL.Moments.cast(q)) { A.look('down'); S.after.push([0.4, () => { if (!A.busy) A.look('out'); }]); } return 'ok';
+  // Half through the door, and back in again
+  function turnBack(S, q, A) {
+    const d = (q.kind ? q.to : q.place).door, long = passing(d) * (q.kind ? 0.85 : 1), u = clamp((q.clock - (q === S.two ? 0.5 : 0.35)) / long, 0, 1);
+    q.mode = 'enter'; q.clock = (q.kind ? 0.3 : 0.35) + (1 - u) * long; const low = q.kind && q.to.low; q.to = wayIn(d); if (q.kind) q.to.low = low; else q.place = q.to; A.face(doorway(d).back, 0.35);
+  }
+  function obeyTwo(S) {
+    const q = S.two, C = S.couple, H = WOL.Household, m = q.mode, one = q.askSolo; if (q.nod > S.t && (m === 'stay' || m === 'turn')) return;
+    const part = () => { q.askSolo = null; q.then = one; partTwo(S, one[0]); }, start = () => { q.to = whereTo(S, q, 'two'); if (q.to) setOff(S); else { q.mode = 'turn'; q.place = spotAt(C.X, C.Z); } };
+    if (m === 'stay') { q.quiet = q.puff = 0; if (one) { q.askSolo = null; leavePlace(S, q.place); q.then = one; q.part = one[0]; } else { const to = whereTo(S, q, 'two'); if (to) leavePlace(S, to); } }
+    else if (m === 'unwind' || m === 'rise') { if (one) { q.askSolo = null; q.then = one; q.part = one[0]; } else { q.part = ''; q.then = null; q.to = whereTo(S, q, 'two') || q.to; } }
+    else if (m === 'walk' || m === 'turn' || m === 'sit' && q.clock < 0.8) { if (one) part(); else start(); }
+    else if (m === 'sit') { if (q.clock > 2.3) { q.mode = 'stay'; q.act = 'rest'; q.m = null; q.clock = 0; } }
+    else if (m === 'through') { if (one || q.order || H.next('two') !== q.place.door.to) turnBack(S, q, C); else q.go = false; }
+  }
+  function obeySolo(S, o) {
+    const A = o.A, H = WOL.Household, m = o.mode; if (o.nod > S.t && (m === 'stay' || m === 'turn')) return;
+    if (m !== 'enter' && (o.to && o.to.name === 'meet' || o.place.name === 'meet')) dropMeeting(S, o);
+    if (o.mode === 'stay') { const to = whereTo(S, o, o.who); if (to) soloGo(S, o, to); }
+    else if (o.mode === 'unwind' || o.mode === 'rise') o.to = whereTo(S, o, o.who) || o.to;
+    else if (o.mode === 'walk' || o.mode === 'turn' || o.mode === 'sit' && o.clock < 0.5) { const to = whereTo(S, o, o.who); if (to) { o.to = to; soloWalk(S, o); } }
+    else if (o.mode === 'sit') { if (o.clock > 1.8) { o.mode = 'stay'; o.act = 'rest'; o.m = null; o.clock = 0; } }
+    else if (o.mode === 'through') { if (o.order || H.next(o.who) !== o.place.door.to) turnBack(S, o, A); else o.go = false; }
+  }
+  // The hug has to wait: one of them (`but`) has something else to do now
+  function dropMeeting(S, but) {
+    S.meet = 1e9; S.met = 0; for (const o of S.solo) {
+      const on = o.to && o.to.name === 'meet', at = o.place.name === 'meet'; if (!on && !at) continue;
+      if (o.mode === 'await' || o.mode === 'walk' || o.mode === 'turn') { o.mode = 'stay'; o.place = spotAt(o.A.X, o.A.Z); o.to = null; o.act = 'stand'; o.clock = 0; o.left = 1.5 + S.rand() * 2; o.A.pose('standing', { seconds: 0.4 }); }
+      else if (o !== but) { const f = o.place.front || [o.place.x, o.place.z]; o.to = spotAt(f[0], f[1]); }
+    }
+  }
+  // Do they miss each other? Not while she has just told one of them what to do
+  function longing(S, o) {
+    if (S.solo.length !== 2) return false; const H = WOL.Household, p = S.solo.find(q => q !== o), music = S.tune && S.tune.on;
+    return p.mode === 'stay' && !WOL.Moments.firm(p) && !asked(p) && !(o.told > S.t) && !(p.told > S.t) && !H.goal(p.who) && (music || H.clock - H.parted > 80) && S.rand() < (music ? 0.8 : 0.24);
+  }
+  // Whatever keeps them, it is over now
+  function freeUp(S, o) { if (o.mode === 'through') turnBack(S, o, o.A); if (WOL.Household.goal(o.who)) WOL.Household.free(o.who); o.order = null; o.go = false; o.told = 0; }
+  // Whoever was just sent walks a little faster
+  const brisk = (S, q) => q.told > S.t + TOLD - 24 ? 1.35 : 1;
+  // They have heard it
+  const YES = ['¡Voy!', '¡Sí!', 'Ahí voy', '¡Claro!', '¡Va!'], STOPS = ['¿Mande?', 'Bueno, ya', '¿Qué pasó?', 'Ya, ya'];
+  function hears(S, u, words) {
+    const q = recordOf(S, u) || S.two, pet = PETS.includes(u), A = q === S.two ? S.couple : q.A, text = pet ? isCat(u) ? '¡Miau!' : '¡Guau!' : u === 'two' && words === YES ? '¡Vamos!' : words[S.rand() * words.length | 0];
+    S.says = (S.says || []).filter(s => s.unit !== u); S.says.push({ unit: u, text, left: 1.3 }); q.nod = S.t + NOD; if (pet) { A.perk = 1; return; }
+    if (q.mode === 'stay' && !A.busy && !WOL.Moments.cast(q)) A.look('out');
+  }
+  const TOLD = 150;                                  // seconds until they think of each other again
+
+  // to: { place, act } from targets(), { unit }, { x, z } on the floor. quiet: without an answer
+  function send(S, u, to, quiet) {
+    const q = recordOf(S, u), solo = u === 'he' || u === 'she', pet = PETS.includes(u), H = WOL.Household;
+    // The other one lets go of their hand first
+    if (!q && solo && !S.two.gone) { if (to.unit && !PETS.includes(to.unit)) return ''; const o = S.two; H.free('two'); o.order = null; o.go = false; o.askSolo = [u, to]; if (!quiet) hears(S, u, YES); return 'ok'; }
+    if (!q) return ''; let p = null; const me = u === 'two' ? 'two' : q, wide = u === 'two' ? 16 : 0;
+    const floor = (x, z, look) => { const f = reachNear(S, me, x, z, wide) || reachNear(S, me, x, z, 0) || [q.A ? q.A.X : S.couple.X, q.A ? q.A.Z : S.couple.Z]; return pet ? { key: 'come', x: f[0], z: f[1], h: 0, pose: 'sitting', base: f[1], order: null, long: 26, look } : spotAt(f[0], f[1], to.facing); };
+    if (to.unit) {
+      if (!pet && !PETS.includes(to.unit)) { if (S.solo.length !== 2) return ''; for (const o of S.solo) freeUp(S, o); S.meet = 0; if (!quiet) hears(S, u, YES); return 'ok'; }
+      const v = recordOf(S, to.unit); if (!v) return ''; const b = besideOf(S, q, to.unit), A = v === S.two ? S.couple : v.A;
+      if (b) { const look = b.s > 0 ? 'left' : 'right'; p = pet ? { key: 'watch', x: b.x, z: b.z, h: 0, pose: 'sitting', base: b.z, order: null, look, long: 30 } : { name: 'beside', kind: 'pet', key: 'pet', pet: to.unit, x: b.x, z: b.z, facing: look, act: 'pet' }; }
+      // No room beside them: then as close as it gets
+      else p = floor(A.X, A.Z + 20);
+      if (v.kind && v.mode === 'stay') v.left = Math.max(v.left, 16);
+    } else if (to.place) {
+      p = Object.assign({}, to.place, to.act && to.act !== 'pet' ? { act: to.act } : {}, pet ? { long: 45 } : {});
+      // Is there a way to it? Things stand in front of it: as close as they get
+      if (!pet && !p.door) { const f = p.front || [p.x, p.z], r = reachNear(S, me, f[0], f[1], 0); if (r && r[2] > 62) p = floor(f[0], f[1]); }
+    } else p = floor(to.x, to.z, to.look);
+    H.free(u); if (!quiet) hears(S, u, YES); q.go = false; q.told = S.t + TOLD; if (q.who && S.meet <= 0) S.meet = 1e9;
+    if (pet) return petGo(S, q, p); q.order = p; return 'ok';
+  }
+  // An animal lets go of what it is at and sets off
+  // Whoever is told something is out of the game
+  function quits(S, o) { const g = S.play; if (g && (g.a === o || g.b === o)) g.end = true; }
+  function petGo(S, o, to) {
+    quits(S, o);
+    o.eager = !isCat(o.kind) || S.rand() < 0.3 || Math.hypot(to.x - o.A.X, to.z - o.A.Z) > 150; o.order = null; o.box = 0; o.held = 0; o.round = false;
+    if (o.mode === 'stay' || o.mode === 'wait') wakePet(S, o, to); else if (o.mode === 'rise' || o.mode === 'down') o.to = to; else if (o.mode === 'walk') { o.to = to; walk(S, o); }
+    else { if (o.mode === 'through') turnBack(S, o, o.A); if (!to.door) o.order = to; }
+    return 'ok';
   }
   // Off to another room
-  function sendAway(S, u, room) {
+  function sendAway(S, u, room, quiet) {
     const H = WOL.Household, solo = u === 'he' || u === 'she'; if (u === 'two' && H.alone(room)) return 'alone';
-    if (solo && !S.two.gone) { S.two.askSolo = [u, { room }]; S.two.left = Math.min(S.two.left, 1.2); if (S.two.mode === 'walk') { S.two.mode = 'stay'; S.two.place = { name: 'stand', x: S.couple.X, z: S.couple.Z, facing: 'front' }; S.two.act = 'stand'; S.couple.pose('standing', { seconds: 0.4 }); } return 'ok'; }
-    const list = u === 'two' && S.two.gone ? ['he', 'she'] : [u]; let said = 'ok'; if (!H.send(u, room, 0)) return 'alone'; if (S.solo.length) S.meet = 60;
-    for (const k of list) { const q = recordOf(S, k); if (!q) continue; q.order = null; if (q.kind) { q.eager = !isCat(k); if (q.mode === 'stay') q.left = 0.4; else if (q.mode === 'walk') { const o = wayOut(S, k); if (o) { q.to = o; walk(S, q); } } } else { if (q.mode === 'walk') { const o = wayOut(S, k); if (o) { q.to = o; if (k === 'two') setOff(S); else soloWalk(S, q); } } else said = hurry(S, q); } }
-    return said;
+    if (solo && !S.two.gone) { const o = S.two; H.free('two'); o.order = null; o.go = false; o.askSolo = [u, { room }]; if (!quiet) hears(S, u, YES); return 'ok'; }
+    if (!H.send(u, room, 0)) return 'alone';
+    for (const k of u === 'two' && S.two.gone ? ['he', 'she'] : [u]) {
+      const q = recordOf(S, k); if (!q) continue; q.told = S.t + TOLD; if (!quiet) hears(S, k, YES); if (q.who && S.meet <= 0) S.meet = 1e9;
+      if (q.kind) { const to = wayOut(S, k); if (q.mode === 'through' && to && to.door === q.to.door) continue; if (to) petGo(S, q, to); } else { q.order = null; q.go = true; }
+    }
+    return 'ok';
+  }
+  // Are they at something one could stop?
+  function occupied(S, u) {
+    const q = recordOf(S, (u === 'he' || u === 'she') && !S.two.gone ? 'two' : u); if (!q) return false; if (q.kind) return q.mode !== 'stay' || q.h > 6 || !!q.spot && q.spot.key !== 'come';
+    return q.mode !== 'stay' || q.act !== 'stand' || asked(q);
+  }
+  /* "Deja eso": they stop, and stand there at their ease for a while. One of a pair lets go of
+     the other; both of them stay together */
+  function halt(S, u, quiet) {
+    const q = recordOf(S, u), H = WOL.Household; if (!q) { if (!S.two.gone && (u === 'he' || u === 'she')) { const o = S.two; H.free('two'); o.order = null; o.go = false; o.askSolo = [u, { halt: true }]; if (!quiet) hears(S, u, STOPS); return 'ok'; } return ''; }
+    const pet = !!q.kind, A = pet || q.who ? q.A : S.couple, me = u === 'two' ? 'two' : q; H.free(u); q.go = false; q.told = S.t + TOLD; if (!quiet) hears(S, u, STOPS); if (!pet && S.meet <= 0) S.meet = 1e9;
+    const p = !pet && q.place && q.mode !== 'walk' && !q.place.door ? q.place.front || [q.place.x, q.place.z] : [A.X, A.Z], f = reachNear(S, me, clamp(p[0], -HALF + 60, HALF - 60), Math.max(66, p[1]), 0) || p;
+    if (pet) { quits(S, q);
+      if (q.mode === 'walk' || q.mode === 'stay' && q.h < 6 && q.spot && !q.spot.swim) { q.order = null; q.mode = 'stay'; q.clock = 0; q.spot = q.to = { key: 'come', x: A.X, z: A.Z, h: 0, pose: 'sitting', base: A.Z, order: null, long: 24 }; q.left = 18 + S.rand() * 10; q.eager = false; q.held = 0; q.round = false; A.pose('sitting', { seconds: 0.5 }); return 'ok'; }
+      return petGo(S, q, { key: 'come', x: f[0], z: f[1], h: 0, pose: 'sitting', base: f[1], order: null, long: 24 });
+    }
+    if (q.mode === 'walk') { if (q.to && q.to.name === 'meet') dropMeeting(S, q); q.order = q.askSolo = null; q.mode = 'turn'; q.clock = 0; q.place = spotAt(A.X, A.Z); q.to = null; A.pose('standing', { seconds: 0.4 }); A.face('front', 0.5); return 'ok'; }
+    q.order = spotAt(f[0], f[1]); return 'ok';
+  }
+
+  /* Nobody is ever stuck. Whoever is longer in the middle of something than that takes, or walks
+     and does not get on, stands there for a moment and starts anew. And whoever is in this room
+     for the household is really here */
+  const LONG = { unwind: 13, rise: 5, walk: 5, turn: 3, sit: 5, through: 7, enter: 7, await: 26, down: 4, up: 4 };
+  function tend(S, dt) {
+    const H = WOL.Household; if (S.show || S.hush || S.still || S.tiny) return;
+    for (const q of (S.two.gone ? [] : [S.two]).concat(S.solo, S.pets)) {
+      const A = q === S.two ? S.couple : q.A; if (q.order && q.kind && q.to === q.order) q.order = null;
+      if (q.now !== q.mode || Math.hypot(A.X - q.atX, A.Z - q.atZ) > 3 && q.mode === 'walk') { q.now = q.mode; q.atX = A.X; q.atZ = A.Z; q.same = 0; continue; } q.same += dt;
+      if (q.mode === 'stay') { if (q.kind && q.order) { const to = q.order; q.order = null; wakePet(S, q, to); } if (q.left > 0 || q.kind) q.over = 0; else if ((q.over = (q.over || 0) + dt) > 14 && !(S.tune && S.tune.on)) { q.over = 0; q.quiet = 0; q.left = 0; A.pose('standing', { seconds: 0.5 }); } continue; }
+      if (!(q.same > (LONG[q.mode] || 1e9) + (q.kind ? 6 : 0))) continue; q.same = 0; S.freed = (S.freed || []).concat([[q.who || q.kind || 'two', q.mode, q.act || ''].join(' ')]).slice(-20);
+      // Behind the wall there is no floor
+      seenAgain(A); if (q.m && !q.m.over) WOL.Moments.end(S, q); q.m = null; A.tilt = 0; A.fly = null; const f = reachNear(S, q === S.two ? 'two' : q, clamp(A.X, -HALF + 50, HALF - 50), clamp(A.Z, 66, DEEP - 12), 0) || [clamp(A.X, -HALF + 50, HALF - 50), clamp(A.Z, 66, DEEP - 12)];
+      if (q.kind) { q.spot = { key: 'walk', x: f[0], z: f[1], h: 0, pose: 'sitting', base: f[1], order: null, brief: true }; q.air = null; put(S, q, f[0], f[1], 0); A.pose('sitting', { seconds: 0.4 }); } else { if (q.to && q.to.name === 'meet') dropMeeting(S, q); q.place = spotAt(f[0], f[1]); q.act = 'stand'; q.part = ''; q.want = {}; stand(S, A, f[0], f[1]); A.pose('standing', { seconds: 0.4 }); }
+      q.mode = 'stay'; q.clock = 0; q.to = null; q.left = 1;
+    }
+    if ((S.count = (S.count || 0) - dt) > 0) return; S.count = 1;
+    // The household says they went different ways, or found each other: so be it
+    if (!S.two.gone && H.apart) partTwo(S, 'he'); else if (S.solo.length && !H.apart) H.split();
+    for (const u of H.units) { const at = H.where(u) === FACE && !H.out(u), q = recordOf(S, u); if (q && !at) H.here(u, FACE); else if (at && !q && (S.missing = (S.missing || 0) + 1) > 2) { S.missing = 0; const d = DOORS[0] || FRONT; if (d) comeIn(S, u, d.to); } else if (at && q) S.missing = 0; }
   }
   /* "¡Ven aquí!" Whoever is in the room calls. Nobody there: the bell for people, a
      whistle for animals. From the other house: the telephone (js/engine/household.js) */
+  // Where a call goes to. For both of them: to the one who is farther away
+  const whence = u => { const H = WOL.Household; if (u === 'two' && H.apart) return H.where(H.far(H.where('she'), FACE) || H.where('he') === FACE ? 'she' : 'he'); return H.where(u) || H.where('two'); };
   const NAMES = { he: '¡Amor, ven!', she: '¡Amor, ven!', two: '¡Vengan!' };
   function summon(S, u) {
     const H = WOL.Household, pet = PETS.includes(u), late = (t, fn) => S.after.push([t, fn]), say = (unit, text, left, at) => (S.says = S.says || []).push({ unit, text, left: left || 2, at });
     const person = !S.two.gone ? u === 'he' ? 'she' : u === 'she' ? 'he' : u === 'two' ? null : S.rand() < 0.5 ? 'he' : 'she' : (S.solo.find(o => o.who !== u) || {}).who || null, text = pet ? '¡' + CHARACTERS[u].name + '!' : NAMES[u];
-    const spot = () => { const A = person ? S.two.gone ? recordOf(S, person).A : S.couple : null; return A ? { x: A.X + (A.X > 0 ? -78 : 78), z: A.Z + 24, look: A.X > 0 ? 'right' : 'left' } : { x: 0, z: DEEP * 0.72 }; };
+    const spot = () => { const A = person && callerOf(S, person); return A ? { x: A.X + (A.X > 0 ? -78 : 78), z: A.Z + 24, look: A.X > 0 ? 'right' : 'left' } : { x: 0, z: DEEP * 0.72 }; };
     const inside = here(S, u);
     // The call
     const voice = () => {
@@ -2839,15 +2984,17 @@
     };
     const answer = (where, busy) => {
       if (pet) { say(where, isCat(u) ? '¡Miau!' : u === 'pup' ? '¡Guau, guau!' : '¡Guau!', 1.8); S.sound(isCat(u) ? 'meow' : 'bark', { x: where === u ? across(S, recordOf(S, u) ? recordOf(S, u).A.X : 0, 100) : 0.5, power: 0.6 }); }
-      else { say(where, busy ? '¡Ocupado! Ahorita voy' : u === 'two' ? '¡Vamos!' : '¡Voy!', busy ? 3 : 1.8); S.sound('hey', { x: 0.5, she: u === 'she', soft: true }); }
+      else { say(where, busy ? '¡Ya salgo!' : u === 'two' ? '¡Vamos!' : '¡Voy!', busy ? 3 : 1.8); S.sound('hey', { x: 0.5, she: u === 'she', soft: true }); }
     };
     if (!H.climbs(u, FACE)) { voice(); late(1.2, () => answer(DOORS[0] ? 'door:' + DOORS[0].key : 'bell')); H.send(u, H.ground(FACE), 0); return 'below'; }
-    if (!inside && !H.out(u) && H.far(u === 'two' && H.apart ? H.where('he') : H.where(u) || H.where('two'), FACE)) return phone(S, u, person);
+    if (!inside && !H.out(u) && H.far(whence(u), FACE)) return phone(S, u, person);
     voice();
-    if (inside) { late(0.9, () => answer(u, WOL.Moments.firm(recordOf(S, u) || S.two))); late(1.1, () => send(S, u, spot())); return 'here'; }
-    const from = u === 'two' && H.apart ? H.where('he') : H.where(u) || H.where('two'), door = doorTo(H.first(from, FACE)) || DOORS[0], busy = H.engaged(u) && S.rand() < 0.6;
-    if (H.out(u)) return 'road';
-    H.send(u, FACE, busy ? 11 : 2.4); if (S.solo.length) S.meet = Math.max(S.meet, 40); S.coming = S.coming || {}; S.coming[u] = true; if (u === 'two') S.coming.he = S.coming.she = true;
+    if (inside) { late(0.9, () => answer(u, WOL.Moments.firm(recordOf(S, u) || S.two))); late(1.1, () => send(S, u, spot(), true)); return 'here'; }
+    // Both, and each is somewhere in this room, or one of them is
+    if (u === 'two' && S.solo.length) { S.bring = true; if (S.solo.length === 2) { S.bring = false; late(0.9, () => answer('he')); S.meet = 0; for (const o of S.solo) freeUp(S, o); return 'here'; } }
+    const from = whence(u), door = doorTo(H.first(from, FACE)) || DOORS[0], busy = H.engaged(u);
+    if (H.out(u)) { H.hurry(u); H.send(u, FACE, 0); (S.coming = S.coming || {})[u] = true; return 'road'; }
+    H.send(u, FACE, busy ? 3 : 2.4); if (u === 'two') S.bring = true; S.coming = S.coming || {}; S.coming[u] = true; if (u === 'two') S.coming.he = S.coming.she = true;
     late(1.1, () => answer(door ? 'door:' + door.key : 'bell', busy)); return busy ? 'busy' : 'comes';
   }
 
@@ -2856,15 +3003,15 @@
      About ten more, and they come in. What the little screen shows: js/ui/family.js */
   const CALL = 5, TRIP = 10, HELLO = { he: ['¿Sí, amor?', '¡Voy para allá!'], she: ['¿Sí, amor?', '¡Voy para allá!'], two: ['¿Bueno, bueno?', '¡Vamos para allá!'], cat: ['¿Miau?', '¡Miau, miau!'], luna: ['¿Mrrr?', '¡Miau!'], pup: ['¡Guau!', '¡Guau, guau, guau!'], dog: ['¿Guau?', '¡Guau, guau!'], saga: ['¿Guau?', '¡Guau!'] };
   function phone(S, u, person) {
-    if (S.call) return S.call.u === u ? 'phone' : 'line'; const H = WOL.Household, call = S.call = { u, by: person, t: 0, long: CALL, trip: TRIP, from: u === 'two' && H.apart ? H.where('he') : H.where(u) || H.where('two'), hello: HELLO[u], state: 'ring' }, pet = PETS.includes(u);
+    if (S.call) return S.call.u === u ? 'phone' : 'line'; const H = WOL.Household, call = S.call = { u, by: person, t: 0, long: CALL, trip: TRIP, from: whence(u), hello: HELLO[u], state: 'ring' }, pet = PETS.includes(u);
     const at = () => { const A = person && callerOf(S, person); return A ? across(S, A.X, A.Z) : 0.5; }, late = (t, fn) => S.after.push([t, () => { if (S.call === call) fn(); }]);
     const q = person && (S.two.gone ? recordOf(S, person) : S.two), A = person && callerOf(S, person);
     // On the way somewhere, they stop for it
     if (q && q.mode === 'walk' && !A.busy) { q.mode = 'stay'; q.to = null; q.place = { name: 'stand', kind: 'floor', key: 'come', x: A.X, z: A.Z, facing: 'front', act: 'stand', quiet: true }; q.act = 'stand'; q.clock = 0; q.left = CALL + 1; }
-    if (q && q.mode === 'stay' && !WOL.Moments.calm(q) && !WOL.Moments.cast(q) && !A.busy) { q.left = Math.max(q.left, CALL + 1); const sits = A.sits; q.book = q.mug = 0; q.want = {}; if (!sits) A.face('front', 0.4); call.sat = sits && A.name; A.pose((S.two.gone ? 'phoning' : 'phoning-' + person) + (sits ? '-sit' : '')); call.held = A; if (q.who) S.meet = Math.max(S.meet, 40); }
+    if (q && q.mode === 'stay' && !WOL.Moments.calm(q) && !WOL.Moments.cast(q) && !A.busy) { q.left = Math.max(q.left, CALL + 1); const sits = A.sits; q.book = q.mug = 0; q.want = {}; if (!sits) A.face('front', 0.4); call.sat = sits && A.name; A.pose((S.two.gone ? 'phoning' : 'phoning-' + person) + (sits ? '-sit' : '')); call.held = A; }
     S.sound('dial', { x: at() }); late(0.9, () => S.sound('ringing', { x: at() })); late(2.1, () => S.sound('ringing', { x: at() }));
     late(3.2, () => { call.state = 'talk'; S.sound(pet ? isCat(u) ? 'meow' : 'bark' : 'hey', { x: at(), she: u === 'she', soft: true, power: 0.4 }); });
-    late(CALL, () => { call.state = 'way'; S.sound('switch', { x: at() }); hangUp(call); S.coming = S.coming || {}; S.coming[u] = true; if (u === 'two') S.coming.he = S.coming.she = true; H.travel(u, FACE, TRIP); if (S.solo.length) S.meet = Math.max(S.meet, 40); });
+    late(CALL, () => { call.state = 'way'; S.sound('switch', { x: at() }); hangUp(call); S.coming = S.coming || {}; S.coming[u] = true; if (u === 'two') S.coming.he = S.coming.she = true; H.travel(u, FACE, TRIP); if (u === 'two') S.bring = true; });
     return 'phone';
   }
   const callerOf = (S, who) => S.two.gone ? (recordOf(S, who) || {}).A : S.couple;
@@ -2912,7 +3059,7 @@
       },
       // js/ui/family.js: who is here, what they are at, what they could do, and off they go
       people: () => (S.two.gone ? S.solo.map(o => o.who) : ['two']).concat(S.pets.map(o => o.kind)), here: u => here(S, u), head: u => headOf(S, u), doing: u => doingOf(S, u),
-      targets: u => targets(S, u), send: (u, to) => send(S, u, to), away: (u, room) => sendAway(S, u, room), summon: u => summon(S, u),
+      targets: u => targets(S, u), send: (u, to) => send(S, u, to), away: (u, room) => sendAway(S, u, room), halt: u => halt(S, u), busy: u => occupied(S, u), summon: u => summon(S, u),
       get chosen() { return S.sel ? S.sel.unit : null; }, choose(u) { S.sel = u ? { unit: u, t: 0, list: [], at: 0, hover: null, aim: -1 } : null; },
       get lit() { return S.sel ? S.sel.list : []; }, get aim() { return S.sel && S.sel.list[S.sel.aim] || null; }, set aim(m) { if (S.sel) S.sel.aim = m ? S.sel.list.indexOf(m) : -1; }, get says() { return S.says || []; },
       get asked() { const q = S.asked; S.asked = null; return q || null; }, ground: (x, y) => ground(S, x, y), love: () => sweet(S),
@@ -2960,7 +3107,9 @@
 
   // The brushes of the room, for js/themes/moments.js and everything else that happens in it
   WOL.RoomKit = {
-    stand, prop, blitLit, rowLit, mote, cloud, hearts, lightAt, shineOn, footShadow, cover, free, wakePet, shoo, useThing, topOf, across, order, refresh: S => furnish(S), seat(S, o, p) { o.spot = p; o.to = null; o.mode = 'stay'; o.clock = 0; o.left = p.long || 20; put(S, o, p.x, p.z, p.h); o.A.pose(p.pose, { seconds: 0 }); if (p.look) o.A.face(p.look, 0); }, PINKS, STEAM, NOTES,
+    // (somebody who is just doing what she asked for does not run after a ball)
+    wakePet(S, o, to) { if (to && o.told > S.t + TOLD - 26) return; wakePet(S, o, to); },
+    stand, prop, blitLit, rowLit, mote, cloud, hearts, lightAt, shineOn, footShadow, cover, free, shoo, useThing, topOf, across, order, refresh: S => furnish(S), seat(S, o, p) { o.spot = p; o.to = null; o.mode = 'stay'; o.clock = 0; o.left = p.long || 20; put(S, o, p.x, p.z, p.h); o.A.pose(p.pose, { seconds: 0 }); if (p.look) o.A.face(p.look, 0); }, PINKS, STEAM, NOTES,
     get FIRE() { return FIRE; }, get WINDOW() { return WINDOW; }, get HALF() { return HALF; }, get DEEP() { return DEEP; }, get EAVE() { return EAVE; }, get room() { return FACE; }, get DOORS() { return DOORS; }, get POOL() { return POOL; }, get SUN() { return SUN; }, get OPEN() { return OPEN; },
     glow(fb, x, y, r, c, a) {
       const A = fb.rows && WOL.RoomKit.aspect || 1.9, y0 = Math.max(0, Math.floor(y - r / A)), y1 = Math.min(fb.rows - 1, Math.ceil(y + r / A)), x0 = Math.max(0, Math.floor(x - r)), x1 = Math.min(fb.cols - 1, Math.ceil(x + r));
@@ -3049,8 +3198,8 @@
     updateView(S); updateTune(S);
     if (S.paste) { S.paste.u += dt / 0.7; S.relit = -1; if (S.paste.u > 1.15) S.paste = null; }
     // While she looks at a wall the others have a rest: nobody would see them
-    if (S.view === 'room') { updateShow(S); updateTwo(S); updateSolo(S); updatePets(S); updateDoors(S); updateChosen(S); updateCall(S, dt); lively(S, dt); WOL.Wonders.tick(S, dt); WOL.Party.tick(S); WOL.Party.rest(S); }
-    WOL.Household.tick(dt, FACE, (unit, from) => { if (S.view === 'room') comeIn(S, unit, from); else S.late = (S.late || []).concat([[unit, from]]); });
+    if (S.view === 'room') { updateShow(S); updateTwo(S); updateSolo(S); updatePets(S); updateDoors(S); updateChosen(S); updateCall(S, dt); tend(S, dt); WOL.Wonders.tick(S, dt); WOL.Party.tick(S); WOL.Party.rest(S); }
+    WOL.Household.hour = S.hour(); WOL.Household.tick(dt, FACE, (unit, from) => { if (S.view === 'room') comeIn(S, unit, from); else S.late = (S.late || []).concat([[unit, from]]); });
     if (S.late && S.view === 'room') { const l = S.late; S.late = null; for (const [u, from] of l) comeIn(S, u, from); }
   }
 
@@ -3122,9 +3271,9 @@
     hot: (S, x, y) => !S.still && !S.map && (!!under(S, x, y) || !!S.sel && !!(litAt(S, x, y) || ground(S, x, y))),
     click(S, x, y) {
       // Somebody is chosen: is this where they should go? js/ui/family.js asks for `asked`
-      if (S.sel && !S.map) { const m = litAt(S, x, y), w = under(S, x, y), f = !m && !w && ground(S, x, y), v = w && (w.what === 'two' ? 'two' : w.what === 'pet' || w.what === 'one' ? w.o.who || w.o.kind : ''); if (m) { S.asked = { mark: m }; return; } if (f) { S.asked = { floor: f }; return; } if (v && v === S.sel.unit) { S.asked = { same: v, x }; return; } if (!w) { S.asked = { none: true }; return; } }
+      if (S.sel && !S.map) { const m = litAt(S, x, y), w = under(S, x, y), f = !m && !w && ground(S, x, y), v = w && (w.what === 'two' ? w.who : w.what === 'pet' || w.what === 'one' ? w.o.who || w.o.kind : ''); if (m) { S.asked = { mark: m }; return; } if (f) { S.asked = { floor: f }; return; } if (v && v === S.sel.unit) { S.asked = { same: v, x }; return; } if (!w) { S.asked = { none: true }; return; } }
       const u = S.map ? null : under(S, x, y); if (!u) return;
-      if (u.what === 'pet' || u.what === 'two' || u.what === 'one') S.touched = u.what === 'two' ? 'two' : u.o.who || u.o.kind;
+      if (u.what === 'pet' || u.what === 'two' || u.what === 'one') S.touched = u.what === 'two' ? u.who : u.o.who || u.o.kind;
       if (u.what === 'pet') u.o.A.touch(x, y);
       else if (u.what === 'two') sweet(S);
       else if (u.what === 'one') { hearts(S, 4, u.o.A); if (u.o.mode === 'stay' && !u.o.A.busy) u.o.A.laugh(1.4); }

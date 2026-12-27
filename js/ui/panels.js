@@ -6,7 +6,7 @@
 
      Panels.define('shop', {
        title: 'Tiendita',
-       size: 'wide',                  // 'wide' (default) | 'small'
+       size: 'wide',                  // 'wide' (default) | 'large' | 'small'
        build(body, panel) { ... },    // once, before it opens for the first time. body is an empty <div>
        open(body, details) { ... },   // every time
        close() { ... },

@@ -84,6 +84,7 @@
   visibility: hidden;
   text-shadow: 0 1px 6px rgba(20, 4, 24, .55);
 }
+.panel[data-size="large"] { width: min(1220px, calc(100vw - 48px)); height: min(840px, calc(100vh - 40px)); }
 .panel[data-size="small"] { width: min(520px, calc(100vw - 48px)); height: min(600px, calc(100vh - 48px)); }
 .panel-head { flex: none; display: flex; align-items: center; gap: 16px; padding: 18px 18px 8px 28px; }
 .panel-title { flex: 1; font: 300 clamp(21px, 2vw, 27px)/1.6 var(--hand); }
@@ -128,14 +129,14 @@
   .dock { top: 80px; bottom: auto; height: 46px; }
   .dock-button { min-width: 40px; height: 40px; padding: 0 7px; }
   .dock-toast { top: 136px; bottom: auto; right: 16px; }
-  .panel, .panel[data-size="small"] { width: calc(100vw - 16px); height: calc(100dvh - 16px); border-radius: 24px; }
+  .panel, .panel[data-size="small"], .panel[data-size="large"] { width: calc(100vw - 16px); height: calc(100dvh - 16px); border-radius: 24px; }
   .panel-head { padding: 12px 10px 4px 18px; gap: 10px; }
   .panel-body { padding: 4px 16px 18px; }
 }
 @media (max-height: 470px) and (min-width: 761px) {
   .dock { bottom: auto; top: 10px; }
   .dock-toast { bottom: auto; top: 66px; }
-  .panel, .panel[data-size="small"] { height: calc(100vh - 16px); }
+  .panel, .panel[data-size="small"], .panel[data-size="large"] { height: calc(100vh - 16px); }
   .panel-head { padding-top: 8px; }
 }
 .no-stage .dock, .no-stage .panel, .no-stage .dock-toast { display: none; }

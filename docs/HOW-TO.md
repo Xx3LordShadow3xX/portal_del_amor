@@ -44,6 +44,8 @@ Music they play, or that the piano teaches: `js/data/tunes.js`. Only very old mu
 
 What happens the first time a room is opened: `js/themes/openings.js`, for the sunny house `js/themes/openings-sun.js`. A thing with `secret: 'house/room'` in `js/data/items.js` stays out of the shop until that room is open.
 
+Who likes which rooms, how long they stay and how much a full room puts them off: `LIKE`, `OWN` and `mood` in `js/engine/household.js`.
+
 "Buenas noches" (behind "Llamar"): the order of the lights and the words are in `js/ui/good-night.js`.
 
 Two rules that never change: whoever changes clothes is behind steam, a screen or a blanket the whole time, and nothing they do ever costs hearts or takes anything away.
