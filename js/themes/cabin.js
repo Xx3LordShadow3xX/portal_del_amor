@@ -1486,12 +1486,22 @@
   // Now and then something small, never on the beat
   function little(S) {
     const q = S.two, C = S.couple, sit = q.place.seat !== undefined, R = S.rand, r = R();
-    q.next = 8 + R() * R() * 26;
-    if (C.busy) return;
+    q.next = 5 + R() * R() * 15;
+    if (C.busy) { q.next = 1.5; return; }
     if (q.act === 'dance') { if (r < 0.6) C.twirl(1.7 + R() * 0.5, 1); else C.pose('hugging', { then: [1.6 + R(), 'dancing'] }); return; }
     const back = before(q);
-    if (q.act === 'read') { if (r < 0.4) C.laugh(1.6); else if (r < 0.7) { C.look('each'); q.glance = 2.4; } else kiss(S, back); }
-    else if (r < 0.34) kiss(S, back); else if (r < 0.55) C.laugh(1.8 + R()); else C.pose('leaning-together', { sit, then: [5 + R() * 8, back] });
+    // Never the same thing twice in a row
+    const read = q.act === 'read', slow = { sit, seconds: 1 + R() * 0.6 }, how = back[1] || {}, list = {
+      laugh: [2, () => { C.laugh(1.6 + R()); if (!read && R() < 0.5) C.look('each'); }],
+      each: [2, () => { C.look('each'); q.glance = 1.8 + R() * 2.4; }],
+      kiss: [read ? 1.2 : 2, () => kiss(S, back)],
+      lean: [read ? 0.8 : 2, () => C.pose('leaning-together', Object.assign({}, slow, { look: read ? 'down' : R() < 0.5 ? 'out' : 'up', then: [4 + R() * 6, back] }))],
+      arm: [sit && !read && !q.want.mug ? 1.6 : 0, () => C.pose('arm-around', Object.assign({}, slow, { look: R() < 0.5 ? 'each' : 'out', then: [4 + R() * 7, back] }))],
+      dream: [1.2, () => C.pose(back[0], Object.assign({}, how, slow, { look: 'up', fwd: -0.07, then: [2 + R() * 2, [back[0], Object.assign({}, how, slow)]] }))],
+      near: [read ? 1.8 : 0, () => C.pose(back[0], Object.assign({}, how, slow, { fwd: 0.13, look: 'down', then: [2 + R() * 2, () => { S.sound('page', { x: across(S, C.X, C.Z) }); }, 0.2, [back[0], Object.assign({}, how, slow)]] }))],
+      stretch: [sit ? 0.5 : 0, () => C.pose('yawning', { sit, then: [1.4, back] })]
+    }, names = Object.keys(list).filter(n => list[n][0] && n !== q.did); let w = r * names.reduce((t, n) => t + list[n][0], 0), name = names[0]; for (const n of names) if ((w -= list[n][0]) <= 0) { name = n; break; }
+    q.did = name; list[name][1]();
   }
   function kiss(S, back) {
     const q = S.two, C = S.couple, sit = q.place.seat !== undefined, s = C.pose('kiss', { sit, then: [1.8 + S.rand() * 1.4, back || before(q)] });
@@ -1595,7 +1605,7 @@
   }
   function finishTwo(S) {
     const q = S.two, C = S.couple, dt = S.dt;
-    if (C.sits) C.seat = (q.place.seat || 0) * C.at.scale / 175;
+    if (C.sits && !WOL.Moments.cast(q)) C.seat = (q.place.seat || 0) * C.at.scale / 175;            // in a scene the scene knows how high they sit
     for (const k of ['cover', 'book', 'mug']) q[k] += ((q.want[k] || 0) - q[k]) * damp(k === 'cover' ? 2.4 : 4, dt);
     // Fire and lamps on them
     if ((q.shine = (q.shine || 0) - dt) <= 0) { q.shine = 1 / 16; shineOn(S, C, C.X, C.Z, 90); }
@@ -1696,7 +1706,7 @@
       const A = o.A; o.clock += dt; if (asked(o)) obeySolo(S, o);
       if (o.mode === 'stay') {
         const p = o.place; if (!WOL.Moments.cast(o)) stand(S, A, p.x, p.z); if (!S.still) o.left -= dt; WOL.Moments.tick(S, o, dt);
-        if ((o.next -= dt) <= 0 && !WOL.Moments.calm(o)) { o.next = 6 + R() * 14; if (!A.busy && !o.want.book && !o.want.mug && !o.m && R() < 0.6) { WOL.Moments.fidget(S, o); o.next *= 0.7; } else if (!A.busy && R() < 0.4) A.look(p.name === 'busy' ? R() < 0.5 ? 'out' : 'down' : o.want.book ? 'down' : R() < 0.3 ? 'up' : 'out'); }
+        if ((o.next -= dt) <= 0 && !WOL.Moments.calm(o)) { o.next = 6 + R() * 14; if (!A.busy && (o.want.book || o.want.mug)) { WOL.Moments.savour(S, o); o.next = 3.5 + R() * 6; } else if (!A.busy && !o.m && R() < 0.6) { WOL.Moments.fidget(S, o); o.next *= 0.7; } else if (!A.busy && R() < 0.4) A.look(p.name === 'busy' ? R() < 0.5 ? 'out' : 'down' : o.want.book ? 'down' : R() < 0.3 ? 'up' : 'out'); }
         if (o.left <= 0 && !o.off && !H.goal(o.who) && !WOL.Director.room(astir(S))) o.left = 2 + R() * 4;
         if (o.left <= 0 && !S.still && (!A.busy || WOL.Moments.cast(o))) {
           // Something else here, or somewhere else. Seldom the other one, if they are here too and have been apart for a while
@@ -1730,7 +1740,7 @@
         const p = o.place, e = smooth(0.5, 1.5, o.clock); if (o.clock > 0.5 && !A.sits) { A.seat = p.seat * S.P.s(p.z); A.pose('sitting', { seconds: 1.2 }); }
         stand(S, A, lerp(p.front[0], p.x, e), lerp(p.front[1], p.z, e)); if (o.clock > 1.9) soloAct(S, o);
       }
-      if (A.sits) A.seat = (o.place.seat || 0) * A.at.scale / 175;
+      if (A.sits && !WOL.Moments.cast(o)) A.seat = (o.place.seat || 0) * A.at.scale / 175;
       for (const k of ['book', 'mug']) o[k] += ((o.want[k] || 0) - o[k]) * damp(4, dt);
       if ((o.shine -= dt) <= 0) { o.shine = 1 / 16; shineOn(S, A, A.X, A.Z, 90); }
       if (!WOL.Moments.cast(o)) A.update(dt);
@@ -1739,7 +1749,7 @@
   }
   // What they carry stays between their hands, or in the one that has it
   function held(fb, S, p) {
-    const h = p.hold, A = p.A, s = S.P.s(p.Z), a = A.joint_('hand' + (h.hand || 0), {}), b = h.hand === undefined ? A.joint_('hand1', {}) : a; WOL.RoomKit.put(fb, S, h.name, h.draw, h.w, h.h, (a.x + b.x) / 2, (a.y + b.y) / 2 - (h.up || 0) * s / S.P.a, s, WOL.RoomKit.light(S, p.X, 90, p.Z, 0.6));
+    const h = p.hold, A = p.A, s = S.P.s(p.Z), a = A.joint_('hand' + (h.hand || 0), {}), b = h.hand === undefined ? A.joint_('hand1', {}) : a; WOL.RoomKit.put(fb, S, h.name, h.draw, h.w, h.h, (a.x + b.x) / 2 + (h.side || 0) * s, (a.y + b.y) / 2 - (h.up || 0) * s / S.P.a, s, WOL.RoomKit.light(S, p.X, 90, p.Z, 0.6));
   }
   // Somebody who moves on their own in a moment for two
   function drawPuppet(fb, S, u, p) {
@@ -1758,7 +1768,7 @@
     if (A.beyond) { behindWall(fb, S, A, A.at.scale * 0.6, A.at.scale / a * 1.2); return; }
     const c = lightAt(S, A.X, 50, A.Z + 10, LC); for (let i = 0; i < 3; i++) c[i] = Math.min(1.5, c[i]);
     if (A.sits && o.book > 0.05) { const p = A.anchor('hands'), b = prop(S, 'book', BOOK, 34, 21, s); blitLit(fb, b, p.x - b.cols / 2, p.y - b.rows * 0.75 + (1 - o.book) * 3, c, o.book); }
-    if (A.sits && o.mug > 0.05) { const p = A.anchor(A.name === 'sipping' ? o.who === 'he' ? 'his-hand' : 'her-hand' : 'hands'), b = prop(S, 'mug' + (o.who === 'he' ? 0 : 1), MUG(o.who === 'he' ? '#6fa3c8' : '#e87a90'), 15, 14, s); blitLit(fb, b, p.x - b.cols / 2, p.y - b.rows * 0.8, c, o.mug); }
+    if (A.sits && o.mug > 0.05) { const h0 = A.joint_('hand0', {}), h1 = A.joint_('hand1', {}), p = A.name === 'sipping' ? h0.y < h1.y ? h0 : h1 : A.anchor('hands'), b = prop(S, 'mug' + (o.who === 'he' ? 0 : 1), MUG(o.who === 'he' ? '#6fa3c8' : '#e87a90'), 15, 14, s); blitLit(fb, b, p.x - b.cols / 2, p.y - b.rows * 0.8, c, o.mug); }
     const w = A.at.scale * 0.6; cover(fb, S, Math.floor(A.at.x - w), Math.floor(A.at.y - A.at.scale / a * 1.2), Math.ceil(A.at.x + w), Math.ceil(A.at.y + 2), A.Z + 3); extra(fb, S, o, 'front');
     drawPhone(fb, S, A); if (WOL.Household.tray === o.who && !A.beyond) { const h = A.anchor('hands'), D = WOL.Moments.D; if (A.facing !== 'away') WOL.RoomKit.put(fb, S, 'tray', D.tray, 58, 30, h.x, h.y - 5 * s, s, c); }
   }

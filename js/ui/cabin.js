@@ -824,7 +824,7 @@ const Cabin = (function () {
       const dust = bed.air('bandpass', 2400, 0.5), specks = bed.often(5, at => { const q = WOL.CabinRoom.tune; if (q) bed.sample('crack', at, { x: q.x, g: 0.004 + 0.012 * R() * R(), speed: between(1.2, 2.2), wet: 0.1, cut: 3800 }); });
       let who = null, next = 0, bar = 0, turn = 0;
       return () => {
-        const q = WOL.CabinRoom.tune, now = bed.studio.now(), old = q && q.id === 'gramophone';
+        const q = WOL.CabinRoom.tune, now = bed.studio.now(), old = q && !!(Catalog.get(q.id) || {}).waltz;
         dust.to(2400, old ? 0.011 : 0, 0.5); specks(old ? 1 : 0);
         if (!q) { who = null; return; }
         if (who !== q.id) { who = q.id; next = now + 0.5; bar = turn = 0; }

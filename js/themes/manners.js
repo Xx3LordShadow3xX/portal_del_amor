@@ -55,6 +55,20 @@
     if (g[5]) { const at = A.base, d = g[5] * (flip ? -1 : 1); A.turn(at + d, 0.7); S.after.push([1.6 + R(), () => { if (o.A === A && o.mode === 'stay' && !A.sits && A.name === 'standing') A.turn(at, 0.7); }]); }
   };
 
+  // With a book or a cup in their hands. [look, bow, head, seconds, how often, what else]
+  const SAVOUR = {
+    book: [['down', 0.06, 0, 1.2, 3, 'page'], ['down', 0.17, 0.12, 3, 1.6], ['out', 0, 0.5, 2.2, 1.6], ['up', -0.06, -0.2, 2.4, 1.2], ['down', 0.02, 0.1, 1.6, 1.2, 'laugh'], ['down', -0.09, -0.12, 3.4, 1.2]],
+    mug: [['down', 0.12, 0, 1.7, 2, 'blow'], ['out', 0, 0.5, 2.6, 2], ['up', -0.05, -0.15, 2, 1.4, 'ah'], ['out', -0.08, -0.45, 3, 1.4], ['down', 0.03, 0.2, 2.4, 1]]
+  };
+  M.savour = (S, o) => {
+    const A = o.A, kind = o.want.book ? 'book' : 'mug', name = A.name, flip = R() < 0.5 ? -1 : 1, list = SAVOUR[kind].filter(n => n !== o.did); let r = R() * list.reduce((t, n) => t + n[4], 0), g = list[0]; for (const n of list) if ((r -= n[4]) <= 0) { g = n; break; }
+    o.did = g; const x = K.across ? K.across(S, A.X, A.Z) : 0.5, slow = () => 0.6 + R() * 0.5, KK = M.kit(), h = A.anchor('heads');
+    A.pose(name, { sit: true, seconds: slow(), look: g[0], fwd: g[1], head: g[2] * flip, then: [g[3] * (0.7 + R() * 0.7), [name, { sit: true, seconds: slow(), look: kind === 'book' ? 'down' : 'out', head: (R() - 0.5) * 0.2 }]] });
+    if (g[5] === 'page') S.sound('page', { x }); else if (g[5] === 'laugh') A.laugh(1.3);
+    else if (g[5] === 'blow') for (let i = 0; i < 5; i++) KK.mote(S, { x: h.x + flip * (1 + R()), y: h.y + 3, vx: flip * (2 + R() * 3), vy: -0.6 - R(), life: 1.2, wait: 0.7 + R() * 0.5, g: K.GL['~'] || K.GL['·'], c: [0.94, 0.95, 1], glow: 0.2 });
+    else if (g[5] === 'ah') KK.mote(S, { x: h.x + flip * 3, y: h.y - 1, vx: flip, vy: -1.2, life: 1.5, wait: 0.8, g: K.GL['♪'] || K.GL['·'], c: [1, 0.8, 0.7], glow: 0.3 });
+  };
+
   /* ---------- Small drawings, in cm ---------- */
 
   D.bowl = (c, w, h) => { c.fillStyle = '#5f9fb8'; c.beginPath(); c.moveTo(0, h * 0.3); c.lineTo(w, h * 0.3); c.quadraticCurveTo(w * 0.92, h, w * 0.6, h); c.lineTo(w * 0.4, h); c.quadraticCurveTo(w * 0.08, h, 0, h * 0.3); c.fill(); c.fillStyle = '#8fc8dc'; c.fillRect(w * 0.1, h * 0.36, w * 0.2, h * 0.3); c.fillStyle = '#ffe9b4'; c.beginPath(); c.ellipse(w / 2, h * 0.3, w * 0.46, h * 0.2, 0, 0, 7); c.fill(); };
