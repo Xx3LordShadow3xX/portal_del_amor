@@ -606,8 +606,7 @@
     calm: true,
     begin(K, S, u, m) { const A = K.body(S, u), p = u.place; if (p.pet) { K.face(m, A, p.facing); K.pose(m, A, 'sitting', { sit: true, look: 'down' }); A.seat = 0; } },
     tick(K, S, u, m, dt) {
-      const q = S.pets.find(q => q.kind === u.place.pet), A = K.body(S, u); if (!q || Math.hypot(q.A.X - A.X, q.A.Z - A.Z) > 150) { u.left = Math.min(u.left, 1); return; } if (!A.busy && A.name !== 'offering') A.pose('offering', { sit: true, look: 'down' });
-      K.every(m, 'hand', dt, 1.6, 3, () => { const h = q.A.anchor('head'), x = K.across(S, q.A.X, q.A.Z); K.love(S, h.x, h.y - 1, 2); S.sound(isCat(q.kind) ? 'purr' : 'hop', { x, power: 0.4 }); if (!q.A.busy && q.mode === 'stay' && q.A.name !== 'sleeping') q.A.pose(isCat(q.kind) ? 'loaf' : 'happy', { then: [2, 'sitting'] }); });
+      const q = S.pets.find(q => q.kind === u.place.pet), A = K.body(S, u); if (!q || Math.hypot(q.A.X - A.X, q.A.Z - A.Z) > 150) { u.left = Math.min(u.left, 1); return; } WOL.PetLife.pat(K, S, u, m, q, A, dt);
     }
   });
   // A hand for whoever is lying around

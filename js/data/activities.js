@@ -74,7 +74,7 @@ const ACTIVITIES = {
 };
 
 // What the tag of an animal says, by how it lies or sits there
-const PET_DOING = { sleeping: 'durmiendo', loaf: 'hecha un pan', lying: 'descansando', sitting: 'mirándolo todo', grooming: 'lavándose', playing: 'jugando', walking: 'dando una vuelta', trotting: 'corriendo', waiting: 'esperando en la puerta' };
+const PET_DOING = { sleeping: 'durmiendo', loaf: 'hecha un pan', lying: 'descansando', sitting: 'mirándolo todo', grooming: 'lavándose', playing: 'jugando', happy: 'feliz', stretching: 'estirándose', sniffing: 'oliéndolo todo', alert: 'atenta', nudging: 'pidiendo cariñitos', cuddling: 'acurrucada', crouching: 'al acecho', stalking: 'al acecho', pawing: 'dando la patita', refusing: 'diciendo que no', flopped: 'dormida de golpe', running: 'corriendo como loca', begging: 'pidiendo', walking: 'dando una vuelta', trotting: 'corriendo', waiting: 'esperando en la puerta' };
 
 const TASTES = {
   he: { grill: 2, fetch: 1.3, piano: 1.6, guitar: 1.7, study: 1.2, paint: 0.8, cook: 1.7, tea: 1.2, snack: 1.6, look: 0.9, read: 0.8 },

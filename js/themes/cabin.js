@@ -1923,7 +1923,7 @@
     return out;
   }
   function setupPets(S) {
-    S.pets = []; S.romp = 30 + S.rand() * 60;
+    S.pets = []; S.play = null; S.romp = 12 + S.rand() * 25;
     if (!WOL.placePet) return;
     for (const kind of WOL.Household.inside(FACE).filter(u => PETS.includes(u))) {
       const o = newPet(S, kind);
@@ -1935,13 +1935,15 @@
       const A = WOL.placePet(S, { kind, x: 0, y: 0, scale: 175 * S.P.s(100), pose: 'lying', facing: S.rand() < 0.5 ? 'left' : 'right', context: 'default', lighting: { show: 0.86, rimPower: 0.5 } }), o = { kind, A, spot: null, mode: 'stay', left: 24 + S.rand() * 40, clock: 0, next: 5 + S.rand() * 9, up: 0, shine: 0, h: 99 };
       A.X = A.Z = 0; S.pets.push(o); return o;
   }
-  const put = (S, o, x, z, h) => { stand(S, o.A, x, z, h); o.h = h || 0; };
+  const put = (S, o, x, z, h) => { stand(S, o.A, x, z, h); o.h = h || 0; o.A.o.still = o.h > 6; };
 
+  // to.hurry: it has heard something, no time to stretch
   function wakePet(S, o, to) {
     const A = o.A, list = placesOfPets(S, o).filter(p => !o.spot || p.key !== o.spot.key);
     const out = !to && !S.hush && (WOL.Household.goal(o.kind) || WOL.Household.sent(o.kind) !== FACE && S.rand() < 0.3) && wayOut(S, o.kind);
     o.to = to || out || (S.rand() < 0.2 || !list.length ? stroll(S, o) : choose(S, list.map(p => [p, p.like])));
-    o.mode = 'rise'; o.clock = 0; A.pose(A.name === 'sleeping' || A.name === 'loaf' ? 'stretching' : 'standing', { then: [0.3, 'standing'] });
+    o.mode = 'rise'; o.clock = 0; o.eye = null; A.look(null);
+    if (!A.P.rest && !A.busy) A.pose('standing', { seconds: 0.35 }); else A.rise('standing', !!(o.eager || o.to.hurry || to && to.key === 'watch' && WOL.PetLife && WOL.PetLife.hungry(S, o)));
   }
   function stroll(S, o) {
     const r = girth(o), near = others(S, o);
@@ -1949,78 +1951,60 @@
     return { key: 'walk', x: 0, z: DEEP * 0.8, h: 0, pose: 'sitting', base: 240, order: null, brief: true };
   }
 
-  // Two of the dogs play: nose to nose, and then one runs and the other one after it
-  function romp(S) {
-    const pack = S.pets.filter(o => !isCat(o.kind) && o.mode === 'stay' && !o.A.busy).sort(() => S.rand() - 0.5), big = pack[0], small = pack[1];
-    if (!big || !small || big.mode !== 'stay' || small.mode !== 'stay' || big.A.busy || small.A.busy) return false;
-    const r = girth(big) + girth(small) + 8;
-    for (let i = 0; i < 14; i++) {
-      const x = (S.rand() - 0.5) * HALF * 1.2, z = DEEP * (0.533 + S.rand() * 0.367), side = S.rand() < 0.5 ? 1 : -1, x2 = x + side * r, bad = q => q.o !== big && q.o !== small && (Math.abs(q.x - x) < q.r + 50 || Math.abs(q.x - x2) < q.r + 40) && Math.abs(q.z - z) < 34;
-      if (!free(S, x, z, 10) || !free(S, x2, z, 6) || Math.abs(x2) > HALF - 50 || others(S, null).some(bad)) continue;
-      const at = { key: 'romp', z, h: 0, pose: 'playing', base: z, order: null, brief: true };
-      wakePet(S, big, Object.assign({ x, look: side > 0 ? 'right' : 'left' }, at)); wakePet(S, small, Object.assign({ x: x2, look: side > 0 ? 'left' : 'right' }, at));
-      return true;
-    }
-    return false;
-  }
   // Whoever lies where the two want to stand gets up and makes room
   function inTheWay(S, o) {
     const q = S.two, p = q.mode === 'stay' ? q.place : q.to; if (q.gone || !p || p.seat || o.h > 6) return false;
     const w = (p.name === 'dance' ? 66 : 38) + girth(o); return Math.abs(p.x - o.A.X) < w && Math.abs(p.z - o.A.Z) < 26;
   }
 
+  // At a walk, at a trot, at a gallop: cm in a second
+  const PACES = { cat: [50, 106, 215], luna: [48, 96, 180], dog: [66, 124, 240], saga: [66, 120, 235], pup: [54, 112, 200] };
+
   function updatePets(S) {
-    const dt = S.dt, R = S.rand;
-    if (!S.still && !S.hush && (S.romp -= dt) <= 0) S.romp = romp(S) ? 70 + R() * 150 : 8 + R() * 10;
+    const dt = S.dt, R = S.rand, H = WOL.Household;
+    if (WOL.PetLife) WOL.PetLife.tick(S, dt);
     for (const o of S.pets) {
       const A = o.A; o.clock += dt;
+      if (o.eye) { if ((o.eyeFor -= dt) <= 0) { o.eye = null; A.look(null); } else A.look(o.eye()); }
       if (o.mode === 'stay') {
         const p = o.spot; put(S, o, p.x, p.z, p.h);
         if (!S.still && !A.busy && !S.hush) o.left -= dt;
-        if ((o.next -= dt) <= 0) {
-          // Asleep it only breathes; awake it washes, looks around, turns over
-          o.next = 7 + R() * R() * 34;
-          if (!A.busy && A.name !== 'sleeping') { const r = R(); if (r < 0.3) A.pose(isCat(o.kind) ? 'grooming' : 'happy', { then: [2.5 + R() * 3, p.pose] }); else if (r < 0.5 && p.pose !== 'sleeping') A.pose('sleeping'); else if (r < 0.7 && !S.two.gone) A.look(S.couple.anchor('heads')); else A.look(null); }
-        }
+        if ((o.next -= dt) <= 0) idle(S, o, p);
         if (o.left > 0.8 && !S.still && !A.busy && inTheWay(S, o)) o.left = 0.3 + R() * 0.5;
-        if (o.left <= 0) { if (WOL.Household.goal(o.kind) || WOL.Director.room(astir(S))) wakePet(S, o); else o.left = 2 + R() * 5; }
+        if (A.fedUp) { A.fedUp = false; if (o.left > 3) o.left = 2.2; }
+        if (o.left <= 0 && !A.busy) { if (H.goal(o.kind) || WOL.Director.room(astir(S))) wakePet(S, o); else o.left = 2 + R() * 5; }
       } else if (o.mode === 'rise') {
         put(S, o, A.X, A.Z, o.h);
-        if (o.clock > 1.5 && !A.busy || o.clock > 4) {
-          if (o.h > 6 || o.spot && (o.spot.order || o.spot.swim)) { o.mode = 'down'; o.clock = 0; o.from = [A.X, A.Z, o.h]; o.goal = [o.spot.fx === undefined ? A.X : o.spot.fx, Math.min(DEEP - 8, o.spot.base), 0]; if (o.spot.swim) WOL.Sunny.leave(S, o); A.pose('jumping', { seconds: 0.2 }); } else walk(S, o);
+        // Already on its way with the last of getting up
+        if (o.clock > 0.15 && A.name === 'standing' && !A.queue.length && !(A.wait > 0) && A.p > 0.72 || o.clock > 8) {
+          if (o.h > 6 || o.spot && (o.spot.order || o.spot.swim)) { leap(o, 'down', o.spot.fx === undefined ? A.X : o.spot.fx, Math.min(DEEP - 8, o.spot.base), 0, R); if (o.spot.swim) WOL.Sunny.leave(S, o); }
+          else if (o.to.leap) leap(o, 'up', o.to.x, o.to.z, 0, R); else walk(S, o);
         }
-      } else if (o.mode === 'down' || o.mode === 'up') {
-        // A leap: up in a bow, down in a bow
-        const u = Math.min(1, o.clock / (0.42 + Math.abs(o.goal[2] - o.from[2]) / 420)), e = u, h = lerp(o.from[2], o.goal[2], e) + Math.sin(u * Math.PI) * (12 + Math.abs(o.goal[2] - o.from[2]) * 0.16);
-        put(S, o, lerp(o.from[0], o.goal[0], e), lerp(o.from[1], o.goal[1], e), h); A.fly = u < 1 ? Math.cos(u * Math.PI) : null;
-        o.air = o.mode === 'up' ? o.to.order : o.spot && o.spot.order;
-        if (u >= 1) { if (o.mode === 'down') { A.pose('standing', { seconds: 0.25 }); if (o.spot && o.spot.swim) WOL.Sunny.shake(S, o); walk(S, o); } else arrive(S, o); }
-      } else if (o.mode === 'walk') {
-        const W = o.way, wait = ahead(S, o, W.x, W.z, W.dx, W.dz, girth(o)), there = follow(S, W, dt, wait && !(o.held > 2.5));
+      } else if (o.mode === 'down' || o.mode === 'up') fly(S, o);
+      else if (o.mode === 'walk') {
+        const W = o.way, wait = o.held < 5 && inFront(S, o, W), there = tread(S, o, dt, wait);
         o.held = wait ? (o.held || 0) + dt : Math.max(0, (o.held || 0) - dt * 2);
-        if (o.held > 1.6 && !o.round) { o.round = true; walk(S, o); continue; }            // still there: go around
-        put(S, o, W.x, W.z, 0);
-        const f = Math.abs(W.dx) > Math.abs(W.dz) * 0.45 ? W.dx > 0 ? 'right' : 'left' : W.dz > 0 ? 'front' : 'away';
-        if (f !== o.headed && W.long - W.at > 8) { o.headed = f; A.face(f, 0.4); }
+        if (o.held > (o.round ? 3.2 : 1.2) && o.round !== 2) { o.round = o.round ? 2 : 1; walk(S, o); continue; }            // still there: go around
+        if (o.clock > 16 + W.long / 25) { o.to = stroll(S, o); o.clock = 0; walk(S, o); continue; }      // whatever it was: enough of that
         if (there && o.to.door) {
           A.face(o.to.facing, 0.3); o.clock = 0;
-          if (WOL.Household.shut(o.to.door.to, o.kind)) { o.mode = 'wait'; o.patience = 14 + R() * 18; o.next = 1.2 + R() * 2; A.pose('sitting', { seconds: 0.6 }); } else { o.mode = 'through'; A.low = !!o.to.low; }
+          if (H.shut(o.to.door.to, o.kind)) { o.mode = 'wait'; o.patience = 14 + R() * 18; o.next = 1.2 + R() * 2; A.pose('sitting', { seconds: 0.6 }); } else { o.mode = 'through'; A.low = !!o.to.low; if (A.name === 'standing') A.pose('walking', { seconds: 0.3 }); }
         }
-        else if (there) { const t = o.to; if (t.order || t.h > 6 || t.swim) { o.mode = 'up'; o.clock = 0; o.from = [A.X, A.Z, 0]; o.goal = [t.x, t.z, t.h]; A.pose('jumping', { seconds: 0.2 }); } else arrive(S, o); }
+        else if (there) { const t = o.to; if (t.order || t.h > 6 || t.swim || t.leap) leap(o, 'up', t.x, t.z, t.h, R); else arrive(S, o); }
       }
       if (o.mode === 'wait') {
         // Occupied. One sits down before the door and says so now and then
         put(S, o, A.X, A.Z, 0);
-        if ((o.next -= dt) <= 0) { o.next = 4 + R() * 6; S.sound(isCat(o.kind) ? 'meow' : 'bark', { x: across(S, A.X, A.Z), power: isCat(o.kind) ? 1 : 0.5 }); }
-        if (!WOL.Household.shut(o.to.door.to, o.kind)) { if (o.clock > 1.5 && !A.busy) { o.to.x = A.X; o.mode = 'through'; o.clock = 0; A.pose('walking', { seconds: 0.4 }); } }
+        if ((o.next -= dt) <= 0) { o.next = 4 + R() * 6; if (!A.busy) A.habit(R() < 0.5 ? 'tilt' : 'look'); S.sound(isCat(o.kind) ? 'meow' : 'bark', { x: across(S, A.X, A.Z), power: isCat(o.kind) ? 1 : 0.5 }); }
+        if (!H.shut(o.to.door.to, o.kind)) { if (o.clock > 1.5 && !A.busy) { o.to.x = A.X; o.mode = 'through'; o.clock = 0; A.pose('walking', { seconds: 0.4 }); } }
         else if (o.clock > o.patience && !S.still) wakePet(S, o, stroll(S, o));
       }
       if (o.mode === 'through' || o.mode === 'enter') {
         const d = o.to.door, u = clamp((o.clock - (o.mode === 'through' ? 0.35 : 0.3)) / (passing(d) * 0.85), 0, 1), was = o.u || 0; pass(S, A, d, o.mode === 'through' ? u : 1 - u, 0); o.u = u;
         if (A.low && was < 0.3 && u >= 0.3) { WOL.Doors.push(d.key); S.sound('hop', { x: across(S, A.X, 60), power: 0.5 }); }
         if (u >= 1) {
-          o.u = 0; if (o.mode === 'through') { o.gone = true; WOL.Household.move(o.kind, d.to); continue; }
-          seenAgain(A); const on = WOL.Household.goal(o.kind) && wayOut(S, o.kind), list = placesOfPets(S, o); const bed = o.first && list.find(p => S.byKey.get(p.key) && /^bed/.test(S.byKey.get(p.key).it.id)); o.first = false; o.to = o.order || bed || on || called(S, o.kind, o) || (list.length && R() < 0.8 ? choose(S, list.map(p => [p, p.like])) : stroll(S, o)); walk(S, o);
+          o.u = 0; if (o.mode === 'through') { o.gone = true; H.move(o.kind, d.to); continue; }
+          seenAgain(A); const on = H.goal(o.kind) && wayOut(S, o.kind), list = placesOfPets(S, o); const bed = o.first && list.find(p => S.byKey.get(p.key) && /^bed/.test(S.byKey.get(p.key).it.id)); o.first = false; o.to = o.order || bed || on || called(S, o.kind, o) || (list.length && R() < 0.8 ? choose(S, list.map(p => [p, p.like])) : stroll(S, o)); walk(S, o);
         }
       }
       if ((o.shine -= dt) <= 0) { o.shine = 1 / 12; shineOn(S, A, A.X, A.Z, o.h + 18, true); }
@@ -2028,25 +2012,127 @@
     }
     if (S.pets.some(o => o.gone)) S.pets = S.pets.filter(o => !o.gone);
   }
+
+  /* While it stays: the small things of its own, a look at somebody, and now and then it
+     lies down differently. Asleep it only breathes, and an ear hears something */
+  function idle(S, o, p) {
+    const A = o.A, R = S.rand, w = A.ways; o.next = (2.2 + R() * R() * 17) / (0.7 + (w.energy || 0));
+    if (A.busy || S.hush && !A.awake) return;
+    if (!A.awake) { o.next = 8 + R() * 16; if (R() < 0.3) A.flick[R() < 0.5 ? 0 : 1] = 1; else if (R() < 0.12 && !isCat(o.kind)) A.habit('thump'); return; }
+    const r = R(), eyes = !S.two.gone ? () => S.couple.anchor('heads') : S.solo.length ? () => S.solo.length ? S.solo[0].A.anchor('heads') : null : null;
+    if (r < 0.26 + 0.24 * (w.heed || 0) && eyes && R() < 0.55 + 0.4 * (w.hug || 0)) { o.eye = eyes; o.eyeFor = 2 + R() * 5 * (0.5 + (w.heed || 0)); if (R() < (w.heed || 0)) A.habit('tilt'); }
+    else if (r < 0.74) A.fidget();
+    else if (r < 0.9 && p.pose !== 'playing' && !p.pet) { const all = o.kind === 'luna' ? ['loaf', 'loaf', 'sitting'] : isCat(o.kind) ? ['sitting', 'loaf', 'lying'] : ['sitting', 'lying', 'lying'], n = all[R() * all.length | 0]; if (n !== A.name && (A.P.rest || p.h < 6)) A.pose(n); else if (o.h < 6 && !p.look) A.face((R() < 0.5 ? -1 : 1) * (0.5 + R() * 1.05), 0.9); }
+    else if (R() < (p.pose !== 'sitting' ? 1 : 0.3 * (w.calm || 0)) * (1 - 0.8 * (w.energy || 0)) + (o.tired || 0) * 0.5) { if (R() < 0.6) A.habit('yawn'); A.pose(isCat(o.kind) ? 'loaf' : 'lying', { then: [2 + R() * 3, 'sleeping'] }); }
+  }
+
+  /* A leap: it looks, goes down on its hind legs (a cat aims), flies in a bow and lands
+     with its weight. mode 'down' from a shelf, 'up' onto one or simply over there */
+  function leap(o, mode, x, z, h, R) {
+    const A = o.A, far = Math.hypot(x - A.X, z - A.Z), cat = isCat(o.kind);
+    o.mode = mode; o.from = [A.X, A.Z, o.h]; o.goal = [x, z, h]; o.sprung = false; o.clock = -(0.22 + R() * 0.2 + (cat && h > 50 ? 0.35 + R() * 0.4 : 0));
+    if (far > 8) A.face(Math.atan2(x - A.X, z - A.Z), 0.3);
+    A.pose('crouching', { seconds: Math.min(0.34, -o.clock) }); if (cat && o.clock < -0.5) A.habit('wiggle');
+  }
+  function fly(S, o) {
+    const A = o.A, rise = o.goal[2] - o.from[2], far = Math.hypot(o.goal[0] - o.from[0], o.goal[1] - o.from[1]), u = clamp(o.clock / (0.38 + Math.abs(rise) / 420 + far / 900), 0, 1);
+    if (o.clock >= 0 && !o.sprung) { o.sprung = true; A.pose('jumping', { seconds: 0.14 }); if (o.mode === 'up') o.air = o.to.order; }
+    put(S, o, lerp(o.from[0], o.goal[0], u), lerp(o.from[1], o.goal[1], u), lerp(o.from[2], o.goal[2], u) + Math.sin(u * Math.PI) * (12 + Math.abs(rise) * 0.16 + far * 0.1));
+    A.fly = o.sprung && u < 1 ? Math.cos(u * Math.PI) : null; o.air = o.mode === 'up' ? o.sprung ? o.to.order : null : o.spot && o.spot.order;
+    if (u < 1) return;
+    A.land(0.7 + Math.max(0, -rise) / 130); o.sprung = false; S.sound('hop', { x: across(S, A.X, A.Z), power: 0.25 });
+    if (o.mode === 'down') { A.pose('standing', { seconds: 0.25 }); if (o.spot && o.spot.swim) WOL.Sunny.shake(S, o); walk(S, o); } else arrive(S, o);
+  }
+
+  /* Its way over the floor: the free cells of wayTo, with the corners rounded and long
+     straight lines a little bent, for no animal walks along a ruler */
+  function petWay(S, o, pts) {
+    const w = o.A.ways, R = S.rand, out = [pts[0]]; let m = null;
+    const ok = (x, z) => { m = m || floorMap(S, girth(o) * 0.3, o); return Math.abs(x) < HALF - 34 && z > 60 && z < DEEP - 5 && !m[cellOf(x, z)]; };
+    const line = [pts[0]];
+    for (let i = 1; i < pts.length; i++) {
+      const a = pts[i - 1], b = pts[i], d = Math.hypot(b[0] - a[0], b[1] - a[1]);
+      if (d > 120) { const k = (R() < 0.5 ? -1 : 1) * Math.min(34, d * (0.05 + 0.07 * R())) * (0.6 + (w.energy || 0)), t = 0.35 + 0.3 * R(), x = lerp(a[0], b[0], t) - (b[1] - a[1]) / d * k, z = lerp(a[1], b[1], t) + (b[0] - a[0]) / d * k; if (ok(x, z)) line.push([x, z]); }
+      line.push(b);
+    }
+    for (let i = 1; i < line.length - 1; i++) {
+      const a = line[i - 1], b = line[i], c = line[i + 1], d1 = Math.hypot(b[0] - a[0], b[1] - a[1]), d2 = Math.hypot(c[0] - b[0], c[1] - b[1]); let r = Math.min(d1 * 0.5, d2 * 0.5, 70);
+      const at = (t, r) => { const p = [lerp(b[0], a[0], r / d1), lerp(b[1], a[1], r / d1)], q = [lerp(b[0], c[0], r / d2), lerp(b[1], c[1], r / d2)], u = 1 - t; return [u * u * p[0] + 2 * u * t * b[0] + t * t * q[0], u * u * p[1] + 2 * u * t * b[1] + t * t * q[1]]; };
+      while (r > 9 && !ok(...at(0.5, r))) r *= 0.6;
+      if (r > 4) for (let k = 0; k <= 6; k++) out.push(at(k / 6, r)); else out.push(b);
+    }
+    out.push(line[line.length - 1]); return out;
+  }
   function walk(S, o) {
-    const A = o.A, t = o.to, tx = t.fx === undefined ? t.x : t.fx, z = clamp(t.base, 60, DEEP - 6), wide = girth(o) * 0.5, pts = wayTo(S, A.X, A.Z, tx, z, wide, o) || wayTo(S, A.X, A.Z, tx, z, 4) || [[A.X, A.Z], [tx, z]], quick = t.key === 'romp' || o.eager || (isCat(o.kind) ? S.rand() < 0.15 : S.rand() < (o.kind === 'pup' ? 0.6 : 0.45));
-    o.spot = null; o.air = null; o.way = journey(pts, quick ? (o.kind === 'pup' ? 92 : 105) : BIG(o.kind) ? 62 : o.kind === 'pup' ? 50 : 48); o.mode = 'walk'; o.headed = ''; A.pose(quick ? 'trotting' : 'walking', { seconds: 0.3 });
+    const A = o.A, t = o.to, R = S.rand, w = A.ways, wide = girth(o) * 0.5, all = (t.through || []).concat([[t.fx === undefined ? t.x : t.fx, clamp(t.base, 60, DEEP - 6)]]); let pts = [[A.X, A.Z]];
+    for (const [x, z] of all) { const [a, b] = pts[pts.length - 1], leg = wayTo(S, a, b, x, z, wide, o) || wayTo(S, a, b, x, z, 4) || [[a, b], [x, z]]; pts = pts.concat(leg.slice(1)); }
+    const tier = t.tier !== undefined ? t.tier : o.eager || t.hurry ? 1 : R() < (w.energy || 0) * 0.65 ? 1 : 0, P = PACES[o.kind] || PACES.dog;
+    if (!o.round) o.clock = 0; o.spot = null; o.air = null; o.held = o.held || 0; o.way = journey(petWay(S, o, pts), t.speed || P[tier] * w.pace * (0.9 + 0.22 * R())); o.way.tier = tier; o.mode = 'walk'; o.gaitFor = 0; o.stood = 0;
+    A.pose(t.gait || (tier ? 'trotting' : 'walking'), { seconds: 0.35 });
   }
+  // Somebody crosses its way: it lets them pass. Whoever stands still was walked around from the start
+  function inFront(S, o, W) {
+    const l = Math.hypot(W.dx, W.dz) + 0.01, r = girth(o), ux = W.dx / l, uz = W.dz / l;
+    const hit = (A, R, goes) => { const x = A.X - W.x, z = A.Z - W.z, u = x * ux + z * uz, v = Math.abs(x * uz - z * ux); return goes ? u > 0 && u < r + R + 14 && v < (r + R) * 0.55 : u > 0 && u < r * 0.8 + R * 0.6 && v < R * 0.4; };
+    if (!S.two.gone && !S.couple.sits && hit(S.couple, 40, S.two.mode !== 'stay')) return true;
+    for (const q of S.solo) if (!q.A.sits && hit(q.A, 24, q.mode !== 'stay')) return true;
+    for (const q of S.pets) { if (q === o) break; if (q.h < 6 && q.mode === 'walk' && hit(q.A, girth(q), true)) return true; }
+    return false;
+  }
+  /* One piece of the way. It turns before it goes, slows down in the bends and where the
+     way ends, and its legs do whatever that speed asks for */
+  function tread(S, o, dt, wait) {
+    const A = o.A, W = o.way, t = o.to, P = PACES[o.kind] || PACES.dog, w = A.ways, left = W.long - W.at, E = W.eye || (W.eye = [0, 0]);
+    along(W, Math.min(W.long, W.at + 10 + W.v * 0.12), E);
+    const dx = E[0] - W.x, dz = E[1] - W.z, far = Math.hypot(dx, dz), aim = far > 1.5 ? Math.atan2(dx, dz) : A.yaw, off = Math.abs(Math.atan2(Math.sin(aim - A.yaw), Math.cos(aim - A.yaw)));
+    const brake = left < W.speed * 0.6 ? Math.sqrt(left / (W.speed * 0.6)) * 0.92 + 0.08 : 1, bend = off > 1.5 ? 0.04 : 1 - 0.75 * smooth(0.25, 1.5, off), want = wait ? 0 : W.speed * brake * bend;
+    W.v += (want - W.v) * damp(want > W.v ? W.tier ? 3.4 : 4.5 : 7, dt); const step = Math.min(left, W.v * dt); W.at += step; along(W, W.at, W);
+    if (far > 0.01) { W.dx = dx; W.dz = dz; }
+    put(S, o, W.x, W.z, 0); A.steer(aim, step * A.at.scale / 175, dt);
+    // Walk, trot or gallop, not at every wobble of the speed
+    o.gaitFor += dt; o.stood = W.v < 4 && wait ? o.stood + dt : 0;
+    const g = o.stood > 0.35 ? 'standing' : t.gait && W.v < P[0] ? t.gait : W.v > (P[1] + P[2]) * 0.46 * w.pace ? 'running' : W.v > (P[0] + P[1]) * 0.47 * w.pace ? 'trotting' : 'walking';
+    if (g !== A.name && !A.queue.length && (o.gaitFor > 0.3 || g === 'standing')) { o.gaitFor = 0; A.pose(g, { seconds: 0.3 }); }
+    if (W.tier > 1 && w.bounce > 1.4 && W.v > P[1] && S.rand() < dt * 1.1) A.hop(0.55 + 0.3 * S.rand());
+    return W.at >= W.long - 0.4;
+  }
+  function along(W, d, out) {
+    let i = 1; while (i < W.pts.length - 1 && d > W.len[i]) { d -= W.len[i]; i++; }
+    const p = W.pts[i - 1], q = W.pts[i], t = clamp(d / (W.len[i] || 1), 0, 1), x = lerp(p[0], q[0], t), z = lerp(p[1], q[1], t);
+    if (out === W) { W.x = x; W.z = z; } else { out[0] = x; out[1] = z; }
+  }
+
   function arrive(S, o) {
-    const p = o.spot = o.to, A = o.A, R = S.rand; o.air = null;
+    const p = o.spot = o.to, A = o.A, R = S.rand; o.air = null; o.held = 0; o.round = false; A.fly = null;
     if (o.order) { const to = o.order; o.order = null; o.mode = 'stay'; wakePet(S, o, to); return; }
-    o.held = 0; o.round = false; if (p.look) A.face(p.look, 0.3);
-    o.eager = false; o.box = 0; o.mode = 'stay'; o.clock = 0; o.left = WOL.Household.goal(o.kind) ? 1 + R() * 2 : p.long ? p.long * (0.7 + 0.6 * R()) : p.brief ? 6 + R() * 10 : 26 + R() * 44; o.next = 4 + R() * 8;   // expected somewhere else: only a short rest
-    put(S, o, p.x, p.z, p.h); if (p.swim) { o.next = 1e9; WOL.Sunny.enter(S, o); }
-    A.pose(p.pose === 'sleeping' ? 'sitting' : p.pose, p.pose === 'sleeping' ? { then: [1.5 + R() * 2, 'lying', 2 + R() * 3, 'sleeping'] } : {});
+    o.eager = false; o.box = 0; o.mode = 'stay'; o.clock = 0; o.left = WOL.Household.goal(o.kind) ? 1 + R() * 2 : p.long ? p.long * (0.7 + 0.6 * R()) : p.brief ? 6 + R() * 10 : 26 + R() * 44; o.next = 3 + R() * 6;   // expected somewhere else: only a short rest
+    put(S, o, p.x, p.z, p.h); if (p.swim) { o.next = 1e9; WOL.Sunny.enter(S, o); A.pose(p.pose); return; }
+    if (p.on) { A.pose('standing', { seconds: 0.3 }); p.on(o); return; }
+    settle(S, o, p);
   }
+  // Which way it wants to lie or sit, and what comes before: a sniff, once round, a stretch
+  function settle(S, o, p) {
+    const A = o.A, R = S.rand, dog = !isCat(o.kind), low = POSED[p.pose] === 'down', list = [], w = A.ways;
+    const look = typeof p.look === 'number' ? p.look : p.look ? { left: -Math.PI / 2, right: Math.PI / 2, front: 0, away: Math.PI }[p.look] : Math.cos(A.yaw) < -0.25 || Math.abs(Math.sin(A.yaw)) < 0.5 ? (Math.sin(A.yaw) < 0 ? -1 : 1) * (0.8 + R() * 0.7) : null, turn = s => { if (look !== null) A.face(look, s); };
+    let first = 'standing';
+    if (low && R() < 0.45) { first = 'sniffing'; list.push(0.3 + R() * 0.9, 'standing'); } else if (!low && R() < 0.2 && !p.look) { first = 'sniffing'; list.push(0.4 + R(), 'standing'); }
+    if (low && dog && R() < 0.7) { const n = R() < 0.35 ? 2 : 1, d = R() < 0.5 ? n : -n, s = (1.5 + R() * 0.7) * n / w.tempo; list.push(() => A.circle(d, s), s, () => turn(0.4), 0.3); } else { if (first === 'standing') turn(); else list.push(() => turn()); }
+    if (low && !dog && R() < 0.5) list.push('sitting', 0.6 + R() * 2.2);
+    // Whoever is full of life only lies down for a moment
+    const nap = p.pose === 'sleeping' && !(S.rand() < (w.energy || 0) * 0.85 - (o.tired || 0)); if (p.pose === 'sleeping' && !nap) o.left = 7 + R() * 16;
+    if (nap) { list.push(o.kind === 'luna' ? 'loaf' : 'lying', 1.5 + R() * 3); if (R() < 0.6) list.push(() => A.habit('yawn'), 1.6); list.push('sleeping'); } else list.push(o.kind === 'luna' && p.pose === 'lying' ? 'loaf' : p.pose === 'sleeping' ? dog ? 'lying' : 'loaf' : p.pose);
+    if (first === 'standing') { if (typeof list[0] === 'string') { const n = list.shift(); A.pose(n, { then: list }); return; } A.pose('standing', { seconds: 0.25, then: list }); } else A.pose(first, { seconds: 0.5, then: list });
+  }
+  const POSED = { lying: 'down', loaf: 'down', sleeping: 'down', cuddling: 'down', flopped: 'down' };
+  // For js/themes/pet-life.js: what they do with each other and with the two
+  WOL.PetRoom = { isCat, BIG, wakePet, walk, stroll, free, others, girth, placesOfPets, wayOut, choose, leap, astir, beside: besideOf, floorNear, settle, across: (S, x, z) => across(S, x, z), record: (S, u) => recordOf(S, u), get HALF() { return HALF; }, get DEEP() { return DEEP; }, get room() { return FACE; }, get DOORS() { return DOORS; } };
   const depthOf = o => o.air || o.spot && o.mode !== 'down' && o.spot.order || o.A.Z;
 
   function drawPet(fb, S, o) {
     const A = o.A, P = S.P, z = depthOf(o);
     if (o.box && (o.mode === 'walk' || o.mode === 'through')) {
       // It pushes a box along with its nose
-      const side = A.facing === 'left' ? -1 : A.facing === 'right' ? 1 : 0, zb = side ? A.Z - 2 : Math.max(A.Z - 18, 2), s = P.s(Math.max(zb, 0)), b = WOL.ItemArt.sprite(S, 'cat-box', s * 1.05 * o.box, {}), xb = P.X(A.X + side * (girth(o) + 30), zb) - S.cam, c = lightAt(S, A.X, 24, zb, LC);
+      const side = Math.abs(Math.sin(A.yaw)) > 0.5 ? Math.sign(Math.sin(A.yaw)) : 0, zb = side ? A.Z - 2 : Math.max(A.Z - 18, 2), s = P.s(Math.max(zb, 0)), b = WOL.ItemArt.sprite(S, 'cat-box', s * 1.05 * o.box, {}), xb = P.X(A.X + side * (girth(o) + 30), zb) - S.cam, c = lightAt(S, A.X, 24, zb, LC);
       if (b && !(A.veil < 0.5) && Math.abs(A.X + side * (girth(o) + 30)) < HALF + 10) blitLit(fb, b.fb, xb - b.fb.cols / 2, P.Y(0, Math.max(zb, 0)) / P.a - b.fb.rows + 1, c.map(v => clamp(v, 0.72, 1.15)), 1);
     }
     if (o.h < 3 && !A.beyond) footShadow(fb, S, A.X, A.Z, { dog: 34, saga: 34, pup: 24, luna: 25 }[o.kind] || 22, 0.42);
@@ -2107,6 +2193,8 @@
   const topOf = (S, T) => { const q = T.box; return q ? { x: q.left + q.wide / 2 - S.cam, y: q.top, w: q.wide } : { x: S.cols / 2, y: S.rows / 2, w: 4 }; };
   const NOTES = ['#ffe2a0', '#ffc6d8', '#fff2dc', '#ffb98a'].map(H), PINKS = Color.palettes.hearts, STEAM = H('#fff1e4'), FLAKE = H('#eaf4ff');
 
+  // Who comes to a toy: not simply the nearest, some are listening for it
+  const keen = (o, T) => Math.abs(o.A.X - T.x) - ((o.A.ways.heed || 0) + (o.A.ways.play || 0)) * 160;
   function useThing(S, T) {
     const use = T.it.use, x = across(S, T.x, T.z), at = topOf(S, T), R = S.rand;
     if (use === 'lamp') {
@@ -2128,10 +2216,10 @@
       T.jump = { t: 0, kind: use, dir: R() < 0.5 ? -1 : 1 }; S.sound(use === 'toy' ? 'hop' : 'shake', { x });
       if (use === 'shake') for (let i = 0; i < 16; i++) mote(S, { x: at.x + (R() - 0.5) * at.w * 1.5, y: at.y + (R() - 0.6) * 3, vx: (R() - 0.5) * 3, vy: 0.5 + R() * 1.2, life: 1.5 + R() * 1.6, wait: R() * 0.7, g: [G['*'], G['·'], G['•']][R() * 3 | 0], c: FLAKE, glow: 0.3 });
       // Whoever it belongs to comes to play
-      const kind = T.it.tags && T.it.tags.includes('dog') ? 'dog' : T.it.tags && T.it.tags.includes('cat') ? 'cat' : null, o = S.pets.filter(p => CHARACTERS[p.kind].kind === kind).sort((a, b) => Math.abs(a.A.X - T.x) - Math.abs(b.A.X - T.x))[0];
+      const kind = T.it.tags && T.it.tags.includes('dog') ? 'dog' : T.it.tags && T.it.tags.includes('cat') ? 'cat' : null, o = S.pets.filter(p => CHARACTERS[p.kind].kind === kind).sort((a, b) => keen(a, T) - keen(b, T))[0];
       if (o && T.layer === 'floor' && !o.A.busy && (o.mode === 'stay' || o.mode === 'walk')) {
-        const reach = T.it.w / 2 + 16, good = n => free(S, T.x + n * reach, clamp(T.z + 2, 60, DEEP - 6), 0, o), near = o.A.X > T.x ? 1 : -1, side = good(near) || !good(-near) ? near : -near, px = T.x + side * reach, to = { key: 'toy', x: px, z: clamp(T.z + 2, 60, DEEP - 6), h: 0, pose: 'playing', base: T.z + 2, order: null, brief: true, look: side > 0 ? 'left' : 'right' };
-        if (o.mode === 'stay') wakePet(S, o, to); else { o.to = to; walk(S, o); }
+        const reach = T.it.w / 2 + 16, good = n => free(S, T.x + n * reach, clamp(T.z + 2, 60, DEEP - 6), 0, o), near = o.A.X > T.x ? 1 : -1, side = good(near) || !good(-near) ? near : -near, px = T.x + side * reach, to = { key: 'toy', x: px, z: clamp(T.z + 2, 60, DEEP - 6), h: 0, pose: 'playing', base: T.z + 2, order: null, brief: true, hurry: true, tier: 1, look: side > 0 ? 'left' : 'right' };
+        if (o.mode === 'stay') wakePet(S, o, to); else { o.to = to; walk(S, o); } if (WOL.PetLife) WOL.PetLife.heed(S, 'toy', T.x, T.z, o);
       }
     } else return false;
     return true;
