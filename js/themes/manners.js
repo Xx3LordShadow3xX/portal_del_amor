@@ -257,12 +257,13 @@
   M.define('dinner', {
     cast: true, calm: true,
     begin(K, S, u, m) {
-      const T = m.T = K.thing(S, u); m.lit = m.fast ? 1 : 0; m.at = 0; m.set = m.fast ? [1, 1] : [0, 0]; m.glass = m.fast ? [1, 1] : [0, 0]; m.full = [3, 3]; K.shoo(S, m, [T.key].concat(S.things.filter(t => t.it.sit && t.layer === 'floor' && Math.abs(t.z - T.z) < 40 && Math.abs(t.x - T.x) < 135).map(t => t.key)));
+      const T = m.T = K.thing(S, u); m.lit = m.fast ? 1 : 0; m.at = 0; m.set = m.fast ? [1, 1] : [0, 0]; m.glass = m.fast ? [1, 1] : [0, 0]; m.full = [3, 3]; const D_ = m.far = Math.max(64, T.it.w / 2 + 27); m.plate = Math.max(21, D_ - 54); m.wine = m.plate > 30 ? m.plate - 20 : 7; m.pull = [0, 0]; m.out = [0, 0]; K.shoo(S, m, [T.key].concat(S.things.filter(t => t.it.sit && t.layer === 'floor' && Math.abs(t.z - T.z) < 40 && Math.abs(t.x - T.x) < D_ + 43).map(t => t.key)));
       const wall = Math.max(...S.things.map(t => Math.abs(t.x))) + 20;
       m.cast.forEach((p, i) => {
-        const s = p.s = p.who === 'he' ? -1 : 1, C = p.C = chairAt(S, T, T.x + s * 92); p.i = i; p.near = [T.x + s * 71, T.z + 18]; p.round = [clamp(T.x + s * 140, -wall, wall), T.z - 26]; p.sx = C ? C.x : T.x + s * 92;
+        const s = p.s = p.who === 'he' ? -1 : 1, C = p.C = chairAt(S, T, T.x + s * D_); p.i = i; p.near = [T.x + s * (D_ - 21), T.z + 18]; p.round = [clamp(T.x + s * (D_ + 48), -wall, wall), T.z - 26]; p.sx = C ? C.x : T.x + s * D_; if (!C && m.fast) m.pull[i] = m.out[i] = 1;
         p.from = does(S, i ? 'sink' : 'stove') || does(S, i ? 'stove' : 'sink');
-        const sit = () => K.go(m, p, p.sx, T.z + 16, () => K.sit(m, p, { z: (C ? C.z : T.z) + 2, seat: C ? C.it.h - C.it.sit.y : 44, facing: s < 0 ? 'right' : 'left' }, () => { p.under = T.z - 1; m.at++; p.free = true; if (!m.fast && m.at === 2) { S.sound('match', { x: K.across(S, T.x, T.z) }); } }));
+        const pulled = then => { if (C || m.out[i]) { then(); return; } K.turn(m, p, -s * 1.5, 0.3); stand(m, p, { hands: ['work', 'work'], fwd: 0.4, hip: 0.95, look: 'down' }); K.wait(m, p, 0.35, () => { m.out[i] = 1; S.sound('place', { x: K.across(S, p.X, p.Z), power: 0.5 }); K.wait(m, p, 0.7, then); }); };
+        const sit = () => K.go(m, p, p.sx, T.z + 16, () => pulled(() => K.sit(m, p, { z: (C ? C.z : T.z) + 2, seat: C ? C.it.h - C.it.sit.y : 42, facing: s < 0 ? 'right' : 'left' }, () => { p.under = C ? Math.max(T.z - 1, C.z + 0.6) : T.z - 1; m.at++; p.free = true; if (!m.fast && m.at === 2) { S.sound('match', { x: K.across(S, T.x, T.z) }); } })));
         if (m.fast) { sit(); return; } if (!p.from) { m.set[i] = m.glass[i] = 1; sit(); return; }
         K.go(m, p, p.from.x + (i ? -20 : 0), p.from.z + 40, () => { K.turn(m, p, PI * 0.93 * -s, 0.45); stand(m, p, { hands: ['work', 'work'], fwd: 0.24 }); K.wait(m, p, 0.75, () => {
           p.hold = { name: 'supper3', draw: SUPPER[3], w: 30, h: 16, up: 4 }; p.A.busyness = 0; S.sound('cup', { x: K.across(S, p.X, p.Z) }); stand(m, p, { hands: ['work', 'work'], look: 'down' });
@@ -271,6 +272,8 @@
     },
     // From the back of the table to its side, or back
     round(K, m, p, back, then) { const w = back ? [[p.round[0], m.T.z + 10], p.round] : [p.round, [p.round[0], m.T.z + 14], p.near]; const step = () => { const n = w.shift(); if (n) K.go(m, p, n[0], n[1], step); else then(); }; step(); },
+    // Where a chair is missing there is a little stool under the table
+    always(K, S, u, m, dt) { if (m.pull) for (const i of [0, 1]) m.pull[i] += (m.out[i] - m.pull[i]) * damp(5, dt); },
     // Bends over the table: the plate goes down, or comes up again
     put(K, S, m, p, down, then) {
       const s = p.s, T = m.T; K.turn(m, p, -s * 1.95, 0.45); p.A.busyness = 0; stand(m, p, { hands: ['work', 'work'], fwd: 0.42, hip: 0.97, look: 'down' });
@@ -295,9 +298,9 @@
       K.every(m, 'pup', dt, 4, 8, () => K.gather(S, ['pup', 'dog', 'saga'], [[T.x + 20, T.z + 40, 'front'], [T.x - 60, T.z + 52, 'right']]));
     },
     // What stands on the table stands on the table: whoever passes before it covers it
-    layers: (K, S, u, m) => [{ z: m.T.z + 0.6, draw: fb => {
+    layers: (K, S, u, m) => [{ z: m.T.z - 1.6, draw: fb => { for (const i of [0, 1]) { const v = m.pull ? m.pull[i] : 0; if (v < 0.03) continue; const T = m.T, p = m.cast[i], q = K.at(S, T.x + (p.s || (i ? 1 : -1)) * lerp(T.it.w * 0.22, m.far, v), 23, T.z - 1); K.put(fb, S, 'stool-under', WOL.ItemArt.art('stool-wood'), 44, 46, q.x, q.y, q.s, K.light(S, T.x, 40, T.z, 0.7), Math.min(1, v * 6)); } } }, { z: m.T.z + 0.6, draw: fb => {
       const T = m.T, z = T.z + 1, c = K.light(S, T.x, 90, T.z, 0.75), h = T.it.h - 2;
-      for (const p of m.cast) { const s = p.s || (p.who === 'he' ? -1 : 1), i = p.i || 0; if (m.set[i]) { const q = K.at(S, T.x + s * 38, h + 6, z); K.put(fb, S, 'supper' + m.full[i], SUPPER[m.full[i]], 30, 16, q.x, q.y, q.s, c); } if (m.glass[i]) { const g = K.at(S, T.x + s * 18, h + 9, z); K.put(fb, S, 'wine', D.glass, 11, 20, g.x, g.y, g.s, c); } }
+      for (const p of m.cast) { const s = p.s || (p.who === 'he' ? -1 : 1), i = p.i || 0; if (m.set[i]) { const q = K.at(S, T.x + s * m.plate, h + 6, z); K.put(fb, S, 'supper' + m.full[i], SUPPER[m.full[i]], 30, 16, q.x, q.y, q.s, c); } if (m.glass[i]) { const g = K.at(S, T.x + s * m.wine, h + 9, z + (m.plate > 30 ? 0 : 3)); K.put(fb, S, 'wine', D.glass, 11, 20, g.x, g.y, g.s, c); } }
       const q = K.at(S, T.x, h + 14, z), k = m.lit * (0.86 + 0.14 * Noise.noise2(m.t * 5, 3)); if (m.lit > 0.03) { K.put(fb, S, 'candle', D.candle, 18, 30, q.x, q.y, q.s, [1.2, 1.1, 1], m.lit); K.glow(fb, q.x, q.y - 9 * q.s, 90 * q.s, [1, 0.66, 0.3], 0.34 * k); }
     } }],
     front(K, fb, S, u, m, p) {
@@ -306,9 +309,9 @@
     },
     end(K, S, u, m) { m.long = m.long ? 9 : 0; for (const p of m.cast) { calm(p); p.under = null; if (p.hold && p.hold.name === 'wine') { p.hold = null; m.glass[p.i] = 1; } } m.rush = hurried(S, u); },
     leave(K, S, u, m, p, walk) {
-      const clear = !m.rush && p.from && m.set[p.i] && m.at > 1; p.way = p.slide = null; if (!clear) { p.hold = null; if (p.A.sits) K.getUp(m, p, walk); else walk(); return; }
+      const clear = !m.rush && p.from && m.set[p.i] && m.at > 1; p.way = p.slide = null; if (!clear) { p.hold = null; if (p.A.sits) K.getUp(m, p, () => { m.out[p.i] = 0; walk(); }); else { m.out[p.i] = 0; walk(); } return; }
       // Not both at once: whoever is quicker takes the first plate
-      K.wait(m, p, 0.15 + p.i * 0.8, () => K.getUp(m, p, () => K.go(m, p, p.near[0], p.near[1], () => this.put(K, S, m, p, 0, () => this.round(K, m, p, true, () => K.go(m, p, p.from.x + (p.i ? -20 : 0), p.from.z + 40, () => { K.turn(m, p, PI * 0.93 * -p.s, 0.4); stand(m, p, { hands: ['work', 'work'], fwd: 0.26 }); K.wait(m, p, 0.6, () => { p.hold = null; S.sound('cup', { x: K.across(S, p.X, p.Z) }); p.home = true; }); }))))));
+      K.wait(m, p, 0.15 + p.i * 0.8, () => K.getUp(m, p, () => { m.out[p.i] = 0; K.go(m, p, p.near[0], p.near[1], () => this.put(K, S, m, p, 0, () => this.round(K, m, p, true, () => K.go(m, p, p.from.x + (p.i ? -20 : 0), p.from.z + 40, () => { K.turn(m, p, PI * 0.93 * -p.s, 0.4); stand(m, p, { hands: ['work', 'work'], fwd: 0.26 }); K.wait(m, p, 0.6, () => { p.hold = null; S.sound('cup', { x: K.across(S, p.X, p.Z) }); p.home = true; }); })))); }));
     }
   });
 })(typeof globalThis !== 'undefined' ? globalThis : this);
