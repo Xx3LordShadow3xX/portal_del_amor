@@ -309,12 +309,21 @@
   };
   D.plane = (c, w, h) => { c.fillStyle = '#ffffff'; c.beginPath(); c.moveTo(w, h * 0.36); c.lineTo(0, 0); c.lineTo(w * 0.24, h * 0.5); c.fill(); c.fillStyle = '#c4d4e8'; c.beginPath(); c.moveTo(w, h * 0.36); c.lineTo(w * 0.24, h * 0.5); c.lineTo(w * 0.36, h); c.fill(); };
   M.define('draw', {
-    calm: true,
-    begin(K, S, u, m) { m.T = K.thing(S, u); m.n = S.rand() * 3 | 0; K.pose(m, u.A, 'working', { look: 'down' }); u.A.busyness = 0.6; },
+    cast: true, calm: true,
+    begin(K, S, u, m) { const p = m.cast[0]; m.T = K.thing(S, u); m.n = S.rand() * 3 | 0; m.side = S.rand() < 0.5 ? 1 : -1; K.turn(m, p, m.side * 2.35, 0.6); K.pose(m, p, 'standing', { hands: ['work', 'work'], look: 'down', fwd: 0.24 }); K.wait(m, p, 0.7, () => { p.free = true; }); },
     tick(K, S, u, m, dt) {
+      if (m.over) return; const p = m.cast[0], d = m.side, bend = (hands, o) => p.A.pose('standing', Object.assign({ hands, look: 'down', fwd: 0.24, seconds: K.tempo(p, 0.5) }, o)), near = d > 0 ? ['work', 'out'] : ['out', 'work'];
+      if (!m.show) WOL.Moments.busy(K, S, u, m, p, {
+        draw: [6, next => { bend(['work', 'work'], { fwd: 0.22 + Math.random() * 0.14 }); K.wait(m, p, 0.3, () => { p.A.busyness = 0.7 + Math.random() * 0.5; K.wait(m, p, 1.8 + Math.random() * 2, () => { p.A.busyness = 0; next(); }); }); }],
+        colour: [2.4, next => { bend(near, { fwd: 0.32 }); K.wait(m, p, 0.7, () => { S.sound('pen', { x: K.across(S, p.X, p.Z), power: 0.6 }); bend(['work', 'work']); K.wait(m, p, 0.4, next); }); }],
+        // Blows the crumbs off the paper
+        blow: [1.3, next => { bend(['work', 'mouth'], { fwd: 0.44 }); K.wait(m, p, 0.6, () => { const h = p.A.anchor('heads'); for (let i = 0; i < 7; i++) K.mote(S, { x: h.x - d * -2, y: h.y + 3, vx: d * (3 + Math.random() * 6), vy: 1 - Math.random() * 3, life: 0.9, g: K.GL['·'], c: [1, 0.8 - Math.random() * 0.4, 0.6 + Math.random() * 0.4], glow: 0.3 }); K.wait(m, p, 0.5, next); }); }],
+        tilt: [1.6, next => { bend(['hips', 'work'], { fwd: 0.02, head: 0.5 * d }); K.wait(m, p, 1.5, next); }],
+        out: [1.2, next => { K.turn(m, p, Math.PI, 0.5); bend(p.who === 'he' ? ['side', 'nape'] : ['tuck', 'side'], { fwd: 0, look: 'out' }); K.wait(m, p, 1.9, () => { m.side = Math.random() < 0.5 ? 1 : -1; K.turn(m, p, m.side * 2.35, 0.6); K.wait(m, p, 0.3, next); }); }]
+      });
       const A = u.A, T = m.T, R = S.rand, x = K.across(S, T.x, T.z); if (!m.show) { K.every(m, 'pen', dt, 0.9, 1.8, () => S.sound('pen', { x })); K.every(m, 'dust', dt, 1.2, 2.4, () => { const q = K.at(S, T.x + (R() - 0.5) * 60, T.it.h + 4, T.z); K.mote(S, { x: q.x, y: q.y, vy: -1.4, vx: (R() - 0.5) * 2, life: 1.1, g: K.GL['·'], c: [[1, 0.5, 0.6], [0.5, 0.8, 1], [1, 0.85, 0.4], [0.6, 0.9, 0.5]][R() * 4 | 0], glow: 0.4 }); }); }
       if (m.t > 4) K.every(m, 'near', dt, 5, 9, () => K.gather(S, ['luna', 'cat', 'pup'], [[u.place.x + 66, u.place.z + 22, 'left'], [u.place.x - 68, u.place.z + 26, 'right']], { long: 26 }));
-      if (m.t > 13 && !m.show) { m.show = 0.01; A.busyness = undefined; A.face('front', 0.5); A.pose('offering', { look: 'out' }); S.sound('page', { x }); K.say(S, u.who, ['Es para ti.', u.who === 'he' ? 'Es Haru. Creo.' : 'Es Misi. ¿A que sí?', 'Nuestra casita.'][m.n], 3); const h = A.anchor('heads'); later(S, u, m, 1, () => K.love(S, h.x, h.y - 2, 4)); }
+      if (m.t > 13 && !m.show) { m.show = 0.01; A.busyness = undefined; p.free = false; p.slide = null; K.turn(m, p, 0, 0.6); A.pose('offering', { look: 'out' }); S.sound('page', { x }); K.say(S, u.who, ['Es para ti.', u.who === 'he' ? 'Es Haru. Creo.' : 'Es Misi. ¿A que sí?', 'Nuestra casita.'][m.n], 3); const h = A.anchor('heads'); later(S, u, m, 1, () => K.love(S, h.x, h.y - 2, 4)); }
       if (m.show && m.show < 9) { m.show += dt; if (m.show > 5.4 && !m.fold) { m.fold = 1; S.sound('page', { x }); A.pose('cheering', { seconds: 0.3, then: [0.8, 'standing'] }); const dir = A.X > 0 ? -1 : 1, to = clamp(A.X + dir * 300, -K.HALF + 60, K.HALF - 60), z = clamp(A.Z + 90, 90, K.DEEP - 20); m.plane = { x0: A.X, z0: A.Z + 4, x1: to, z1: z, t: 0, dir }; const c = pet(S, ['cat', 'luna', 'pup']); if (c) { c.eager = true; K.wakePet(S, c, { key: 'watch', x: to, z, h: 0, pose: 'playing', base: z, order: null, look: null, long: 12 }); c.eager = true; } later(S, u, m, 3.2, () => { A.laugh(2); m.show = 99; m.n = (m.n + 1) % 3; A.face('away', 0.5); A.pose('working', { look: 'down' }); }); } }
       if (m.plane) m.plane.t += dt;
     },

@@ -57,7 +57,7 @@ const ACTIVITIES = {
   spa: { name: 'Meter los pies en la tina', doing: ['con los pies en la tina', 'con los pies en la tina', 'en pleno spa'], at: ['spa'], who: 'any', like: 2.4, last: [36, 52], glyph: 'o' },
   sauna: { name: 'Entrar al sauna', doing: ['en el sauna', 'en el sauna', 'en el sauna'], at: ['sauna'], who: 'any', like: 2.4, last: [44, 56], storm: 1.4, glyph: '~' },
   // The sunny house
-  float: { name: 'Meterse a la alberca', doing: ['flotando', 'flotando', 'flotando en la alberca'], at: ['float'], needs: 'changing', who: 'any', like: 3, last: [46, 60], hours: { from: 11, to: 19, more: 1.6 }, glyph: '≈' },
+  float: { name: 'Meterse a la piscina', doing: ['flotando', 'flotando', 'flotando en la piscina'], at: ['float'], needs: 'changing', who: 'any', like: 3, last: [46, 60], hours: { from: 11, to: 19, more: 1.6 }, glyph: '≈' },
   edge: { name: 'Mojarse los pies', doing: ['con los pies en el agua', 'con los pies en el agua', 'con los pies en el agua'], at: ['edge'], who: 'any', like: 2, last: [28, 42], glyph: '~' },
   grill: { name: 'Hacer carne asada', doing: ['echándose una carne asada', 'echándose una carne asada', ''], at: ['grill'], who: 'one', like: 2.4, last: [34, 44], hours: { from: 12, to: 20, more: 1.6 }, weekend: 1.6, glyph: '~' },
   hammock: { name: 'Echarse en la hamaca', doing: ['en la hamaca', 'en la hamaca', 'juntitos en la hamaca'], at: ['hammock'], who: 'any', like: 2.4, last: [40, 56], hours: { from: 13, to: 18, more: 1.5 }, glyph: 'z' },

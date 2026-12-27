@@ -1584,7 +1584,7 @@
   }
   function finishTwo(S) {
     const q = S.two, C = S.couple, dt = S.dt;
-    if (C.sits) C.seat = (q.place.seat || 0) * C.at.scale / 175;
+    if (C.sits && !WOL.Moments.cast(q)) C.seat = (q.place.seat || 0) * C.at.scale / 175;            // in a scene the scene knows how high they sit
     for (const k of ['cover', 'book', 'mug']) q[k] += ((q.want[k] || 0) - q[k]) * damp(k === 'cover' ? 2.4 : 4, dt);
     // Fire and lamps on them
     if ((q.shine = (q.shine || 0) - dt) <= 0) { q.shine = 1 / 16; shineOn(S, C, C.X, C.Z, 90); }
@@ -1719,7 +1719,7 @@
         const p = o.place, e = smooth(0.5, 1.5, o.clock); if (o.clock > 0.5 && !A.sits) { A.seat = p.seat * S.P.s(p.z); A.pose('sitting', { seconds: 1.2 }); }
         stand(S, A, lerp(p.front[0], p.x, e), lerp(p.front[1], p.z, e)); if (o.clock > 1.9) soloAct(S, o);
       }
-      if (A.sits) A.seat = (o.place.seat || 0) * A.at.scale / 175;
+      if (A.sits && !WOL.Moments.cast(o)) A.seat = (o.place.seat || 0) * A.at.scale / 175;
       for (const k of ['book', 'mug']) o[k] += ((o.want[k] || 0) - o[k]) * damp(4, dt);
       if ((o.shine -= dt) <= 0) { o.shine = 1 / 16; shineOn(S, A, A.X, A.Z, 90); }
       if (!WOL.Moments.cast(o)) A.update(dt);
