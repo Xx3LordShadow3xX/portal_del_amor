@@ -5,6 +5,8 @@
      A touch chooses somebody: they glow, a tag says what they are doing, and
      whatever they can use here is lit. The next touch sends them there. What has
      more than one use asks which. Touched again, or Escape: nobody is chosen.
+     "Deja eso" (X) stops whatever they are at. Of the two together a touch chooses the
+     one it hits; "Los dos" is beside it in the tag.
      "Llamar" (L) opens the row of portraits: "¡Ven aquí!", "Ve a…", "A lo suyo".
      With the keyboard: Tab and Shift+Tab from one to the next, the arrows from
      one place to the next, Enter sends, Escape lets go.
@@ -33,8 +35,9 @@ const Family = (function () {
     el.love = button('family-love', '♥', () => { const R = room(); if (R) R.love(); }); el.love.setAttribute('aria-label', 'Un cariñito'); el.love.title = 'Un cariñito';
     // The wardrobe of whoever is chosen, without the walk to the closet
     el.wear = button('family-love family-wear', '', () => { const R = room(), u = R && R.chosen; if (!u) return; Panels.open('wardrobe', { who: u === 'he' ? 'him' : u === 'she' || u === 'two' ? 'her' : u }); });
+    el.halt = button('family-halt', 'Deja eso', stop); el.halt.title = 'Que deje lo que está haciendo (X)';
     el.wear.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9.2V8c0-.7.4-1.1 1-1.5.7-.4 1.1-1 1.1-1.7a2.1 2.1 0 0 0-4.2 0"/><path d="m12 9.2 8.6 6.3c.9.7.5 2-.6 2H4c-1.1 0-1.5-1.3-.6-2Z"/></svg>'; el.wear.setAttribute('aria-label', 'Cambio rápido'); el.wear.title = 'Cambio rápido';
-    const line = make('p'); line.append(el.name, el.doing); el.tag.append(line, el.which, el.wear, el.love);
+    const line = make('p'); line.append(el.name, el.doing); el.tag.append(line, el.which, el.halt, el.wear, el.love);
     el.menu = make('div', 'family-menu'); el.menu.dataset.ui = ''; el.menu.setAttribute('role', 'menu');
     el.tray = make('section', 'family-tray'); el.tray.dataset.ui = ''; el.tray.setAttribute('aria-label', 'Llamar a alguien');
     el.row = make('div', 'family-row'); el.what = make('div', 'family-what'); el.say = make('p', 'family-say', '¿A quién llamas?'); el.say.setAttribute('aria-live', 'polite');
@@ -75,7 +78,7 @@ const Family = (function () {
   const NO = { alone: 'Ahí solo cabe uno. Los animales esperan afuera.', full: 'Ahí no hay lugar.' };
   function act(what) {
     const R = room(), u = picked; if (!R || !u) return;
-    if (what === 'come') { const r = R.summon(u); line(r === 'busy' ? name(u) + ' está ocupado en la regadera. Viene en un ratito.'.replace('ocupado', u === 'she' ? 'ocupada' : 'ocupado') : r === 'here' ? '¡Aquí ' + (u === 'two' ? 'están!' : 'está!') : r === 'phone' ? 'Llamando por teléfono…' : r === 'line' ? 'El teléfono está ocupado. Espera un momentito.' : r === 'road' ? name(u) + (u === 'two' ? ' ya vienen en camino.' : ' ya viene en camino.') : r === 'below' ? name(u) + ' no sabe trepar. Espera abajo, en el jardín.' : name(u) + (u === 'two' ? ' vienen para acá.' : ' viene para acá.')); if (R.chosen) F.choose(null); if (r === 'phone') F.toggle(false); }
+    if (what === 'come') { const r = R.summon(u); line(r === 'busy' ? name(u) + ' está en el baño. Ya sale.' : r === 'here' ? '¡Aquí ' + (u === 'two' ? 'están!' : 'está!') : r === 'phone' ? 'Llamando por teléfono…' : r === 'line' ? 'El teléfono está ocupado. Espera un momentito.' : r === 'road' ? name(u) + (u === 'two' ? ' ya vienen en camino.' : ' ya viene en camino.') : r === 'below' ? name(u) + ' no sabe trepar. Espera abajo, en el jardín.' : name(u) + (u === 'two' ? ' vienen para acá.' : ' viene para acá.')); if (R.chosen) F.choose(null); if (r === 'phone') F.toggle(false); }
     else if (what === 'go') { F.toggle(false); Cabin.pickRoom(u === 'two' ? '¿A dónde van los dos?' : '¿A dónde va ' + (isPet(u) ? name(u) : name(u).toLowerCase()) + '?', to => { if (!to) return; const q = room(); if (!q) return; if (q.room === to && q.here(u)) { q.send(u, { x: 0, z: 200 }); return; } const r = q.away(u, to); note(NO[r] || (WOL.Household.climbs(u, to) ? (u === 'two' ? 'Van' : 'Va') + ' para allá: ' + placeName(to, q) + '.' : name(u) + ' no sabe trepar. Espera abajo, en el jardín.')); }); }
     else { WOL.Household.free(u); if (R.chosen === u) F.choose(null); line((u === 'two' ? 'Los dos andan' : name(u) + ' anda') + ' a lo suyo.'); sound('switch'); }
   }
@@ -106,7 +109,9 @@ const Family = (function () {
 
   F.choose = u => { const R = room(); if (!R) return; shut(); if (u && !R.here(u)) u = null; R.choose(u); if (u) { sound('note'); picked = u; for (const [k, q] of portraits) q.b.setAttribute('aria-pressed', k === u); } };
   function shut() { menu = null; }
-  function sent(r) { const R = room(); if (r === 'ok' || r === 'busy') { sound('hop', { x: 0.5, power: 0.6 }); if (r === 'busy') note('Está bañándose. Va en cuanto termine.'); R.choose(null); } else note(NO[r] || 'Ahora no puede.'); shut(); }
+  function sent(r) { const R = room(); if (r === 'ok') { sound('hop', { x: 0.5, power: 0.6 }); R.choose(null); } else note(NO[r] || 'Ahora no puede.'); shut(); }
+  // They stay chosen: the next touch says what to do instead
+  function stop() { const R = room(), u = R && R.chosen; if (!u || !R.busy(u)) return false; shut(); if (R.halt(u) === 'ok') sound('hop', { x: 0.5, power: 0.5 }); return true; }
   function use(m, act) {
     const R = room(), u = R.chosen; if (!u) return;
     if (m.unit) return sent(R.send(u, { unit: m.unit }));
@@ -126,7 +131,7 @@ const Family = (function () {
     if (F.open && el.tray.contains(focus)) { const d = { ArrowLeft: -1, ArrowRight: 1 }[e.key], i = Array.from(el.row.children).indexOf(focus); if (d && i >= 0) { const b = el.row.children[(i + d + ALL.length) % ALL.length]; b.focus({ preventScroll: true }); pick(b.dataset.unit, true); return true; } return false; }
     // Tab: everybody who is here, one after the other, and then on to the buttons
     if (e.key === 'Tab' && free) { const all = R.people(), full = all.includes('two') ? ['two', 'he', 'she'].concat(all.filter(isPet)) : all, i = R.chosen ? full.indexOf(R.chosen) : e.shiftKey ? full.length : -1, n = i + (e.shiftKey ? -1 : 1); if (n < 0 || n >= full.length) { F.choose(null); return false; } F.choose(full[n]); return true; }
-    if (!R.chosen || !free) return false;
+    if (!R.chosen || !free) return false; if (letter === 'x' || e.key === 'Backspace') { stop(); return true; }
     if (menu) { if (e.key === 'ArrowDown' || e.key === 'ArrowRight') { aim(menu.at + 1); return true; } if (e.key === 'ArrowUp' || e.key === 'ArrowLeft') { aim(menu.at - 1); return true; } if (e.key === 'Enter' || e.key === ' ') { use(menu.m, menu.m.acts[menu.at]); return true; } return false; }
     const d = { ArrowLeft: -1, ArrowUp: -1, ArrowRight: 1, ArrowDown: 1 }[e.key]; if (d) { const l = R.lit.slice().sort((a, b) => a.x - b.x); if (!l.length) return true; const i = l.indexOf(R.aim); R.aim = l[i < 0 ? d > 0 ? 0 : l.length - 1 : (i + d + l.length) % l.length]; return true; }
     if ((e.key === 'Enter' || e.key === ' ') && R.aim) { use(R.aim); return true; }
@@ -144,7 +149,7 @@ const Family = (function () {
     for (const k in seen) { const v = seen[k]; seen[k] = still.matches ? want[k] : want[k] > v ? Math.min(1, v + dt / 0.18) : Math.max(0, v - dt / 0.16); const o = seen[k] * (1 - Shell.value('panel')), n = el[k]; if (n.shown === o) continue; n.shown = o; n.style.opacity = o; n.style.visibility = o < 0.01 ? 'hidden' : 'visible'; n.inert = want[k] < 1; }
     if (u) {
       const h = R.head(u), m = R.aim || S.sel && S.sel.hover; if (el.unit !== u) { el.unit = u; el.name.textContent = name(u); }
-      const two = R.people().includes('two') && !isPet(u); el.which.hidden = !two; el.love.hidden = u !== 'two'; for (const b of el.which.children) b.setAttribute('aria-pressed', b.dataset.unit === u);
+      const two = R.people().includes('two') && !isPet(u); el.which.hidden = !two; el.love.hidden = !two; const idle = !R.busy(u); if (el.halt.hidden !== idle) el.halt.hidden = idle; const what = u === 'two' ? 'Dejen eso' : 'Deja eso'; if (el.halt.textContent !== what) el.halt.textContent = what; for (const b of el.which.children) b.setAttribute('aria-pressed', b.dataset.unit === u);
       const text = m && !menu ? m.name : R.doing(u); if (el.doing.textContent !== text) el.doing.textContent = text; el.tag.toggleAttribute('data-aim', !!m && !menu); if (h) put(el.tag, h.x * px, h.y * py, el.tag.offsetWidth, el.tag.offsetHeight, 16);
     }
     if (menu) put(el.menu, menu.m.x * px, menu.m.y * py, el.menu.offsetWidth, el.menu.offsetHeight, menu.m.y * py < el.menu.offsetHeight + 60 ? -el.menu.offsetHeight - 10 : 26);
