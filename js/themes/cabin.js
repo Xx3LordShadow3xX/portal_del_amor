@@ -1352,7 +1352,7 @@
   }
 
   // The same for people. They wait for each other; an animal that lies there is asked to move over
-  function inFront(S, me, W, r) {
+  function inTheirPath(S, me, W, r) {
     const l = Math.hypot(W.dx, W.dz) + 0.01, near = (X, Z, R) => { const u = ((X - W.x) * W.dx + (Z - W.z) * W.dz) / l, v = Math.abs((X - W.x) * W.dz - (Z - W.z) * W.dx) / l; return u > 0 && u < r + R + 8 && v < (r + R) * 0.5 && u < W.long - W.at + R; };
     if (me !== 'two' && !S.two.gone && S.two.mode !== 'through' && !(S.couple.sits && S.two.place.seat) && near(S.couple.X, S.couple.Z, 40)) return S.two;
     for (const o of S.solo) { if (o === me || o.mode === 'through' || o.mode === 'enter' || o.A.sits && o.place.seat || o.to && o.to.name === 'meet') continue; if (o.mode === 'walk' && me !== 'two' && S.solo.indexOf(o) > S.solo.indexOf(me)) continue; if (near(o.A.X, o.A.Z, 22)) return o; }
@@ -1361,7 +1361,7 @@
   }
   // A step further on the way. True: they are there. again: looks for another way
   function goOn(S, q, me, W, dt, r, again) {
-    const by = inFront(S, me, W, r); q.held = by ? (q.held || 0) + dt : Math.max(0, (q.held || 0) - dt * 2);
+    const by = inTheirPath(S, me, W, r); q.held = by ? (q.held || 0) + dt : Math.max(0, (q.held || 0) - dt * 2);
     if (by && by.kind && q.held > 0.3 && !(by.moved > S.t)) { by.moved = S.t + 5; wakePet(S, by, stroll(S, by)); }
     if (q.held > 1 && !(q.round > S.t)) { q.round = S.t + 4; again(); return false; }
     return follow(S, q.way, dt, by && q.held < 2.4);
@@ -2866,7 +2866,7 @@
       const A = q === S.two ? S.couple : q.A; if (q.order && q.kind && q.to === q.order) q.order = null;
       if (q.now !== q.mode || Math.hypot(A.X - q.atX, A.Z - q.atZ) > 3 && q.mode === 'walk') { q.now = q.mode; q.atX = A.X; q.atZ = A.Z; q.same = 0; continue; } q.same += dt;
       if (q.mode === 'stay') { if (q.kind && q.order) { const to = q.order; q.order = null; wakePet(S, q, to); } if (q.left > 0 || q.kind) q.over = 0; else if ((q.over = (q.over || 0) + dt) > 14 && !(S.tune && S.tune.on)) { q.over = 0; q.quiet = 0; q.left = 0; A.pose('standing', { seconds: 0.5 }); } continue; }
-      if (!(q.same > (LONG[q.mode] || 1e9))) continue; q.same = 0; S.freed = (S.freed || []).concat([[q.who || q.kind || 'two', q.mode, q.act || ''].join(' ')]).slice(-20);
+      if (!(q.same > (LONG[q.mode] || 1e9) + (q.kind ? 6 : 0))) continue; q.same = 0; S.freed = (S.freed || []).concat([[q.who || q.kind || 'two', q.mode, q.act || ''].join(' ')]).slice(-20);
       // Behind the wall there is no floor
       seenAgain(A); if (q.m && !q.m.over) WOL.Moments.end(S, q); q.m = null; A.tilt = 0; A.fly = null; const f = reachNear(S, q === S.two ? 'two' : q, clamp(A.X, -HALF + 50, HALF - 50), clamp(A.Z, 66, DEEP - 12), 0) || [clamp(A.X, -HALF + 50, HALF - 50), clamp(A.Z, 66, DEEP - 12)];
       if (q.kind) { q.spot = { key: 'walk', x: f[0], z: f[1], h: 0, pose: 'sitting', base: f[1], order: null, brief: true }; q.air = null; put(S, q, f[0], f[1], 0); A.pose('sitting', { seconds: 0.4 }); } else { if (q.to && q.to.name === 'meet') dropMeeting(S, q); q.place = spotAt(f[0], f[1]); q.act = 'stand'; q.part = ''; q.want = {}; stand(S, A, f[0], f[1]); A.pose('standing', { seconds: 0.4 }); }
