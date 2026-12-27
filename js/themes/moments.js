@@ -9,6 +9,9 @@
        cast:  true       each of them moves on their own (see PUPPETS)
        begin(K, S, u, m)                 u: whoever does it (S.two, or one of S.solo). m: a bag for this moment
        tick(K, S, u, m, dt)              m.t = seconds since it began
+       always(K, S, u, m, dt)            the same, and also while they get up again afterwards
+       leave(K, S, u, m, p, walk)        how the person p gets out of it; walk() in the end
+       layers(K, S, u, m)                [{ z, draw(fb) }]: things with a depth of their own, sorted among people and animals
        back(K, fb, S, u, m, p)           painted behind the person p, front(...) before them
        end(K, S, u, m)                   it is over, or somebody was called away
      })
@@ -39,7 +42,7 @@
   /* ---------- Beginning, middle and end ---------- */
 
   const kit = () => { const K = WOL.RoomKit; if (!K.full) { Object.assign(K, tools); K.full = true; } return K; };
-  M.kit = kit; M.coloursOf = (A, who) => coloursOf(A, who);
+  M.kit = kit; Object.defineProperty(M, 'tools', { get: () => tools }); M.coloursOf = (A, who) => coloursOf(A, who);
   M.begin = function (S, u, first) {
     const d = defs[u.act]; u.m = null; if (!d) return;
     const m = u.m = { act: u.act, d, t: 0, fast: !!first || !!S.tiny, fly: [], cast: null, seed: S.rand() * 99, hide: 0, gone: 0 }, K = kit();
@@ -48,7 +51,7 @@
   };
   M.tick = function (S, u, dt) {
     const m = u.m; if (!m) return; const K = kit(); m.t += dt; m.dt = dt;
-    if (!m.over && m.d.tick) m.d.tick(K, S, u, m, dt);
+    if (!m.over && m.d.tick) m.d.tick(K, S, u, m, dt); if (m.d.always) m.d.always(K, S, u, m, dt);
     if (m.cast) for (const p of m.cast) step(K, S, u, m, p, dt);
     m.gone += ((m.hide ? 1 : 0) - m.gone) * damp(m.hide ? 5 : 3.4, dt);
     for (const f of m.fly) { f.t += dt; f.vh -= (f.g === undefined ? 520 : f.g) * dt; f.x += f.vx * dt; f.h += f.vh * dt; if (f.h < f.rest && f.vh < 0) { f.h = f.rest; if (f.land) { f.land(f); f.land = null; } f.vh = f.vh < -120 ? -f.vh * 0.25 : 0; f.vx *= 0.4; f.down = (f.down || 0) + dt; } }
@@ -57,15 +60,15 @@
   // Says whether they need a moment to come back to where they stood
   M.end = function (S, u) {
     const m = u.m; if (!m || m.over) return false; const K = kit(); m.over = true; m.ends = 0; if (m.d.end) m.d.end(K, S, u, m);
-    if (m.cast) { const f = u.place.front || [u.place.x, u.place.z], two = m.cast.length > 1; m.back = 0; for (const p of m.cast) { const at = [f[0] + (two ? p.who === 'he' ? -27 : 27 : 0), f[1]]; const walk = () => K.go(m, p, at[0], at[1], () => { p.home = true; }); if (p.lieTo) K.rise(m, p, walk); else if (p.A.sits) K.getUp(m, p, walk); else walk(); } return true; }
+    if (m.cast) { const f = u.place.front || [u.place.x, u.place.z], two = m.cast.length > 1; m.back = 0; for (const p of m.cast) { const at = [f[0] + (two ? p.who === 'he' ? -27 : 27 : 0), f[1]]; const walk = () => K.go(m, p, at[0], at[1], () => { p.home = true; }); if (m.d.leave) m.d.leave(K, S, u, m, p, walk); else if (p.flat) K.rouse(m, p, () => K.getUp(m, p, walk)); else if (p.lieTo) K.rise(m, p, walk); else if (p.A.sits) K.getUp(m, p, walk); else walk(); } return true; }
     if (m.hide || m.gone > 0.05 || m.slow) return true;
     u.m = null; return false;
   };
   // Back again? Then the room goes on with them
   M.back = function (S, u, dt) {
     const m = u.m; if (!m) return true; m.ends += dt;
-    if (m.cast) { if (!m.cast.every(p => p.home) && m.ends < 9) return false; } else if (m.ends < (m.slow || 0) || m.gone > 0.06 && m.ends < 3) return false;
-    if (m.cast && m.cast.length === 1) { const p = m.cast[0]; p.A.tilt = 0; }
+    if (m.cast) { if (!m.cast.every(p => p.home) && m.ends < (m.d.leave ? 16 : 9)) return false; } else if (m.ends < (m.slow || 0) || m.gone > 0.06 && m.ends < 3) return false;
+    if (m.cast && m.cast.length === 1) { const p = m.cast[0], A = p.A; A.tilt = A.pivot = A.laid = 0; A.hands = null; A.grabs[0] = A.grabs[1] = null; }
     u.m = null; return true;
   };
   M.firm = u => !!u.m && !!u.m.d.firm && !u.m.over;
@@ -96,10 +99,10 @@
       if (w.t >= w.long) { p.way = null; A.pose('standing', { seconds: 0.4 }); if (w.then) w.then(p); }
     } else if (l) {
       l.t = Math.min(l.long, l.t + dt); const e = ease(l.long ? l.t / l.long : 1);
-      p.X = lerp(l.x0, l.x, e); p.Z = lerp(l.z0, l.z, e); p.h = lerp(l.h0, l.h, e); if (l.lie !== undefined) p.lieAt = lerp(l.lie0, l.lie, e);
+      p.X = lerp(l.x0, l.x, e); p.Z = lerp(l.z0, l.z, e); p.h = lerp(l.h0, l.h, e); if (l.lie !== undefined) p.lieAt = lerp(l.lie0, l.lie, e); if (l.laid !== undefined) A.laid = lerp(l.laid0, l.laid, e);
       if (l.t >= l.long) { p.slide = null; if (l.then) l.then(p); }
     }
-    K.stand(S, A, p.X, p.Z, p.h); A.tilt = p.lieAt * Math.PI / 2; if (A.sits) A.seat = (p.seat || 0) * A.at.scale / 175;
+    K.stand(S, A, p.X, p.Z, p.h); A.tilt = p.lieAt * Math.PI / 2; A.pivot = p.flat ? (p.seat || 0) / 175 + 0.05 : 0; if (A.sits) A.seat = (p.seat || 0) * A.at.scale / 175;
     if ((p.shine -= dt) <= 0) { p.shine = 1 / 16; K.shineOn(S, A, p.X, p.Z, 60 + p.h); }
     A.update(dt);
   }
@@ -116,7 +119,7 @@
       p.way = { x0: p.X, z0: p.Z, x, z, t: 0, long: d / (62 * (fast || 1)) + 0.25, then }; p.seat = null; p.h = 0;
       p.A.pose(fast > 1.4 ? 'running' : 'walking', { seconds: 0.35 }); p.A.face(Math.abs(x - p.X) > Math.abs(z - p.Z) * 0.8 ? x > p.X ? 'right' : 'left' : z > p.Z ? 'front' : 'away', 0.4);
     },
-    slide(m, p, to, long, then) { const o = Object.assign({ x: p.X, z: p.Z, h: p.h }, to); if (m.fast) { p.X = o.x; p.Z = o.z; p.h = o.h; if (o.lie !== undefined) p.lieAt = o.lie; if (then) then(p); return; } p.slide = Object.assign({ x0: p.X, z0: p.Z, h0: p.h, lie0: p.lieAt, t: 0, long, then }, o); },
+    slide(m, p, to, long, then) { const o = Object.assign({ x: p.X, z: p.Z, h: p.h }, to); if (m.fast) { p.X = o.x; p.Z = o.z; p.h = o.h; if (o.lie !== undefined) p.lieAt = o.lie; if (o.laid !== undefined) p.A.laid = o.laid; if (then) then(p); return; } p.slide = Object.assign({ x0: p.X, z0: p.Z, h0: p.h, lie0: p.lieAt, laid0: p.A.laid, t: 0, long, then }, o); },
     sit(m, p, o, then) {
       const A = p.A; p.seat = o.seat || 0; A.seat = p.seat * A.at.scale / 175; p.rise = [p.X, p.Z]; if (o.facing) A.face(o.facing, m.fast ? 0 : 0.5);
       if (!A.sits || o.pose) A.pose(o.pose || 'sitting', { sit: true, seconds: m.fast ? 0 : 1.1, look: o.look });
@@ -178,15 +181,6 @@
     guitar(c, w, h) {
       c.translate(w * 0.32, h * 0.56); c.rotate(-0.2); const g = c.createLinearGradient(0, -20, 0, 20); g.addColorStop(0, '#f0b468'); g.addColorStop(0.5, '#d8924a'); g.addColorStop(1, '#8a4a24'); c.fillStyle = g; c.beginPath(); c.ellipse(-11, 0, 15, 17, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(9, 0, 12, 13, 0, 0, 7); c.fill(); c.fillStyle = '#3a1f1a'; c.beginPath(); c.arc(4, 0, 5, 0, 7); c.fill(); c.fillRect(-16, -5, 4, 10); c.fillStyle = '#7a4a30'; c.fillRect(8, -3.4, 42, 6.8); c.fillStyle = '#4a2a20'; c.fillRect(49, -5, 11, 10); c.fillStyle = '#f0dcb0'; for (let i = 0; i < 4; i++) c.fillRect(20 + i * 8, -3.4, 1.4, 6.8); c.strokeStyle = 'rgba(255,248,230,.8)'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(-14, 0); c.lineTo(52, 0); c.stroke();
     },
-    // The quilt of the bed, drawn up over whoever lies in it. two: over both
-    quilt: (two, b) => (c, w, h) => {
-      const cols = ['#b83a58', '#e8b86a', '#7f9fc4', '#7f9a55', '#e7a0a4', '#f0dcc0'], top = h * (0.1 - b * 0.02);
-      c.beginPath(); c.moveTo(0, h); c.lineTo(0, h * 0.3); c.bezierCurveTo(w * 0.02, top, w * 0.16, top - h * 0.03, w * 0.3, top + h * 0.03); c.bezierCurveTo(w * 0.5, top + h * 0.1, w * 0.62, top + h * 0.02, w * 0.8, top + h * 0.05); c.bezierCurveTo(w * 0.94, top + h * 0.02, w, h * 0.22, w, h * 0.4); c.lineTo(w, h * 0.98); c.closePath(); c.save(); c.clip();
-      for (let j = 0; j < 6; j++) for (let i = 0; i < 9; i++) { c.fillStyle = cols[(i * 2 + j * 3 + (i * j) % 2) % 6]; c.fillRect(i * 16, j * 15, 16.4, 15.4); if ((i + j) % 3 === 0) { c.fillStyle = 'rgba(255,244,226,.8)'; c.beginPath(); c.arc(i * 16 + 8, j * 15 + 7, 3.6, 0, 7); c.fill(); } }
-      const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,246,230,.42)'); g.addColorStop(0.32, 'rgba(255,246,230,.06)'); g.addColorStop(0.55, 'rgba(60,20,50,.12)'); g.addColorStop(1, 'rgba(50,14,44,.55)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-      if (two) { c.strokeStyle = 'rgba(70,24,54,.38)'; c.lineWidth = 5; c.beginPath(); c.moveTo(w * 0.08, h * 0.42); c.bezierCurveTo(w * 0.35, h * 0.36, w * 0.65, h * 0.46, w * 0.94, h * 0.4); c.stroke(); }
-      c.fillStyle = '#fbead0'; c.fillRect(0, 0, 11, h); c.fillStyle = 'rgba(120,70,60,.35)'; c.fillRect(9, 0, 3, h); c.restore();
-    },
     candle(c, w, h) { c.fillStyle = '#fff1d8'; c.fillRect(w * 0.36, h * 0.42, w * 0.28, h * 0.5); c.fillStyle = '#d9a04a'; c.beginPath(); c.ellipse(w / 2, h * 0.94, w * 0.42, h * 0.07, 0, 0, 7); c.fill(); c.fillStyle = '#ff9a3c'; c.beginPath(); c.ellipse(w / 2, h * 0.26, w * 0.17, h * 0.17, 0, 0, 7); c.fill(); c.fillStyle = '#fff0b0'; c.beginPath(); c.ellipse(w / 2, h * 0.28, w * 0.09, h * 0.1, 0, 0, 7); c.fill(); },
     supper(c, w, h) { c.fillStyle = '#f7fbff'; c.beginPath(); c.ellipse(w / 2, h * 0.76, w * 0.49, h * 0.2, 0, 0, 7); c.fill(); c.strokeStyle = '#f2cf72'; c.lineWidth = 3; for (let i = 0; i < 4; i++) { c.beginPath(); c.ellipse(w / 2, h * (0.62 - i * 0.05), w * (0.32 - i * 0.05), h * 0.15, 0, 0, 7); c.stroke(); } c.fillStyle = '#d9484f'; c.beginPath(); c.ellipse(w / 2, h * 0.38, w * 0.14, h * 0.13, 0, 0, 7); c.fill(); },
     glass(c, w, h) { c.fillStyle = 'rgba(214,72,96,.95)'; c.beginPath(); c.moveTo(w * 0.1, h * 0.06); c.lineTo(w * 0.9, h * 0.06); c.quadraticCurveTo(w * 0.9, h * 0.5, w * 0.5, h * 0.54); c.quadraticCurveTo(w * 0.1, h * 0.5, w * 0.1, h * 0.06); c.fill(); c.fillStyle = '#e8f2fa'; c.fillRect(w * 0.42, h * 0.5, w * 0.16, h * 0.4); c.fillRect(w * 0.18, h * 0.88, w * 0.64, h * 0.1); },
@@ -194,48 +188,6 @@
     gift(c, w, h) { c.fillStyle = '#e8597c'; c.fillRect(0, h * 0.25, w, h * 0.75); c.fillStyle = '#ffd98a'; c.fillRect(w * 0.42, h * 0.1, w * 0.16, h * 0.9); }
   };
   const paint = (rgb, or) => { const c = rgb || or; return 'rgb(' + c.map(v => Math.round(clamp(v, 0, 1) * 255)).join(',') + ')'; };
-
-  /* ---------- The bed ----------
-     Clothed, under the blanket, and that is all. The night things are put on
-     while the blanket covers them. */
-
-  const bedOf = (S, T) => { const f = T.flip ? -1 : 1; return { f, at: x => T.x + f * (x - T.it.w / 2), z: T.z + 3 }; };
-  define_sleep('sleep');
-  function define_sleep(act) {
-    M.define(act, {
-      cast: true, calm: true,
-      begin(K, S, u, m) {
-        const T = K.thing(S, u), B = bedOf(S, T), outZ = Math.min(K.DEEP - 10, T.z + 40); m.up = m.fast ? 1 : 0; m.B = B; m.T = T; m.long = 0; K.shoo(S, m, [T.key]);
-        m.cast.forEach((p, i) => {
-          const he = p.who === 'he', two = m.cast.length > 1;
-          const bed = () => K.lie(m, p, { x: B.at(he ? 216 : 194), z: B.z + (he ? 0 : 0.2), h: two ? he ? 74 : 50 : 62, side: -B.f, outX: B.at(150 + i * 26), outZ }, () => { m.night = 1; });
-          if (m.fast) { K.wear(p.A, p.who, 'pajamas'); bed(); return; }
-          K.slide(m, p, {}, 0.3 + i * 0.7, bed);
-        });
-      },
-      tick(K, S, u, m, dt) {
-        const lying = m.cast.every(p => Math.abs(p.lieAt) > 0.6); m.up += ((lying ? 1 : 0) - m.up) * damp(2.6, dt);
-        if (m.up > 0.92 && !m.dressed) { m.dressed = true; for (const p of m.cast) K.wear(p.A, p.who, 'pajamas'); }
-        if (m.up < 0.9) return; m.long += dt;
-        if (m.long < 4 && m.cast.length > 1) { if (!m.kissed && m.long > 1.6) { m.kissed = true; const h = m.he.A.anchor('heads'); K.love(S, h.x + 2, h.y - 2, 5); S.sound('kiss', { x: K.across(S, m.T.x, m.T.z) }); } return; }
-        K.sleepy(S, m.cast[S.rand() * m.cast.length | 0], m, dt); K.every(m, 'breath', dt, 3.6, 4.4, () => S.sound('sleep', { x: K.across(S, m.T.x, m.T.z) }));
-        // Everybody climbs in, one after the other
-        const B = m.B, T = m.T, key = T.key, spots = { luna: { key: key + '-head', x: B.at(m.cast.length > 1 ? 40 : 36), h: 92, pose: 'loaf' }, pup: { key: key + '-feet', x: B.at(184), h: 80 }, cat: { key: key + '-knees', x: B.at(134), h: 84 } }, climb = k => K.perch(S, k, Object.assign({ z: B.z + 1, order: T.z + 6, base: T.z + 34 }, spots[k]));
-        // "Buenas noches": these two, and then nobody moves any more
-        if (S.hush) { for (const [k, at] of [['luna', 0.4], ['pup', 2.2]]) if (m.long > at && !m['in_' + k] && climb(k)) m['in_' + k] = 1; return; }
-        K.every(m, 'pile', dt, 4, 9, () => {
-          if (!climb(['luna', 'pup', 'cat'][m.n = ((m.n || 0) + 1) % 3])) K.gather(S, ['dog', 'saga'], [[B.at(170), T.z + 58, 'left'], [B.at(60), T.z + 62, 'right']], { pose: 'sleeping', long: 60 });
-        });
-      },
-      front(K, fb, S, u, m, p) {
-        if (p !== m.cast[m.cast.length - 1]) return;
-        const B = m.B, T = m.T, w = 134, h = 92, s = S.P.s(B.z), b = Math.round((0.5 + 0.5 * Math.sin(m.t * 1.7)) * 2), two = m.cast.length > 1, q = K.prop(S, 'quilt' + (two ? 2 : 1) + b + (B.f < 0 ? 'L' : ''), (c, W, H2) => { if (B.f < 0) { c.translate(W, 0); c.scale(-1, 1); } D.quilt(two, b)(c, W, H2); }, w, h, s), a = K.at(S, B.at(141), 14, B.z), light = K.light(S, T.x, 70, T.z + 10), y = Math.round(a.y - q.rows + (1 - m.up) * q.rows * 0.55), x = Math.round(a.x - q.cols / 2), foot = Math.round(a.y);
-        for (let r = 0; r < q.rows && y + r <= foot; r++) K.rowLit(fb, q, r, x, y + r, light, Math.min(1, m.up * 3));
-      },
-      // They get up behind the raised blanket: day clothes again
-      end(K, S, u, m) { for (const p of m.cast) K.wear(p.A, p.who, null); for (const q of S.pets) if (q.spot && String(q.spot.key).startsWith(m.T.key + '-')) q.left = Math.min(q.left, 0.5 + S.rand() * 2); }
-    });
-  }
 
   // Breakfast in bed: they sit there with the tray between them
   M.define('breakfast', {

@@ -224,13 +224,15 @@
     box(c, 1, 46, 23, 48, 11, tone(MOSS, 0.06), 1.1); box(c, 72, 46, 23, 48, 11, tone(MOSS, -0.12), 1.1);
     oval(c, 12, 55, 9, 6, tone(MOSS, 0.6)); oval(c, 83, 55, 9, 6, tone(MOSS, 0.38));
   });
-  A.define('bed-quilt', (c, w, h) => {
+  A.define('bed-quilt', (c, w, h, o) => {
     legs(c, 96, 16, DARK, 12, 209);
     box(c, 3, 4, 18, 98, 8, WOOD, 1.1); oval(c, 12, 9, 9, 6, tone(OAK, 0.3));
     box(c, 201, 44, 15, 60, 7, WOOD);
     box(c, 14, 88, 194, 14, 3, tone(WOOD, -0.08));
     box(c, 18, 60, 186, 30, 8, CREAM);
     box(c, 22, 34, 46, 28, 12, '#dfe6f2'); box(c, 34, 42, 50, 24, 11, '#fff2dc');
+    // Somebody lies in it: the quilt is drawn over them (js/themes/rest.js), here is only the sheet
+    if (o && o.bare) { box(c, 18, 60, 186, 34, 8, '#fdf3e2'); box(c, 22, 36, 44, 27, 12, '#dfe6f2'); box(c, 32, 45, 50, 21, 10, '#fff2dc'); return; }
     // Patchwork
     c.save(); c.beginPath(); c.roundRect(78, 55, 124, 42, 9); c.clip();
     const patch = [BERRY, '#e8b86a', BLUE, MOSS, '#e7a0a4', '#f0dcc0'];

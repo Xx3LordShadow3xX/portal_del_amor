@@ -1,0 +1,154 @@
+/* ========================================
+   REST: how they lie down, how they get up again, and what covers them.
+   Written with the tools of js/themes/moments.js, see there.
+
+     K.recline(m, p, { x, z, h, side, back, face, hands, slow }, then)
+         from sitting on an edge to lying: the legs come up one after the other
+         while the body turns, then the trunk leans back, then they find their
+         comfortable side. x, z: where the hips end up. side -1: head to the
+         left. back: how far they lean (1 = flat). face: 'front' on the side,
+         towards us; nothing: on the back. hands: see HANDS in engine/couple.js
+     K.rouse(m, p, then)      the way back to sitting on the edge
+     K.tempo(p, k)            seconds, a little different for each of them and every time
+
+   In bed they wear pyjamas and lie under the quilt. They change under it.
+   ======================================== */
+
+(function (root) {
+  'use strict';
+  const WOL = root.WOL, { clamp, lerp, smooth, damp } = WOL, M = WOL.Moments, K = M.tools, TAU = Math.PI * 2;
+  const two = m => m.cast.length > 1, inward = p => p.side < 0 ? 'right' : 'left';
+
+  // He takes his time, she is quicker and lighter. Nobody does anything twice in the same way
+  K.tempo = (p, k) => (k === undefined ? 1 : k) * (p.who === 'he' ? 1.08 : 0.94) * (0.86 + Math.random() * 0.3);
+
+  K.recline = function (m, p, o, then) {
+    const A = p.A, fast = m.fast, k = o.slow || 1; p.flat = true; p.side = o.side; p.lieTo = 0; A.along = -o.side; p.edge = p.edge || { x: p.X, z: p.Z, h: p.h || 0 }; p.back = o.back === undefined ? 0.9 : o.back;
+    if (fast) { p.seat = o.seat === undefined ? p.seat : o.seat; A.seat = (p.seat || 0) * A.at.scale / 175; A.laid = 1; p.X = o.x; p.Z = o.z; p.h = o.h || 0; p.lieAt = o.side * p.back; A.pose('lying', { seconds: 0, hands: o.hands, head: o.head }); A.facing = ''; A.face(o.face || inward(p), 0); A.pose('lying', { seconds: 0, hands: o.hands, head: o.head }); if (then) then(p); return; }
+    A.pose('sitting', { sit: true, look: 'down', hands: ['edge', 'edge'] }); A.facing = ''; A.face(inward(p), K.tempo(p, 1.15 * k));
+    K.slide(m, p, { x: o.x, z: o.z, h: o.h || 0, laid: 1 }, K.tempo(p, 1.3 * k), () => {
+      A.pose('lying', { seconds: K.tempo(p, 1.1 * k), hands: ['edge', 'belly'] });
+      K.slide(m, p, { lie: o.side * p.back }, K.tempo(p, 1.15 * k), () => { const s = K.tempo(p, 1 * k); A.pose('lying', { seconds: s, hands: o.hands, head: o.head }); if (o.face && o.face !== A.facing) A.face(o.face, s); if (then) then(p); });
+    });
+  };
+  // Up again. quick: somebody called
+  K.rouse = function (m, p, then, quick) {
+    const A = p.A, k = quick ? 0.7 : 1, e = p.edge || { x: p.X, z: p.Z + 14, h: 0 }; p.way = p.slide = null;
+    A.pose('lying', { seconds: K.tempo(p, 0.7 * k), hands: ['edge', 'edge'] }); if (A.facing !== inward(p)) A.face(inward(p), K.tempo(p, 0.7 * k));
+    K.slide(m, p, { lie: 0 }, K.tempo(p, 1.05 * k), () => {
+      A.pose('sitting', { sit: true, hands: ['edge', 'edge'] }); A.face('front', K.tempo(p, 0.95 * k));
+      K.slide(m, p, { x: e.x, z: e.z, h: e.h, laid: 0 }, K.tempo(p, 1.05 * k), () => { p.flat = false; p.edge = null; A.laid = 0; if (then) then(p); });
+    });
+  };
+  // The first minute after sleep: a stretch, sleepy eyes, or simply up
+  const wakes = [['stretch', 'stretch', 'up'], ['eyes', 'eyes', 'down'], ['stretch', 'mouth', 'up'], ['knees', 'knees', 'down']];
+  K.wakeUp = function (m, p, then) { const w = wakes[Math.random() * 4 | 0]; p.A.pose('sitting', { sit: true, seconds: 0.55, look: w[2], hands: [w[0], w[1]] }); K.slide(m, p, {}, K.tempo(p, 1.25), then); };
+
+  /* ---------- The quilt ----------
+     A cloth that lies on whatever is under it. x runs from the head of the bed
+     (0) to its foot (220), h is the height above the floor. */
+
+  const PATCH = { house: ['#b83a58', '#e8b86a', '#7f9fc4', '#7f9a55', '#e7a0a4', '#f0dcc0'], sun: ['#6fb0d0', '#f0d9a4', '#8fcbe4', '#a6cfa4', '#f0b9b4', '#fbf0da'] };
+  const FOOT = 203, FLAT = 57, LOW = 16, NQ = 104, top = new Float32Array(NQ), smoothed = new Float32Array(NQ), PT = { x: 0, y: 0 };
+  // What is under it: from joint to joint, that thick (cm)
+  const BONES = [['hip', 'chest', 13], ['hip', 'knee0', 10], ['hip', 'knee1', 10], ['knee0', 'foot0', 8], ['knee1', 'foot1', 8], ['chest', 'chest', 15]];
+  function drape(K, S, m) {
+    const B = m.B, s = S.P.s(B.z), o = K.at(S, B.at(0), 0, B.z), ox = o.x, oy = o.y, a = S.aspect;
+    for (let i = 0; i < NQ; i++) top[i] = FLAT - 1.2 * smooth(0.3, 1, Math.sin(i * 0.33 + 1)) ;
+    for (const p of m.cast) if (p.flat && p.A.laid > 0.5) for (const [f, t, r] of BONES) {
+      p.A.joint_(f, PT); const x0 = (PT.x - ox) / s * B.f, h0 = (oy - PT.y) * a / s; p.A.joint_(t, PT); const x1 = (PT.x - ox) / s * B.f, h1 = (oy - PT.y) * a / s, n = Math.max(1, Math.ceil(Math.abs(x1 - x0) / 3));
+      for (let j = 0; j <= n; j++) { const x = lerp(x0, x1, j / n), h = lerp(h0, h1, j / n) + r; const c = Math.round(x / 2); for (let i = Math.max(0, c - 14); i <= Math.min(NQ - 1, c + 14); i++) { const d = Math.abs(i * 2 - x), v = h - (d < r ? r - Math.sqrt(r * r - d * d) : r + (d - r) * 1.5); if (v > top[i]) top[i] = v; } }
+    }
+    // Pushed back it lies in a thick roll
+    const roll = clamp((m.hem - 100) / 70, 0, 1); if (roll > 0) for (let i = 0; i < NQ; i++) { const d = (i * 2 - m.hem - 13) / 15; top[i] = Math.max(top[i], FLAT + 15 * roll * Math.exp(-d * d)); }
+    if (m.wave > 0) for (let i = 0; i < NQ; i++) top[i] += 9 * m.wave * Math.max(0, Math.sin((i * 2 - m.hem) * 0.07 - m.t * 9)) * Math.exp(-Math.abs(i * 2 - m.hem) / 60);
+    for (let i = 0; i < NQ; i++) smoothed[i] = (top[Math.max(0, i - 2)] + 2 * top[Math.max(0, i - 1)] + 3 * top[i] + 2 * top[Math.min(NQ - 1, i + 1)] + top[Math.min(NQ - 1, i + 2)]) / 9;
+    const b = Math.sin(m.t * 1.7) * 0.8; for (let i = 0; i < NQ; i++) smoothed[i] += b * smooth(FLAT + 4, FLAT + 20, smoothed[i]);
+  }
+  const at_ = x => { const i = clamp(x / 2, 0, NQ - 1.001), j = i | 0; return lerp(smoothed[j], smoothed[j + 1], i - j); };
+  const hex = (c, k) => { const n = parseInt(c.slice(1), 16), f = v => clamp(Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)), 0, 255); return 'rgb(' + f(n >> 16) + ',' + f(n >> 8 & 255) + ',' + f(n & 255) + ')'; };
+  function quilt(K, fb, S, m) {
+    const B = m.B, P = S.P, s = P.s(B.z), W = 214, H = 128, q = m.cloth || (m.cloth = { t: -1 });
+    if (m.t - q.t > 1 / 13 || m.t < q.t || !q.fb || q.s !== s) {
+      q.t = m.t; q.s = s; const cols = Math.ceil(W * s) + 2, rows = Math.ceil(H * s / S.aspect) + 1, cloth = S.bed === 'casa-sol' ? PATCH.sun : PATCH.house; if (!q.painter || q.cols !== cols) { q.painter = S.painter(cols, rows); q.cols = cols; }
+      drape(K, S, m);
+      q.fb = q.painter.paint(c => {
+        c.translate(1, rows * S.aspect); c.scale(s, -s); if (B.f < 0) { c.translate(W, 0); c.scale(-1, 1); }
+        const hem = Math.min(m.hem, FOOT - 14), n = 2; c.beginPath(); c.moveTo(hem, LOW + 3); for (let x = hem; x <= FOOT; x += n) c.lineTo(x, at_(x) - (x > FOOT - 5 ? (x - FOOT + 5) * 1.6 : 0)); c.lineTo(FOOT, LOW + 2); c.quadraticCurveTo((hem + FOOT) / 2, LOW - 3 - 2 * Math.sin(m.t * 0.7), hem, LOW + 3); c.save(); c.clip();
+        for (let x = hem; x < FOOT + n; x += n) {
+          // The same patches wherever it is pulled to. Light from the upper left, dark where it hangs
+          const u = x - hem, i = u / 17 | 0, y = at_(x), slope = (at_(x + 3) - at_(x - 3)) / 6, bulge = y - FLAT, seam = u % 17 < n;
+          for (let j = 0, v = 0; v < y - LOW + 4; j++, v += 15) {
+            const fall = smooth(4, bulge + 26, v), k = 0.24 - 0.5 * fall - clamp(slope, -1, 1) * 0.16 * (1 - fall) + 0.07 * Math.sin(u * 0.36 + v * 0.02) * fall;
+            c.fillStyle = hex(cloth[(i * 2 + j * 3 + (i * j) % 2) % 6], seam ? k - 0.16 : k); c.fillRect(x, y - v - 15.3, n + 0.4, 15.6);
+            if ((i + j) % 3 === 0) { const w = Math.sqrt(Math.max(0, 16 - (u % 17 - 8.5) ** 2)); if (w) { c.fillStyle = hex('#fff0d8', k * 0.8 - 0.04); c.fillRect(x, y - v - 7.5 - w, n + 0.4, w * 2); } }
+          }
+        }
+        // The turned-down edge
+        for (let y = LOW; y < at_(hem + 5) + 1; y += 3) { const v = at_(hem + 5) - y; c.fillStyle = hex('#fbead0', 0.1 - 0.3 * smooth(6, 40, v)); c.fillRect(hem, y, 11, 3.3); } c.fillStyle = 'rgba(110,60,60,.32)'; c.fillRect(hem + 10, LOW, 2.4, 90);
+        c.restore();
+      }, { fill: 0.92, ink: 1.16 });
+    }
+    const o = K.at(S, B.f > 0 ? B.at(0) : B.at(W), 0, B.z); K.blitLit(fb, q.fb, o.x - 1, o.y - q.fb.rows, K.light(S, m.T.x, 70, m.T.z + 10), 1);
+  }
+
+  /* ---------- The bed ---------- */
+
+  const SEAT = 52, UP = 168, CHIN = 62, REST = 86;
+  M.define('sleep', {
+    cast: true, calm: true,
+    begin(K, S, u, m) {
+      const T = m.T = K.thing(S, u), f = T.flip ? -1 : 1, B = m.B = { f, at: x => T.x + f * (x - T.it.w / 2), z: T.z + 3 }, edge = T.z + 15, pair = two(m), R = Math.random;
+      m.long = 0; m.wave = 0; m.how = R() < 0.6 ? 0 : 1; m.hem = m.to = m.fast ? REST : 78; K.shoo(S, m, [T.key]); (S.bare || (S.bare = {}))[T.key] = 1; K.refresh(S);
+      m.cast.forEach((p, i) => {
+        const he = p.who === 'he', back = pair && he, spot = { x: B.at(back ? 119 : pair ? 122 : 120), z: T.z + (back ? 1 : 9), h: back ? 5 : pair ? -3 : 2, side: -f, seat: SEAT, back: back ? 0.86 : 0.93, face: back || !pair && he && R() < 0.6 ? null : 'front', head: back || !pair && he ? -f * 0.95 : 0, hands: back ? ['belly', m.how ? 'grab' : 'nape'] : !pair && he ? ['nape', 'belly'] : ['pillow', 'pillow'] };
+        p.spot = spot; p.edge = { x: B.at(pair ? he ? 142 : 100 : 122), z: edge, h: 0 }; p.rise = [p.edge.x, edge + 24];
+        const settle = () => K.recline(m, p, spot, () => { p.in = 1; });
+        if (m.fast) { K.wear(p.A, p.who, 'pajamas'); m.dressed = true; m.long = 6; settle(); return; }
+        const sit = () => K.sit(m, p, { x: p.edge.x, z: edge, seat: SEAT, facing: 'front', look: 'down' }, () => {
+          p.rise = [p.edge.x, edge + 24];
+          // A breath on the edge, each in their own way
+          const w = he ? [['knees', 'knees', 'down'], ['mouth', 'stretch', 'up']] : [['stretch', 'stretch', 'up'], ['tuck', 'lap', 'out'], ['mouth', 'lap', 'up']], g = w[R() * w.length | 0]; p.A.pose('sitting', { sit: true, seconds: 0.6, look: g[2], hands: [g[0], g[1]] }); if (g[2] === 'up' && !S.tiny) S.sound('hum', { x: K.across(S, T.x, T.z), she: !he });
+          K.slide(m, p, {}, K.tempo(p, he ? 0.8 : 1.3), settle);
+        });
+        // One of them turns the quilt down first
+        if (i === 0) K.go(m, p, B.at(112), edge + 16, () => { K.face(m, p, f > 0 ? 'right' : 'left'); m.pull = p; m.open = 1; p.A.pose('standing', { seconds: 0.5, look: 'down', fwd: 0.3, hands: ['grab', 'grab'] }); K.slide(m, p, {}, 0.45, () => { m.to = UP; m.wave = 1; S.sound('cloth', { x: K.across(S, T.x, T.z) }); K.slide(m, p, { x: B.at(136) }, 0.95, () => { m.pull = null; p.A.grab(0, null); p.A.grab(1, null); m.free = 1; sit(); }); }); });
+        else { const wait = () => m.free ? K.go(m, p, p.edge.x, edge + 24, sit) : K.slide(m, p, {}, 0.25, wait); K.go(m, p, B.at(64), edge + 26, () => { K.face(m, p, f > 0 ? 'right' : 'left'); wait(); }); }
+      });
+    },
+    always(K, S, u, m, dt) {
+      m.hem += (m.to - m.hem) * damp(3.6, dt); m.wave = Math.max(0, m.wave - dt * 0.9);
+      const p = m.pull; if (p) { const B = m.B, x = m.hem + 4, q = K.at(S, B.at(x), FLAT + 8 + 10 * m.wave, B.z + 6); p.A.grab(0, q, 0.06); p.A.grab(1, { x: q.x - 2, y: q.y + 1 }, 0.1); }
+      // His arm over her, on the quilt
+      if (two(m) && m.how && m.he.in && !m.over) { const q = m.she.A.joint_('waist', PT); m.he.A.grab(1, { x: q.x, y: q.y - 1.5 }, 0.08); }
+    },
+    tick(K, S, u, m, dt) {
+      if (!m.cast.every(p => p.in)) return; m.long += dt;
+      if (!m.drawn && !m.dressed) { m.drawn = 1; m.to = CHIN; m.wave = 0.7; S.sound('cloth', { x: K.across(S, m.T.x, m.T.z) }); }
+      if (m.drawn && !m.dressed && m.hem < CHIN + 6) { m.dressed = true; for (const p of m.cast) { K.wear(p.A, p.who, 'pajamas'); p.A.hands = null; p.A.pose('lying', { seconds: 0.8, hands: p.spot.hands, head: p.spot.head }); } m.to = REST; }
+      if (m.long < 4 && two(m)) { if (!m.kissed && m.long > 2) { m.kissed = true; const h = m.she.A.anchor('heads'); K.love(S, h.x + 2, h.y - 2, 5); S.sound('kiss', { x: K.across(S, m.T.x, m.T.z) }); } return; }
+      K.sleepy(S, m.cast[S.rand() * m.cast.length | 0], m, dt); K.every(m, 'breath', dt, 3.6, 4.4, () => S.sound('sleep', { x: K.across(S, m.T.x, m.T.z) }));
+      // Now and then a knee is drawn up, or stretched out again
+      for (const p of m.cast) { const k = p.A.knees || (p.A.knees = [0.12, 0.12]), w = p.bend || (p.bend = [0.12, 0.2]); k[0] += (w[0] - k[0]) * damp(1.1, dt); k[1] += (w[1] - k[1]) * damp(1.1, dt); K.every(m, 'turn' + p.who, dt, 7, 16, () => { w[0] = 0.05 + Math.random() * 0.5; w[1] = 0.05 + Math.random() * 0.4; }); }
+      // Everybody climbs in, one after the other
+      const B = m.B, T = m.T, key = T.key, spots = { luna: { key: key + '-head', x: B.at(two(m) ? 30 : 28), h: 74, pose: 'loaf' }, pup: { key: key + '-feet', x: B.at(184), h: 68 }, cat: { key: key + '-knees', x: B.at(150), h: 76 } }, climb = k => K.perch(S, k, Object.assign({ z: B.z + 1, order: T.z + 20, base: T.z + 34 }, spots[k]));
+      // "Buenas noches": these two, and then nobody moves any more
+      if (S.hush) { for (const [k, at] of [['luna', 0.4], ['pup', 2.2]]) if (m.long > at && !m['in_' + k] && climb(k)) m['in_' + k] = 1; return; }
+      K.every(m, 'pile', dt, 4, 9, () => {
+        if (!climb(['luna', 'pup', 'cat'][m.n = ((m.n || 0) + 1) % 3])) K.gather(S, ['dog', 'saga'], [[B.at(170), T.z + 58, 'left'], [B.at(60), T.z + 62, 'right']], { pose: 'sleeping', long: 60 });
+      });
+    },
+    layers: (K, S, u, m) => [{ z: m.T.z + 17.5, draw: fb => quilt(K, fb, S, m) }],
+    // Day clothes again while the quilt is still up; then it flies back, and out they come, one after the other
+    leave(K, S, u, m, p, walk) {
+      const i = two(m) && p.who === 'he' ? 1 : 0, R = Math.random, up = () => { K.wakeUp(m, p, () => K.getUp(m, p, walk)); };
+      if (!p.flat) { m.pull = null; p.way = p.slide = null; p.A.grab(0, null); p.A.grab(1, null); if (p.A.sits) K.getUp(m, p, walk); else walk(); return; }
+      if (!i || !m.she.flat) { m.to = CHIN; for (const q of S.pets) if (q.spot && String(q.spot.key).startsWith(m.T.key + '-')) q.left = Math.min(q.left, 0.3 + R()); }
+      p.way = p.slide = null; p.A.pose('lying', { seconds: 0.5 });
+      K.slide(m, p, {}, 0.55, () => { if (m.dressed) for (const q of m.cast) K.wear(q.A, q.who, null); m.dressed = false; m.to = UP; m.wave = 1; S.sound('cloth', { x: K.across(S, m.T.x, m.T.z) }); K.slide(m, p, {}, 0.45 + i * K.tempo(p, 0.9), () => K.rouse(m, p, up)); });
+    },
+    end(K, S, u, m) { m.pull = null; }
+  });
+  // The made bed is back when the last of them stands on the floor
+  const back = M.back; M.back = function (S, u, dt) { const m = u.m, done = back(S, u, dt); if (done && m && m.T && S.bare && S.bare[m.T.key]) { delete S.bare[m.T.key]; K.refresh(S); } return done; };
+})(typeof globalThis !== 'undefined' ? globalThis : this);

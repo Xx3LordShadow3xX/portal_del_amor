@@ -601,7 +601,7 @@
   function spriteOf(S, T, t) {
     const k = Math.round(Math.log(T.s) * 90) / 90;                      // a few sizes, not one for every depth
     const o = { flip: T.flip, on: lit(S, T), t: t || 0 };
-    Object.assign(o, doorLook(T));
+    Object.assign(o, doorLook(T)); if (S.bare && S.bare[T.key]) { o.bare = S.bare[T.key]; o.sig = 'bare' + o.bare; }      // bare: a part of it is in use and drawn by whoever uses it
     if (T.show === 'top') o.high = T.rug ? RUG : SQUASH; else if (T.show === 'ghost' && S.P.view !== 'back') o.thin = thinOf(T);
     return WOL.ItemArt.sprite(S, T.it.id, Math.exp(k), o);
   }
@@ -2060,7 +2060,7 @@
   function drawFolk(fb, t, S) {
     const list = S.cast; list.length = 0;
     if (!S.two.gone) list.push({ z: S.couple.beyond ? -99 : S.two.mode === 'stay' && S.two.place.seat ? S.couple.Z + 2 : S.couple.Z, two: true }); for (const o of S.solo) if (!WOL.Moments.cast(o)) list.push({ z: o.A.beyond ? -99 : o.A.Z + (o.A.sits ? 2 : 0), solo: o });
-    for (const u of [S.two].concat(S.solo)) if (!u.gone && WOL.Moments.cast(u)) for (const p of u.m.cast) list.push({ z: p.Z + (p.A.sits ? 2 : 0), puppet: p, u }); for (const o of S.pets) list.push({ z: o.A.beyond ? -99 : depthOf(o), o });     // whoever is behind the wall comes first: what covers them would cover others too
+    for (const u of [S.two].concat(S.solo)) if (!u.gone && WOL.Moments.cast(u)) for (const p of u.m.cast) list.push({ z: (p.order || p.Z) + (p.A.sits ? 2 : 0), puppet: p, u }); for (const u of [S.two].concat(S.solo)) if (!u.gone && u.m && u.m.d.layers) list.push(...u.m.d.layers(WOL.RoomKit, S, u, u.m)); for (const o of S.pets) list.push({ z: o.A.beyond ? -99 : depthOf(o), o });     // whoever is behind the wall comes first: what covers them would cover others too
     list.sort((a, b) => a.z - b.z);
     if (WOL.Party.run || WOL.Party.day(FACE)) { list.push(...WOL.Party.folk(S)); list.sort((a, b) => a.z - b.z); }
     for (const n of list) if (n.draw) n.draw(fb); else if (n.puppet) drawPuppet(fb, S, n.u, n.puppet); else if (n.two) drawTwo(fb, S); else if (n.solo) drawSolo(fb, S, n.solo); else drawPet(fb, S, n.o);
@@ -2626,7 +2626,7 @@
     const near = H.units.filter(u => H.where(u) !== name && !H.far(H.where(u), name)).sort(() => S.rand() - 0.5); S.late = null;
     near.slice(0, 2 + S.rand() * 2 | 0).forEach((u, i) => H.call(u, name, 2 + i * 3 + S.rand() * 3));
     S.off = offOf(); makeWay(S); S.cast = []; S.pets = [];
-    S.map = S.show = null; S.away = S.dusk = null; S.rings = []; S.fogged = null; S.says = []; S.after = []; S.sel = S.asked = null; S.coming = {}; S.call = null; S.solo = []; S.found = true; setupTwo(S); setupPets(S);          // she finds them in the middle of something
+    S.map = S.show = null; S.away = S.dusk = S.bare = null; S.rings = []; S.fogged = null; S.says = []; S.after = []; S.sel = S.asked = null; S.coming = {}; S.call = null; S.solo = []; S.found = true; setupTwo(S); setupPets(S);          // she finds them in the middle of something
     // They were just coming through that door
     for (const [u, from, to] of late) if (to === name && doorTo(from)) { H.land(u); if (u === 'two') S.two.gone = true; S.solo = S.solo.filter(o => o.who !== u); S.pets = S.pets.filter(o => o.kind !== u); comeIn(S, u, from); const o = S.pets.find(o => o.kind === u); if (o && u === guest) o.first = o.eager = true; }
     S.film = { from: old, t: 0, dx: 0, dy: 0 };
