@@ -1500,7 +1500,7 @@
   function setOff(S) {
     const q = S.two, C = S.couple, t = q.to, goal = t.front || [t.x, t.z]; giveWay(S, t);
     const pts = wayTo(S, C.X, C.Z, goal[0], goal[1], 30, 'two') || wayTo(S, C.X, C.Z, goal[0], goal[1], 8, 'two') || wayTo(S, C.X, C.Z, goal[0], goal[1], 8, 'two', true);
-    q.way = journey(pts, 62); q.mode = 'walk'; q.clock = 0; q.headed = ''; C.pose('walking', { seconds: 0.7 });
+    q.way = journey(pts, 62 * brisk(S, q)); q.mode = 'walk'; q.clock = 0; q.headed = ''; C.pose('walking', { seconds: 0.7 });
   }
   // Which way they show themselves while they go along (dx, dz)
   const heading = (dx, dz) => Math.abs(dx) > Math.abs(dz) * 0.8 ? dx > 0 ? 'right' : 'left' : dz > 0 ? 'front' : 'away';
@@ -1649,7 +1649,7 @@
   function soloGo(S, o, to) { o.to = to; o.want = {}; o.mode = 'rise'; o.clock = 0; if (WOL.Moments.end(S, o)) { o.mode = 'unwind'; return; } o.A.pose('standing', { seconds: o.A.sits ? 1.2 : 0.4 }); }
   function soloWalk(S, o) {
     const A = o.A, t = o.to, goal = t.front || [t.x, t.z]; giveWay(S, t); const pts = wayTo(S, A.X, A.Z, goal[0], goal[1], 16, o) || wayTo(S, A.X, A.Z, goal[0], goal[1], 4, o) || wayTo(S, A.X, A.Z, goal[0], goal[1], 4, o, true);
-    o.way = journey(pts, o.who === 'he' ? 68 : 64); o.mode = 'walk'; o.clock = 0; o.headed = ''; A.pose('walking', { seconds: 0.45 });
+    o.way = journey(pts, (o.who === 'he' ? 68 : 64) * brisk(S, o)); o.mode = 'walk'; o.clock = 0; o.headed = ''; A.pose('walking', { seconds: 0.45 });
   }
   // They have seen each other: both come, and hug
   function meetUp(S) {
@@ -2786,6 +2786,8 @@
   }
   // Whatever keeps them, it is over now
   function freeUp(S, o) { if (o.mode === 'through') turnBack(S, o, o.A); if (WOL.Household.goal(o.who)) WOL.Household.free(o.who); o.order = null; o.go = false; o.told = 0; }
+  // Whoever was just sent walks a little faster
+  const brisk = (S, q) => q.told > S.t + TOLD - 24 ? 1.35 : 1;
   // They have heard it
   const YES = ['¡Voy!', '¡Sí!', 'Ahí voy', '¡Claro!', '¡Va!'], STOPS = ['¿Mande?', 'Bueno, ya', '¿Qué pasó?', 'Ya, ya'];
   function hears(S, u, words) {
