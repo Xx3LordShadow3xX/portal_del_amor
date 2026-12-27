@@ -574,7 +574,7 @@
     get H() { return this.B.H * this.C.size * this.big; }                                       // shoulder height in heights of him
     get height() { return this.H * 1.5 * this.at.scale / this.S.aspect; }
     get width() { return this.H * 2.6 * this.at.scale; }
-    get awake() { return this.name !== 'sleeping'; }
+    get awake() { return this.name !== 'sleeping' && this.name !== 'flopped'; }
 
     /* ---------- Doing something ---------- */
 
@@ -736,7 +736,7 @@
       if (this.shy) return;
       this.wild = 1; this.perk = 1;
       const dir = x === undefined ? 0 : Math.sign(x - this.at.x);
-      if (this.name === 'sleeping' || this.name === 'loaf') { const was = this.name; this.wake = 0; this.take('lying', { seconds: 0.35, then: [2.5 + this.rand() * 2.5, was] }); }
+      if (!this.awake || this.name === 'loaf') { const was = this.name; this.wake = 0; this.take('lying', { seconds: 0.35, then: [2.5 + this.rand() * 2.5, was] }); }
       else { this.hop(0.8); if (!this.trip && dir && this.rand() < 0.6) this.face(dir > 0 ? 'right' : 'left', 0.35); }
       this.gazeAt = x === undefined ? null : { x, y: this.at.y - 1 }; this.interest = 1.6;
     }
@@ -887,7 +887,7 @@
       // How often it is painted anew: a sleeper hardly moves
       this.clock += dt;
       const busy = this.p < 1 || this.q < 1 || this.yawn > 0 || this.wiggle > 0 || this.lick > 0 || this.moving > 0.05 || this.air > 0 || this.flight > 0.02 || Math.abs(this.squash) > 0.01 || this.wag > 0.1 || this.shake > 0;
-      if (this.clock >= 1 / (this.gait[3] > 0.4 || flying ? 26 : busy ? 20 : this.name === 'sleeping' ? 8 : 12)) { this.dirty = true; this.clock = 0; }
+      if (this.clock >= 1 / (this.gait[3] > 0.4 || flying ? 26 : busy ? 20 : !this.awake ? 8 : 12)) { this.dirty = true; this.clock = 0; }
     }
 
     // The pose on its way from one to the next
@@ -915,7 +915,7 @@
 
     // Small things that happen by themselves, never on a beat
     mind(dt) {
-      const S = this.S, r = this.rand, sleepy = this.name === 'sleeping', M = S.music || {}, pt = S.pointer;
+      const S = this.S, r = this.rand, sleepy = !this.awake, M = S.music || {}, pt = S.pointer;
       const tick = (name, lo, hi, fn) => { this[name] -= dt; if (this[name] <= 0) { this[name] = lo + (hi - lo) * Math.pow(r(), 1.4); fn(); } };
       tick('nextBlink', 1.6, 7, () => { this.blink = 1; if (!this.dog && !sleepy && r() < 0.35 && this.slow <= 0) this.slow = 1.5 + r(); });
       tick('nextFlick', sleepy ? 4 : 1.6, sleepy ? 14 : 8, () => { this.flick[r() < 0.5 ? 0 : 1] = 1; if (r() < 0.3) this.nextFlick = 0.22; });
@@ -1002,7 +1002,7 @@
       const v = this.v, F1 = this.flight, J1 = this.to === undefined ? null : SHEET[this.kind].jumping; v.set(c);
       // Whatever it was doing: in the air it is an animal that leaps
       if (F1 > 0.01) for (let i = 0; i < CH; i++) if (i !== I.E && i !== I.T && i !== I.O && i !== I.K) v[i] = lerp(v[i], J1[i], F1);
-      const sleepy = this.name === 'sleeping', breath = Math.sin(t * (sleepy ? 1.5 : 2.3) + 0.8 * Noise.noise2(t * 0.35, 3)) * (sleepy ? 0.022 : 0.012) + this.pant * 0.014 * Math.sin(t * 17);
+      const sleepy = !this.awake, breath = Math.sin(t * (sleepy ? 1.5 : 2.3) + 0.8 * Noise.noise2(t * 0.35, 3)) * (sleepy ? 0.022 : 0.012) + this.pant * 0.014 * Math.sin(t * 17);
       const sq = this.squash, low = this.P.low ? this.P.low : 1;
       v[I.Ry] *= 1 + sq; v[I.Cy] *= 1 + sq * 1.2; v[I.Hy] += sq * 0.5; if (jolt) { v[I.O] += jolt * 30; v[I.Hy] -= 0.08 * Math.abs(jolt); v[I.FAT] *= 1 + 0.12 * Math.abs(jolt); }
       const feet = this.feet, own = this.sn >= 0 ? 0 : 1; let swing = 0, roll = 0;
@@ -1143,7 +1143,7 @@
     }
 
     brush(F, v, ly, wrap) {
-      const B = this.B, J = this.J, t = this.t, n = 7, len = B.tail * this.tailLong * (this.C.tail === 'plume' ? 1.16 : 1) / n, sleepy = this.name === 'sleeping', swish = sleepy ? 0.12 : 1;
+      const B = this.B, J = this.J, t = this.t, n = 7, len = B.tail * this.tailLong * (this.C.tail === 'plume' ? 1.16 : 1) / n, sleepy = !this.awake, swish = sleepy ? 0.12 : 1;
       const plume = this.C.tail === 'plume', straight = this.dog && this.C.tail === 'long';
       // A plume hangs low and swings up at the end; joy lifts it
       let tb = v[I.TB], tc = v[I.TC];
@@ -1181,9 +1181,9 @@
       this.dot(J.hf, J.hy, J.hs); this.hx = this.sx; this.hyy = this.sy;
       // Turned to the viewer by T, or to whatever caught its eye
       let rel = near(0, -this.yaw); rel = clamp(rel, -v[I.T] * RAD, v[I.T] * RAD);
-      const back = Math.abs(near(0, this.yaw)) > 2.2, calm = this.name === 'sleeping' ? 0 : 1 - 0.7 * this.moving;
+      const back = Math.abs(near(0, this.yaw)) > 2.2, calm = !this.awake ? 0 : 1 - 0.7 * this.moving;
       let yaw = this.yaw + (back ? 0 : rel) + this.glance * RAD * calm * (1 - this.gaze) * (back ? 1.6 : 1) + clamp(this.yv * 0.13, -0.5, 0.5), pitch = v[I.P] * RAD + this.beat * 0.09 * calm + Noise.noise2(this.t * 0.5, 51) * 0.06 * calm;
-      if (this.gaze > 0.01 && this.name !== 'sleeping') { const g = ease(this.gaze) * (this.name === 'grooming' ? 0.6 : 1), want = this.yaw + clamp(near(0, this.gazeYaw - this.yaw), -1.75, 1.75); yaw = lerp(yaw, want, g); pitch = lerp(pitch, this.gazePitch, g * 0.85); }
+      if (this.gaze > 0.01 && this.awake) { const g = ease(this.gaze) * (this.name === 'grooming' ? 0.6 : 1), want = this.yaw + clamp(near(0, this.gazeYaw - this.yaw), -1.75, 1.75); yaw = lerp(yaw, want, g); pitch = lerp(pitch, this.gazePitch, g * 0.85); }
       const roll = (v[I.O] + 7 * (this.song || 0) * Math.sin(this.t * 1.9) * calm) * RAD * (this.sn >= 0 ? 1 : -1) + this.tilt + this.gaze * 0.12 * Math.sin(this.t * 0.7) + this.cock * RAD;
       this.hsn = Math.sin(yaw); this.hcs = Math.cos(yaw); this.hsp = Math.sin(pitch); this.hcp = Math.cos(pitch); this.hsr = Math.sin(roll); this.hcr = Math.cos(roll); this.hyaw = yaw;
       const L = ly | 1, open = v[I.E] * (1 - Math.min(1, this.blink * 1.4)) * (this.slow > 0 ? smooth(0.7, 0.2, Math.min(1, Math.min(this.slow, 1.4) / 0.7)) : 1), K = clamp(v[I.K] + this.perk * 0.6, -1, 1);
