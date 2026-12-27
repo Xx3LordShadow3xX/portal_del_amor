@@ -224,10 +224,12 @@
   /* ---------- Over the picture ---------- */
 
   function move(q, dt) {
-    const S = q.S, e = q.eye, c = q.cam; if (e) { const p = at(q, e.x, e.h, e.z), k = q.cut ? 1 : damp(e.slow, dt); q.cut = false; c.x += (p.x - c.x) * k; c.y += (p.y * S.aspect - e.low * S.H / e.zoom - c.y) * k; c.z += (e.zoom - c.z) * k; }
+    const S = q.S, e = q.eye, c = q.cam; if (e && S.P.slim) follow(q, e, q.cut ? 1 : damp(e.slow, dt)); if (e) { const p = at(q, e.x, e.h, e.z), k = q.cut ? 1 : damp(e.slow, dt); q.cut = false; c.x += (p.x - c.x) * k; c.y += (p.y * S.aspect - e.low * S.H / e.zoom - c.y) * k; c.z += (e.zoom - c.z) * k; }
     if (q.dim !== undefined) q.dark += (q.dim - q.dark) * damp(1.6, dt); if (q.flash) { q.flash.k -= dt * 1.5; if (q.flash.k <= 0) q.flash = null; } if (q.shock > 0) q.shock -= dt; if (q.key) q.key += (1 - q.key) * damp(1.4, dt);
     q.bits = q.bits.filter(b => { if ((b.wait -= dt) > 0) return true; b.t += dt; const d = Math.exp(-dt * b.drag); b.vx *= d; b.vy = b.vy * d + b.down * dt; b.x += (b.vx + (b.sway ? b.sway * noise2(S.t * 0.8, b.s) : 0)) * dt; b.y += b.vy * dt; return b.t < b.life && b.y < S.rows + 3; });
   }
+  // On a narrow screen the room is wider than the picture: the picture goes along, and what flies about goes with it
+  function follow(q, e, k) { const S = q.S, was = S.cam; S.pan.hold = 1; S.pan.v = 0; q.K.panTo(S, S.pan.x + (S.P.X(e.x, e.z) - S.cols / 2 - S.pan.x) * k); const d = S.cam - was; for (const A of [couple(q), q.A && q.A.A, ...(q.rest || []).map(o => o.A)]) if (A && A.at && A.Z !== undefined) A.at.x = S.P.X(A.X, A.Z) - S.cam; if (!d) return; q.cam.x -= d; for (const b of q.bits) b.x -= d; if (q.sign) q.sign.x -= d; }
   const seen = q => { const S = q.S, c = q.cam, z = c.z; return { z, x: clamp(c.x, S.W / 2 / z, S.W - S.W / 2 / z), y: clamp(c.y, S.H / 2 / z, S.H - S.H / 2 / z) }; };
   V.view = function (x, y) { const q = V.run; if (!q || q.calm || q.cam.z < 1.004) return null; const S = q.S, v = seen(q); return { x: (x - v.x) * v.z + S.W / 2, y: ((y * S.aspect - v.y) * v.z + S.H / 2) / S.aspect }; };
   let copy = null;

@@ -723,6 +723,7 @@ const Cabin = (function () {
     pointerdown(e) {
       if (e.button || !C.inside || film || Shell.holder() !== 'cabin' || Panels.current || !onStage(e)) return;
       if (tour.step === 'party') { press = { from: 'breath', pointer: e.pointerId }; Party.blow(true); return; }
+      if (tour.step) return;                                 // a touch in a scene leads on, and never to what stands there
       const R = room(), [x, y] = cell(e.clientX, e.clientY), touch = e.pointerType === 'touch';
       if (carry && carry.sticky) { carry.x = e.clientX; carry.y = e.clientY; aim(); carry.sticky = false; press = { from: 'hand', touch, pointer: e.pointerId }; return; }
       const key = C.decorating ? R.at(x, y) : null;
