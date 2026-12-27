@@ -227,6 +227,7 @@
 
   /* ---------- Something happens ---------- */
 
+  L.hunger = (S, o) => doing(S).some(a => FOOD[a]) ? ways(o).food || 0 : 0;
   L.hungry = (S, o) => (ways(o).food || 0) > 0.75 && doing(S).some(a => FOOD[a]);
   // Those who care look up, and the one who cares most is already there
   L.heed = function (S, what, x, z, spare) {
@@ -235,7 +236,7 @@
       const w = ways(o)[key] || 0, A = o.A; if (S.rand() > w + 0.1) return;
       S.after.push([(1 - w) * 1.6 + S.rand() * 0.3, () => {
         if (!S.pets.includes(o) || o.mode !== 'stay') return; A.perk = 1; o.eye = () => h; o.eyeFor = 2.5 + 3 * w; if (!A.busy && A.awake) A.habit(A.dog ? 'tilt' : 'ears'); if (!A.awake && !A.busy) A.pose(A.dog ? 'lying' : 'loaf', { seconds: 0.5 });
-        if (what === 'food' && !WOL.Household.goal(o.kind) && S.rand() < w) S.after.push([0.3 + (1 - w) * 9 * S.rand() + i * 0.6, () => { if (!S.pets.includes(o) || o.mode !== 'stay' || o.spot && o.spot.key === 'watch' || !doing(S).some(a => FOOD[a])) return; const r = K().girth(o) + 34 + i * 26; for (const s of A.X > x ? [1, -1] : [-1, 1]) for (const dz of [22, 38, 54]) { const X = x + s * r, Z = Math.min(K().DEEP - 12, z + dz); if (!room(S, X, Z, o)) continue; o.eager = w > 0.7; K().wakePet(S, o, { key: 'watch', x: X, z: Z, h: 0, pose: 'sitting', base: Z, order: null, look: Math.atan2(x - X, (z - Z) * 0.5), long: 26, hurry: w > 0.7, on: () => { A.face(Math.atan2(x - X, (z - Z) * 0.5), 0.35); A.pose('sitting', { then: [0.4, () => A.habit('tilt')] }); o.eye = () => h; o.eyeFor = 14 * w; } }); return; } }]);
+        if (what === 'food' && !WOL.Household.goal(o.kind) && S.rand() < w) S.after.push([0.3 + (1 - w) * 9 * S.rand() + i * 0.6, () => { if (!S.pets.includes(o) || o.mode !== 'stay' || o.spot && o.spot.key === 'watch' && Math.hypot(o.A.X - x, o.A.Z - z) < 170 || !doing(S).some(a => FOOD[a])) return; const r = K().girth(o) + 34 + i * 26; for (const far of [0, 34, 70]) for (const s of A.X > x ? [1, -1] : [-1, 1]) for (const dz of [22, 42, 66, 92]) { const X = x + s * (r + far), Z = Math.min(K().DEEP - 12, z + dz); if (!room(S, X, Z, o)) continue; o.eager = w > 0.7; K().wakePet(S, o, { key: 'watch', x: X, z: Z, h: 0, pose: 'sitting', base: Z, order: null, look: Math.atan2(x - X, (z - Z) * 0.5), long: 26, hurry: w > 0.7, on: () => { A.face(Math.atan2(x - X, (z - Z) * 0.5), 0.35); A.pose('sitting', { then: [0.4, () => A.habit('tilt')] }); o.eye = () => h; o.eyeFor = 14 * w; } }); return; } }]);
       }]);
     });
   };
@@ -270,14 +271,15 @@
   L.tick = function (S, dt) {
     if (S.still || S.tiny) return; const g = S.play;
     S.din = Math.max(0, (S.din || 0) - dt * 0.07); for (const o of S.pets) o.tired = Math.max(0, (o.tired || 0) + dt * (o.A.awake ? 0.0012 : -0.035));
+    // It smells of something
+    const cook = doing(S).find(a => FOOD[a]) || ''; if (cook !== S.smelt) { S.smelt = cook; if (cook) { const u = (S.two.gone ? [] : [S.two]).concat(S.solo).find(u => u.mode === 'stay' && u.act === cook), A = u && (u.who ? u.A : S.couple); if (A && cook !== 'dinner' && cook !== 'breakfast') L.heed(S, 'food', A.X, A.Z);
+      if (g && [g.a, g.b].some(o => o && ways(o).food > 0.9)) g.end = true; } }   // no game is worth that
     if (g) {
       g.t += dt; g.age += dt; const kind = g.kind, on = there(S, g.a) && (!g.b || there(S, g.b)) && g.age < 60 && !S.hush && (g.t < 14) && !g.end;
       if (!on || !(GAMES[kind].step(S, g, dt))) { if (S.play === g) S.play = null; for (const o of [g.a, g.b]) if (!on && o && o.mode === 'stay') o.left = Math.min(o.left, 4 + S.rand() * 5); S.romp = between(S, 7, 30) / (0.7 + S.pets.reduce((n, o) => n + (o.A.awake ? ways(o).energy || 0 : 0), 0) * 0.7); if (WILD[g.kind]) for (const o of [g.a, g.b]) if (o) o.tired = Math.min(1, (o.tired || 0) + 0.3); }
       return;
     }
     if (S.din > 1.2) for (const o of S.pets) if (ways(o).calm > 0.8 && idle(o, true) && o.clock > 6 && S.rand() < dt * 0.5) { o.A.habit('ears'); L.leave(S, o, 0.6); }
-    // It smells of something
-    const cook = doing(S).find(a => FOOD[a]) || ''; if (cook !== S.smelt) { S.smelt = cook; if (cook) { const u = (S.two.gone ? [] : [S.two]).concat(S.solo).find(u => u.mode === 'stay' && u.act === cook), A = u && (u.who ? u.A : S.couple); if (A && cook !== 'dinner' && cook !== 'breakfast') L.heed(S, 'food', A.X, A.Z); } }
     // Whoever is about to fall asleep, and Bambi above all, does it wherever she is
     if (S.hush) return;
     for (const o of S.pets) if (o.kind === 'pup' && idle(o) && o.clock > 5 && S.rand() < dt * 0.05 * Math.max(0, o.tired - 0.4)) L.flop(S, o);
