@@ -8,7 +8,8 @@
    how      how the page "Mis corazones" explains it. Leave it out to keep it a surprise
 
    How it is balanced: a first visit of ten or fifteen minutes gives about 150
-   hearts without playing the game, enough for three or four small things. A
+   hearts without playing the game, enough for the first animal (see `pack`)
+   and for two or three small things. A
    quiet day later on gives 30 to 60, so the dearest thing in the shop
    (js/data/items.js) is about a week away. A run in the game adds up to 60.
    ======================================== */

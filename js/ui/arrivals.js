@@ -24,12 +24,13 @@ const Arrival = (function () {
 
   V.say = kind => { if (!kind) { el.classList.remove('on'); return; } words.textContent = PACK_WORDS.lines[kind]; hint.textContent = PACK_WORDS.home + '  ·  ' + PACK_WORDS.on; el.setAttribute('aria-label', CHARACTERS[kind].name); el.classList.add('on'); };
 
-  let q = null, wish = null, soon = 1, told = 0;
+  let q = null, wish = null, until = 0, soon = 1, told = 0;
   function begin(R, kind, again) {
     if (!R.play('arrival', { kind, again })) return false;
     q = { kind, again, room: R.room }; N.on = true; sign.classList.remove('on'); if (document.activeElement) document.activeElement.blur(); return true;
   }
   N.due = function (R, dt) {
+    if (wish && performance.now() > until) wish = null;
     if (wish) { if (!living(R)) { Cabin.go(R.room.split('/')[0] + '/sala'); return false; } const k = wish; wish = null; return begin(R, k, true); }
     if (!living(R) || !P.ready() || R.view !== 'room') { soon = 0.7; return false; } if ((soon -= dt) > 0) return false; soon = 0.7;
     return begin(R, P.next(), false);
@@ -43,7 +44,7 @@ const Arrival = (function () {
     Cabin.arrivalOver();
   };
   N.again = function (kind) {
-    Panels.close(); wish = kind; if (Cabin.inside) { if (Cabin.decorating) Cabin.decorate(false); return; }
+    Panels.close(); wish = kind; until = performance.now() + 25000; if (Cabin.inside) { if (Cabin.decorating) Cabin.decorate(false); return; }
     Cabin.enter(Weather.current === 'sunny-bliss' && GameState.setting('casa-sol', false) ? 'sol' : undefined); if (!WOL.themes.cabin) wish = null;
   };
 
