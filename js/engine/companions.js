@@ -702,7 +702,7 @@
       else if (name === 'wiggle') { this.wiggle = 0.8 + r() * 0.7; }
       else if (name === 'ears') { this.perk = 1; this.flick[0] = this.flick[1] = 1; this.glanceTo = side * 45; this.nextGlance = 1.5 + r(); }
       else if (name === 'look') { this.glanceTo = side * (35 + 40 * r()); this.nextGlance = 1.2 + 2 * r(); }
-      else if (name === 'shake') { if (this.P.rest !== 'down') this.shake = 0.9; }
+      else if (name === 'shake') { if (this.P.rest !== 'down') { this.shake = 0.9; this.drops = null; } }
       else if (name === 'paw' && !this.P.rest) this.take('alert', { then: [0.9 + r() * 1.2, this.name] });
       else if (name === 'scratch' && this.name === 'sitting') this.take('grooming', { then: [1.2 + r() * 2.6, 'sitting'] });
       else if (name === 'wash' && this.name === 'sitting') this.take('grooming', { then: [2.5 + r() * 4, 'sitting'] });
@@ -851,7 +851,7 @@
       if (dt > 0) this.speed += (Math.abs(moved) / dt / H - this.speed) * damp(8, dt);
       if (g) {
         const own = driven || Math.abs(moved) > 0.0005 && Math.abs(moved) < H * 2, stride = B.stride[g - 1];
-        this.long = own ? clamp(0.74 + 0.26 * this.speed / (stride * B.pace[g - 1]), 0.74, 1.1) : 1;                  // slower, and the steps get shorter
+        this.long = own ? clamp(0.74 + 0.26 * this.speed / (stride * B.pace[g - 1]), 0.74, g === 3 ? 1.4 : 1.1) : 1;                  // slower, and the steps get shorter
         const cycles = own ? Math.abs(moved) / (stride * H * this.long) : B.pace[g - 1] * dt * (this.trip ? 0.3 : 1);
         this.phase = (this.phase + cycles) % 1;
       } else if (round_) this.phase = (this.phase + Math.abs(this.yv) * dt / 1.6) % 1;
@@ -876,7 +876,7 @@
         this.shake -= dt;
         // Drops fly off while it lasts, in all directions
         const u = this.width * 0.36, k = this.H * at.scale;
-        for (let n = dt * 46 * Math.min(1, this.shake * 1.6), b = this.anchor('back'); n > r(); n--) { const a = r() * PI; this.motes.push({ x: b.x + (r() - 0.5) * u * 1.6, y: b.y + r() * 0.8, vx: Math.cos(a) * k * (1.6 + 1.6 * r()), vy: -Math.sin(a) * k * (0.5 + 0.8 * r()), a: 22, k: 1, life: 0.35 + r() * 0.35, wait: 0, s: 0, dull: 1, c: this.drops, g: DROPS[r() * 4 | 0] }); }
+        for (let n = this.drops ? dt * 46 * Math.min(1, this.shake * 1.6) : 0, b = this.anchor('back'); n > r(); n--) { const a = r() * PI; this.motes.push({ x: b.x + (r() - 0.5) * u * 1.6, y: b.y + r() * 0.8, vx: Math.cos(a) * k * (1.6 + 1.6 * r()), vy: -Math.sin(a) * k * (0.5 + 0.8 * r()), a: 22, k: 1, life: 0.35 + r() * 0.35, wait: 0, s: 0, dull: 1, c: this.drops, g: DROPS[r() * 4 | 0] }); }
       }
       this.mind(dt);
       if (this.motes.length) this.motes = this.motes.filter(m => {
@@ -1016,7 +1016,7 @@
       for (let g = 1; g < 4; g++) {
         const w = G[g];
         if (w < 0.01) continue;
-        const Q = GAIT[g], here = g === 1 && !this.P.gait, sweep = g === 1 ? this.sweep : B.stride[g - 1] * this.long * Q.down, up = Q.up * W.lift * (here ? 0.6 : 1), ph = this.phase;
+        const Q = GAIT[g], here = g === 1 && !this.P.gait, sweep = g === 1 ? this.sweep : Math.min(0.92, B.stride[g - 1] * this.long * Q.down), up = Q.up * W.lift * (here ? 0.6 : 1), ph = this.phase;
         // Folds up when the hind legs come forward, opens when they have pushed
         const fold = g === 3 ? Math.cos(TAU * (ph - 0.84)) * w : 0, df = 0.1 * fold, dc = -0.055 * fold;
         v[I.Rf] += df; v[I.Cf] += dc; v[I.M] += (fold > 0 ? 0.13 : 0.05) * fold; v[I.TB] += g === 3 ? 16 * Math.cos(TAU * (ph - 0.6)) * w : 0;
@@ -1619,7 +1619,7 @@
         if (!p.busy) { this.left -= dt; this.act -= dt; }
         if (this.left <= 0) {
           this.mode = 'go';
-          if (!q.peek) { const to = this.place(p, q.out || q.from); if (p.name === 'sleeping' || p.name === 'loaf' || p.name === 'lying') p.pose('stretching', { then: [1.2, () => this.travel(to, 'standing', false)] }); else this.travel(to, 'standing', false); }
+          if (!q.peek) { const to = this.place(p, q.out || q.from); if (p.P.rest) p.rise(() => this.travel(to, 'standing', false)); else this.travel(to, 'standing', false); }
         } else if (this.act <= 0) this.something(q, p);
       } else if (q.peek ? this.up <= 0 : !p.busy) this.end();
     }
@@ -1632,6 +1632,7 @@
         const x = lerp(q.roam[0], q.roam[1], r());
         if (Math.abs(x - p.at.x) > p.width * 0.4) { p.go(x, { gait: r() < 0.3 ? 'trotting' : 'walking', then: r() < 0.5 ? ['sniffing', 2 + r() * 2, 'sitting'] : [0.5, 'sitting'] }); return; }
       }
+      if (r() < 0.45 && p.awake) { p.fidget(); this.act *= 0.6; return; }
       const a = acts[r() * acts.length | 0];
       if (a === p.name) { if (r() < 0.6) p.face(f[r() * f.length | 0], 0.8); return; }
       if (p.name === 'sleeping') p.pose('loaf', { seconds: 1.6 });
@@ -1777,7 +1778,12 @@
         const p = v.pet, o = m.pet; if (v === m || r() < 0.4 || Math.abs(p.at.x - o.at.x) > p.at.scale * 1.7 || Math.abs(p.at.y - o.at.y) * A > p.at.scale * 0.4) continue;
         const d = o.at.x > p.at.x ? 1 : -1, cats = [v, m].filter(x => CHARACTERS[x.kind].kind === 'cat').length, still = v.spot.rides || v.spot.there || m.spot.there;
         p.face(d > 0 ? 'right' : 'left', 0.5); o.face(d > 0 ? 'left' : 'right', 0.4);
-        if (!cats && !still) {
+        const kinds = v.kind + ' ' + m.kind, room = !still && !p.o.still;
+        // Luna has had enough; Misi has a paw for everybody; the sisters, and Saga with the little one, lean on each other
+        if (m.kind === 'luna' && r() < 0.6) { o.pose('refusing', { then: [1.8, 'sitting'] }); if (room) { p.pose(v.kind === 'cat' || v.kind === 'pup' ? 'playing' : 'sitting', { then: [1.2, 'sitting', 0.3, () => p.habit('tilt')] }); } }
+        else if (/saga (dog|pup)|dog saga/.test(kinds) && r() < 0.55) { p.pose('nudging', { then: [1.8 + r(), 'cuddling', 6 + r() * 6, 'sitting'] }); o.habit('thump'); o.habit('look'); }
+        else if (v.kind === 'cat' && m.kind !== 'luna' && room && r() < 0.6) { p.pose('crouching', { then: [0.4, () => p.habit('wiggle'), 0.9, () => p.hop(0.7), 0.4, 'playing', 1.8, 'sitting'] }); o.pose('sitting', { then: [1.6, () => { o.perk = 1; if (o.dog) o.hop(0.6); }, 0.4, o.dog ? 'playing' : 'sitting', 1.6, 'sitting'] }); }
+        else if (!cats && !still) {
           // They play: one bows, the other answers
           o.pose('playing', { then: [1.2 + r(), 'begging', 1, 'playing', 1.4, 'sitting'] }); o.hop(0.8); p.pose('playing', { then: [2.6 + r() * 2, 'sitting'] });
         } else if (CHARACTERS[v.kind].kind === 'cat') p.pose('grooming', { then: [2.5 + r() * 3, 'sitting'] });
