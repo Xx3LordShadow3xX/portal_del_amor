@@ -1558,7 +1558,7 @@
       S.flock = makeFlock(S); S.bees = makeBees(S); S.buzz = 1;
       S.gap = 9 + 14 * S.rand();
       S.mx = -99; S.my = -99; S.stir = 0;
-      if (S.pic) S.pets = WOL.cameos(S, pets);
+      if (S.pic) { S.land = 'sol'; S.pets = WOL.cameos(S, pets); }
       daylight(S, true);
     },
 

@@ -902,7 +902,7 @@
     // The sky is only painted where the land leaves it open
     S.open = new Uint8Array(land.n); for (let i = 0; i < land.n; i++) S.open[i] = land.cov[i] > 0.99 && land.lov[i] > 0.99 ? 0 : 1;
     S.bank = paintBank(S, P);
-    if (P.bench.on) { setupPair(S, P); S.pets = WOL.cameos(S, pets); }
+    if (P.bench.on) { setupPair(S, P); S.land = 'nieve'; S.pets = WOL.cameos(S, pets); }
     setupSky(S, P);
     setupWater(S, P);
     setupWoods(S, P);
@@ -1235,7 +1235,7 @@
   function updateHouse(S) {
     const H = WOL.Household, q = S.pair, dt = S.dt; if (!H) return;
     H.tick(dt, null);
-    const out = u => PETS.includes(u) ? !!S.pets && S.pets.out(u) : !!S.couple;
+    const out = u => PETS.includes(u) ? !!S.pets && S.pets.out(u) : !!S.couple; for (const k of PETS) if (out(k)) H.outdoors(k, 'nieve');
     S.home = H.inside('nieve/sala').filter(u => !out(u));
     // Two cups of cocoa: when it storms for a while, one of them is in the kitchen for a moment
     if (q) { const go = q.mode === 'home' && q.clock > 6.5 && q.clock < 15 && S.storm.want > 0 && S.P.wings.some(w => w.room === 'nieve/cocina'); q.fetch = (q.fetch || 0) + ((go ? 1 : 0) - (q.fetch || 0)) * damp(go ? 1.6 : 4, dt); }

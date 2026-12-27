@@ -86,7 +86,7 @@
     const card = S.layout.card, dt = S.dt; let q = S.villa; if (!q || q.at !== (card ? card.x1 : -1)) q = place(S);
     if (q.sig === null || (q.look = (q.look || 0) - dt) <= 0) { q.look = 1; const sig = signature(); if (sig !== q.sig) { q.sig = sig; q.open = new Set(sig.split(',')); WOL.ItemArt.part('villa', { id: 'villa', w: W, h: H }, c => paint(c, q.open)); if (S.itemSprites) for (const k of S.itemSprites.keys()) if (k.startsWith('villa|')) S.itemSprites.delete(k); } }
     // Who is at home. Those at the picnic and in the flowers are not
-    const HH = WOL.Household; HH.tick(dt, null); const out = u => PETS.includes(u) ? !!S.pets && S.pets.out(u) : !!S.couple;
+    const HH = WOL.Household; HH.tick(dt, null); const out = u => PETS.includes(u) ? !!S.pets && S.pets.out(u) : !!S.couple; for (const k of PETS) if (out(k)) HH.outdoors(k, 'sol');
     for (const r of q.open) { const who = HH.inside('sol/' + r).filter(u => !out(u)), on = who.length ? 1 : r === 'sala' || r === 'cocina' ? 0.72 : 0.42; if (who.length) q.who[r] = who; q.on[r] = (q.on[r] || 0) + (on - (q.on[r] || 0)) * damp(2, dt); q.seen[r] = (q.seen[r] || 0) + ((who.length ? 1 : 0) - (q.seen[r] || 0)) * damp(3, dt); }
     const P = S.pointer; q.warm += ((P.active && V.hit(S, P.x, P.y) ? 1 : 0) - q.warm) * damp(6, dt);
   };
