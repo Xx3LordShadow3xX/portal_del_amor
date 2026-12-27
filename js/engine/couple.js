@@ -555,7 +555,7 @@
       this.she = she; this.h = Looks.body(she ? 'her' : 'him').height; this.side = she ? 1 : -1;
       this.from = new Float32Array(CH); this.to = new Float32Array(CH); this.c = new Float32Array(CH);
       this.J = new Float32Array(JN);
-      this.kind = [SIDE, SIDE]; this.toe = [0, 0]; this.elbow = new Float32Array(6); this.hold = new Float32Array(6);       // where the hands were, seen from the chest
+      this.kind = [SIDE, SIDE]; this.toe = [0, 0]; this.phi = 0; this.hipX = 0; this.twist = 0; this.stride = 0; this.off = [0, 0]; this.elbow = new Float32Array(6); this.hold = new Float32Array(6);       // where the hands were, seen from the chest
       this.stuck = [false, false];                                     // hands that never leave the lantern
       this.lookP = 0; this.lookE = 0; this.yaw = 0; this.pitch = 0; this.roll = 0;
       // Hair: four links that trail behind the head. Skirt: one
@@ -566,6 +566,8 @@
   }
 
   const JOINT = { hip: PEL, waist: WST, chest: CHE, neck: NEK, head: HED, shoulder0: SH, shoulder1: SH + 3, elbow0: EL, elbow1: EL + 3, hand0: HA, hand1: HA + 3, knee0: KN, knee1: KN + 3, foot0: AN, foot1: AN + 3 };
+  // How each of them walks: he is calm and heavy, she light, with more swing in the hips
+  const MANNER = [{ bounce: 1, sway: 0.009, twist: 0.13, swing: 0.115 }, { bounce: 1.15, sway: 0.015, twist: 0.17, swing: 0.1 }];
   const T3 = new Float32Array(3), V3 = new Float32Array(2), STRIDE = [0, 0.52, 1.5, 1.25, 1.4], PACE = [0, 0.85, 0.42, 1.45, 0.42], TOSS_TIME = 1.25;
   function mouth(q) {
     const J = q.J, r = HR * q.h, f = Math.sin(q.yaw), p = q.pitch, c = Math.cos(p), s = Math.sin(p);
@@ -576,7 +578,7 @@
     constructor(S, o) {
       this.S = S; this.o = o;
       this.at = { x: o.x === undefined ? S.cols / 2 : o.x, y: o.y === undefined ? S.rows : o.y, scale: o.scale || 30 };
-      this.tilt = 0; this.pivot = 0; this.laid = 0; this.legUp = 0; this.pillow = null; this.along = 1; this.hands = null; this.turnHead = 0; this.bow = 0; this.stoop = 1; this.grabs = [null, null]; this.mirror = !!o.mirror; this.facing = o.facing || 'away';
+      this.cam = CAM; this.tilt = 0; this.pivot = 0; this.laid = 0; this.legUp = 0; this.pillow = null; this.along = 1; this.hands = null; this.turnHead = 0; this.bow = 0; this.stoop = 1; this.grabs = [null, null]; this.mirror = !!o.mirror; this.facing = o.facing || 'away'; this.bearing = null;
       this.seat = o.seat || 0; this.hang = !!o.hang;
       this.own = o.wear || null; this.wear = [null, null]; this.clothed();
       this.lit = { rimSide: 1, rimPower: 0.8, show: 0.4, warm: 0, warmAt: null, glow: 0 };
@@ -629,7 +631,7 @@
       const P = POSES[name];
       if (!P) throw new Error('Unknown pose: ' + name + '. Use one of: ' + Object.keys(POSES).join(', '));
       const snap = o.seconds === 0, was = this.sits;
-      this.sits = !P.gait && !!(P.sit || o.sit);
+      this.sits = !P.gait && !!(P.sit || o.sit); if (this.sits && !was) this.ways = [this.S.rand ? this.S.rand() * 3 | 0 : 0, this.S.rand ? this.S.rand() * 3 | 0 : 0];       // nobody sits down the same way every time
       this.freeze();
       this.name = name; this.P = P; this.gait = P.gait || 0;
       if (o.at) this.target = o.at;
@@ -637,7 +639,9 @@
       this.look(o.look || (P.look === 'at' && !this.target ? 'up' : P.look));
       this.aim();
       this.seconds = o.seconds || (P.seconds + (was !== this.sits && was !== undefined ? 0.7 : 0));
-      this.p = snap ? 1 : 0;
+      this.p = snap ? 1 : 0; const R = this.S.rand || Math.random; this.updown = !snap && was !== undefined && was !== this.sits;
+      // Nobody gets up twice in the same way: how deep the bow, turned to which side, hands on the knees or not, which hand first
+      if (!snap) { this.vary = [0, 1].map(() => ({ bow: 0.65 + R() * 0.8, side: (R() - 0.5) * 0.34, push: R() < 0.55 ? 0.6 + R() * 0.4 : 0, slow: R() })); for (const q of this.two) { q.off[0] = (R() - 0.35) * 0.2; q.off[1] = (R() - 0.35) * 0.2; } if (!o.seconds) this.seconds *= 0.88 + R() * 0.32; }
       if (snap) for (const q of this.two) { q.c.set(q.to); q.from.set(q.to); q.lookP = this.lookPitch; q.lookE = this.lookEach; q.wet = false; }
       if (snap) this.hand.set(this.handTo);
       if (o.then !== undefined && o.then !== null) this.queue = Array.isArray(o.then) && !(typeof o.then[0] === 'string' && o.then[1] && typeof o.then[1] === 'object' && !Array.isArray(o.then[1])) ? o.then.slice() : [o.then];
@@ -666,17 +670,25 @@
       const X0 = (T.x - at.x) / at.scale, Y0 = (at.y - T.y) * this.S.aspect / at.scale;
       const pv = this.pivot; let tx = X0 * c - (Y0 - pv) * s; const ty = pv + X0 * s + (Y0 - pv) * c;
       if (this.mirror) tx = -tx;
-      const dx = tx - x, dy = ty - (y - z * CAM), d = Math.max(0.001, Math.hypot(dx, dy));
+      const dx = tx - x, dy = ty - (y - z * this.cam), d = Math.max(0.001, Math.hypot(dx, dy));
       V3[0] = dx / d; V3[1] = dy / d;
       return d;
     }
     face(facing, seconds) {
-      if (facing === this.facing) return 0;
-      this.freeze(); this.facing = facing; this.aim();
+      if (facing === this.facing && this.bearing === null) return 0;
+      this.freeze(); this.facing = facing; this.bearing = null; this.aim();
       this.seconds = seconds || 1.2; this.p = 0;
       return this.seconds;
     }
 
+    /* Goes that way (dx to the right, dz towards us): turns there bit by bit, at any
+       angle. For somebody alone; two of them side by side keep to `face`. Returns how
+       much of the turn is still missing, 0..PI. face() ends it */
+    steer(dx, dz, dt) {
+      const want = Math.atan2(dx, dz); if (this.bearing === null) this.bearing = this.base;
+      let d = want - this.bearing; d -= Math.round(d / TAU) * TAU; this.bearing += clamp(d * damp(7, dt), -5.5 * dt, 5.5 * dt); const b = near(0, this.bearing), a = Math.abs(b);
+      this.facing = a < PI * 0.25 ? 'front' : a > PI * 0.75 ? 'away' : b > 0 ? 'right' : 'left'; this.aim(); return Math.abs(d);
+    }
     // Start the next move from wherever they are now
     freeze() {
       for (const q of this.two) {
@@ -693,7 +705,7 @@
 
     // Fill in where the pose wants everybody to be
     aim() {
-      const P = this.P, F = this.mirror && this.facing === 'left' ? 'right' : this.mirror && this.facing === 'right' ? 'left' : this.facing, base = F === 'front' ? 0 : F === 'right' ? HALF : F === 'left' ? -HALF : PI;
+      const P = this.P, F = this.mirror && this.facing === 'left' ? 'right' : this.mirror && this.facing === 'right' ? 'left' : this.facing, base = this.bearing !== null ? this.bearing : F === 'front' ? 0 : F === 'right' ? HALF : F === 'left' ? -HALF : PI;
       const flank = this.flank = F === 'left' || F === 'right', behind = F === 'away' || F === 'right', sit = this.sits, over = this.prop && this.prop.name === 'lantern' && (this.name === 'kiss' || this.name === 'holding-lantern');
       this.base = base;
       for (const q of this.two) {
@@ -784,7 +796,12 @@
         if (this.sits) {
           if (hang) { fw = 0.19; up = c[HIP] - 0.215 * h; out = 0.04 + 0.012 * a; toe = 0.5; }
           else if (low) { fw = 0.25 + 0.05 * a; out = q.she ? 0.03 + (a ? 0.04 : -0.05) : 0.07; toe = -0.2; }
-          else { fw = 0.21 + 0.02 * a; out = 0.045; }
+          else {
+            // He: knees apart, or a foot out, or ankles crossed. She: legs together to one side, ankles crossed, or feet drawn back
+            const w = this.ways ? this.ways[k] : 0; fw = 0.21 + 0.02 * a; out = k ? 0.04 : 0.075;
+            if (!k) { if (w === 1) fw = a ? 0.31 : 0.19; else if (w === 2) { fw = 0.33 - 0.02 * a; out = -0.012; toe = -0.25; } }
+            else if (w === 0) { out = a ? 0.075 : -0.035; fw = 0.2 - 0.02 * a; } else if (w === 1) { out = -0.012; fw = 0.27 - 0.03 * a; } else { out = 0.03; fw = 0.15 + 0.05 * a; toe = a ? 0 : 0.35; }
+          }
         } else if (this.name === 'kiss') {
           // She rises on her toes, one heel in the air
           if (k) { if (near) { fw = -0.15; up = 0.17; toe = 1.25; } else { fw = 0; up = 0.074; toe = 0.6; } }
@@ -804,7 +821,8 @@
     // Steps and glides: feet are placed anew in every frame
     stepping(q) {
       const c = q.to, h = q.h, fx = Math.sin(c[PY]), fz = Math.cos(c[PY]), skate = this.gait === 2, run = this.gait === 3, waltz = this.gait === 4, k = q.she ? 1 : 0;
-      const phi = this.phase + (k ? run ? 0.13 : 0.04 : 0);
+      const walk = this.gait === 1, phi = this.phase * (walk ? 1 / h : 1) + (k ? run ? 0.13 : walk ? 0.37 : 0.04 : 0);         // shorter legs, quicker steps
+      q.phi = phi;
       for (let a = 0; a < 2; a++) {
         const s = a ? -1 : 1, f = a ? FB : FA;
         let u = phi + a * 0.5; u -= Math.floor(u);
@@ -822,6 +840,10 @@
         else { const e = (u - 0.6) / 0.4; fw = -0.15 + 0.3 * smooth(0, 1, e); up = ANKLE + 0.06 * Math.sin(e * PI); toe = 0.65 * (1 - e) - 0.25 * e; }
         if (waltz) { const e = Math.sin((phi + a * 0.5) * TAU); fw = 0.035 * e * (k ? -1 : 1); out = 0.042; up = ANKLE + 0.022 * Math.max(0, e); toe = 0.35 * Math.max(0, e); }
         c[f] = c[X] + (fz * s * out + fx * fw) * h; c[f + 1] = up; c[f + 2] = c[Z] + (-fx * s * out + fz * fw) * h; c[f + 3] = toe;
+      }
+      if (walk) {
+        // Highest over the leg that carries them, the hip goes over to it; shoulders turn against the hips
+        const M = MANNER[k], v = Math.cos((phi - 0.3) * TAU * 2); c[HIP] = (0.4845 + 0.0095 * M.bounce * v) * h; q.hipX = M.sway * Math.cos((phi - 0.3) * TAU) * h; q.twist = M.twist * Math.cos(phi * TAU); return;
       }
       const b = Math.cos(phi * TAU * 2), low = this.P.low || 1;
       if (waltz) { c[HIP] = (STAND - 0.008 + 0.006 * b) * h; c[LS] = 0.05 * Math.sin(phi * TAU); return; }
@@ -905,7 +927,7 @@
       for (const q of this.two) this.cloth(q, dt, go, wind);
 
       this.next -= dt;
-      const moving = this.p < 1 || this.gait || Math.abs(this.speed) > 0.01 || Math.abs(this.tilt - this.paintTilt) > 0.01 || Math.abs(wind) > 0.45 || this.mirth > 0.05 || this.spin || Math.abs(this.whirl - this.paintWhirl) > 0.02 || this.throws[0] || this.throws[1] || (this.lookAt > 0.05 && this.target);
+      const moving = this.p < 1 || this.gait || Math.abs(this.speed) > 0.01 || this.two[0].stride > 0.02 || Math.abs(this.tilt - this.paintTilt) > 0.01 || Math.abs(wind) > 0.45 || this.mirth > 0.05 || this.spin || Math.abs(this.whirl - this.paintWhirl) > 0.02 || this.throws[0] || this.throws[1] || (this.lookAt > 0.05 && this.target);
       if (this.next <= 0 || !this.ink) { this.next = moving ? 1 / 24 : 1 / 13; this.dirty = true; }
     }
 
@@ -930,7 +952,7 @@
       if (p < 1) {
         // Getting up and sitting down go through a bow; feet leave the ground to step
         const eh = ease((p - FROM[HIP]) / (TO[HIP] - FROM[HIP])), rise = Math.min(1, Math.abs(b[HIP] - a[HIP]) / 0.3);
-        c[LF] += 0.42 * rise * Math.sin(Math.min(1, eh * 1.15) * PI);
+        const V = this.vary && this.vary[k], arc = Math.sin(Math.min(1, eh * 1.15) * PI); c[LF] += 0.42 * rise * arc * (V && this.updown ? V.bow : 1); if (V && this.updown) { c[LS] += V.side * 0.5 * rise * arc; c[CY] += V.side * rise * arc; c[HP] -= 0.12 * rise * arc; }
         for (let f = FA; f <= FB; f += FB - FA) {
           const e = ease((p - FROM[f]) / (TO[f] - FROM[f])), far = Math.min(1, Math.hypot(b[f] - a[f], b[f + 2] - a[f + 2]) / 0.05);
           c[f + 1] += Math.sin(e * PI) * 0.035 * far * (1 - rise);
@@ -941,14 +963,16 @@
       const seated = q.seat = smooth(0.42, 0.28, c[HIP] / h), side = 1 - this.turned, sway = Noise.noise2(t * 0.16, q.seed) * (0.011 - 0.007 * seated) * this.calm, breath = Math.sin(t * (k ? 1.9 : 1.65) + q.seed);
       const close = this.only >= 0 ? 0 : (this.nestle * 0.4 + this.gust * 0.9) * side * this.calm, inw = -q.side;
       const cx = c[X] + sway + inw * close * 0.012, lf = c[LF] + 0.012 * Noise.noise2(t * 0.21, q.seed + 5), ls = c[LS] + inw * close * 0.05 + sway * 0.9 - clamp(this.breeze || 0, -1.4, 1.4) * 0.022;
-      const spun = q.spin || 0, cy = c[CY] + spun, fx = Math.sin(cy), fz = Math.cos(cy);
-      q.fx = fx; q.fz = fz; q.gx = Math.sin(c[PY] + spun); q.gz = Math.cos(c[PY] + spun);
-      J[PEL] = cx; J[PEL + 1] = c[HIP] - sink; J[PEL + 2] = c[Z];
+      // What walking adds to it comes and goes softly
+      q.stride += ((this.gait === 1 ? 1 : 0) - q.stride) * damp(5, this.dt || 0); const st = q.stride, tw = q.twist * st, hx = q.hipX * st;
+      const spun = q.spin || 0, cy = c[CY] + spun + tw, fx = Math.sin(cy), fz = Math.cos(cy);
+      q.fx = fx; q.fz = fz; q.gx = Math.sin(c[PY] + spun - tw * 0.5); q.gz = Math.cos(c[PY] + spun - tw * 0.5);
+      const px = cx + q.gz * hx, pz = c[Z] - q.gx * hx; J[PEL] = px; J[PEL + 1] = c[HIP] - sink; J[PEL + 2] = pz;
       let ux = Math.sin(lf) * fx + Math.sin(ls), uz = Math.sin(lf) * fz, uy = Math.cos(lf) * Math.cos(ls);
       const n = 1 / Math.sqrt(ux * ux + uy * uy + uz * uz); ux *= n; uy *= n; uz *= n;
       const sp = SPINE * h, slouch = 0.02 * seated;
       J[CHE] = cx + ux * sp; J[CHE + 1] = J[PEL + 1] + uy * sp + breath * 0.0028; J[CHE + 2] = c[Z] + uz * sp;
-      J[WST] = cx + ux * sp * 0.42 - fx * slouch; J[WST + 1] = J[PEL + 1] + uy * sp * 0.42; J[WST + 2] = c[Z] + uz * sp * 0.42 - fz * slouch;
+      J[WST] = px + ux * sp * 0.42 - fx * slouch; J[WST + 1] = J[PEL + 1] + uy * sp * 0.42; J[WST + 2] = pz + uz * sp * 0.42 - fz * slouch;
       // Head: looks where the pose looks, or at the other one
       const each = this.only >= 0 ? 0 : clamp(q.lookE + this.glance[k] * side, 0, 1), toward = near(c[HY], inw * HALF);
       // The head never spins faster than a head can
@@ -979,7 +1003,7 @@
       for (let i = 0; i < 2; i++) {
         const s = i ? -1 : 1;
         J[SH + i * 3] = J[CHE] + fz * s * ws; J[SH + i * 3 + 1] = J[CHE + 1] - 0.02 * h - s * fz * Math.sin(ls) * ws; J[SH + i * 3 + 2] = J[CHE + 2] - fx * s * ws;
-        J[HJ + i * 3] = cx + q.gz * s * wh; J[HJ + i * 3 + 1] = J[PEL + 1]; J[HJ + i * 3 + 2] = c[Z] - q.gx * s * wh;
+        J[HJ + i * 3] = px + q.gz * s * wh; J[HJ + i * 3 + 1] = J[PEL + 1] + (tw ? s * hx * 0.35 : 0); J[HJ + i * 3 + 2] = pz - q.gx * s * wh;
       }
     }
 
@@ -1072,8 +1096,8 @@
           break;
         }
         default: {
-          const run = this.gait === 3, w = run ? 0.04 + Math.sin(this.phase * TAU + (a ? 0 : PI)) * 0.19 : this.gait === 1 ? Math.sin(this.phase * TAU + (a ? 0 : PI)) * 0.12 : 0.012;
-          x += lx * 0.018 * h + fx * (w + 0.012); y -= (run ? 0.2 - Math.max(0, w) * 0.5 : 0.318 - Math.abs(w) * 0.12) * h; z += lz * 0.018 * h + fz * (w + 0.012);
+          const run = this.gait === 3, w = run ? 0.04 + Math.sin(this.phase * TAU + (a ? 0 : PI)) * 0.19 : this.gait === 1 ? Math.cos(q.phi * TAU + (a ? 0 : PI) - 0.25) * MANNER[q.she ? 1 : 0].swing + 0.02 : 0.012;
+          x += lx * 0.018 * h + fx * (w + 0.012); y -= (run ? 0.2 - Math.max(0, w) * 0.5 : 0.318 - Math.abs(w) * 0.12 - Math.max(0, w) * 0.22) * h; z += lz * 0.018 * h + fz * (w + 0.012);
         }
       }
       T3[0] = x; T3[1] = y; T3[2] = z;
@@ -1089,11 +1113,13 @@
         if (k !== q.was[a]) { q.was[a] = k; if (this.spin || q.late[a] > 0) q.late[a] = 1; else q.late[a] = this.wasSpin ? 1 : 0; q.from3[a * 3] = J[HA + a * 3] - J[CHE]; q.from3[a * 3 + 1] = J[HA + a * 3 + 1] - J[CHE + 1]; q.from3[a * 3 + 2] = J[HA + a * 3 + 2] - J[CHE + 2]; }
         if (q.late[a] > 0) { q.late[a] = Math.max(0, q.late[a] - this.dt / 0.4); const e = ease(1 - q.late[a]), i = a * 3; x = lerp(J[CHE] + q.from3[i], x, e); y = lerp(J[CHE + 1] + q.from3[i + 1], y, e); z = lerp(J[CHE + 2] + q.from3[i + 2], z, e); }
         if (p < 1 && !glued) {
-          const e = ease((p - HAND[0]) / (HAND[1] - HAND[0])), i = a * 3;
+          const h0 = HAND[0] + q.off[a], e = ease((p - h0) / (HAND[1] - h0)), i = a * 3;
           const ax = J[CHE] + q.hold[i] * fx + q.hold[i + 2] * fz, ay = J[CHE + 1] + q.hold[i + 1], az = J[CHE + 2] + q.hold[i] * fz - q.hold[i + 2] * fx;
           // Rising or falling hands swing out in front, they do not scrape past the shoulder
           const out = 0.2 * Math.min(1, Math.abs(y - ay) / 0.5) * Math.sin(e * PI);
           x = ax + (x - ax) * e + fx * out; y = ay + (y - ay) * e; z = az + (z - az) * e + fz * out;
+          // Up from a chair, or down into it, with a hand on the knee
+          const V = this.updown && this.vary && this.vary[q.she ? 1 : 0]; if (V && V.push && (V.push > 0.8 || a === 0) && !this.laid) { const w = Math.sin(clamp((p - 0.08) / 0.62, 0, 1) * PI) * V.push, kx = J[KN + i], ky = J[KN + i + 1] + 0.045 * h, kz = J[KN + i + 2]; x += (kx - x) * w; y += (ky - y) * w; z += (kz - z) * w; }
         }
         // Elbows hang down and a little out; behind the other one's back they point back
         const wrap = k === SHOULDER || k === WAIST || k === BACK || k === HAIRS, up = k === UP || k === HIGH || k === WAVE ? 0.35 : k === NECK ? 0.1 : k === NAPE_ || k === STRETCH ? 1 : 0;
@@ -1126,7 +1152,7 @@
     // The other way round: a point of the picture as they see it, z heights before them. Into T3
     local(px, py, z) {
       const at = this.at, c = Math.cos(this.tilt), s = Math.sin(this.tilt), pv = this.pivot, X0 = (px - at.x) / at.scale, U = (at.y - py) * this.S.aspect / at.scale - pv, x = X0 * c - U * s;
-      T3[0] = this.mirror ? -x : x; T3[1] = pv + X0 * s + U * c + z * CAM; T3[2] = z;
+      T3[0] = this.mirror ? -x : x; T3[1] = pv + X0 * s + U * c + z * this.cam; T3[2] = z;
     }
 
     // Hair and hem are heavy enough to lag and light enough to blow
@@ -1136,7 +1162,7 @@
       const steps = q.wet ? Math.max(1, Math.ceil(dt / 0.02)) : 1, d = dt / steps;
       if (!q.wet) { q.hx[0] = ax; q.hy[0] = ay; for (let i = 1; i < 5; i++) { q.hx[i] = ax + back * 0.012 * i; q.hy[i] = ay - L * i; q.hu[i] = q.hv[i] = 0; } q.wet = true; }
       const w = clamp(wind, -1.6, 1.6), flat = Math.min(1, Math.abs(Math.sin(this.tilt))), fall = this.tilt * (this.pivot ? 1.45 : 0), bed = this.pillow !== null && flat > 0.35, ct = Math.cos(this.tilt), st = Math.sin(this.tilt), pv = this.pivot;        // lying down it falls onto the pillow
-      for (let i = 1; i < 5; i++) q.hx[i] -= go * 0.6;
+      for (let i = 1; i < 5; i++) q.hx[i] -= go * (this.gait === 1 ? 0.34 : 0.6);
       for (let s = 0; s < steps; s++) {
         q.hx[0] = ax; q.hy[0] = ay;
         for (let i = 1; i < 5; i++) {
@@ -1164,7 +1190,7 @@
     // World to dots
     dot(x, y, z) {
       if (this.mirror) x = -x;
-      const pv = this.pivot, Y = y - z * CAM - pv;
+      const pv = this.pivot, Y = y - z * this.cam - pv;
       this.sx = this.ox + (x * this.ct + Y * this.st) * this.kx; this.sy = this.oy - (pv + Y * this.ct - x * this.st) * this.ky;
     }
     // One station of a limb: a point, and half its width in heights
@@ -2170,7 +2196,7 @@
     place(x, y, z, out) {
       if (this.whirl) { const c = Math.cos(this.whirl), n = Math.sin(this.whirl), X0 = x; x = X0 * c + z * n; z = z * c - X0 * n; }
       if (this.mirror) x = -x;
-      const pv = this.pivot, Y = y - z * CAM - pv, c = Math.cos(this.tilt), s = Math.sin(this.tilt);
+      const pv = this.pivot, Y = y - z * this.cam - pv, c = Math.cos(this.tilt), s = Math.sin(this.tilt);
       out.x = this.at.x + (x * c + Y * s) * this.at.scale; out.y = this.at.y - (pv + Y * c - x * s) * this.at.scale / this.S.aspect;
       return out;
     }

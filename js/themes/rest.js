@@ -52,6 +52,40 @@
     return q.fb;
   };
 
+  /* ---------- Seats that belong to a table ----------
+     The stool of the dressing table, the chair of the desk, the bench of the
+     piano. Pushed in they are part of the drawing of the table. Whoever wants to
+     sit pulls them out, sits down between the two halves of the drawing (what is
+     behind them, what is before them) and pushes them back in the end. */
+
+  const box = (c, x, y, w, h, r, a, b) => { const g = c.createLinearGradient(0, y, 0, y + h); g.addColorStop(0, a); g.addColorStop(1, b); c.fillStyle = g; c.beginPath(); c.roundRect(x, y, w, h, r); c.fill(); };
+  const post = (c, l, col, x0, y0, x1, y1) => { c.strokeStyle = col; c.lineWidth = l; c.beginPath(); c.moveTo(x0, y0); c.lineTo(x1, y1); c.stroke(); };
+  const oval = (c, x, y, a, b, col) => { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, a, b, 0, 0, 7); c.fill(); };
+  const cushion = (w, h, seat, leg, dark, up, side, low) => ({ w, h, back(c) { for (const x of [9, w - 9]) post(c, 4.4, dark, x, h - seat + 4, x + (x < w / 2 ? 2 : -2), h - 15); oval(c, w / 2, h - seat - 2, w / 2 - 1, 8, up); }, front(c) { for (const x of [6, w - 6]) post(c, 5, leg, x, h - seat + 8, x + (x < w / 2 ? -2 : 2), h - 1); box(c, 1, h - seat + 1, w - 2, 11, 5, side, low); c.fillStyle = 'rgba(255,240,230,.4)'; c.fillRect(5, h - seat + 2, w - 10, 2); } });
+  const SEATS = {
+    stool: cushion(48, 60, 45, '#b98a93', '#8a626c', '#f3a3b4', '#e8879a', '#a84a62'), bench: cushion(74, 60, 46, '#6a3324', '#43201a', '#d2708c', '#b8506e', '#6f2742'), benchTwo: cushion(108, 60, 46, '#6a3324', '#43201a', '#d2708c', '#b8506e', '#6f2742'),
+    chair: { w: 50, h: 84, back(c) { for (const x of [10, 40]) post(c, 4.4, '#5e3420', x, 42, x, 69); oval(c, 25, 36, 23, 8, '#6fa07a'); }, front(c) { for (const x of [5, 45]) { post(c, 5, '#7d4a2c', x, 40, x + (x < 25 ? -1 : 1), 83); post(c, 5, '#94593a', x, 40, x + (x < 25 ? 2 : -2), 12); } box(c, 2, 38, 46, 9, 4, '#5f8f6a', '#33553f'); box(c, 4, 10, 42, 9, 4, '#a9683f', '#6d3f26'); box(c, 6, 24, 38, 6, 3, '#94593a', '#5e3420'); } }
+  };
+  // kind; x, z: where it stands pushed in; out: where somebody sits on it
+  K.seatOf = (S, m, T, kind, x, z, out) => { m.chair = { kind, x, z, home: z, out, to: z }; (S.bare || (S.bare = {}))[T.key] = 1; M.kit().refresh(S); return m.chair; };
+  K.seatMoves = function (S, m, dt) { const h = m.chair; if (!h) return; h.z += (h.to - h.z) * damp(5.5, dt); const p = h.by; if (p) { const d = SEATS[h.kind], q = M.kit().at(S, h.x + h.side * (d.w / 2 - 4), h.kind === 'chair' ? 72 : 44, h.z); p.A.grab(0, q, 0.05); p.A.grab(1, { x: q.x - h.side * 3, y: q.y }, 0.12); } };
+  K.seatLayers = function (S, m) { const h = m.chair, d = SEATS[h.kind], KK = M.kit(); return ['back', 'front'].map((n, i) => ({ z: h.z + (i ? 5 : -9), draw: fb => { const q = KK.at(S, h.x, d.h / 2, h.z); KK.put(fb, S, h.kind + n, d[n], d.w, d.h, q.x, q.y, q.s, KK.light(S, h.x, 40, h.z + 8, 0.5)); } })); };
+  // side: 1 = comes from the right. o: x (where on it), seat, pose, look
+  K.takeSeat = function (S, m, p, side, o, then) {
+    const h = m.chair, x = o.x === undefined ? h.x : o.x, far = SEATS[h.kind].w / 2 + 22, sit = () => K.go(m, p, h.x + side * (far - 4), h.out - 3, () => { K.sit(m, p, { x, z: h.out, seat: o.seat || 45, facing: 'away', pose: o.pose, look: o.look }, () => { p.rise = [h.x + side * (far - 2), h.out - 2]; if (then) then(p); }); });
+    p.side_ = side; if (m.fast) { h.z = h.to = h.out; p.X = x; p.Z = h.out; K.sit(m, p, { x, z: h.out, seat: o.seat || 45, facing: 'away', pose: o.pose, look: o.look }, then); p.rise = [h.x + side * (far - 2), h.out - 2]; return; }
+    if (h.to === h.out) { sit(); return; }
+    K.go(m, p, h.x + side * far, h.home + 16, () => {
+      K.face(m, p, side > 0 ? 'left' : 'right'); p.A.pose('standing', { seconds: 0.45, look: 'down', fwd: h.kind === 'chair' ? 0.16 : 0.5, hands: ['grab', 'grab'] }); h.by = p; h.side = side;
+      K.slide(m, p, {}, 0.45, () => { h.to = h.out; S.sound('creak', { x: M.kit().across(S, h.x, h.z), power: 0.35 }); K.slide(m, p, { z: h.out + 14 }, K.tempo(p, 0.7), () => { h.by = null; p.A.grab(0, null); p.A.grab(1, null); sit(); }); });
+    });
+  };
+  // Up, beside it, and it goes back under the table
+  K.leaveSeat = function (S, m, p, walk) {
+    const h = m.chair; h.by = null; p.A.grab(0, null); p.A.grab(1, null); p.way = null; if (!p.A.sits) { p.slide = null; h.to = h.home; walk(); return; }
+    K.getUp(m, p, () => { if (m.cast.some(q => q !== p && q.A.sits)) { walk(); return; } K.face(m, p, p.side_ > 0 ? 'left' : 'right'); h.by = p; h.side = p.side_; p.A.pose('standing', { seconds: 0.3, look: 'down', fwd: h.kind === 'chair' ? 0.14 : 0.42, hands: ['grab', 'grab'] }); K.slide(m, p, {}, 0.3, () => { h.to = h.home; K.slide(m, p, { z: h.home + 14 }, 0.45, () => { h.by = null; p.A.grab(0, null); p.A.grab(1, null); walk(); }); }); });
+  };
+
   /* ---------- The quilt ----------
      A cloth that lies on whatever is under it. x runs from the head of the bed
      (0) to its foot (220), h is the height above the floor. */
@@ -99,6 +133,29 @@
     }
     const o = K.at(S, B.f > 0 ? B.at(0) : B.at(W), 0, B.z); K.blitLit(fb, q.fb, o.x - 1, o.y - q.fb.rows, K.light(S, m.T.x, 70, m.T.z + 10), 1);
   }
+
+  /* ---------- The blanket over their knees ----------
+     From the hips over the knees down to the shins, whatever way they sit. It is
+     pulled over from the side, and pushed aside again when they get up. */
+
+  const CHECK = ['#a82c3c', '#d9525a', '#f6e3c8'];
+  M.lap = function (fb, S, q, C, c) {
+    const K = M.kit(), s = S.P.s(C.Z), a = S.aspect, u = clamp(q.cover, 0, 1), W = 200, H = 96, knees = [], ox = C.at.x, oy = C.at.y, m = q.lap || (q.lap = {}); let hip = 0, foot = 99, l = 99, r = -99;
+    for (const w of [0, 1]) if (C.only < 0 || C.only === w) { for (const n of ['knee0', 'knee1', 'foot0', 'foot1', 'hip']) { C.joint_(n, PT, w); const x = (PT.x - ox) / s, h = (oy - PT.y) * a / s; if (n[0] === 'k') knees.push([Math.round(x), Math.round(h)]); else if (n === 'hip') hip = Math.max(hip, h); else foot = Math.min(foot, h); if (n[0] !== 'f') { l = Math.min(l, x - 14); r = Math.max(r, x + 14); } } }
+    hip = Math.round(hip + 7); foot = Math.round(foot + 15); l = Math.round(l); r = Math.round(r);
+    const sig = [knees, hip, foot, l, r].join(), b = K.live(S, m, 'lap', W, H, s, sig, (k, w0, h0) => {
+      const X = w0 / 2, kh = knees.reduce((t, n) => t + n[1], 0) / knees.length;
+      for (let x = l - 6; x <= r + 6; x += 2) {
+        const e = Math.min(1, Math.min(x - l + 7, r + 7 - x) / 13), top = hip - 9 * (1 - Math.sqrt(1 - (1 - e) * (1 - e))), low = foot + 2.4 * Math.sin(x * 0.17) + 5 * (1 - e), hang = x < l || x > r ? kh + 4 : top;
+        for (let h = low; h < Math.min(top, hang); h += 2) {
+          let v = -0.06 - 0.14 * (1 - e); for (const n of knees) { const dx = x - n[0], dy = h - n[1] - 1; v += 0.34 * Math.exp(-(dx * dx + dy * dy * 0.6) / 70); } const f = smooth(kh, foot, h); v += 0.13 * Math.sin(x * 0.34 + h * 0.02) * f - 0.12 * f - 0.1 * smooth(kh + 4, hip, h);
+          const i = Math.floor((x - l) / 6), j = Math.floor((hip - h) / 6), t = (i % 4 === 0 ? 1 : 0) + (j % 4 === 0 ? 1 : 0); k.fillStyle = hex(CHECK[t === 2 ? 2 : t === 1 ? 1 : 0], v + (t ? 0.06 : 0)); k.fillRect(X + x, h0 - h - 2, 2.5, 2.5);
+        }
+        if ((x - l) % 4 === 0) { k.fillStyle = hex(CHECK[2], -0.1); k.fillRect(X + x, h0 - low, 1.6, 4.5); }
+      }
+    });
+    const away = 1 - u, side = q.lapSide || (q.lapSide = 1); K.blitLit(fb, b, ox - b.cols / 2 + side * away * away * 46 * s, oy - b.rows + (away * 10 * s) / a, c, smooth(0.04, 0.45, u));
+  };
 
   /* ---------- The bed ---------- */
 

@@ -95,7 +95,7 @@
     const A = p.A, w = p.way, l = p.slide;
     if (w) {
       w.t = Math.min(w.long, w.t + dt); const e = ease(w.long ? w.t / w.long : 1), x = lerp(w.x0, w.x, e), z = lerp(w.z0, w.z, e);
-      A.travel(Math.hypot((x - p.X) * 0.35, z - p.Z) / 175); p.X = x; p.Z = z;
+      A.travel(Math.hypot((x - p.X) * 0.35, z - p.Z) / 175); p.X = x; p.Z = z; if (w.t < w.long - 0.15) A.steer(w.x - w.x0, w.z - w.z0, dt);
       if (w.t >= w.long) { p.way = null; A.pose('standing', { seconds: 0.4 }); if (w.then) w.then(p); }
     } else if (l) {
       l.t = Math.min(l.long, l.t + dt); const e = ease(l.long ? l.t / l.long : 1);
@@ -117,7 +117,7 @@
       if (m.fast) { p.X = x; p.Z = z; p.way = null; if (then) then(p); return; }
       const d = Math.hypot(x - p.X, z - p.Z); if (d < 5) { if (then) then(p); return; }
       p.way = { x0: p.X, z0: p.Z, x, z, t: 0, long: d / (62 * (fast || 1)) + 0.25, then }; p.seat = null; p.h = 0;
-      p.A.pose(fast > 1.4 ? 'running' : 'walking', { seconds: 0.35 }); p.A.face(Math.abs(x - p.X) > Math.abs(z - p.Z) * 0.8 ? x > p.X ? 'right' : 'left' : z > p.Z ? 'front' : 'away', 0.4);
+      p.A.pose(fast > 1.4 ? 'running' : 'walking', { seconds: 0.35 });
     },
     slide(m, p, to, long, then) { const o = Object.assign({ x: p.X, z: p.Z, h: p.h }, to); if (m.fast) { p.X = o.x; p.Z = o.z; p.h = o.h; if (o.lie !== undefined) p.lieAt = o.lie; if (o.laid !== undefined) p.A.laid = o.laid; if (then) then(p); return; } p.slide = Object.assign({ x0: p.X, z0: p.Z, h0: p.h, lie0: p.lieAt, laid0: p.A.laid, t: 0, long, then }, o); },
     sit(m, p, o, then) {
@@ -177,7 +177,6 @@
     duck(c, w, h) { c.fillStyle = '#ffd24a'; c.beginPath(); c.ellipse(w * 0.46, h * 0.68, w * 0.42, h * 0.28, 0, 0, 7); c.fill(); c.beginPath(); c.arc(w * 0.7, h * 0.32, w * 0.24, 0, 7); c.fill(); c.fillStyle = '#fff0a8'; c.beginPath(); c.ellipse(w * 0.4, h * 0.6, w * 0.2, h * 0.11, 0, 0, 7); c.fill(); c.fillStyle = '#f08a3c'; c.fillRect(w * 0.88, h * 0.28, w * 0.12, h * 0.12); c.fillStyle = '#2a1a1a'; c.fillRect(w * 0.72, h * 0.22, w * 0.08, h * 0.1); },
     foam(c, w, h) { for (const [x, y, r] of [[0.14, 0.6, 0.13], [0.32, 0.42, 0.17], [0.52, 0.52, 0.16], [0.7, 0.38, 0.17], [0.87, 0.6, 0.13]]) { const g = c.createRadialGradient(w * x - 2, h * y - 3, 0, w * x, h * y, w * r); g.addColorStop(0, '#ffffff'); g.addColorStop(0.7, '#e3f2fb'); g.addColorStop(1, '#a9cbe0'); c.fillStyle = g; c.beginPath(); c.arc(w * x, h * y, w * r, 0, 7); c.fill(); } },
     puff(c, w, h) { c.translate(w / 2, h / 2); c.scale(1, h / w); const g = c.createRadialGradient(0, 0, 0, 0, 0, w / 2); g.addColorStop(0, 'rgba(240,248,255,.95)'); g.addColorStop(0.45, 'rgba(228,240,250,.6)'); g.addColorStop(1, 'rgba(220,234,248,0)'); c.fillStyle = g; c.fillRect(-w / 2, -w / 2, w, w); },
-    bench(c, w, h) { c.fillStyle = '#3a1a14'; for (const x of [w * 0.1, w * 0.86]) c.fillRect(x, h * 0.3, w * 0.05 + 2, h * 0.7); const g = c.createLinearGradient(0, 0, 0, h * 0.36); g.addColorStop(0, '#d8708c'); g.addColorStop(1, '#7a2c48'); c.fillStyle = g; c.beginPath(); c.roundRect(0, 2, w, h * 0.32, 5); c.fill(); c.fillStyle = '#5a2c20'; c.fillRect(2, h * 0.32, w - 4, h * 0.1); },
     guitar(c, w, h) {
       c.translate(w * 0.32, h * 0.56); c.rotate(-0.2); const g = c.createLinearGradient(0, -20, 0, 20); g.addColorStop(0, '#f0b468'); g.addColorStop(0.5, '#d8924a'); g.addColorStop(1, '#8a4a24'); c.fillStyle = g; c.beginPath(); c.ellipse(-11, 0, 15, 17, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(9, 0, 12, 13, 0, 0, 7); c.fill(); c.fillStyle = '#3a1f1a'; c.beginPath(); c.arc(4, 0, 5, 0, 7); c.fill(); c.fillRect(-16, -5, 4, 10); c.fillStyle = '#7a4a30'; c.fillRect(8, -3.4, 42, 6.8); c.fillStyle = '#4a2a20'; c.fillRect(49, -5, 11, 10); c.fillStyle = '#f0dcb0'; for (let i = 0; i < 4; i++) c.fillRect(20 + i * 8, -3.4, 1.4, 6.8); c.strokeStyle = 'rgba(255,248,230,.8)'; c.lineWidth = 1.1; c.beginPath(); c.moveTo(-14, 0); c.lineTo(52, 0); c.stroke();
     },
@@ -366,11 +365,13 @@
   const listeners = p => [[p[0] + 128, p[1] + 30, 'left'], [p[0] - 118, p[1] + 34, 'right'], [p[0] + 76, p[1] + 66, 'away'], [p[0] - 60, p[1] + 74, 'away'], [p[0] + 150, p[1] + 84, 'left']];
   M.define('piano', {
     cast: true, calm: true,
+    always(K, S, u, m, dt) { K.seatMoves(S, m, dt); }, layers: (K, S, u, m) => K.seatLayers(S, m), leave: (K, S, u, m, p, walk) => m.chair && p.side_ ? K.leaveSeat(S, m, p, walk) : walk(),
     begin(K, S, u, m) {
       const T = m.T = K.thing(S, u), two = m.cast.length > 1; K.shoo(S, m, [T.key]); m.tune = choose(S, Tunes.on('piano').filter(t => two ? t.learn || t.id === 'canon' : true)); m.at = 0; m.duet = two && S.rand() < 0.65; m.seated = 0; u.left = Math.max(u.left, Tunes.notes(m.tune).beats * m.tune.beat + 7);
+      K.seatOf(S, m, T, m.duet ? 'benchTwo' : 'bench', T.x, T.z + 6, T.z + 40);
       m.cast.forEach((p, i) => {
         const plays = !two || m.duet || p.who === 'he', x = T.x + (m.duet ? p.who === 'he' ? -22 : 22 : two && !plays ? 92 : 0);
-        if (plays) K.go(m, p, x, T.z + 62, () => K.sit(m, p, { z: T.z + 50, seat: 47, facing: 'away', pose: 'keys', look: 'down' }, () => { m.seated++; }));
+        if (plays) { const sit = () => K.takeSeat(S, m, p, m.duet ? p.who === 'he' ? -1 : 1 : S.rand() < 0.5 ? -1 : 1, { x, seat: 46, pose: 'keys', look: 'down' }, () => { m.seated++; }), wait = () => m.chair.to === m.chair.out ? sit() : K.slide(m, p, {}, 0.3, wait); if (!i || m.fast || !m.duet) sit(); else K.go(m, p, T.x + 96, T.z + 46, wait); }
         else K.go(m, p, x, T.z + 34, () => { K.face(m, p, 'left'); K.pose(m, p, 'standing', { look: 'out' }); });
       }); if (m.fast) { m.seated = 2; m.beat = 6; m.next = Tunes.notes(m.tune).findIndex(n => n.b > 6); }
     },
@@ -386,7 +387,6 @@
       if (m.cast.length > 1) K.every(m, 'smile', dt, 7, 12, () => { const h = m.she.A.anchor('heads'); K.love(S, h.x, h.y - 2, 3); });
       if (far >= 1.03 && !m.done) { m.done = true; S.sound('clap', { x }); for (const p of m.cast) if (!p.A.sits) p.A.pose('cheering', { then: [1.8, 'standing'] }); for (const q of S.pets) if (q.mode === 'stay' && !q.A.busy && q.spot && q.spot.key === 'watch') q.A.pose(isCat(q.kind) ? 'sitting' : 'happy', { then: [2, 'sitting'] }); const q = K.at(S, T.x, 140, T.z); K.love(S, q.x, q.y, 10); u.left = Math.min(u.left, 4); }
     },
-    back(K, fb, S, u, m, p) { if (p !== m.cast[0] || !p.A.sits) return; const T = m.T, q = K.at(S, T.x, 25, T.z + 50); K.put(fb, S, 'bench', D.bench, m.duet ? 104 : 70, 50, q.x, q.y, q.s, K.light(S, T.x, 40, T.z + 50)); },
     end(K, S, u, m) { for (const p of m.cast) p.A.busyness = undefined; S.sound('door', { x: K.across(S, m.T.x, m.T.z), power: 0.4 }); }
   });
   /* She plays herself (js/ui/piano.js). Whoever sat there gets up and listens, the
@@ -471,9 +471,10 @@
   });
   M.define('vanity', {
     cast: true, calm: true,
+    always(K, S, u, m, dt) { K.seatMoves(S, m, dt); }, layers: (K, S, u, m) => K.seatLayers(S, m), leave: (K, S, u, m, p, walk) => m.chair && p.side_ ? K.leaveSeat(S, m, p, walk) : walk(),
     begin(K, S, u, m) {
       const T = m.T = K.thing(S, u); m.seat = 45; if (S.off[T.key] && !S.tiny) K.useThing(S, T); const she = m.she, he = m.he;
-      K.go(m, she, T.x, T.z + 54, () => K.sit(m, she, { z: T.z + 42, seat: 45, facing: 'away', pose: 'pampering' }, () => { m.sat = 1; })); if (he) K.go(m, he, T.x + 78, T.z + 34, () => { K.face(m, he, 'left'); m.near = 1; });
+      K.seatOf(S, m, T, 'stool', T.x, T.z + 5, T.z + 34); K.takeSeat(S, m, she, S.rand() < 0.5 ? 1 : -1, { pose: 'pampering' }, () => { m.sat = 1; }); if (he) K.go(m, he, T.x + 78, T.z + 34, () => { K.face(m, he, 'left'); m.near = 1; });
     },
     tick(K, S, u, m, dt) {
       if (m.over) return; const T = m.T, x = K.across(S, T.x, T.z), A = m.she.A, he = m.he; if (m.sat) { K.every(m, 'dab', dt, 1.8, 3.4, () => S.sound(S.rand() < 0.6 ? 'brush' : 'cup', { x, power: 0.6 })); K.every(m, 'shine', dt, 1.4, 3, () => { const h = A.anchor('heads'), R = S.rand; for (let i = 0; i < 3; i++) K.mote(S, { x: h.x + (R() - 0.5) * 7, y: h.y + (R() - 0.5) * 3, vy: -0.6, life: 0.9 + R() * 0.6, wait: R() * 0.4, g: R() < 0.5 ? K.GL['✦'] : K.GL['·'], c: [1, 0.9, 0.8], glow: 0.7 }); }); A.busyness = 0.6 + 0.6 * Math.max(0, noise2(m.t * 0.8, 4)); }
@@ -489,7 +490,8 @@
 
   M.define('study', {
     cast: true, calm: true,
-    begin(K, S, u, m) { const T = m.T = K.thing(S, u), p = m.cast[0], x = T.x + (T.flip ? -14 : 14); K.go(m, p, x, T.z + 48, () => K.sit(m, p, { z: T.z + 32, seat: 47, facing: 'away', pose: 'working', look: 'down' }, () => { m.sat = 1; S.sound('page', { x: K.across(S, T.x, T.z) }); })); },
+    always(K, S, u, m, dt) { K.seatMoves(S, m, dt); }, layers: (K, S, u, m) => K.seatLayers(S, m), leave: (K, S, u, m, p, walk) => m.chair && p.side_ ? K.leaveSeat(S, m, p, walk) : walk(),
+    begin(K, S, u, m) { const T = m.T = K.thing(S, u), p = m.cast[0], x = T.x + (T.flip ? -14 : 14); K.seatOf(S, m, T, 'chair', x, T.z + 4, T.z + 30); K.takeSeat(S, m, p, S.rand() < 0.5 ? 1 : -1, { pose: 'working', look: 'down' }, () => { m.sat = 1; S.sound('page', { x: K.across(S, T.x, T.z) }); }); },
     tick(K, S, u, m, dt) {
       if (m.over || !m.sat) return; const T = m.T, p = m.cast[0], A = p.A, x = K.across(S, T.x, T.z), R = S.rand; if (A.name === 'working') A.busyness = 0.35 + 0.35 * noise2(m.t, 5);
       K.every(m, 'pen', dt, 1.4, 2.6, () => { if (A.name === 'working') S.sound('pen', { x }); }); K.every(m, 'page', dt, 7, 12, () => { S.sound('page', { x }); if (R() < 0.5 && !A.busy) A.pose('yawning', { sit: true, then: [2.2, ['working', { sit: true, look: 'down' }]] }); });

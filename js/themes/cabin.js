@@ -1344,16 +1344,22 @@
   }
 
   // Puts somebody at a place of the room (his height is 175 cm)
-  function stand(S, A, x, z, h) { const P = S.P; A.X = x; A.Z = z; A.at.x = P.X(x, z) - S.cam; A.at.y = P.Y(h || 0, z) / P.a; A.at.scale = 175 * P.s(z); }
+  function stand(S, A, x, z, h) { const P = S.P; A.X = x; A.Z = z; A.at.x = P.X(x, z) - S.cam; A.at.y = P.Y(h || 0, z) / P.a; A.at.scale = 175 * P.s(z); if (A.two) A.cam = clamp((P.Y(60, z + 10) - P.Y(60, z)) / (10 * P.s(z)), 0.13, 0.32); }        // seen from above as much as the floor they stand on
 
   function follow(S, W, dt, wait) {
-    W.v += ((wait ? 0 : W.speed * Math.min(1, (W.long - W.at) / 26 + 0.25)) - W.v) * damp(4, dt); W.at = Math.min(W.long, W.at + W.v * dt);
+    W.v += ((wait ? 0 : W.speed * (W.brake || 1) * Math.min(1, (W.long - W.at) / 26 + 0.25)) - W.v) * damp(4, dt); W.at = Math.min(W.long, W.at + W.v * dt);
     let d = W.at, i = 1; while (i < W.pts.length - 1 && d > W.len[i]) { d -= W.len[i]; i++; }
     const p = W.pts[i - 1], q = W.pts[i], t = clamp(d / (W.len[i] || 1), 0, 1);
     W.x = lerp(p[0], q[0], t); W.z = lerp(p[1], q[1], t); W.dx = q[0] - p[0]; W.dz = q[1] - p[1];
     return W.at >= W.long - 0.01;
   }
-  const journey = (pts, speed) => { const len = [0]; let long = 0; for (let i = 1; i < pts.length; i++) { len[i] = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); long += len[i]; } return { pts, len, long, at: 0, v: 0, speed, x: pts[0][0], z: pts[0][1], dx: 0, dz: 0 }; };
+  // Nobody turns on a corner like a soldier: they are cut, a step before and a step after
+  const rounded = pts => {
+    if (pts.length < 3) return pts; const out = [pts[0]];
+    for (let i = 1; i < pts.length - 1; i++) { const a = pts[i - 1], b = pts[i], c = pts[i + 1], la = Math.hypot(b[0] - a[0], b[1] - a[1]), lc = Math.hypot(c[0] - b[0], c[1] - b[1]), r = Math.min(24, la / 2, lc / 2); if (r < 3) { out.push(b); continue; } const p = [b[0] + (a[0] - b[0]) * r / la, b[1] + (a[1] - b[1]) * r / la], q = [b[0] + (c[0] - b[0]) * r / lc, b[1] + (c[1] - b[1]) * r / lc]; for (let k = 0; k <= 4; k++) { const t = k / 4, u = 1 - t; out.push([u * u * p[0] + 2 * u * t * b[0] + t * t * q[0], u * u * p[1] + 2 * u * t * b[1] + t * t * q[1]]); } }
+    out.push(pts[pts.length - 1]); return out;
+  };
+  const journey = (way, speed) => { const pts = rounded(way); const len = [0]; let long = 0; for (let i = 1; i < pts.length; i++) { len[i] = Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]); long += len[i]; } return { pts, len, long, at: 0, v: 0, speed, x: pts[0][0], z: pts[0][1], dx: 0, dz: 0 }; };
 
   /* ---------- The two ---------- */
 
@@ -1671,7 +1677,8 @@
       } else if (o.mode === 'walk') {
         const W = o.way, x0 = A.X, z0 = A.Z, there = follow(S, W, dt); stand(S, A, W.x, W.z);
         const side = Math.abs(W.x - x0), all = Math.hypot(side, W.z - z0); if (all > side) A.travel((all - side) / 175);
-        const face = heading(W.dx, W.dz); if (face !== o.headed && W.long - W.at > 10) { o.headed = face; A.face(face, 0.5); }
+        // First the turn, then the way: whoever has to go back turns round on the spot
+        if (W.long - W.at > 6 && (W.dx || W.dz)) W.brake = clamp(1.25 - A.steer(W.dx, W.dz, dt) * 0.8, 0.06, 1);
         if (there) {
           const p = o.place = o.to; o.clock = 0; A.face(p.facing, 0.5);
           if (p.door) o.mode = 'through'; else if (p.name === 'meet') { o.mode = 'await'; A.pose('standing', { seconds: 0.5, look: 'out' }); } else if (p.front) { o.mode = 'sit'; A.pose('standing', { seconds: 0.5 }); } else { o.mode = 'turn'; A.pose('standing', { seconds: 0.6 }); }
@@ -1817,18 +1824,6 @@
 
   /* ---------- What they have with them ---------- */
 
-  const BLANKET = (c, w, h) => {
-    c.beginPath(); c.moveTo(w * 0.05, h * 0.2); c.bezierCurveTo(w * 0.2, h * -0.02, w * 0.36, h * 0.12, w * 0.5, h * 0.1); c.bezierCurveTo(w * 0.66, h * 0.06, w * 0.82, 0, w * 0.95, h * 0.2);
-    c.bezierCurveTo(w * 1.0, h * 0.5, w * 0.96, h * 0.8, w * 0.98, h * 0.94); c.bezierCurveTo(w * 0.8, h * 1.02, w * 0.65, h * 0.92, w * 0.5, h * 0.97); c.bezierCurveTo(w * 0.33, h * 1.02, w * 0.16, h * 0.93, w * 0.02, h * 0.95); c.bezierCurveTo(w * 0.05, h * 0.7, 0, h * 0.5, w * 0.05, h * 0.2); c.closePath();
-    c.save(); c.clip(); c.fillStyle = '#c8485e'; c.fillRect(0, 0, w, h);
-    c.fillStyle = 'rgba(255,226,196,.85)'; for (let i = 0; i < 5; i++) c.fillRect(w * (0.06 + i * 0.215), 0, w * 0.035, h);
-    for (let j = 0; j < 3; j++) c.fillRect(0, h * (0.24 + j * 0.3), w, h * 0.055);
-    c.fillStyle = 'rgba(96,20,48,.34)'; for (let i = 0; i < 5; i++) c.fillRect(w * (0.13 + i * 0.215), 0, w * 0.045, h);
-    const g = c.createLinearGradient(0, 0, 0, h); g.addColorStop(0, 'rgba(255,230,210,.3)'); g.addColorStop(0.3, 'rgba(255,230,210,0)'); g.addColorStop(1, 'rgba(50,8,30,.5)'); c.fillStyle = g; c.fillRect(0, 0, w, h);
-    // Two pairs of knees below it
-    for (const x of [0.2, 0.34, 0.63, 0.77]) { const k = c.createRadialGradient(w * x, h * 0.24, 0, w * x, h * 0.24, w * 0.09); k.addColorStop(0, 'rgba(255,236,220,.38)'); k.addColorStop(1, 'rgba(255,236,220,0)'); c.fillStyle = k; c.fillRect(0, 0, w, h); }
-    c.restore();
-  };
   const BOOK = (c, w, h) => {
     c.fillStyle = '#5a3f8a'; c.beginPath(); c.moveTo(0, h * 0.34); c.lineTo(w / 2, h * 0.5); c.lineTo(w, h * 0.34); c.lineTo(w, h); c.lineTo(w / 2, h * 1.02); c.lineTo(0, h); c.fill();
     for (const s of [-1, 1]) { c.fillStyle = s < 0 ? '#fff3dc' : '#f4e0c0'; c.beginPath(); c.moveTo(w / 2, h * 0.36); c.quadraticCurveTo(w / 2 + s * w * 0.24, h * 0.02, w / 2 + s * w * 0.46, h * 0.18); c.lineTo(w / 2 + s * w * 0.46, h * 0.82); c.quadraticCurveTo(w / 2 + s * w * 0.24, h * 0.7, w / 2, h * 0.92); c.fill(); }
@@ -1854,9 +1849,7 @@
     if (C.beyond) { behindWall(fb, S, C, C.at.scale * 0.8, C.at.scale / a * 1.2); return; }
     const c = lightAt(S, C.X, 50, C.Z + 10, LC); for (let i = 0; i < 3; i++) c[i] = Math.min(1.5, c[i]);
     if (q.cover > 0.03 && q.place.name === 'seat') {
-      // It is drawn up over their knees, and slides down when they get up
-      const w = 100, h = 52, top = (q.place.seat + 17) * q.cover, b = prop(S, 'blanket', BLANKET, w, h, s), x = P.X(C.X, C.Z) - S.cam - b.cols / 2, y = P.Y(top, C.Z) / a, y0 = Math.round(y), foot = Math.round(P.Y(5, C.Z) / a);
-      for (let r = 0; r < b.rows && y0 + r < foot; r++) rowLit(fb, b, r, Math.round(x), y0 + r, c, 1);
+      WOL.Moments.lap(fb, S, q, C, c);
     }
     if (q.book > 0.05 && C.sits) { const p = C.anchor('hands'), b = prop(S, 'book', BOOK, 34, 21, s), g = [c[0] * 1.05, c[1] * 1.05, c[2] * 1.05]; blitLit(fb, b, p.x - b.cols / 2, p.y - b.rows * 0.75 + (1 - q.book) * 3, g, q.book); }
     if (q.mug > 0.05 && C.sits) for (const k of [0, 1]) {

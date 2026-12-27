@@ -456,8 +456,8 @@
     box(c, 4, 84, w - 8, 9, 4, P, 1.2); box(c, 8, 93, 40, 20, 3, tone(P, -0.08)); box(c, w - 48, 93, 40, 20, 3, tone(P, -0.08)); for (const x of [28, w - 28]) ball(c, x, 103, 3, 3, BRASS);
     // Lipstick, a bottle of perfume, brushes in a cup, powder
     box(c, 16, 74, 5, 10, 1, '#2f2430'); flat(c, 16.8, 69, 3.4, 6, '#d8315e', 1); box(c, 25, 70, 12, 14, 4, '#c9a6e0', 1); ball(c, 31, 67, 3, 3, BRASS); box(c, 100, 72, 10, 12, 2, '#8fb8cf'); for (const [x, y] of [[102, 58], [105, 55], [108, 60]]) { line(c, 1.8, OAK, [105, 74], [x, y + 5]); ball(c, x, y + 2, 2.4, 3.6, '#e7a0a4'); } oval(c, 119, 81, 7, 3.4, '#f0dcc0');
-    // A little stool with a cushion, pushed in
-    box(c, 48, 116, 36, 9, 4, '#e8879a', 1); for (const x of [52, 80]) line(c, 4, tone(P, -0.3), [x, 125], [x, h - 2]);
+    // A little stool with a cushion, pushed in. Somebody sits on it: then it is drawn there (js/themes/rest.js)
+    if (!o.bare) box(c, 48, 116, 36, 9, 4, '#e8879a', 1); if (!o.bare) for (const x of [52, 80]) line(c, 4, tone(P, -0.3), [x, 125], [x, h - 2]);
   });
   A.define('fitting-booth', (c, w, h) => {
     const V = '#9c2f4c'; box(c, 2, 8, w - 4, h - 12, 4, tone(WOOD, -0.45), 1); c.fillStyle = grad(c, 0, 0, w, 0, tone(V, -0.35), V, tone(V, -0.2), V, tone(V, -0.4)); c.fillRect(8, 18, w - 16, h - 28);
@@ -477,14 +477,14 @@
     // The score, two candle holders and the keys
     box(c, 54, 26, 46, 32, 1, '#fff6e2', 0.7); line(c, 1, '#c9b79a', [77, 27], [77, 57]); for (let r = 0; r < 4; r++) for (let k = 0; k < 5; k++) { const x = 58 + k * 4 + (k > 2 ? 14 : 0); ball(c, x, 32 + r * 6.6 + (k * 7 + r * 3) % 4, 1.5, 1.3, '#3a2a30', 0); } for (const x of [22, w - 22]) { bend(c, 2.6, BRASS, x, 48, x + (x < 60 ? -9 : 9), 48, x + (x < 60 ? -9 : 9), 40); box(c, x + (x < 60 ? -11.4 : 6.6), 28, 5, 12, 1, '#fff1d8'); }
     box(c, 0, 66, w, 8, 2, tone(N, 0.08), 1.2); flat(c, 8, 73, w - 16, 9, '#fffaf0'); for (let i = 1; i < 23; i++) line(c, 0.9, '#b9a99a', [8 + i * 6, 73], [8 + i * 6, 82]); for (let i = 0; i < 22; i++) if (![2, 6].includes(i % 7)) flat(c, 12 + i * 6, 73, 3.8, 5.6, '#2a1a22'); box(c, 0, 82, w, 6, 2, tone(N, -0.12), 1.2); for (const x of [70, 77, 84]) box(c, x - 2, 118, 4, 5, 1, BRASS);
-    box(c, 45, 96, 64, 8, 3, '#b8506e', 1); for (const x of [50, 104]) line(c, 4, tone(N, -0.3), [x, 104], [x, h - 2]); if (o.stage < 1) sheet(c, w, h, o.stage);
+    if (!o.bare) { box(c, 45, 96, 64, 8, 3, '#b8506e', 1); for (const x of [50, 104]) line(c, 4, tone(N, -0.3), [x, 104], [x, h - 2]); } if (o.stage < 1) sheet(c, w, h, o.stage);
   });
   A.define('music-stand', (c, w, h) => { line(c, 3.6, IRON, [25, 40], [25, 96]); for (const x of [6, 25, 44]) line(c, 3.4, IRON, [25, 94], [x, h - 1]); box(c, 2, 4, 46, 36, 2, tone(IRON, 0.1)); flat(c, 5, 6, 19, 30, '#fff6e2', 1); flat(c, 26, 6, 19, 30, '#fbeed4', 1); for (let r = 0; r < 4; r++) { line(c, 0.9, '#b9a48a', [7, 12 + r * 6], [22, 12 + r * 6]); line(c, 0.9, '#b9a48a', [28, 12 + r * 6], [43, 12 + r * 6]); for (let k = 0; k < 3; k++) { ball(c, 9 + k * 5, 11 + r * 6 - (k * r) % 3, 1.5, 1.3, '#2f2430', 0); ball(c, 30 + k * 5, 12 + r * 6 - (k + r) % 3, 1.5, 1.3, '#2f2430', 0); } } });
   A.define('record-shelf', (c, w, h) => { box(c, 0, 4, w, h - 14, 4, OAK, 1.2); for (const x of [10, w - 10]) line(c, 5, tone(WOOD, -0.2), [x, h - 12], [x, h - 1]); for (const x0 of [5, 61]) { flat(c, x0, 14, 52, 50, tone(WOOD, -0.5), 2); const cols = ['#c8485e', '#e8b86a', '#4a8a9a', '#7a5a9c', '#f0dcc0', '#d9784a', '#5a7a4a', '#e7a0a4']; for (let i = 0; i < 12; i++) box(c, x0 + 1.5 + i * 4.1, 18 + (i * 5) % 4, 3.7, 46 - (i * 5) % 4, 0.5, cols[(i * 3 + (x0 > 9 ? 2 : 0)) % 8], 0.8); } box(c, 0, 4, w, 7, 3, tone(OAK, 0.14), 1.2); });
   A.define('lamp-amber', (c, w, h, o) => { line(c, 4, BRASS, [28, 48], [28, h - 6]); oval(c, 28, h - 5, 17, 4, BRASS); lampshade(c, o.on, 14, 42, 4, 3, 53, 50, '#e89a4a'); line(c, 1.4, BRASS, [40, 50], [40, 62]); ball(c, 40, 64, 2, 2, BRASS); });
-  A.define('desk-oak', (c, w, h) => {
+  A.define('desk-oak', (c, w, h, o) => {
     box(c, 4, 14, 40, h - 16, 3, tone(OAK, -0.08), 1.1); for (const y of [19, 38, 57]) { box(c, 8, y, 32, 16, 2, tone(OAK, 0.1)); ball(c, 24, y + 8, 2.6, 2.6, BRASS); } line(c, 6, tone(OAK, -0.2), [w - 10, 14], [w - 8, h - 1]); box(c, 0, 5, w, 9, 3, tone(OAK, 0.1), 1.3);
-    box(c, 66, 26, 44, 26, 6, tone(WOOD, 0.05), 1.1); for (const x of [76, 88, 100]) line(c, 3, tone(WOOD, -0.3), [x, 30], [x, 48]); box(c, 66, 52, 44, 7, 3, '#5f8f6a', 1); for (const x of [70, 106]) line(c, 4, tone(WOOD, -0.25), [x, 58], [x, h - 1]);
+    if (!o || !o.bare) { box(c, 66, 26, 44, 26, 6, tone(WOOD, 0.05), 1.1); for (const x of [76, 88, 100]) line(c, 3, tone(WOOD, -0.3), [x, 30], [x, 48]); box(c, 66, 52, 44, 7, 3, '#5f8f6a', 1); for (const x of [70, 106]) line(c, 4, tone(WOOD, -0.25), [x, 58], [x, h - 1]); }
     flat(c, 52, 2.6, 26, 3, '#fff6e2', 1); line(c, 1.8, '#e8b86a', [84, 4], [97, 2.4]);
   });
   A.define('lamp-desk', (c, w, h, o) => { const V = '#2f7a56'; if (o.on) { c.fillStyle = round(c, 21, 24, 24, 'rgba(255,230,160,.6)', 'rgba(255,210,120,0)'); c.fillRect(0, 4, 42, 42); } line(c, 3.4, BRASS, [21, 14], [21, 42]); oval(c, 21, 43, 12, 3, BRASS); c.fillStyle = o.on ? grad(c, 0, 2, 0, 18, tone(V, 0.55), '#8fe0a8') : grad(c, 0, 2, 0, 18, tone(V, 0.2), tone(V, -0.3)); c.beginPath(); c.moveTo(5, 18); c.quadraticCurveTo(6, 3, 21, 3); c.quadraticCurveTo(36, 3, 37, 18); c.fill(); if (o.on) flat(c, 7, 17, 28, 3, '#fff4cc', 1); line(c, 1.2, BRASS, [29, 19], [29, 29]); });
