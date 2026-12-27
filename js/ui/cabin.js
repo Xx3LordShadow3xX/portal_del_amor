@@ -197,7 +197,8 @@ const Cabin = (function () {
   C.notes = () => typeof LETTERS === 'undefined' ? [] : Object.keys(LETTERS).filter(id => noteText(id) && found(id));
   function due(R) { const h = R.room.split('/')[0]; return [h, R.room].find(id => noteText(id) && !found(id)) || ''; }
   function guide(dt) {
-    const R = room(); if (!R || film || C.decorating || Panels.current) return;
+    const R = room(); if (R && tour.step === 'read' && !LoveNotes.open) noted();          // also when a panel or the box of things closed the note
+    if (!R || film || C.decorating || Panels.current) return;
     const free = !mapOn && !asks.door && !asks.later && !sending && Shell.holder() === 'cabin';
     if (!tour.step && free && typeof Party !== 'undefined' && Party.due(R, dt)) { tour.step = 'party'; hers.on = false; return; }
     // The bowl is full: nothing comes before that, only somebody who stands still for a moment
