@@ -2820,7 +2820,10 @@
     if (pet) return petGo(S, q, p); q.order = p; return 'ok';
   }
   // An animal lets go of what it is at and sets off
+  // Whoever is told something is out of the game
+  function quits(S, o) { const g = S.play; if (g && (g.a === o || g.b === o)) g.end = true; }
   function petGo(S, o, to) {
+    quits(S, o);
     o.eager = !isCat(o.kind) || S.rand() < 0.3 || Math.hypot(to.x - o.A.X, to.z - o.A.Z) > 150; o.order = null; o.box = 0; o.held = 0; o.round = false;
     if (o.mode === 'stay' || o.mode === 'wait') wakePet(S, o, to); else if (o.mode === 'rise' || o.mode === 'down') o.to = to; else if (o.mode === 'walk') { o.to = to; walk(S, o); }
     else { if (o.mode === 'through') turnBack(S, o, o.A); if (!to.door) o.order = to; }
@@ -2848,7 +2851,7 @@
     const q = recordOf(S, u), H = WOL.Household; if (!q) { if (!S.two.gone && (u === 'he' || u === 'she')) { const o = S.two; H.free('two'); o.order = null; o.go = false; o.askSolo = [u, { halt: true }]; if (!quiet) hears(S, u, STOPS); return 'ok'; } return ''; }
     const pet = !!q.kind, A = pet || q.who ? q.A : S.couple, me = u === 'two' ? 'two' : q; H.free(u); q.go = false; q.told = S.t + TOLD; if (!quiet) hears(S, u, STOPS); if (!pet && S.meet <= 0) S.meet = 1e9;
     const p = !pet && q.place && q.mode !== 'walk' && !q.place.door ? q.place.front || [q.place.x, q.place.z] : [A.X, A.Z], f = reachNear(S, me, clamp(p[0], -HALF + 60, HALF - 60), Math.max(66, p[1]), 0) || p;
-    if (pet) {
+    if (pet) { quits(S, q);
       if (q.mode === 'walk' || q.mode === 'stay' && q.h < 6 && q.spot && !q.spot.swim) { q.order = null; q.mode = 'stay'; q.clock = 0; q.spot = q.to = { key: 'come', x: A.X, z: A.Z, h: 0, pose: 'sitting', base: A.Z, order: null, long: 24 }; q.left = 18 + S.rand() * 10; q.eager = false; q.held = 0; q.round = false; A.pose('sitting', { seconds: 0.5 }); return 'ok'; }
       return petGo(S, q, { key: 'come', x: f[0], z: f[1], h: 0, pose: 'sitting', base: f[1], order: null, long: 24 });
     }
