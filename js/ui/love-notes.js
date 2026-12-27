@@ -25,7 +25,7 @@ const LoveNotes = (function () {
 
   const texts = id => {
     const all = typeof LOVE_NOTES === 'undefined' ? {} : LOVE_NOTES;     // a slip in the data file must not break the page
-    // 'letter:dormitorio' is a letter of the house, js/data/letters.js
+    // 'letter:nieve/cocina' is a note of the house, js/data/letters.js
     if (/^letter:/.test(id)) return [typeof LETTERS === 'undefined' ? '' : LETTERS[id.slice(7)]].filter(t => typeof t === 'string' && t.trim());
     return (all && Array.isArray(all[id]) ? all[id] : []).filter(t => typeof t === 'string' && t.trim());
   };
@@ -135,6 +135,9 @@ const LoveNotes = (function () {
     if (Weather.sound) Weather.sound('note', { x: x / S.cols }, S);
     return true;
   };
+
+  // All of it at once. false: it was there already
+  L.hurry = function () { if (!L.open || at >= letters.length) return false; write(letters.length); return true; };
 
   L.close = function (fast) {
     if (!L.open) return;
