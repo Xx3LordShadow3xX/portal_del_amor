@@ -22,7 +22,7 @@ const ECONOMY = {
 
     // Finding things
     'note':        { hearts: 8,  once: true, say: 'Encontraste una notita', how: 'Por cada notita que encuentres' },
-    'cameo':       { hearts: 8,  once: true, say: 'Encontraste a {name}', how: 'Por encontrar a {cat}, a {luna}, a {pup}, a {dog} o a {saga} en un lugar nuevo' },
+    'cameo':       { hearts: 8,  once: true, say: 'Encontraste a {name}', how: 'Por encontrar a cada peludo en un lugar nuevo' },
     'pet':         { hearts: 1,  perDay: 10, how: 'Por hacerles cariños' },
     'weather':     { hearts: 2,  once: true, say: 'Un cielo nuevo', how: 'Por conocer cada clima' },
     'scene':       { hearts: 2,  once: true, say: 'Encontraste algo nuevo', how: 'Por tocar lo que se mueve en cada paisaje' },          // first time she touches a thing in a weather
@@ -50,6 +50,12 @@ const ECONOMY = {
     nieve: { cocina: 90, bano: 150, dormitorio: 0, vestidor: 220, estudio: 250, musica: 300, cine: 450, spa: 600, sauna: 350 },
     sol: { cocina: 90, dormitorio: 120, bano: 150, jardin: 200, taller: 250, invernadero: 250, arbol: 350, piscina: 400, verano: 450 }
   },
+
+  /* The animals come one after the other, in this order, and nobody is bought: there is a
+     bowl by the front door, and this many hearts fill it for whoever is prowling outside.
+     What she has put in stays in. 0: this one is there from the first day.
+     Who they are: js/data/characters.js. What is said about them: js/data/pack.js */
+  pack: { cat: 60, luna: 140, dog: 220, saga: 320, pup: 500 },
 
   /* need: how many of `count` she has. Counters are kept by GameState.add(name).
      The number of notes is counted from js/data/love-notes.js when the page

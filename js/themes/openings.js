@@ -6,7 +6,8 @@
    WOL.Openings.of[room] = { long, guest?, start(q), tick(q, once), draw(fb, q), end(q) }
      q       { S, K, t, dt }, and whatever the scene keeps there
      once    once(name, seconds, fn): fn when that moment comes, a single time
-     guest   who comes in with her
+     guest   who comes in with her. An animal only if it lives here already: every scene is
+             lovely without one, too
    WOL.Stage[item id] = 0..1: that thing is drawn unfinished (its drawing in
    js/engine/item-art.js looks at o.stage). Nothing there: as always.
    ======================================== */
@@ -50,7 +51,7 @@
     }
   };
 
-  // Luna pulls the sheet off the piano, and tries it at once
+  // Luna pulls the sheet off the piano, and tries it at once. Without her the wind does it, and the keys play all by themselves
   O.of.musica = {
     long: 9, guest: 'luna',
     start(q) { const { S, K } = q; WOL.Stage['piano-upright'] = 0; q.T = thing(S, 'piano-upright'); q.L = S.pets.find(o => o.kind === 'luna'); if (q.L && q.T) K.seat(S, q.L, { key: 'sheet', x: q.T.x + 84, z: q.T.z + 36, h: 0, pose: 'playing', base: q.T.z + 36, order: null, look: 'left', long: 60 }); },
@@ -61,8 +62,9 @@
       once('tug', 0.95, () => S.sound('cloth', { x, power: 0.6 })); once('tug2', 1.55, () => S.sound('cloth', { x, power: 0.8 })); once('off', 2, () => S.sound('cloth', { x }));
       once('dust', 2.2, () => { for (let i = 0; i < 60; i++) { const p = K.at(S, T.x + (S.rand() - 0.5) * 170, 10 + S.rand() * 130, T.z + 6); K.mote(S, { x: p.x, y: p.y, vx: (S.rand() - 0.3) * 4, vy: -0.4 - S.rand() * 1.4, life: 2 + S.rand() * 2.6, g: K.GL[S.rand() < 0.5 ? '·' : '∙'], c: [1, 0.9, 0.76], glow: 0.35, sway: 3 }); } });
       once('keys', 3.4, () => { if (L) K.wakePet(S, L, { key: T.key + '-keys', x: T.x + 22, z: T.z + 6, h: 48, pose: 'sitting', order: T.z + 4, base: T.z + 34, look: 'front', long: 26 }); });
+      if (!L && t > 3.8 && !q.sat) q.sat = t;
       if (L && !q.sat && L.mode === 'stay' && L.spot && L.spot.key === T.key + '-keys') q.sat = t;
-      if (q.sat) [[0.1, [52, 53, 55]], [1.1, [60, 61]], [1.7, [64, 67, 71]]].forEach(([s, notes], i) => { if (t > q.sat + s) once('plin' + i, 0, () => { notes.forEach((n, k) => S.sound('piano', { x, n, wait: k * 0.05, power: 0.8 })); const p = K.at(S, T.x + 22, 118, T.z); K.notes(S, p.x, p.y, 3); if (i === 0) K.say(S, 'luna', '¡plin!', 1.7); }); });
+      if (q.sat) [[0.1, [52, 53, 55]], [1.1, [60, 61]], [1.7, [64, 67, 71]]].forEach(([s, notes], i) => { if (t > q.sat + s) once('plin' + i, 0, () => { notes.forEach((n, k) => S.sound('piano', { x, n, wait: k * 0.05, power: 0.8 })); const p = K.at(S, T.x + 22, 118, T.z); K.notes(S, p.x, p.y, 3); if (i === 0) { if (L) K.say(S, 'luna', '¡plin!', 1.7); else (S.says = S.says || []).push({ unit: 'bell', text: '¿plin?', left: 1.9, at: { x: p.x, y: p.y } }); } }); });
     }
   };
 

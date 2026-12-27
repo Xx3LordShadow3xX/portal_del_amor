@@ -118,7 +118,8 @@ const LoveNotes = (function () {
   L.show = function (x, y, S, key, clear) {
     const id = key || Weather.current, list = texts(id);
     if (!list.length || !el.note) return false;
-    const i = (turn[id] || 0) % list.length;
+    // Nobody is named who has not arrived yet: such a note waits, and the next one is read
+    let i = (turn[id] || 0) % list.length; for (let n = 0; n < list.length && !WOL.Pack.tell(list[i]); n++) i = (i + 1) % list.length;
     turn[id] = i + 1;
     // {cat}, {dog}, {pup}, {luna} and {saga} stand for their names in js/data/characters.js
     const text = list[i].trim().replace(/\{(\w+)\}/g, (all, who) => typeof CHARACTERS !== 'undefined' && CHARACTERS[who] ? CHARACTERS[who].name : all);

@@ -18,10 +18,10 @@
    ======================================== */
 
 const SaveFile = (function () {
-  const KEY = 'portal-del-amor', SPARE = KEY + ':spare', VERSION = 2, MARK = 'AMOR1.';
+  const KEY = 'portal-del-amor', SPARE = KEY + ':spare', VERSION = 3, MARK = 'AMOR1.';
 
   /* MIGRATIONS[n] takes data of version n and returns version n + 1. Example:
-       2: d => { d.garden = []; return d; }        (and VERSION = 3)            */
+       3: d => { d.garden = []; return d; }        (and VERSION = 4)            */
   const MIGRATIONS = {
     0: d => d,                                       // before versions existed
     // One room with one list becomes a house with rooms. Her list is the living room, thing by thing
@@ -33,7 +33,9 @@ const SaveFile = (function () {
       d.letters = Object.assign({ dormitorio: 'new' }, d.letters);
       delete d.placed;
       return d;
-    }
+    },
+    // The animals arrive one after the other. Nobody is here yet, whatever was found before stays found
+    2: d => { if (!isData(d.pack)) d.pack = { v: 1, has: {}, bowl: 0 }; return d; }
   };
 
   const T = { VERSION, KEY, works: true, onOther: null };

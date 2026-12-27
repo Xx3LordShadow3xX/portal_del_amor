@@ -11,7 +11,8 @@
    Replace the text BETWEEN the two backticks ` ` with your own words. Leave
    the backticks and the comma after them where they are. New lines, accents,
    ñ, ¡ ¿ and emojis all work as they are. {pup} stands for the name of the
-   little dog, {cat}, {dog}, {luna} and {saga} for the others. A room without
+   little dog, {cat}, {dog}, {luna} and {saga} for the others. They arrive one
+   after the other, so a note that can be found before should not count on them. A room without
    a note here simply has none.
 
    The repository of this page is PUBLIC: nothing in here that only the two of
@@ -41,7 +42,7 @@ Las otras puertas también se abren, poquito a poquito. ¿Qué habrá detrás? <
 
   'nieve/estudio': `Para tus ideas, tus libros y tus dibujos. Si me asomo a cada rato no es por curioso, es que me gusta verte concentrada.`,
 
-  'nieve/musica': `Toca lo que quieras, aunque sea con un solo dedo. Yo aplaudo desde la primera nota, y {luna} también.`,
+  'nieve/musica': `Toca lo que quieras, aunque sea con un solo dedo. Yo aplaudo desde la primera nota, aunque te equivoques. Sobre todo si te equivocas.`,
 
   // Secret rooms
   'nieve/cine': `¡Lo encontraste! Tú escoges la película y yo llevo las palomitas. Si te duermes a la mitad, luego te cuento el final.`,
@@ -69,7 +70,7 @@ Tu mente creativa necesita mucho espacio, así que en esta casa también hay pue
 
   'sol/taller': `Pinta lo que quieras: el papel, la mesa y, si te ganan las ganas, también mi nariz. Aquí nada se mancha, todo se decora.`,
 
-  'sol/jardin': `Las flores ya preguntaban por ti. {dog} y {saga} prometieron no escarbar, pero no les creas mucho.`,
+  'sol/jardin': `Las flores ya preguntaban por ti. Les dije que ibas a llegar, y se pusieron de todos los colores.`,
 
   'sol/piscina': `El último en llegar al agua prepara las limonadas. (Ya sé que voy a ser yo.)`,
 
@@ -78,5 +79,5 @@ Tu mente creativa necesita mucho espacio, así que en esta casa también hay pue
   // Secret rooms
   'sol/verano': `¡Descubriste el cine de las estrellas! Trae una cobijita, que la función empieza cuando se mete el sol.`,
 
-  'sol/arbol': `La contraseña es un abrazo. Listo, ya puedes pasar a nuestro escondite. Aquí arriba nadie nos encuentra, más que {cat}.`,
+  'sol/arbol': `La contraseña es un abrazo. Listo, ya puedes pasar a nuestro escondite. Aquí arriba nadie nos encuentra.`,
 };

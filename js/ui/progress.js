@@ -38,7 +38,8 @@
     out.push(['Notitas', Math.min(all, GameState.total('notes')), all]);
     out.push(['Climas', weathers.filter(w => GameState.has('weather', w[0])).length, weathers.length]);
     const lines = out.map(([name, n, of]) => '<li>' + name + ': <b>' + n + '</b> de ' + of + dots(n, of) + '</li>');
-    for (const who of PETS) {
+    lines.push('<li>' + PACK_WORDS.count.replace('{n}', '<b>' + WOL.Pack.list().length + '</b>').replace('{all}', WOL.Pack.order.length) + dots(WOL.Pack.list().length, WOL.Pack.order.length) + '</li>');
+    for (const who of WOL.Pack.list()) {
       const n = weathers.concat([['cabin']]).filter(w => GameState.has('cameos', who + ':' + w[0])).length;
       lines.push('<li>' + esc(pet(who)) + ': ' + (n ? 'te encontró en <b>' + n + '</b> ' + (n === 1 ? 'lugar' : 'lugares') : 'anda por ahí, todavía sin aparecer') + '</li>');
     }
@@ -107,6 +108,14 @@
       rows.push(p, b);
     }
     el.effects.replaceChildren(...rows);
+  }
+
+  /* ---------- Those who live there, and how each of them arrived ---------- */
+
+  function pack() {
+    const P = WOL.Pack, list = P.list(), row = document.createElement('div'), p = document.createElement('p'); p.className = 'hint'; p.textContent = list.length ? PACK_WORDS.again : PACK_WORDS.pastNone; row.className = 'effects-row'; row.setAttribute('role', 'group'); row.setAttribute('aria-label', PACK_WORDS.past);
+    for (const k of list) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = CHARACTERS[k].name; b.title = PACK_WORDS.again; b.addEventListener('click', () => Arrival.again(k)); row.append(b); }
+    el.pack.replaceChildren(p, ...(list.length ? [row] : []));
   }
 
   /* ---------- Special days ---------- */
@@ -201,7 +210,7 @@
   function fill() {
     el.hearts.textContent = GameState.hearts.toLocaleString('es');
     el.finds.innerHTML = finds(); el.records.innerHTML = records();
-    letters(); stickers(); effects(); days();
+    letters(); stickers(); effects(); days(); pack();
   }
 
   function build(body) {
@@ -209,6 +218,7 @@
       '<section><p class="purse"><i aria-hidden="true">' + HEART + '</i><b></b><span>corazones</span></p><h3 data-at="how">Cómo se juntan</h3><ul class="ways">' + ways() + '</ul></section>' +
       '<section><h3>Lo que has encontrado</h3><ul class="finds found"></ul><h3 style="margin-top:20px">Corriendo</h3><ul class="finds records"></ul></section>' +
       '<section class="wholly"><h3 data-at="letters">Notitas de la casa</h3><div class="letters"></div></section>' +
+      '<section class="wholly"><h3 data-at="pack">' + PACK_WORDS.past + '</h3><div class="pack-past"></div></section>' +
       '<section class="wholly"><h3>Tus calcomanías</h3><ul class="stickers"></ul></section>' +
       '<section class="wholly"><h3>Efectos</h3><div class="effects"></div></section>' +
       '<section class="wholly"><h3 data-at="days">Fechas especiales</h3><p class="hint">Escribe aquí los días que quieras celebrar. Se quedan en este navegador, y nadie más los ve.</p><div class="days"></div><div class="deal-row"><button class="pill" type="button" data-do="day">Agregar otra fecha</button></div><p class="hint days-said" role="status"></p></section>' +
@@ -219,12 +229,12 @@
           '<div class="deal-row sure" hidden><button class="pill main" type="button" data-do="yes">Sí, tráelo</button><button class="pill" type="button" data-do="no">Mejor no</button></div></div>' +
         '<p class="hint carry-said" role="status"></p></div></section>';
     const $ = s => body.querySelector(s);
-    el = { page: body, hearts: $('.purse b'), finds: $('.found'), records: $('.records'), letters: $('.letters'), stickers: $('.stickers'), effects: $('.effects'), days: $('.days'), moreDays: $('[data-do="day"]'), daysSaid: $('.days-said'), code: $('textarea'), file: $('input[type="file"]'), said: $('.carry-said'), bring: $('.bring'), sure: $('.sure') };
+    el = { page: body, hearts: $('.purse b'), finds: $('.found'), records: $('.records'), letters: $('.letters'), stickers: $('.stickers'), effects: $('.effects'), pack: $('.pack-past'), days: $('.days'), moreDays: $('[data-do="day"]'), daysSaid: $('.days-said'), code: $('textarea'), file: $('input[type="file"]'), said: $('.carry-said'), bring: $('.bring'), sure: $('.sure') };
     const jobs = { copy, keep, day: () => { const row = dayRow('day'); el.days.append(row); more(); row.firstChild.focus(); }, bring: () => ask(el.code.value), file: () => el.file.click(), yes: bring, no: () => { ask(null); say('Todo sigue como estaba.'); el.code.focus({ preventScroll: true }); } };
     body.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) jobs[b.dataset.do](); });
     el.file.addEventListener('change', () => read(el.file));
     const again = () => { if (Panels.current === 'progress') fill(); };
-    ['hearts', 'found', 'runner', 'owned'].forEach(k => GameState.on(k, again));
+    ['hearts', 'found', 'runner', 'owned', 'pack'].forEach(k => GameState.on(k, again));
     GameState.on('settings', d => { if (Panels.current === 'progress' && (d.all || Effect.KINDS.includes(d.name))) effects(); if (Panels.current === 'progress' && (d.all || d.name === 'notas-casa')) letters(); if (Panels.current === 'progress' && !writing && (d.all || d.name === 'dias')) days(); });
   }
 

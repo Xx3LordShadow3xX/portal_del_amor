@@ -649,7 +649,7 @@
 
   /* Everything that changes when a thing is placed, moved or switched */
   function furnish(S, now) {
-    const P = S.P, byKey = new Map(), list = [], up = S.still ? [] : WOL.Party.extra(S), all = up.length ? S.entries.concat(up) : S.entries;          // a special day brings things along
+    const P = S.P, byKey = new Map(), list = [], up = S.still ? [] : WOL.Party.extra(S).concat(WOL.Arrivals ? WOL.Arrivals.extra(S) : []), all = up.length ? S.entries.concat(up) : S.entries;          // a special day brings things along
     for (const e of all) if (e.layer !== 'on' && !S.lifted.has(e.key)) { const T = locate(S, e, byKey); if (T) { byKey.set(e.key, T); list.push(T); } }
     for (const e of all) if (e.layer === 'on' && !S.lifted.has(e.key)) { const T = locate(S, e, byKey); if (T) { byKey.set(e.key, T); list.push(T); } }
     for (const d of DOORS) list.push(doorThing(S, d));
@@ -1423,7 +1423,7 @@
   /* What the room offers, for the director: every activity at every place that
      can hold it. And the time and the weather it decides by. */
   const nowOf = S => { const d = new Date().getDay(); return { t: WOL.Household.clock, hour: S.hour(), weekend: d === 0 || d === 6, storm: S.storm > 0.3 }; };
-  const has = (S, what) => !what || S.things.some(T => T.it.gives === what);
+  const has = (S, what) => !what || (what === 'dog' ? WOL.Pack.list().some(k => CHARACTERS[k].kind === 'dog') : S.things.some(T => T.it.gives === what));
   const intime = (a, h) => !a.only || (a.only.from <= a.only.to ? h >= a.only.from && h < a.only.to : h >= a.only.from || h < a.only.to);
   const actsAt = (S, p, unit) => Object.keys(ACTIVITIES).filter(a => intime(ACTIVITIES[a], S.hour()) && ACTIVITIES[a].at.includes(p.kind) && has(S, ACTIVITIES[a].needs) && WOL.Director.fits(a, unit) && (a === 'dance') === (p.name === 'dance'));
   const offers = (S, places, unit) => [].concat(...places.map(p => actsAt(S, p, unit).map(act => ({ act, place: p }))));
@@ -1754,7 +1754,13 @@
     S.solo = []; S.pets = []; S.says = []; S.after = []; S.coming = {}; S.call = null; S.sel = S.asked = null; WOL.Household.gather(FACE); furnish(S, true); const at = WOL.Party.place(); if (!at) return false;
     setupTwo(S); setupPets(S); const q = S.two, C = S.couple; q.m = null; q.gone = false; q.place = at; q.cover = q.book = q.mug = 0; q.way = null; C.pose('standing', { seconds: 0 }); C.face('front', 0); stand(S, C, at.x, at.z); settleDown(S, true); return true;
   }
+  // For an arrival the room is theirs alone. Everybody is here, and stands where the film wants them
+  function onStage(S, at) {
+    if (S.call) hangUp(S.call); S.solo = []; S.says = []; S.after = []; S.coming = {}; S.call = null; S.sel = S.asked = null; S.away = null; S.tune = null; WOL.CabinRoom.tune = null; WOL.Household.gather(FACE); furnish(S, true); setupTwo(S); setupPets(S);
+    const q = S.two, C = S.couple; q.m = null; q.gone = false; q.place = at; q.cover = q.book = q.mug = 0; q.want = {}; q.way = null; q.mode = 'film'; C.seat = 0; C.narrow = false; C.pose('standing', { seconds: 0 }); C.face('front', 0); stand(S, C, at.x, at.z);
+  }
   function play(S, kind, key) {
+    if (kind === 'arrival') { if (!FRONT || !WOL.Arrivals) return false; S.show = { kind, o: WOL.Arrivals.begin(S, key.kind, key.again), t: 0 }; return true; }
     if (kind === 'party') { if (!assemble(S)) return false; const o = WOL.Openings.begin(S, WOL.Party.day(FACE).kind === 'us' ? 'party-us' : 'party'); S.show = { kind, o, t: 0 }; return true; }
     if (kind === 'open') { const o = WOL.Openings.begin(S, WOL.Openings.keyOf(FACE)); if (o) S.show = { kind, o, t: 0 }; return !!o; }
     const door = key ? DOORS.find(d => d.key === key) : null; if (kind !== 'letter' && !door) return false;
@@ -1781,7 +1787,7 @@
     S.show.clouds = list.filter(q => q.t < q.life);
   }
   function updateShow(S) {
-    const q = S.show; if (!q || q.done) return; if (q.kind === 'open' || q.kind === 'party') { if (!S.film && WOL.Openings.tick(q.o, S.dt)) { WOL.Openings.end(q.o); q.done = true; } return; }
+    const q = S.show; if (!q || q.done) return; if (q.kind === 'open' || q.kind === 'party' || q.kind === 'arrival') { if (!S.film && WOL.Openings.tick(q.o, S.dt)) { WOL.Openings.end(q.o); q.done = true; } return; }
     const R = S.rand, t = q.t += S.dt, d = q.door, once = (name, at, fn) => { if (t >= at && !q.said[name]) { q.said[name] = 1; fn(); } }, px = d ? clamp(atDoor(S, d, 90).x / S.cols, 0, 1) : 0.5;
     const puff = (n, h, o) => { for (let i = 0; i < n; i++) { const p = atDoor(S, d, h + R() * 60); mote(S, Object.assign({ x: p.x + (R() - 0.5) * 78 * p.s, y: p.y }, o())); } };
     if (q.kind === 'letter') once('fall', 0, () => S.sound('paper', { x: 0.5 }));
@@ -1819,7 +1825,7 @@
     c.fillStyle = '#f2762c'; c.beginPath(); c.moveTo(w * 0.82, h * 0.28); c.lineTo(w * 1, h * 0.36); c.lineTo(w * 0.82, h * 0.43); c.fill(); c.fillStyle = '#2b1610'; c.beginPath(); c.arc(w * 0.71, h * 0.27, 2.6, 0, 7); c.fill();
   };
   function drawShow(fb, S) {
-    const q = S.show; if (!q) return; if (q.kind === 'open' || q.kind === 'party') { if (q.o.d.draw && !q.done) q.o.d.draw(fb, q.o); return; } const P = S.P, t = q.t;
+    const q = S.show; if (!q) return; if (q.kind === 'open' || q.kind === 'party' || q.kind === 'arrival') { if (q.o.d.draw && !q.done) q.o.d.draw(fb, q.o); return; } const P = S.P, t = q.t;
     const shine = (X, Y, r, c, k) => { for (let y = Math.max(0, Math.floor(Y - r / P.a)); y <= Math.min(fb.rows - 1, Y + r / P.a); y++) for (let x = Math.max(0, Math.floor(X - r)); x <= Math.min(fb.cols - 1, X + r); x++) { const dx = x + 0.5 - X, dy = (y + 0.5 - Y) * P.a, d = (dx * dx + dy * dy) / (r * r); if (d < 1) fb.light(y * fb.cols + x, c[0], c[1], c[2], (1 - d) * (1 - d) * k); } };
     if (q.kind === 'letter') {
       const e = 1 - Math.pow(1 - Math.min(1, t / 1.9), 3), s = P.s(DEEP * 0.7), k = s * 1.25, x = S.cols / 2 + Math.sin(t * 2.6) * 9 * (1 - e), y = lerp(-6, S.rows * 0.4, e), b = prop(S, 'envelope', ENVELOPE, 70, 46, k), one = [1, 1, 1];
@@ -2173,6 +2179,7 @@
     for (const u of [S.two].concat(S.solo)) if (!u.gone && WOL.Moments.cast(u)) for (const p of u.m.cast) list.push({ z: p.Z + (p.A.sits ? 2 : 0), puppet: p, u }); for (const o of S.pets) list.push({ z: o.A.beyond ? -99 : depthOf(o), o });     // whoever is behind the wall comes first: what covers them would cover others too
     list.sort((a, b) => a.z - b.z);
     if (WOL.Party.run || WOL.Party.day(FACE)) { list.push(...WOL.Party.folk(S)); list.sort((a, b) => a.z - b.z); }
+    const door = WOL.Arrivals ? WOL.Arrivals.folk(S) : []; if (door.length) { list.push(...door); list.sort((a, b) => a.z - b.z); }
     for (const n of list) if (n.draw) n.draw(fb); else if (n.puppet) drawPuppet(fb, S, n.u, n.puppet); else if (n.two) drawTwo(fb, S); else if (n.solo) drawSolo(fb, S, n.solo); else drawPet(fb, S, n.o);
     for (const h of S.two.hearts) { const c = Math.round(h.x), r = Math.round(h.y); if (fb.inside(c, r)) fb.ink(r * fb.cols + c, h.g, h.c[0], h.c[1] + 0.12, h.c[2] + 0.1, Math.min(1, h.k * 1.6), 0.7 * Math.min(1, h.k)); }
   }
@@ -2220,6 +2227,7 @@
   // Who comes to a toy: not simply the nearest, some are listening for it
   const keen = (o, T) => Math.abs(o.A.X - T.x) - ((o.A.ways.heed || 0) + (o.A.ways.play || 0)) * 160;
   function useThing(S, T) {
+    if (T.it.use === 'bowl') { if (typeof Cabin !== 'undefined') Cabin.bowl(); return; }
     const use = T.it.use, x = across(S, T.x, T.z), at = topOf(S, T), R = S.rand;
     if (use === 'lamp') {
       if (S.off[T.key]) delete S.off[T.key]; else S.off[T.key] = 1;
@@ -3122,7 +3130,7 @@
       lift(key) { S.lifted = new Set(key ? [key] : []); again(); },
       ghost(q) { if (q && S.ghost && q.id === S.ghost.id) Object.assign(S.ghost, q); else S.ghost = q; },
       pick(key) { S.picked = key; },
-      still(on) { S.still = on; S.last = null; if (WOL.Party.day(FACE)) furnish(S, true); if (!on) { S.picked = S.ghost = null; tryOn(S, null); if (S.view !== 'room') turnTo(S, 'room', { calm: true }); } },
+      still(on) { S.still = on; S.last = null; if (WOL.Party.day(FACE) || WOL.Pack.next()) furnish(S, true); if (!on) { S.picked = S.ghost = null; tryOn(S, null); if (S.view !== 'room') turnTo(S, 'room', { calm: true }); } },
       drag(cells, done) { const q = S.pan; if (S.P.cols <= S.cols) return; q.hold = 9; q.down = !done; if (done) return; q.v = q.v * 0.6 + cells / Math.max(0.008, S.dt) * 0.4; look(S, q.x + cells); },
       look(cells) { look(S, S.pan.x + cells); S.pan.hold = 9; },
       under: (x, y) => { const u = under(S, x, y); return u ? u.what : null; },
@@ -3132,8 +3140,8 @@
 
   // The brushes of the room, for js/themes/moments.js and everything else that happens in it
   WOL.RoomKit = {
-    stand, prop, blitLit, rowLit, mote, cloud, hearts, lightAt, shineOn, footShadow, cover, free, wakePet, shoo, useThing, topOf, across, order, refresh: S => furnish(S), seat(S, o, p) { o.spot = p; o.to = null; o.mode = 'stay'; o.clock = 0; o.left = p.long || 20; put(S, o, p.x, p.z, p.h); o.A.pose(p.pose, { seconds: 0 }); if (p.look) o.A.face(p.look, 0); }, PINKS, STEAM, NOTES,
-    get FIRE() { return FIRE; }, get WINDOW() { return WINDOW; }, get HALF() { return HALF; }, get DEEP() { return DEEP; }, get EAVE() { return EAVE; }, get room() { return FACE; }, get DOORS() { return DOORS; }, get POOL() { return POOL; }, get SUN() { return SUN; }, get OPEN() { return OPEN; },
+    stand, prop, blitLit, rowLit, mote, cloud, hearts, lightAt, shineOn, footShadow, cover, free, wakePet, shoo, useThing, newPet, onStage, settleDown, wayTo, outside: (S, c, r) => { const j = r * S.P.cols + c + S.cam; return c >= 0 && r >= 0 && c < S.cols && r < S.P.rows && !S.own[j] && S.M.kind[j] <= LAND; }, topOf, across, order, refresh: S => furnish(S), seat(S, o, p) { o.spot = p; o.to = null; o.mode = 'stay'; o.clock = 0; o.left = p.long || 20; put(S, o, p.x, p.z, p.h); o.A.pose(p.pose, { seconds: 0 }); if (p.look) o.A.face(p.look, 0); }, PINKS, STEAM, NOTES,
+    get FIRE() { return FIRE; }, get WINDOW() { return WINDOW; }, get HALF() { return HALF; }, get DEEP() { return DEEP; }, get EAVE() { return EAVE; }, get room() { return FACE; }, get DOORS() { return DOORS; }, get FRONT() { return FRONT; }, get POOL() { return POOL; }, get SUN() { return SUN; }, get OPEN() { return OPEN; },
     glow(fb, x, y, r, c, a) {
       const A = fb.rows && WOL.RoomKit.aspect || 1.9, y0 = Math.max(0, Math.floor(y - r / A)), y1 = Math.min(fb.rows - 1, Math.ceil(y + r / A)), x0 = Math.max(0, Math.floor(x - r)), x1 = Math.min(fb.cols - 1, Math.ceil(x + r));
       for (let l = y0; l <= y1; l++) for (let k = x0; k <= x1; k++) { const d = Math.hypot(k - x, (l - y) * A) / r; if (d >= 1) continue; const v = a * (1 - d) * (1 - d), i = l * fb.cols + k; fb.br[i] += c[0] * v; fb.bg[i] += c[1] * v; fb.bb[i] += c[2] * v; fb.lr[i] += c[0] * v; fb.lg[i] += c[1] * v; fb.lb[i] += c[2] * v; if (fb.gl[i]) { fb.ir[i] += c[0] * v * 0.8; fb.ig[i] += c[1] * v * 0.8; fb.ib[i] += c[2] * v * 0.8; } }
@@ -3242,7 +3250,7 @@
     updateView(S); updateTune(S);
     if (S.paste) { S.paste.u += dt / 0.7; S.relit = -1; if (S.paste.u > 1.15) S.paste = null; }
     // While she looks at a wall the others have a rest: nobody would see them
-    if (S.view === 'room' && !S.bedtime) { updateShow(S); updateTwo(S); updateSolo(S); updatePets(S); updateDoors(S); updateChosen(S); updateCall(S, dt); tend(S, dt); WOL.Wonders.tick(S, dt); WOL.Party.tick(S); WOL.Party.rest(S); }
+    if (S.view === 'room' && !S.bedtime) { updateShow(S); updateTwo(S); updateSolo(S); updatePets(S); updateDoors(S); updateChosen(S); updateCall(S, dt); tend(S, dt); WOL.Wonders.tick(S, dt); WOL.Party.tick(S); WOL.Party.rest(S); if (WOL.Arrivals) WOL.Arrivals.tick(S); }
     // "Buenas noches": first everybody walks, wherever she was looking, then nobody gets up any more
     if (S.hush) { for (const o of S.solo) if (o.mode === 'stay' && o.act === 'sleep') o.left = 30; } else { WOL.Household.hour = S.hour(); WOL.Household.tick(dt, S.bedtime ? '' : FACE, (unit, from) => { if (S.view === 'room') comeIn(S, unit, from); else S.late = (S.late || []).concat([[unit, from]]); }); }
     if (S.late && S.view === 'room') { const l = S.late; S.late = null; for (const [u, from] of l) comeIn(S, u, from); }
@@ -3307,6 +3315,7 @@
       { name: 'folk', draw: drawFolk, when: S => !S.map && S.view === 'room' },
       { name: 'air', when: S => !S.map, draw(fb, t, S) { const flat = S.view === 'room' || S.view === 'back'; if (flat) drawSparks(fb, S); drawHalos(fb, S); if (S.view === 'room') WOL.Wonders.front(fb, S); if (S.glow && flat) drawGlow(fb, S); if (S.fogged && flat) drawMist(fb, S); if (S.show && S.view === 'room') drawShow(fb, S); drawMotes(fb, S); } },
       { name: 'lids', draw(fb, t, S) { WOL.Party.lids(fb, S); }, when: S => WOL.Party.shut > 0.004 && !S.map },
+      { name: 'arrival', draw(fb, t, S) { WOL.Arrivals.over(fb, S); }, when: S => !!WOL.Arrivals && !!WOL.Arrivals.run && !S.map },
       { name: 'chosen', draw(fb, t, S) { drawChosen(fb, S); }, when: S => !!S.sel && !S.map && S.view === 'room' && !S.still },
       { name: 'hand', draw(fb, t, S) { if (!S.last || S.last.n !== fb.n) S.last = new FrameBuffer(fb.cols, fb.rows, S.atlas); S.last.copyFrom(fb); drawPicked(fb, S); drawGhost(fb, S); }, when: S => S.still },
       { name: 'turn', draw(fb, t, S) { drawTurn(fb, S); }, when: S => !!S.film },

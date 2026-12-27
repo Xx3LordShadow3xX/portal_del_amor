@@ -57,7 +57,7 @@ const Cabin = (function () {
   function enterSun() {
     const first = !GameState.setting('casa-sol', false), all = back = Weather.current; from = 'sol'; WOL.CabinRoom.where = 'sol/sala'; if (first) GameState.set('casa-sol', true);
     // The first time nobody is here yet. One of them and an animal or two get curious and walk over, each when they feel like it
-    const H = WOL.Household; H.wake(); if (first) { const mix = l => l.slice().sort(() => Math.random() - 0.5); mix(['he', 'she']).slice(0, H.apart ? 1 : 0).concat(H.apart ? [] : ['two'], mix(PETS).slice(0, 2)).forEach((u, i) => H.call(u, 'sol/sala', 12 + i * 30 + Math.random() * 40)); }
+    const H = WOL.Household; H.wake(); if (first) { const mix = l => l.slice().sort(() => Math.random() - 0.5); mix(['he', 'she']).slice(0, H.apart ? 1 : 0).concat(H.apart ? [] : ['two'], mix(WOL.Pack.list()).slice(0, 2)).forEach((u, i) => H.call(u, 'sol/sala', 12 + i * 30 + Math.random() * 40)); }
     hold({}); if (all !== 'sunny-bliss' || still.matches) { Weather.start('cabin'); return; }
     film = { kind: 'in', t: 0, long: WALK, creak: false };
   }
@@ -81,7 +81,7 @@ const Cabin = (function () {
   C.go = function (name, following, guest) {
     const R = room(); if (!R || film || C.decorating || !R.visit(name, following ? hers.unit : guest || null)) return false;
     if (!following) hers.on = false;
-    if (tour.step === 'party') Party.stop(); if (tour.step === 'read') LoveNotes.close(true); if (tour.step && tour.step !== 'party' && tour.step !== 'night') { R.stop(); tour.step = tour.note = ''; }                 // she is elsewhere: that scene is over
+    if (tour.step === 'party') Party.stop(); if (tour.step === 'arrival') Arrival.stop(); if (tour.step === 'read') LoveNotes.close(true); if (tour.step && tour.step !== 'party' && tour.step !== 'night' && tour.step !== 'arrival') { R.stop(); tour.step = tour.note = ''; }                 // she is elsewhere: that scene is over
     if (mapOn) { mapOn = false; HouseMap.close(); keys(); }
     shut(); el.views.querySelector('[data-view="room"]').lastChild.textContent = R.name; return true;
   };
@@ -91,7 +91,12 @@ const Cabin = (function () {
     if (!q.locked) { C.go(door.to); return; }
     asks.door = door; lockCard(true); placeCard();
   };
-  function shut() { asks.door = null; asks.later = null; }
+  function shut() { asks.door = null; asks.later = null; asks.pour = null; }
+  // The bowl by the front door: the same card, for whoever is prowling outside (js/engine/pack.js)
+  const BOWL = { key: 'pack-bowl', bowl: true };
+  C.bowl = function () { const R = room(); if (!R || film || C.decorating || tour.step || mapOn || !WOL.Pack.next() || !R.doorBox(BOWL.key)) return; Weather.scene.S.sound('cup', { x: 0.2 }); asks.door = BOWL; lockCard(true); placeCard(); };
+  // From anywhere in the house: into the living room, and there the card opens
+  C.toBowl = function () { const R = room(); if (!R || film || C.decorating || tour.step || !WOL.Pack.next()) return; hers.on = false; if (!/\/sala$/.test(R.room)) C.go(R.room.split('/')[0] + '/sala'); else if (R.view !== 'room') look('room'); asks.later = BOWL; asks.wait = /\/sala$/.test(R.room) && R.view === 'room' ? 0.35 : 0.9; };
 
   /* ---------- The map of the house ---------- */
 
@@ -148,17 +153,33 @@ const Cabin = (function () {
   }
   // The little card at a closed door
   function lockCard(focus) {
-    const d = asks.door, L = GameState.lock(d.to), left = L.need - L.has, much = Math.min(left, GameState.hearts);
+    const d = asks.door; el.lock.setAttribute('aria-label', d.bowl ? PACK_WORDS.title : 'La puerta'); el.lock.classList.toggle('bowl', !!d.bowl);
+    if (d.bowl) {
+      const P = WOL.Pack, k = P.next(), need = P.need(k), left = P.left(), much = Math.min(left, GameState.hearts);
+      el.lockName.textContent = PACK_WORDS.title; el.lockText.textContent = PACK_WORDS.traces[k] + ' ' + PACK_WORDS.bowl.replace('{has}', need - left).replace('{need}', need) + (GameState.hearts || !left ? '' : ' ' + PACK_WORDS.none);
+      el.lockBar.hidden = false; el.lockBar.firstChild.style.width = Math.round((need - left) / Math.max(1, need) * 100) + '%'; el.lockSome.hidden = much < 1 || much <= 10 && !asks.pour; el.lockAll.hidden = much < 1; el.lockAll.lastChild.textContent = (much >= left ? PACK_WORDS.all : PACK_WORDS.some).replace('{n}', much);
+      if (focus) (el.lockAll.hidden ? el.lockShut : el.lockAll).focus({ preventScroll: true }); return;
+    }
+    const L = GameState.lock(d.to), left = L.need - L.has, much = Math.min(left, GameState.hearts);
     el.lockName.textContent = L.secret ? '???' : d.name;
     el.lockText.textContent = !L.built ? (L.secret ? 'Algo se está preparando aquí adentro. Todavía no se puede ver.' : 'Todavía la están arreglando. Muy pronto.') : L.secret ? 'Nadie sabe cuántos corazones pide.' : 'Tiene ' + L.has + ' de ' + L.need + ' corazones.' + (GameState.hearts ? '' : ' Ahora no te queda ninguno.');
     el.lockBar.hidden = !L.built; el.lockBar.firstChild.style.width = Math.round(L.has / Math.max(1, L.need) * 100) + '%';
-    el.lockSome.hidden = !L.built || much <= 10; el.lockAll.hidden = !L.built || much < 1;
+    el.lockSome.hidden = !L.built || much < 1 || much <= 10 && !asks.pour; el.lockAll.hidden = !L.built || much < 1;
     el.lockAll.lastChild.textContent = L.secret ? 'Poner ' + much : much >= left ? 'Llenar el candado (' + much + ')' : 'Poner los ' + much;
     if (focus) (el.lockAll.hidden ? el.lockShut : el.lockAll).focus({ preventScroll: true });
   }
-  function give(n) {
-    const d = asks.door; if (!d || !GameState.fill(n, d.to)) return;
-    sound('cup', 0.5);
+  // Held down they keep running, faster and faster
+  function pour(dt) {
+    const q = asks.pour; if (!q) return; if (!asks.door || q.b.hidden || document.hidden) { asks.pour = null; return; }
+    if ((q.t += dt) < 0.4) return; q.owe += (14 + 26 * (q.t - 0.4)) * dt; const n = Math.floor(q.owe); if (n < 1) return; q.owe -= n; q.run = true; give(n, q);
+  }
+  function give(n, held) {
+    const d = asks.door; if (d && d.bowl) {
+      const P = WOL.Pack, in_ = P.fill(n); if (!in_) return; if (WOL.Arrivals) WOL.Arrivals.pour(Weather.scene.S, in_); if (!held || (held.said = (held.said || 0) + 1) % 5 === 1) sound('cup', 0.2);
+      if (P.ready()) { shut(); el.call.focus({ preventScroll: true }); } else lockCard(); return;
+    }
+    if (!d || !GameState.fill(n, d.to)) return;
+    if (!held || (held.said = (held.said || 0) + 1) % 5 === 1) sound('cup', 0.5);
     if (GameState.lock(d.to).open) { shut(); tour.step = 'lock'; tour.door = d; if (still.matches || !room().play('lock', d.key)) skip(); } else lockCard();
   }
 
@@ -179,6 +200,8 @@ const Cabin = (function () {
     const R = room(); if (!R || film || C.decorating || Panels.current) return;
     const free = !mapOn && !asks.door && !asks.later && !sending && Shell.holder() === 'cabin';
     if (!tour.step && free && typeof Party !== 'undefined' && Party.due(R, dt)) { tour.step = 'party'; hers.on = false; return; }
+    // The bowl is full: nothing comes before that, only somebody who stands still for a moment
+    if (!tour.step && free && !LoveNotes.open && typeof Arrival !== 'undefined') { if (Arrival.due(R, dt)) { tour.step = 'arrival'; hers.on = false; if (typeof Family !== 'undefined') Family.toggle(false); return; } if (WOL.Pack.ready() && /\/sala$/.test(R.room)) return; }
     if (tour.at !== R.room) { tour.at = R.room; tour.told = false; tour.wait = 1.5; }
     if (!tour.step) {
       if (GameState.letter('dormitorio') === 'new' && found('nieve') && ajar(R, dt, free)) return;
@@ -188,7 +211,7 @@ const Cabin = (function () {
       tour.note = id; tour.told = true; tour.step = 'letter'; hers.on = false; if (still.matches || id.includes('/') && id !== BED || !R.play('letter')) skip();
       return;
     }
-    if (tour.step === 'night') GoodNight.tick(dt); else if (tour.step === 'party') Party.tick(dt);
+    if (tour.step === 'night') GoodNight.tick(dt); else if (tour.step === 'party') Party.tick(dt); else if (tour.step === 'arrival') Arrival.tick();
     else if (tour.step === 'read') { if (!LoveNotes.open) noted(); }
     else if (R.playing === 'done') skip();
   }
@@ -202,18 +225,19 @@ const Cabin = (function () {
   function noted() {
     const id = tour.note; tour.step = tour.note = ''; if (!id) return;
     GameState.set('notas-casa', Object.assign(kept(), { [id]: 1 })); if (id === BED) GameState.readLetter('dormitorio');
-    // Somebody small cannot wait to show her, and runs ahead
-    if (id === 'nieve' && GameState.letter('dormitorio') === 'new') { tour.lead = 14; const R = room(); if (R) R.away('pup', 'nieve/altillo'); }
+    // Light under the door to the hall, and hearts that show the way. If somebody small lives here already, she runs ahead
+    if (id === 'nieve' && GameState.letter('dormitorio') === 'new') { tour.lead = 14; const R = room(), d = R && R.doors().find(d => d.to === 'nieve/pasillo'); if (d && WOL.Arrivals) WOL.Arrivals.beckon(Weather.scene.S, d.key); if (R && WOL.Pack.has('pup')) R.away('pup', 'nieve/altillo'); }
   }
   // On to what comes next
   function skip() {
     const R = room(), step = tour.step, S = Weather.scene.S; if (!R) { tour.step = ''; return; }
-    if (step === 'night') { GoodNight.next(); return; } if (step === 'party') { Party.stop(); return; }
+    if (step === 'night') { GoodNight.next(); return; } if (step === 'party') { Party.stop(); return; } if (step === 'arrival') { Arrival.next(); return; }
     R.stop();
     if (step === 'open' || step === 'gift') tour.step = ''; else if (step === 'letter') { tour.step = 'read'; if (!LoveNotes.show(S.cols / 2, S.rows * 0.4, S, 'letter:' + tour.note)) noted(); }
-    else if (step === 'lock') { const to = tour.door.to; tour.step = ''; const O = still.matches ? null : WOL.Openings.of[WOL.Openings.keyOf(to)]; if (O && O.guest && !(O.guest === 'two' && WOL.Household.apart)) { WOL.Household.move(O.guest, to); WOL.Household.land(O.guest); } if (C.go(to, false, O ? null : WOL.Household.inside(to).find(u => u !== 'he' && u !== 'she') || null) && O && room().play('open')) { tour.step = 'open'; tour.door = null; } }
+    else if (step === 'lock') { const to = tour.door.to; tour.step = ''; const O = still.matches ? null : WOL.Openings.of[WOL.Openings.keyOf(to)]; if (O && O.guest && !(O.guest === 'two' ? WOL.Household.apart : !WOL.Pack.has(O.guest))) { WOL.Household.move(O.guest, to); WOL.Household.land(O.guest); } if (C.go(to, false, O ? null : WOL.Household.inside(to).find(u => u !== 'he' && u !== 'she') || null) && O && room().play('open')) { tour.step = 'open'; tour.door = null; } }
   }
-  C.partyOver = () => { if (tour.step === 'party') tour.step = ''; };
+  C.partyOver = () => { if (tour.step === 'party') tour.step = ''; }; C.arrivalOver = () => { if (tour.step === 'arrival') tour.step = ''; };
+  Object.defineProperty(C, 'busy', { get: () => !!(tour.step || asks.door || film) });
   // It stands beside its door, on the side where there is room
   function placeCard() {
     const R = room(), S = Weather.scene.S, r = Weather.renderer, q = R && R.doorBox(asks.door.key); if (!q) return;
@@ -234,7 +258,7 @@ const Cabin = (function () {
   function gone() {
     if (!C.inside) return;
     if (C.decorating) C.decorate(false);
-    if (tour.step === 'night') GoodNight.stop(); if (typeof Party !== 'undefined') Party.gone(); C.inside = false; carry = press = null; shut(); tour.step = tour.note = tour.at = ''; tour.lead = 0; mapOn = false; HouseMap.close(); keys(); hers.on = false; hers.left = 0;
+    if (tour.step === 'night') GoodNight.stop(); if (typeof Party !== 'undefined') Party.gone(); if (typeof Arrival !== 'undefined') Arrival.stop(); C.inside = false; carry = press = null; shut(); tour.step = tour.note = tour.at = ''; tour.lead = 0; mapOn = false; HouseMap.close(); keys(); hers.on = false; hers.left = 0;
     document.body.classList.remove('in-cabin');
     listen(false);
   }
@@ -385,7 +409,10 @@ const Cabin = (function () {
     el.lock = document.createElement('section'); el.lock.className = 'cabin-lock'; el.lock.dataset.ui = ''; el.lock.setAttribute('role', 'dialog'); el.lock.setAttribute('aria-label', 'La puerta');
     el.lockName = document.createElement('h2'); el.lockText = document.createElement('p'); el.lockText.setAttribute('aria-live', 'polite'); el.lockBar = document.createElement('div'); el.lockBar.className = 'cabin-lock-bar'; el.lockBar.append(document.createElement('i'));
     const row = document.createElement('div'); row.className = 'cabin-lock-row';
-    el.lockAll = button('pill main', '', '', () => give(1e6)); el.lockSome = button('pill', '', 'Poner 10', () => give(10)); el.lockShut = button('pill', '', 'Ahora no', () => { shut(); el.deco.focus({ preventScroll: true }); });
+    el.lockAll = button('pill main', '', '', () => give(1e6)); el.lockSome = button('pill', '', PACK_WORDS.ten, () => { if (held10) { held10 = false; return; } give(10); }); el.lockShut = button('pill', '', 'Ahora no', () => { shut(); el.deco.focus({ preventScroll: true }); });
+    // A press that lasts: hearts for as long as she likes
+    let held10 = false; el.lockSome.title = PACK_WORDS.hold; el.lockSome.addEventListener('pointerdown', e => { if (e.button) return; held10 = false; asks.pour = { b: el.lockSome, t: 0, owe: 0 }; });
+    for (const t of ['pointerup', 'pointercancel', 'blur']) window.addEventListener(t, () => { if (!asks.pour) return; held10 = !!asks.pour.run; asks.pour = null; if (asks.door) lockCard(); setTimeout(() => { held10 = false; }, 80); });
     row.append(el.lockAll, el.lockSome, el.lockShut); el.lock.append(el.lockName, el.lockText, el.lockBar, row); el.lock.inert = true; document.body.append(el.lock);
     Shell.pane({ el: el.lock, name: 'cabin-lock', radius: 22, alpha: () => seen.lock * (1 - Shell.value('panel')) }, [-0.06, -0.08, -0.035], 0.2);
     el.more = button('cabin-thing more', '', 'Buscar más cositas en la tiendita', () => Panels.open('shop'));
@@ -734,7 +761,7 @@ const Cabin = (function () {
     keydown(e) {
       if (Panels.current || Shell.holder() !== 'cabin' || e.altKey || film) return;
       if (tour.step === 'party' && (e.key === ' ' || e.key === 'Enter')) { if (e.target.closest && e.target.closest('button, a, input, textarea')) return; e.preventDefault(); if (!e.repeat) Party.blow(true); return; }
-      if (tour.step) { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { if (tour.step !== 'read') { e.preventDefault(); if (tour.step === 'night' && e.key === 'Escape') GoodNight.stop(true); else skip(); } else if (e.key !== 'Escape' && !e.repeat) { e.preventDefault(); if (!LoveNotes.hurry()) LoveNotes.close(); } } return; }
+      if (tour.step) { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { if (tour.step !== 'read') { e.preventDefault(); if (tour.step === 'night' && e.key === 'Escape') GoodNight.stop(true); else if (tour.step === 'arrival' && e.key === 'Escape') Arrival.stop(); else if (!e.repeat || tour.step !== 'arrival') skip(); } else if (e.key !== 'Escape' && !e.repeat) { e.preventDefault(); if (!LoveNotes.hurry()) LoveNotes.close(); } } return; }
       const letter = e.key.length === 1 ? e.key.toLowerCase() : '';
       if (e.target.matches && e.target.matches('input')) { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.target.blur(); el.style.focus({ preventScroll: true }); } return; }
       if (C.decorating && !asking && (letter === 'z' || letter === 'y' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); if (e.shiftKey || letter === 'y') travel(future, past); else travel(past, future); return; }
@@ -792,7 +819,7 @@ const Cabin = (function () {
       steps(S.dt);
       if (held && !film && !C.inside && Shell.holder() === 'cabin') letGo();
       guide(S.dt); watch(S.dt); show(S.dt); if (C.inside && !film) HouseMap.tick(S.dt); if (aimAt && !el.map.inert) { HouseMap.focus(aimAt); aimAt = ''; }
-      if (asks.later && (asks.wait -= S.dt) <= 0) { const d = asks.later; asks.later = null; C.knock(d); }
+      if (asks.later && (asks.wait -= S.dt) <= 0) { const d = asks.later; asks.later = null; if (d.bowl) C.bowl(); else C.knock(d); } pour(S.dt);
       if (focusSoon && !focusSoon.closest('[inert]')) { if (document.activeElement === document.body || !document.activeElement || document.activeElement.closest('[inert]')) focusSoon.focus({ preventScroll: true }); focusSoon = null; }
       if (!C.decorating) return;
       viewNow = room() ? room().view : viewNow;

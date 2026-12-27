@@ -26,6 +26,8 @@
                   'lamp'   on and off (`on` for the picture)
                   'music'  plays something (gramophone, guitar); `on` while it plays
                   'shake' | 'toy' | 'warm'   a small move, a hop, a little steam and hearts
+     about      a line in the shop. {luna}, {pup}... become the names of the animals. As long as one of
+                those has not arrived, `early` stands there instead
      pet        { who: 'cat' | 'dog' | 'both', x, y, pose } a place an animal likes.
                 'dog' is for any of the dogs, 'cat' for any of the cats
                 x, y: where it lies, from the top left corner
@@ -81,7 +83,7 @@ const ITEMS = [
   { id: 'towel-rail', name: 'Toallas calentitas', en: 'towel rail', about: 'Una para cada quien.', category: 'cozy', free: 2, price: 24, tags: ['bath', 'soft'], w: 76, h: 62, on: ['wall'] },
   { id: 'shelf-wood', name: 'Repisa', en: 'wall shelf', about: 'Un lugar para las cositas.', category: 'furniture', free: 1, price: 22, tags: ['wood'], w: 110, h: 26, on: ['wall'], surface: { y: 3, x0: 4, x1: 106, kind: 'shelf' } },
   { id: 'lamp-bedside', name: 'Lamparita de mesa', en: 'small table lamp', about: 'Luz tibia, de noche tranquila.', category: 'furniture', free: 2, price: 24, tags: ['light'], w: 40, h: 56, on: ['table', 'shelf'], light: { x: 20, y: 20, color: '#ffc27a', reach: 150, power: 0.75, flicker: 0.03 }, use: 'lamp' },
-  { id: 'lamp-lava', name: 'Lámpara de lava', en: 'lava lamp', about: 'Luna la puede mirar por horas.', category: 'furniture', price: 45, tags: ['light'], does: 'lava', beside: 42, w: 30, h: 68, on: ['table', 'shelf', 'floor'], light: { x: 15, y: 34, color: '#ff7f9a', reach: 130, power: 0.65, flicker: 0.05 }, fps: 6, use: 'lamp' },
+  { id: 'lamp-lava', name: 'Lámpara de lava', en: 'lava lamp', about: '{luna} la puede mirar por horas.', early: 'Se puede mirar por horas.', category: 'furniture', price: 45, tags: ['light'], does: 'lava', beside: 42, w: 30, h: 68, on: ['table', 'shelf', 'floor'], light: { x: 15, y: 34, color: '#ff7f9a', reach: 130, power: 0.65, flicker: 0.05 }, fps: 6, use: 'lamp' },
   // The closet. Rails, shoes and hats show what the two of them really own
   { id: 'rail-hers', name: 'Perchero de ella', en: 'clothes rail with her dresses', about: 'Aquí cuelga todo lo que es suyo.', category: 'furniture', free: 2, price: 60, tags: ['clothes', 'big'], w: 168, h: 190, on: ['floor'], fps: 0.5, use: 'closet-her', flip: false, most: 2 },
   { id: 'rail-his', name: 'Perchero de él', en: 'clothes rail with his shirts', about: 'Ordenado. Bueno, casi.', category: 'furniture', free: 2, price: 60, tags: ['clothes', 'big'], w: 150, h: 190, on: ['floor'], fps: 0.5, use: 'closet-him', flip: false, most: 2 },
@@ -151,15 +153,15 @@ const ITEMS = [
   { id: 'hammock', name: 'Hamaca', en: 'striped hammock between two posts', about: 'Para dos, si se ponen de acuerdo.', category: 'furniture', free: 1, price: 70, tags: ['big'], w: 270, h: 112, on: ['floor'], does: 'hammock', stand: { x: 135, z: 34, facing: 'front' }, pair: true, fps: 6, most: 2, flip: false },
   { id: 'grill', name: 'Asador', en: 'red barbecue', about: 'Él dice que es el experto.', category: 'furniture', free: 1, price: 90, tags: ['food'], w: 80, h: 108, on: ['floor'], does: 'grill', stand: { x: -26, z: 6, facing: 'right' }, light: { x: 40, y: 40, color: '#ff9a50', reach: 130, power: 0.5, flicker: 0.4, only: 0.86 }, fps: 4, use: 'lamp', most: 2, flip: false },
   { id: 'flowerbed', name: 'Macizo de flores', en: 'bed of flowers', about: 'Las abejas dan su aprobación.', category: 'plants', free: 3, price: 28, tags: ['plant'], w: 160, h: 46, on: ['floor'], does: 'water', stand: { x: 40, z: 24, facing: 'right' } },
-  { id: 'ball-beach', name: 'Pelota de playa', en: 'striped beach ball', about: 'Haru la trae. Saga la cuida. Nadie la suelta.', category: 'cozy', free: 1, price: 15, tags: ['dog', 'toy'], w: 36, h: 36, on: ['floor'], does: 'fetch', around: 34 },
+  { id: 'ball-beach', name: 'Pelota de playa', en: 'striped beach ball', about: '{dog} la trae. {saga} la cuida. Nadie la suelta.', early: 'Rebota más de lo que debería.', category: 'cozy', free: 1, price: 15, tags: ['dog', 'toy'], w: 36, h: 36, on: ['floor'], does: 'fetch', around: 34 },
   { id: 'garden-swing', name: 'Columpio de jardín', en: 'garden swing with a canopy', about: 'Se mece solito.', category: 'furniture', price: 110, tags: ['seat', 'big'], w: 190, h: 184, on: ['floor'], sit: { x: 95, y: 122 }, fps: 6, most: 2 },
-  { id: 'fence-low', name: 'Cerquita blanca', en: 'low white picket fence', about: 'Bambi la brinca igual.', category: 'decor', price: 30, tags: ['wood'], w: 110, h: 54, on: ['floor'] },
+  { id: 'fence-low', name: 'Cerquita blanca', en: 'low white picket fence', about: '{pup} la brinca igual.', early: 'Más bonita que útil.', category: 'decor', price: 30, tags: ['wood'], w: 110, h: 54, on: ['floor'] },
   { id: 'parasol', name: 'Sombrilla', en: 'striped parasol', about: 'Sombra de rayitas.', category: 'decor', free: 2, price: 40, tags: ['fabric'], w: 190, h: 214, foot: 46, on: ['floor'], most: 4 },
   { id: 'string-bulbs', name: 'Foquitos de colores', en: 'string of coloured bulbs', about: 'Para que la noche sea fiesta.', category: 'decor', free: 4, price: 30, tags: ['light', 'fairy'], w: 320, h: 46, on: ['ceiling'], light: { x: 160, y: 22, color: '#ffc98a', reach: 260, power: 0.75, flicker: 0.05, wide: 280 }, use: 'lamp' },
   { id: 'lounger', name: 'Camastro', en: 'wooden sun lounger', about: 'Modo vacaciones.', category: 'furniture', free: 2, price: 60, tags: ['seat'], w: 160, h: 66, on: ['floor'], sit: { x: 96, y: 34 }, pet: { who: 'both', x: 122, y: 34, pose: 'sleeping' } },
   { id: 'cabana', name: 'Casita para cambiarse', en: 'striped changing tent', about: 'Se entra vestido y se sale listo para el agua.', category: 'furniture', free: 1, price: 70, tags: ['fabric', 'big'], w: 124, h: 226, on: ['floor'], gives: 'changing', most: 1, flip: false },
   { id: 'float-bed', name: 'Colchoneta inflable', en: 'inflatable mattress', about: 'Para flotar sin ninguna prisa.', category: 'cozy', free: 1, price: 30, tags: ['float'], w: 170, h: 40, on: ['floor'], does: 'float', swims: true, fps: 5 },
-  { id: 'float-flamingo', name: 'Flamenco inflable', en: 'inflatable flamingo', about: 'Bambi dice que es suyo.', category: 'cozy', free: 1, price: 30, tags: ['float'], w: 104, h: 78, on: ['floor'], swims: true, fps: 5 },
+  { id: 'float-flamingo', name: 'Flamenco inflable', en: 'inflatable flamingo', about: '{pup} dice que es suyo.', early: 'Flota con mucho orgullo.', category: 'cozy', free: 1, price: 30, tags: ['float'], w: 104, h: 78, on: ['floor'], swims: true, fps: 5 },
   { id: 'float-donut', name: 'Dona inflable', en: 'inflatable donut', about: 'No se come. Ya preguntaron.', category: 'cozy', price: 30, tags: ['float', 'food'], w: 110, h: 34, on: ['floor'], swims: true, fps: 5 },
   { id: 'towel-pool', name: 'Toallas de piscina', en: 'stack of beach towels', about: 'La de rayitas es la de ella.', category: 'cozy', free: 1, price: 15, tags: ['bath', 'soft'], w: 54, h: 30, on: ['floor', 'table', 'shelf', 'seat'] },
   { id: 'bench-potting', name: 'Mesa de siembra', en: 'potting bench with seedlings', about: 'Cada macetita tiene nombre.', category: 'furniture', free: 1, price: 70, tags: ['plant', 'wood', 'big'], w: 180, h: 122, on: ['floor'], does: 'water', stand: { x: 90, z: 34, facing: 'away' } },
@@ -182,7 +184,7 @@ const ITEMS = [
   { id: 'lantern-tree', name: 'Farol de papel', en: 'paper lantern', about: 'Como luna chiquita.', category: 'decor', free: 2, price: 28, tags: ['light', 'fairy'], w: 44, h: 58, on: ['ceiling'], secret: 'sol/arbol', light: { x: 22, y: 34, color: '#ffc678', reach: 260, power: 0.85, flicker: 0.05 }, use: 'lamp' },
   { id: 'rug-quilt', name: 'Colcha de picnic', en: 'patchwork picnic quilt', about: 'Cosida con pedacitos de vacaciones.', category: 'decor', free: 1, price: 30, tags: ['rug'], w: 200, h: 40, on: ['rug'], secret: 'sol/arbol', pet: { who: 'both', x: 100, y: 24, pose: 'sleeping' } },
   { id: 'birdhouse', name: 'Casita de pájaros', en: 'bird house with a blue bird', about: 'Vecinos muy madrugadores.', category: 'decor', free: 1, price: 24, tags: ['wood'], w: 50, h: 56, on: ['wall'], secret: 'sol/arbol', use: 'shake' },
-  { id: 'sign-heart', name: 'Letrero del club', en: 'wooden sign with a heart', about: 'Solo dos socios. Y cinco peludos.', category: 'decor', free: 1, price: 20, tags: ['wood'], w: 96, h: 50, on: ['wall'], secret: 'sol/arbol' },
+  { id: 'sign-heart', name: 'Letrero del club', en: 'wooden sign with a heart', about: 'Solo dos socios. Y uno que otro peludo.', category: 'decor', free: 1, price: 20, tags: ['wood'], w: 96, h: 50, on: ['wall'], secret: 'sol/arbol' },
 
   /* ---------- Decor ---------- */
   { id: 'rug-round', name: 'Tapete redondo', en: 'braided round rug', about: 'Trenzado a mano.', category: 'decor', free: 1, price: 35, tags: ['rug'], w: 190, h: 40, on: ['rug'], pet: { who: 'both', x: 95, y: 24, pose: 'lying' } },
