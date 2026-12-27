@@ -170,7 +170,9 @@
   const glad = q => { for (const o of q.rest) { o.A.pose('happy', { then: [2.4, 'sitting'] }); if (dogs(o.kind)) o.A.hop(0.7); love(q, o, 3); } };
   const wobble = (q, x, r) => { for (const T of q.S.moving) if (!T.door && !T.jump && Math.abs(T.x - x) < r) T.jump = { kind: 'shake', t: 0, dir: 1 }; };
 
-  function name(q) { if (q.sign) return; const h = headOf(q.A); q.sign = { t: 0, x: h.x, y: h.y, px: letters(CHARACTERS[q.kind].name) }; q.S.sound('win', { x: 0.5 }); q.S.sound('secret', { x: 0.5 }); look(q, q.home[0], 44, q.home[1], 1.55, 0.9, 0.2); q.spot = [q.home[0], 40, q.home[1], 120]; }
+  function name(q) { if (q.sign) return; const h = headOf(q.A); q.sign = { t: 0, x: h.x, y: h.y, px: letters(CHARACTERS[q.kind].name) }; q.S.sound('win', { x: 0.5 }); q.S.sound('secret', { x: 0.5 }); look(q, q.home[0], 44, q.home[1], 1.8, 0.9, 0.19); q.spot = [q.home[0], 40, q.home[1], 120]; q.key = 0.01; couple(q).pose('arm-around', { sit: true, look: 'down', seconds: 0.7 }); portrait(q); }
+  // Sitting up before them, for everybody to see: so this is who it is. After that, back into their arms
+  function portrait(q) { const o = q.A, big = dogs(q.kind) && q.kind !== 'pup', [x, z] = q.home; jumpTo(q, o, x + (big ? 52 : 46), z + 15, 0, { long: 0.42, high: 12, air: z + 14, then: () => { o.A.pose('sitting', { seconds: 0.45 }); o.A.face(-0.3, 0.35); o.A.look(null); q.shown = 0.01; } }); }
   const FONT = { A: '01110 10001 10001 11111 10001 10001 10001', B: '11110 10001 10001 11110 10001 10001 11110', C: '01111 10000 10000 10000 10000 10000 01111', D: '11110 10001 10001 10001 10001 10001 11110', E: '11111 10000 10000 11110 10000 10000 11111', F: '11111 10000 10000 11110 10000 10000 10000', G: '01111 10000 10000 10111 10001 10001 01111', H: '10001 10001 10001 11111 10001 10001 10001', I: '01110 00100 00100 00100 00100 00100 01110', J: '00111 00010 00010 00010 00010 10010 01100', K: '10001 10010 10100 11000 10100 10010 10001', L: '10000 10000 10000 10000 10000 10000 11111', M: '10001 11011 10101 10101 10001 10001 10001', N: '10001 11001 10101 10011 10001 10001 10001', O: '01110 10001 10001 10001 10001 10001 01110', P: '11110 10001 10001 11110 10000 10000 10000', Q: '01110 10001 10001 10001 10101 10010 01101', R: '11110 10001 10001 11110 10100 10010 10001', S: '01111 10000 10000 01110 00001 00001 11110', T: '11111 00100 00100 00100 00100 00100 00100', U: '10001 10001 10001 10001 10001 10001 01110', V: '10001 10001 10001 10001 10001 01010 00100', W: '10001 10001 10001 10101 10101 11011 10001', X: '10001 01010 00100 00100 00100 01010 10001', Y: '10001 01010 00100 00100 00100 00100 00100', Z: '11111 00001 00010 00100 01000 10000 11111' };
   function letters(text) { const px = []; let x = 0; for (const ch of text.normalize('NFD').replace(/[\u0300-\u036f]/g, '').toUpperCase()) { const f = FONT[ch]; if (f) f.split(' ').forEach((row, y) => { for (let i = 0; i < 5; i++) if (row[i] === '1') px.push([x + i, y]); }); x += f ? 6 : 3; } px.wide = Math.max(1, x - 1); return px; }
 
@@ -198,7 +200,7 @@
     else if (!q.ready) { q.iris = over(q.t, 0, IRIS); if (q.t >= IRIS + 0.1) stage(q); }
     else { const t = q.t - q.t0; q.iris = 1 - over(t, 0.1, 1); q.f.tick(q, t, (n, a, fn) => { if (t >= a && !q.said['f' + n]) { q.said['f' + n] = 1; fn(); } }); }
     if (q.A) { drive(q, q.A, dt); for (const o of q.rest) drive(q, o, dt); }
-    if (q.closed && (q.closed += dt) > 11) q.fin = true;
+    if (q.closed && (q.closed += dt) > 13) q.fin = true; if (q.shown && (q.shown += dt) > 6) { q.shown = 0; const o = q.A, [x, z, h] = lap(q); jumpTo(q, o, x, z, h, { long: 0.45, high: 16, air: z + 4, then: () => { cuddle(q); lick(q, 9); } }); }
     if (q.sign) q.sign.t += dt;
     move(q, dt);
   }
@@ -223,7 +225,7 @@
 
   function move(q, dt) {
     const S = q.S, e = q.eye, c = q.cam; if (e) { const p = at(q, e.x, e.h, e.z), k = q.cut ? 1 : damp(e.slow, dt); q.cut = false; c.x += (p.x - c.x) * k; c.y += (p.y * S.aspect - e.low * S.H / e.zoom - c.y) * k; c.z += (e.zoom - c.z) * k; }
-    if (q.dim !== undefined) q.dark += (q.dim - q.dark) * damp(1.6, dt); if (q.flash) { q.flash.k -= dt * 1.5; if (q.flash.k <= 0) q.flash = null; } if (q.shock > 0) q.shock -= dt;
+    if (q.dim !== undefined) q.dark += (q.dim - q.dark) * damp(1.6, dt); if (q.flash) { q.flash.k -= dt * 1.5; if (q.flash.k <= 0) q.flash = null; } if (q.shock > 0) q.shock -= dt; if (q.key) q.key += (1 - q.key) * damp(1.4, dt);
     q.bits = q.bits.filter(b => { if ((b.wait -= dt) > 0) return true; b.t += dt; const d = Math.exp(-dt * b.drag); b.vx *= d; b.vy = b.vy * d + b.down * dt; b.x += (b.vx + (b.sway ? b.sway * noise2(S.t * 0.8, b.s) : 0)) * dt; b.y += b.vy * dt; return b.t < b.life && b.y < S.rows + 3; });
   }
   const seen = q => { const S = q.S, c = q.cam, z = c.z; return { z, x: clamp(c.x, S.W / 2 / z, S.W - S.W / 2 / z), y: clamp(c.y, S.H / 2 / z, S.H - S.H / 2 / z) }; };
@@ -238,6 +240,8 @@
       const mr = k * (1 + 0.24 * l) + f * F[0], mg = k * (1 + 0.08 * l) + f * F[1], mb = k * (1 - 0.1 * l) + f * F[2], pr = b * 0.035 + l * 0.05, pg = b * 0.055 + l * 0.016, pb = b * 0.14 + l * 0.018;
       fb.br[i] = fb.br[i] * mr + pr; fb.bg[i] = fb.bg[i] * mg + pg; fb.bb[i] = fb.bb[i] * mb + pb; fb.lr[i] = fb.lr[i] * mr + pr; fb.lg[i] = fb.lg[i] * mg + pg; fb.lb[i] = fb.lb[i] * mb + pb; fb.ir[i] = fb.ir[i] * mr + pr; fb.ig[i] = fb.ig[i] * mg + pg; fb.ib[i] = fb.ib[i] * mb + pb; fb.glow[i] *= k;
     }
+    // The light that falls on them while the name stands there
+    if (q.key) { const p = at(q, q.home[0] + 4, 34, q.home[1]), R = 105 * p.s, y0 = Math.max(0, Math.floor(p.y - R / a)), y1 = Math.min(rows, p.y + R / a); for (let r = y0; r < y1; r++) for (let c = Math.max(0, Math.floor(p.x - R)); c < Math.min(cols, p.x + R); c++) { const n = 1 + 0.5 * q.key * smooth(1, 0.25, Math.hypot(c - p.x, (r - p.y) * a) / R), i = r * cols + c; if (n < 1.004) continue; for (const [k, w] of [['br', 1], ['bg', 0.97], ['bb', 0.88], ['lr', 1], ['lg', 0.97], ['lb', 0.88], ['ir', 1], ['ig', 0.97], ['ib', 0.88]]) fb[k][i] *= 1 + (n - 1) * w; } }
     if (q.beam > 0.01) moonbeam(fb, q); if (q.lights) for (const l of q.lights) { const p = at(q, l.x, l.h, l.z); K.glow(fb, p.x, p.y, l.r * p.s, l.c, l.k * (l.beat ? 0.85 + 0.15 * Math.sin(S.t * 3 + l.x) : 1)); }
     if (q.eyes) { const e = q.eyes, p = at(q, e.x, e.h, e.z); if (e.k > 0.02 && !e.shut) eyes(fb, p.x, p.y, e.k, null, 3); }
     if (q.lid) { const h = q.A.A.anchor('top'), s = S.P.s(q.A.A.Z); K.put(fb, S, 'box-lid', LID, 82, 15, h.x, h.y - 1, s * 0.8, K.light(S, q.A.A.X, 40, q.A.A.Z, 0.7)); }
@@ -447,7 +451,7 @@
       if (o.fl) { q.trail = (q.trail || 0) - dt; if (q.trail <= 0) { q.trail = 0.05; const p = a.anchor('back'); bit(q, { x: p.x + (R() - 0.5) * 8, y: p.y, vy: 1, life: 1.1, g: G['✦✧♥'[R() * 3 | 0]], c: GOLD[R() * 3 | 0], glow: 1 }); } if (!q.end && !q.round) q.lights = [{ x: a.X, h: o.h + 20, z: a.Z, r: 90, c: [1, 0.78, 0.5], k: 0.32 }]; }
       // To everybody, one after the other
       if (q.landed && !q.round) { q.round = true; q.lights = null; wide(q, 2.2); say(q, 'pup', '¡Yip, yip!', 1.4); S.sound('bark', { x: 0.5, power: 0.8 }); const l = q.rest.slice().sort((x, y) => x.A.X - y.A.X); const visit = i => { if (i >= l.length) { kneel(q, 0.6); go(q, o, [[hx - 70, hz + 14]], { v: 300, dash: true, straight: true, then: () => { const [x, z, h] = lap(q); jumpTo(q, o, x, z, h, { long: 0.5, high: 44, air: z + 8, then: () => { q.end = q.t - q.t0; q.lights = null; cuddle(q, 'happy'); lickDog(q, 18); S.sound('giggle', { x: 0.5, she: true }); } }); } }); return; } const p = l[i].A, s = p.X < a.X ? 1 : -1; go(q, o, [[p.X + s * 40, p.Z + 4]], { v: 330, dash: true, straight: true, then: () => { a.pose('playing', { seconds: 0.12 }); a.hop(1); l[i].A.pose('happy', { then: [2, 'sitting'] }); love(q, l[i], 4); S.sound(voice(l[i].kind), { x: ear(q, p.X), power: 0.6 }); S.after.push([0.34, () => { if (V.run === q && !q.closed) visit(i + 1); }]); } }); }; if (l.length) visit(0); else { go(q, o, [[P.x - 90, P.z + 60], [P.x - 60, K.DEEP - 20], [hx + 80, hz + 14], [hx - 70, hz + 14]], { v: 330, dash: true, straight: true, then: () => visit(0) }); } }
-      if (q.end) { once('name', q.end + 0.5, () => { name(q); glad(q); C.laugh(2); burst(q, S.cols * 0.2, S.rows * 0.8, 60, { v: 60, from: -2, wide: 0.9, set: BRIGHT, block: true, down: 15, drag: 1.1, life: 5, sway: 7 }); burst(q, S.cols * 0.8, S.rows * 0.8, 60, { v: 60, from: -2, wide: 0.9, set: BRIGHT, block: true, down: 15, drag: 1.1, life: 5, sway: 7 }); S.sound('clap', { x: 0.5 }); }); once('cud', q.end + 1.8, () => { cuddle(q, 'cuddling'); lickDog(q, 8); }); once('card', q.end + 2.2, () => card(q)); for (let i = 0; i < 5; i++) once('last' + i, q.end + 1 + i * 0.8, () => rocket(q, (0.15 + i * 0.29) % 1)); }
+      if (q.end) { once('name', q.end + 0.5, () => { name(q); glad(q); C.laugh(2); burst(q, S.cols * 0.2, S.rows * 0.8, 60, { v: 60, from: -2, wide: 0.9, set: BRIGHT, block: true, down: 15, drag: 1.1, life: 5, sway: 7 }); burst(q, S.cols * 0.8, S.rows * 0.8, 60, { v: 60, from: -2, wide: 0.9, set: BRIGHT, block: true, down: 15, drag: 1.1, life: 5, sway: 7 }); S.sound('clap', { x: 0.5 }); }); once('cud', q.end + 1.8, () => lickDog(q, 8)); once('card', q.end + 2.2, () => card(q)); for (let i = 0; i < 5; i++) once('last' + i, q.end + 1 + i * 0.8, () => rocket(q, (0.15 + i * 0.29) % 1)); }
     }
   });
 
