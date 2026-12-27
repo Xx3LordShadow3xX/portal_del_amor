@@ -45,7 +45,7 @@
 .remote-tabs .chip { flex: 1; padding: .42em 1em .48em; }
 .remote-wall { flex: 1; min-height: 116px; display: grid; grid-template-columns: 1fr 1fr; gap: 9px; margin: 0 -5px -5px; padding: 5px; overflow-y: auto; scrollbar-width: thin; scrollbar-color: rgba(255, 246, 241, .4) transparent; align-content: start; grid-auto-rows: max-content; }
 .remote-wall.film { grid-template-columns: 1fr 1fr 1fr; }
-.tile { position: relative; display: block; padding: 0 0 5px; border-radius: 9px; background: rgba(20, 4, 24, .42); overflow: hidden; text-align: center; transition: background .16s ease-out; }
+.tile { position: relative; display: flex; flex-direction: column; justify-content: flex-start; align-items: stretch; padding: 0 0 5px; border-radius: 9px; background: rgba(20, 4, 24, .42); overflow: hidden; text-align: center; transition: background .16s ease-out; }
 .tile canvas { display: block; }
 .tile-name { display: block; padding: 5px 5px 1px; font: 600 12.5px/1.2 var(--typed); }
 .film .tile-name { min-height: 2.6em; font-size: 12px; }

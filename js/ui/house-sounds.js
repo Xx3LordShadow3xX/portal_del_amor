@@ -86,4 +86,40 @@
   });
   Object.assign(A.LOUD, { creak: 2.6, breeze: 2.4, leaves: 2.6, twinkle: 2.2, chirp: 2.2, ringing: 2.4, dial: 2.2, hiss: 2.2, whir: 2.6, piano: 2.4, string: 2.4, sing: 2.2, pen: 2.6, sizzle: 3, flip: 2.4, pour: 2.4, munch: 2.6, fork: 2.2, clink: 2, match: 2.4, fridge: 2.4, water: 2.6, steam: 2.4, bubble: 2.4, splash: 2.4, brush: 2.4, sleep: 2.6, cloth: 2.4, page: 2.6, piece: 2.6, win: 2, telly: 2.6, hey: 2.6, hum: 2.4, giggle: 2.4, yawn: 2.4, cough: 2.4, clap: 2.4, bell: 1.8, whistle: 1.8 });
   Object.assign(A.APART, { creak: 0.4, breeze: 3, leaves: 1.5, hiss: 0.6, whir: 1.2, piano: 1e-6, string: 1e-6, sing: 1e-6, pen: 1, sizzle: 1.1, water: 1.1, sleep: 3, telly: 2, hum: 2, hey: 0.3 });
+
+  /* ---------- What the television and the cinema say (js/data/shows.js, js/data/films.js) ----------
+     All of it a little muffled, as it comes out of a small loudspeaker. */
+
+  // One tone that slides from one note to the next. list: [second, hz] ...
+  function glide(bed, at, x, g, list, o) { o = o || {}; const P = bed.voice({ x, g, wet: o.wet === undefined ? 0.4 : o.wet, cut: o.cut || 3200 }), v = P.gain(0, P.out), T = list[list.length - 1][0], q = P.osc(o.wave || 'sine', list[0][1], v, at); q.frequency.setValueAtTime(list[0][1], at); for (const [t, f] of list.slice(1)) q.frequency.exponentialRampToValueAtTime(f, at + t); v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(1, at + (o.in || Math.min(0.03, T * 0.3))); v.gain.setValueAtTime(1, at + T * 0.6); v.gain.linearRampToValueAtTime(0, at + T); P.until(at + T + 0.1); }
+  Object.assign(A.EVENTS, {
+    static(bed, at, x) { air(bed, at, x, 0.022, 2600, 3400, 0.4, 0.3, 0.05); },
+    tock(bed, at, x) { tap(bed, at, x, 0.05, 1.05, 2400); },
+    tap(bed, at, x) { tap(bed, at, x, 0.034, 0.75, 1500); },
+    step(bed, at, x) { tap(bed, at, x, 0.026, 0.62, 900); },
+    pop(bed, at, x) { glide(bed, at, x, 0.034, [[0, 330], [0.05, 720], [0.11, 640]]); },
+    plop(bed, at, x) { glide(bed, at, x, 0.034, [[0, 520], [0.06, 230], [0.14, 380]]); },
+    sip(bed, at, x) { air(bed, at, x, 0.02, 900, 2600, 0.42, 1.6, 0.1); tap(bed, at + 0.5, x, 0.012, 1.4, 2400); },
+    stir(bed, at, x) { for (let i = 0; i < 5; i++) { const P = bed.voice({ x, g: 0.009, wet: 0.4 }); ring(P, at + i * 0.3 + R() * 0.04, 1450 + 180 * (i % 2), 0.6, 0.3, 0.6); P.until(at + i * 0.3 + 0.5); } },
+    fizz(bed, at, x) { air(bed, at, x, 0.02, 4200, 1500, 0.7, 0.7, 0.2); glide(bed, at, x, 0.012, [[0, 620], [0.6, 190]]); },
+    meow(bed, at, x) { const k = between(0.94, 1.1); mouth(bed, at, x, { g: 0.026, long: 0.62, f: [520 * k, 700 * k, 640 * k, 430 * k], a: [520, 900], b: [1900, 1300] }); },
+    purr(bed, at, x) { const P = bed.voice({ x, g: 0.03, wet: 0.1, cut: 520 }), v = P.gain(0, P.out), m = P.gain(0.5, v), f = P.filter('lowpass', 300, 0.6, m), l = P.osc('sine', 23, P.gain(0.5, m.gain), at); P.noise(f, at); v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(1, at + 0.3); v.gain.linearRampToValueAtTime(0.35, at + 0.95); v.gain.linearRampToValueAtTime(0.85, at + 1.3); v.gain.linearRampToValueAtTime(0, at + 2); P.until(at + 2.1); return l; },
+    whimper(bed, at, x) { for (let i = 0; i < 2; i++) glide(bed, at + i * 0.36, x, 0.012, [[0, 640], [0.12, 760], [0.3, 540]], { wave: 'triangle' }); },
+    hiccup(bed, at, x) { mouth(bed, at, x, { g: 0.03, long: 0.13, f: [280, 520, 430], a: [420, 520], b: [1400, 1500] }); },
+    sneeze(bed, at, x) { mouth(bed, at, x, { g: 0.018, long: 0.34, f: [250, 330], a: [520, 680], b: [1300, 1500] }); air(bed, at + 0.42, x, 0.04, 2600, 1500, 0.24, 0.5, 0.2); },
+    mumble(bed, at, x) { for (let i = 0; i < 5; i++) mouth(bed, at + i * 0.17 + R() * 0.03, x, { g: 0.012, long: 0.15, f: [between(170, 240), between(150, 220)], a: [between(380, 520), between(380, 640)], b: [1300, 1500] }); },
+    cricket(bed, at, x) { const P = bed.voice({ x, g: 0.006, wet: 0.4 }), v = P.gain(0, P.out), f = between(3900, 4300); P.osc('sine', f, v, at); for (let i = 0; i < 6; i++) { const t = at + i * 0.075 + (i > 2 ? 0.16 : 0); v.gain.setValueAtTime(0, t); v.gain.linearRampToValueAtTime(1, t + 0.012); v.gain.linearRampToValueAtTime(0, t + 0.045); } P.until(at + 0.75); },
+    gull(bed, at, x) { for (let i = 0; i < 3; i++) glide(bed, at + i * 0.34, x, 0.009, [[0, 980], [0.09, 1480], [0.3, 1020]], { wave: 'triangle', wet: 0.8 }); },
+    whale(bed, at, x) { glide(bed, at, x, 0.026, [[0, 150], [0.9, 240], [1.7, 200], [2.8, 330]], { wet: 1, in: 0.5 }); glide(bed, at + 0.3, x, 0.008, [[0, 300], [0.9, 482], [2.2, 610]], { wet: 1, in: 0.5 }); },
+    foghorn(bed, at, x) { glide(bed, at, x, 0.034, [[0, 104], [0.2, 110], [1.7, 108]], { wave: 'triangle', cut: 620, wet: 0.8, in: 0.25 }); glide(bed, at, x, 0.02, [[0, 156], [0.2, 165], [1.7, 162]], { wave: 'triangle', cut: 620, wet: 0.8, in: 0.25 }); },
+    toot(bed, at, x) { for (const [t, d] of [[0, 0.18], [0.26, 0.42]]) for (const f of [784, 988]) glide(bed, at + t, x, 0.011, [[0, f * 0.97], [0.04, f], [d, f * 0.98]], { wave: 'triangle' }); },
+    chuff(bed, at, x) { air(bed, at, x, 0.02, 900, 500, 0.16, 0.6, 0.1); air(bed, at + 0.25, x, 0.013, 760, 460, 0.13, 0.6, 0.1); },
+    rocket(bed, at, x) { air(bed, at, x, 0.05, 240, 620, 3.2, 0.4, 0.3); air(bed, at + 0.2, x, 0.02, 700, 1600, 3, 0.4, 0.3); },
+    snow(bed, at, x) { for (let i = 0; i < 2; i++) air(bed, at + i * 0.3, x, 0.02, 1500, 2300, 0.18, 0.9, 0.1); },
+    wind(bed, at, x) { air(bed, at, x, 0.03, 300, 620, 3, 0.9, 0.4); },
+    slide(bed, at, x) { air(bed, at, x, 0.03, 800, 2200, 1.6, 0.5, 0.2); },
+    waves(bed, at, x) { air(bed, at, x, 0.034, 420, 1300, 1.8, 0.4, 0.4); air(bed, at + 1.5, x, 0.022, 1700, 700, 2.2, 0.4, 0.4); },
+    fire(bed, at, x) { for (let i = 0; i < 5; i++) bed.sample('crack', at + R() * 1.4, { x, g: 0.004 + 0.012 * R(), speed: between(0.8, 1.5), wet: 0.2, cut: 3800 }); }
+  });
+  for (const k of ['static', 'tock', 'tap', 'step', 'pop', 'plop', 'sip', 'stir', 'fizz', 'meow', 'purr', 'whimper', 'hiccup', 'sneeze', 'mumble', 'cricket', 'gull', 'whale', 'foghorn', 'toot', 'chuff', 'rocket', 'snow', 'wind', 'slide', 'waves', 'fire']) A.LOUD[k] = 2.2;
 })();
