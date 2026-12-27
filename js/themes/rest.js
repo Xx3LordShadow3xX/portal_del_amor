@@ -112,7 +112,7 @@
   function quilt(K, fb, S, m) {
     const B = m.B, P = S.P, s = P.s(B.z), W = 214, H = 128, q = m.cloth || (m.cloth = { t: -1 });
     if (m.t - q.t > 1 / 13 || m.t < q.t || !q.fb || q.s !== s) {
-      q.t = m.t; q.s = s; const cols = Math.ceil(W * s) + 2, rows = Math.ceil(H * s / S.aspect) + 1, cloth = S.bed === 'casa-sol' ? PATCH.sun : PATCH.house; if (!q.painter || q.cols !== cols) { q.painter = S.painter(cols, rows); q.cols = cols; }
+      q.t = m.t; q.s = s; const cols = Math.ceil(W * s) + 2, rows = Math.ceil(H * s / S.aspect) + 1, cloth = m.T.it.cloth || (S.bed === 'casa-sol' ? PATCH.sun : PATCH.house); if (!q.painter || q.cols !== cols) { q.painter = S.painter(cols, rows); q.cols = cols; }
       drape(K, S, m);
       q.fb = q.painter.paint(c => {
         c.translate(1, rows * S.aspect); c.scale(s, -s); if (B.f < 0) { c.translate(W, 0); c.scale(-1, 1); }
@@ -123,7 +123,7 @@
           for (let j = 0, v = 0; v < y - LOW + 4; j++, v += 15) {
             const fall = smooth(4, bulge + 26, v), k = 0.24 - 0.5 * fall - clamp(slope, -1, 1) * 0.16 * (1 - fall) + 0.07 * Math.sin(u * 0.36 + v * 0.02) * fall;
             c.fillStyle = hex(cloth[(i * 2 + j * 3 + (i * j) % 2) % 6], seam ? k - 0.16 : k); c.fillRect(x, y - v - 15.3, n + 0.4, 15.6);
-            if ((i + j) % 3 === 0) { const w = Math.sqrt(Math.max(0, 16 - (u % 17 - 8.5) ** 2)); if (w) { c.fillStyle = hex('#fff0d8', k * 0.8 - 0.04); c.fillRect(x, y - v - 7.5 - w, n + 0.4, w * 2); } }
+            if ((i + j) % 3 === 0) { const w = Math.sqrt(Math.max(0, 16 - (u % 17 - 8.5) ** 2)); if (w) { c.fillStyle = hex(cloth[6] || '#fff0d8', k * 0.8 - 0.04); c.fillRect(x, y - v - 7.5 - w, n + 0.4, w * 2); } }
           }
         }
         // The turned-down edge
