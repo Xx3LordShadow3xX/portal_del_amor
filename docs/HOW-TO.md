@@ -12,6 +12,9 @@
 | change **what is worn in which weather** | `js/data/outfits.js` | `THEME_CONTEXT` |
 | add a **thing for the cabin** | `js/data/items.js` and `js/engine/item-art.js` | one entry, and one drawing under the same id |
 | add a **wallpaper, floor or trim** | `js/data/items.js` and `js/engine/covers.js` | one entry with `category: 'covers'` and `cover: 'wall'`, `'floor'` or `'trim'`, and one small function `C.define(id, (a, b, o) => ...)` that says which colour is at a point, in cm |
+| add a **channel** for the televisions | `js/data/shows.js` | one entry with a few scenes, drawn with the pen of `js/engine/shows-art.js`. The remote finds it by itself |
+| add a **film** for the cinemas | `js/data/films.js`, `js/data/films-more.js` | one entry with its scenes, a title card, a poster and one last line. Only stories of our own |
+| add a **television** | `js/data/items.js` and `js/engine/item-art.js` | a thing with `screen`, explained at the top of `js/engine/shows.js` |
 | change the **size of a room**, its window, door or first furniture | `js/data/rooms.js` | centimetres, explained at the top of the file |
 | change the **letter** that comes with the bedroom | `js/data/letters.js` | the text between the two backticks |
 | change **how many hearts a door takes** | `js/data/economy.js` | `rooms`, one number per room. What is already in a lock stays in it |

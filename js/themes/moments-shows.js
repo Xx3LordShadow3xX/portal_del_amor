@@ -78,7 +78,7 @@
     tick(K, S, u, m, dt) {
       if (m.over) return; const T = m.seats, x = K.across(S, T.x, T.z), R = S.rand, he = m.he, she = m.she, two = m.cast.length > 1; if (!seated(m, m.cast.length)) return; m.in = (m.in || 0) + dt;
       if (m.start && m.in > 0.8) { const f = m.start; m.start = null; m.on = 1; f(); } const q = m.T ? watch(K, S, u, m, dt) : null, runs = q && X.lit(S, m.T) && q.play && !q.done;
-      if (runs && m.T.it.screen.kind === 'cinema' && !X.hush(S)) K.every(m, 'whir', dt, 1.5, 1.9, () => S.sound('whir', { x: 0.7, gain: 0.7 }));
+      if (runs && q.vol > 0 && m.T.it.screen.kind === 'cinema' && !X.hush(S)) K.every(m, 'whir', dt, 1.5, 1.9, () => S.sound('whir', { x: 0.7, gain: q.vol }));
       if (!m.sleep) K.every(m, 'corn', dt, 3, 6, () => { const p = m.cast[R() * m.cast.length | 0], h = p.A.anchor('heads'); S.sound('munch', { x }); for (let i = 0; i < 3; i++) K.mote(S, { x: h.x + (R() - 0.5) * 3, y: h.y - 1, vx: (R() - 0.5) * 4, vy: -2.4 - R(), life: 0.8, g: K.GL.o, c: [1, 0.96, 0.82], glow: 0.2 }); });
       // Somebody small walks through the light and is enormous
       if (runs) K.every(m, 'shadow', dt, 24, 40, () => { const l = S.pets.map(q => q.kind); if (!l.length) return; const k = l[R() * l.length | 0]; if (W.shadow(S, k)) S.after.push([4, () => { if (u.m !== m || m.over) return; for (const p of m.cast) if (!m.sleep || p !== he) p.A.laugh(2); S.sound('giggle', { x, she: !!she }); }]); });
@@ -118,7 +118,9 @@
   const front = (S, K, T, d) => [T.x + d, Math.min(K.DEEP - 12, Math.max(T.z, 20) + 34), 'away'];
   function animals(S, dt) {
     const K = M.kit(); for (const T of X.screens(S)) {
-      const q = X.at(T); if (!X.lit(S, T) || !q.play || q.done || q.p !== 'acuario' && q.p !== 'naturaleza') continue; const px = K.across(S, T.x, T.z), eyes = K.at(S, T.x, (T.h || 0) + T.it.h * 0.55, T.z);
+      const q = X.at(T);
+      // Fireflies like a film in the open air as well
+      if (q.kind === 'sheet' && X.lit(S, T) && (S.hour() >= 19 || S.hour() < 5)) K.every(bag, 'fly', dt, 0.4, 1, () => { const R = S.rand, p = K.at(S, T.x + (R() - 0.5) * 620, 20 + R() * 130, T.z + 10 + R() * 170); K.mote(S, { x: p.x, y: p.y, vx: (R() - 0.5) * 3, vy: -0.7 + R() * 0.9, life: 4 + R() * 3, g: K.GL['•'], c: [1, 0.92, 0.45], glow: 0.7, sway: 5 }); }); if (!X.lit(S, T) || !q.play || q.done || q.p !== 'acuario' && q.p !== 'naturaleza') continue; const px = K.across(S, T.x, T.z), eyes = K.at(S, T.x, (T.h || 0) + T.it.h * 0.55, T.z);
       if (q.p === 'acuario') {
         K.every(bag, 'fish', dt, 9, 18, () => { const o = K.gather(S, CATS, [front(S, K, T, -16), front(S, K, T, 26)], { long: 36, pose: 'sitting' }); return o; });
         for (const o of S.pets) if (CATS.includes(o.kind) && o.spot && o.spot.key === 'watch' && idle(o) && Math.abs(o.A.X - T.x) < 60) { o.A.look({ x: eyes.x + 6 * Math.sin(S.t * 0.6), y: eyes.y }); K.every(bag, 'paw' + o.kind, dt, 6, 11, () => { o.A.pose('pawing', { then: [1.6, 'sitting'] }); if (S.rand() < 0.5) S.sound('tap', { x: px }); if (S.rand() < 0.3) K.say(S, o.kind, '¿miau?', 1.6); }); }
@@ -128,6 +130,6 @@
     }
   }
   Weather.overlays.push({ update(S) {
-    if (!S.cabin || !S.things || S.tiny || S.map || S.still || S.hush || !S.pets) { due = null; return; } if (due && (due.t -= S.dt) <= 0) { const d = due; due = null; if (S.byKey.get(d.T.key)) answer(S, d.T, d.what); } if (S.pets.length) animals(S, S.dt);
+    if (!S.cabin || !S.things || S.tiny || S.map || S.still || S.hush || !S.pets) { due = null; return; } if (due && (due.t -= S.dt) <= 0) { const d = due; due = null; if (S.byKey.get(d.T.key)) answer(S, d.T, d.what); } animals(S, S.dt);
   } });
 })(typeof window !== 'undefined' ? window : globalThis);

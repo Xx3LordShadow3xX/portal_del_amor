@@ -59,7 +59,7 @@
 .no-stage .remote { display: none; }
 @media (max-width: 760px) {
   .remote, .remote.left { left: 10px; right: 10px; width: auto; bottom: calc(clamp(14px, 4.4vh, 40px) + 122px + env(safe-area-inset-bottom, 0px)); max-height: 47vh; padding: 9px 11px 11px; border-radius: 22px; }
-  .remote-now { min-height: 0; margin-bottom: 6px; } .remote-about { display: none; } .remote-wall { grid-template-columns: repeat(3, 1fr); } .remote-wall.film { grid-template-columns: repeat(4, 1fr); }
+  .remote-now { min-height: 0; margin-bottom: 14px; } .remote-about { display: none; } .remote-wall { grid-template-columns: repeat(3, 1fr); } .remote-wall.film { grid-template-columns: repeat(4, 1fr); }
 }
-@media (max-height: 640px) { .remote-about { display: none; } .remote-now { min-height: 0; } }
+@media (max-height: 640px) { .remote-about { display: none; } .remote-now { min-height: 0; margin-bottom: 14px; } }
 @media (prefers-reduced-motion: reduce) { .remote .key, .tile { transition: none; } }
