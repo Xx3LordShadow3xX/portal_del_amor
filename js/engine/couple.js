@@ -576,7 +576,7 @@
     constructor(S, o) {
       this.S = S; this.o = o;
       this.at = { x: o.x === undefined ? S.cols / 2 : o.x, y: o.y === undefined ? S.rows : o.y, scale: o.scale || 30 };
-      this.tilt = 0; this.pivot = 0; this.laid = 0; this.along = 1; this.hands = null; this.turnHead = 0; this.bow = 0; this.stoop = 1; this.grabs = [null, null]; this.mirror = !!o.mirror; this.facing = o.facing || 'away';
+      this.tilt = 0; this.pivot = 0; this.laid = 0; this.legUp = 0; this.pillow = null; this.along = 1; this.hands = null; this.turnHead = 0; this.bow = 0; this.stoop = 1; this.grabs = [null, null]; this.mirror = !!o.mirror; this.facing = o.facing || 'away';
       this.seat = o.seat || 0; this.hang = !!o.hang;
       this.own = o.wear || null; this.wear = [null, null]; this.clothed();
       this.lit = { rimSide: 1, rimPower: 0.8, show: 0.4, warm: 0, warmAt: null, glow: 0 };
@@ -1113,11 +1113,12 @@
 
     /* Legs up: from wherever they stood (e 0) out along whatever they lie on (e 1).
        The trunk may lean back at any angle meanwhile, the legs stay where they are.
-       along: 1 = feet to the right of the picture. One leg goes first */
+       along: 1 = feet to the right of the picture. legUp: that much higher than the hips (angle),
+       as in a hammock. One leg goes first */
     layLeg(q, a, f, w) {
       const J = q.J, c = q.c, h = q.h, T = this.tilt, cs = Math.cos(T), sn = Math.sin(T), d = this.along, s = a ? -1 : 1, i = a * 3, first = (d > 0) === (a === 0);
-      const e = ease(clamp(this.laid * 1.4 - (first ? 0 : 0.4), 0, 1)), k = this.knees === undefined ? 0.12 : this.knees[a], long = (THIGH + SHIN) * h * (0.985 - 0.42 * k), low = -0.03 * h, lift = Math.sin(e * PI) * 0.09 * h;
-      const tx = J[HJ + i] + d * cs * long - sn * (low + lift), ty = J[HJ + i + 1] + d * sn * long + cs * (low + lift), tz = J[HJ + i + 2] + q.gz * 0.02 * h * k;
+      const e = ease(clamp(this.laid * 1.4 - (first ? 0 : 0.4), 0, 1)), k = this.knees === undefined ? 0.12 : this.knees[a], long = (THIGH + SHIN) * h * (0.985 - 0.42 * k), E = this.legUp, ex = d * Math.cos(E), ey = Math.sin(E), low = -0.03 * h, lift = Math.sin(e * PI) * 0.09 * h;
+      const tx = J[HJ + i] + (ex * cs - ey * sn) * long - sn * (low + lift), ty = J[HJ + i + 1] + (ex * sn + ey * cs) * long + cs * (low + lift), tz = J[HJ + i + 2] + q.gz * 0.02 * h * k;
       const lie = Math.abs(sn), ux = -sn * (1 - 0.6 * lie) + q.gx * lie, uy = cs * (1 - 0.6 * lie), uz = q.gz * lie;
       bend(J, HJ + i, KN + i, AN + i, THIGH * h, SHIN * h, lerp(c[f] + q.gx * w, tx, e), lerp(c[f + 1], ty, e), lerp(c[f + 2] + q.gz * w, tz, e), lerp(q.gx + q.gz * s * 0.12, ux, e), lerp(0.25, uy, e), lerp(q.gz - q.gx * s * 0.12, uz, e));
       q.toe[a] = lerp(c[f + 3], 0.3 - (HALF - Math.abs(T)), e);
@@ -1134,7 +1135,7 @@
       const ax = J[HED] - gx * HR * h * 0.5, ay = J[HED + 1] - 0.01 * h, back = -q.fx;
       const steps = q.wet ? Math.max(1, Math.ceil(dt / 0.02)) : 1, d = dt / steps;
       if (!q.wet) { q.hx[0] = ax; q.hy[0] = ay; for (let i = 1; i < 5; i++) { q.hx[i] = ax + back * 0.012 * i; q.hy[i] = ay - L * i; q.hu[i] = q.hv[i] = 0; } q.wet = true; }
-      const w = clamp(wind, -1.6, 1.6), flat = Math.min(1, Math.abs(Math.sin(this.tilt))), fall = this.tilt * (this.pivot ? 1.5 : 0);        // lying down it falls onto the pillow
+      const w = clamp(wind, -1.6, 1.6), flat = Math.min(1, Math.abs(Math.sin(this.tilt))), fall = this.tilt * (this.pivot ? 1.45 : 0), bed = this.pillow !== null && flat > 0.35, ct = Math.cos(this.tilt), st = Math.sin(this.tilt), pv = this.pivot;        // lying down it falls onto the pillow
       for (let i = 1; i < 5; i++) q.hx[i] -= go * 0.6;
       for (let s = 0; s < steps; s++) {
         q.hx[0] = ax; q.hy[0] = ay;
@@ -1143,10 +1144,13 @@
           let tx = q.hx[i - 1] + Math.sin(ang) * L, ty = q.hy[i - 1] - Math.cos(ang) * L;
           // It lies on the back, it does not pass through it
           if (Math.abs(back) > 0.5 && flat < 0.5) { const wall = lerp(J[CHE], J[WST], clamp((J[CHE + 1] - ty) / 0.15, 0, 1)) + back * (0.052 + 0.01 * i) * h; if ((tx - wall) * back < 0) tx = wall; }
+          // On a pillow it comes to rest: nothing hangs lower than that
+          if (bed) { const low = this.pillow - (pv + (ty - pv) * ct - tx * st); if (low > 0) { tx -= st * low; ty += ct * low; } }
           const kk = 190 - i * 32, cc = 17 - i * 2;
           q.hu[i] += ((tx - q.hx[i]) * kk - q.hu[i] * cc) * d; q.hv[i] += ((ty - q.hy[i]) * kk - q.hv[i] * cc) * d;
           q.hx[i] += q.hu[i] * d; q.hy[i] += q.hv[i] * d;
           // Hair swings, it does not stretch
+          if (bed) { const low = this.pillow - (pv + (q.hy[i] - pv) * ct - q.hx[i] * st); if (low > 0) { q.hx[i] -= st * low; q.hy[i] += ct * low; q.hu[i] *= 0.4; q.hv[i] *= 0.4; } }
           const lx = q.hx[i] - q.hx[i - 1], ly = q.hy[i] - q.hy[i - 1], long = Math.hypot(lx, ly) / (L * 1.4); if (long > 1) { q.hx[i] = q.hx[i - 1] + lx / long; q.hy[i] = q.hy[i - 1] + ly / long; q.hu[i] *= 0.5; q.hv[i] *= 0.5; }
         }
       }
@@ -1770,7 +1774,7 @@
     locks(ink, q, W, who, ly) {
       const B = W.body, J = q.J, h = q.h, w = B.wave, r = HR * h * lerp(1, this.big, 0.5), lag = clamp(q.hx[3] - q.hx[0] + q.fx * 0.03, -0.12, 0.12), yaw = q.yaw;
       for (let e = -1; e <= 1; e += 2) {
-        const a = yaw + e * 1.28, z = Math.cos(a), show = smooth(-0.45, 0.1, z);
+        const a = yaw + e * 1.28, z = Math.cos(a), show = smooth(-0.45, 0.1, z) * (this.pivot ? smooth(0.75, 0.35, Math.abs(this.st)) : 1);        // lying down it slides back off the shoulders
         if (show <= 0.02) continue;
         const x0 = J[HED] + Math.sin(a) * r * 0.98, y0 = J[HED + 1] + r * 0.25, x1 = J[CHE] + q.fz * e * 0.052 * h + q.fx * 0.05 * h, y1 = J[CHE + 1] - 0.155 * h * B.length, m = 7;
         for (let i = 0; i < m; i++) {

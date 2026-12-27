@@ -1698,7 +1698,7 @@
   // Somebody who moves on their own in a moment for two
   function drawPuppet(fb, S, u, p) {
     const A = p.A, K = WOL.RoomKit, m = u.m; if (!A.sits && !p.h && !p.lieTo && !(p.fade < 1)) footShadow(fb, S, p.X, p.Z, 24, 0.5);
-    if (m.d.back) m.d.back(K, fb, S, u, m, p); const wet = POOL && p.h < -14 && WOL.Sunny.dip(fb, S, A, Math.max(p.Z, POOL.z0 + 3)); if (p.fade === undefined || p.fade > 0.03) A.draw(fb, p.fade < 1 ? { alpha: p.fade } : undefined); if (wet) WOL.Sunny.dipped(fb, S, wet);
+    if (m.d.back) m.d.back(K, fb, S, u, m, p); const wet = POOL && (p.h < -14 || p.A.hang) && WOL.Sunny.dip(fb, S, A, Math.max(p.Z, POOL.z0 + 3)); if (p.fade === undefined || p.fade > 0.03) A.draw(fb, p.fade < 1 ? { alpha: p.fade } : undefined); if (wet) WOL.Sunny.dipped(fb, S, wet);
     if (Math.abs(p.lieAt) < 0.3) { const w = A.at.scale * 0.6; cover(fb, S, Math.floor(A.at.x - w), Math.floor(A.at.y - A.at.scale / S.P.a * 1.2), Math.ceil(A.at.x + w), Math.ceil(A.at.y + 2), p.Z + (A.sits ? 5 : 3)); }
     if (m.d.front) m.d.front(K, fb, S, u, m, p);
   }

@@ -9,7 +9,7 @@
 
 (function (root) {
   'use strict';
-  const WOL = root.WOL, { clamp, lerp, smooth, Noise } = WOL, { noise2 } = Noise, M = WOL.Moments, D = M.D, W = WOL.Sunny, TAU = Math.PI * 2;
+  const WOL = root.WOL, { clamp, lerp, smooth, damp, Noise } = WOL, { noise2 } = Noise, M = WOL.Moments, D = M.D, W = WOL.Sunny, TAU = Math.PI * 2;
   const near = (S, id) => S.things.find(T => T.it.id === id), gives = (S, k) => S.things.find(T => T.it.gives === k), call = u => u.who || 'two', art = id => WOL.ItemArt.art(id);
   const pet = (S, kinds) => S.pets.find(q => kinds.includes(q.kind) && q.mode === 'stay' && !q.A.busy && !WOL.Household.goal(q.kind)), there = (q, key) => q.mode === 'stay' && q.spot && q.spot.key === key;
 
@@ -78,23 +78,27 @@
     front(K, fb, S, u, m, p) {
       if (p.who === 'he' && two(m)) ring(K, fb, S, m, true); const w = m.wrap[p.who], s = S.P.s(p.Z);
       if (w && w.k > 0.02) { const q = K.at(S, p.X, 92, p.Z); K.put(fb, S, 'towel' + p.who, D.towel(p.who === 'he' ? '#4fb0bc' : '#f08a6c'), 62, 104, q.x, q.y + (1 - w.k) * 3, s, K.light(S, p.X, 90, p.Z, 0.7), w.k); }
-      else if (p.on && !m.out && Math.abs(p.lieAt) > 0.6 && m.on > 2) { const q = K.at(S, p.X - 96, p.h + 25, p.Z); K.put(fb, S, 'drink', D.drink, 17, 26, q.x, q.y, s, K.light(S, p.X, 60, p.Z, 0.8), smooth(2, 3, m.on)); }
+      else if (p.on && !m.out && Math.abs(p.lieAt) > 0.6 && m.on > 2) { const q = K.at(S, p.X - 14, p.h + 32, p.Z); K.put(fb, S, 'drink', D.drink, 17, 26, q.x, q.y, s, K.light(S, p.X, 60, p.Z, 0.8), smooth(2, 3, m.on)); }
     },
-    end(K, S, u, m) { give(K, S, m); for (const p of m.cast) { p.lieTo = 0; if (p.h < -4) { p.lieAt = 0; p.h = 0; p.Z = K.POOL.z0 - 24; if (p.A.house === 'swim') K.wear(p.A, p.who, 'robe'); } } }
+    end(K, S, u, m) { give(K, S, m); for (const p of m.cast) { p.lieTo = 0; if (p.h < -3) { p.lieAt = p.A.laid = 0; p.flat = false; p.A.hang = false; p.seat = null; p.way = p.slide = p.leap = null; p.h = 0; p.Z = K.POOL.z0 - 24; if (p.A.house === 'swim') K.wear(p.A, p.who, 'robe'); } } }
   });
   // Onto the mattress, into the ring
   function settle(K, S, u, m, p) {
     const lies = !(p.who === 'he' && two(m)), at = lies ? m.B : m.R; if (!m.fast) { S.sound('splash', { x: K.across(S, at.x, at.z), power: 0.4 }); W.splash(S, at.x, at.z, 0.9); W.drops(S, at.x, 0, at.z, 8, 0.7); }
-    p.A.face('front', m.fast ? 0 : 0.5); if (lies) { p.A.pose('standing', { seconds: m.fast ? 0 : 0.8, look: 'out' }); K.slide(m, p, { x: at.x + (p.who === 'he' ? 92 : 86), z: at.z, h: 3, lie: -1 }, 1.3, () => { p.on = 1; p.base = { x: p.X, z: p.Z, h: p.h }; }); }
+    p.A.face('front', m.fast ? 0 : 0.5); if (lies) {
+      // Up onto its edge with both hands, the legs still in the water; then she stretches out
+      const spot = { x: at.x + 5, z: at.z, h: -5, side: -1, seat: 0, back: 0.93, pillow: 9, slow: 1.15, face: p.who === 'she' && Math.random() < 0.4 ? 'front' : null, hands: Math.random() < 0.5 ? ['belly', 'nape'] : ['nape', 'nape'], head: 0.8 }, lie = () => K.recline(m, p, spot, () => { p.on = 1; p.A.hang = false; p.base = { x: p.X, z: p.Z, h: p.h }; }); p.seat = 0; if (m.fast) { lie(); return; }
+      p.A.hang = true; p.A.pose('sitting', { sit: true, seconds: 0.9, look: 'down', hands: ['edge', 'edge'] }); K.slide(m, p, { x: at.x + 8, z: at.z - 3, h: -4 }, 1.05, () => { W.drops(S, p.X, 0, p.Z, 7, 0.6); p.A.pose('sitting', { sit: true, seconds: 0.5, hands: ['tuck', 'edge'] }); K.slide(m, p, {}, K.tempo(p, 0.8), lie); });
+    }
     else { p.A.pose('sitting', { sit: true, seconds: m.fast ? 0 : 0.9, look: 'out' }); p.seat = 44; K.slide(m, p, { x: at.x, z: at.z, h: -40 }, 1.1, () => { p.on = 1; p.base = { x: p.X, z: p.Z, h: p.h }; }); }
   }
   // The water carries them a little to and fro
   const sway = (m, who) => { const t = m.t, k = 1 + m.rock * 2.4, o = who ? 1.9 : 0; return { x: 13 * Math.sin(t * 0.23 + o), z: 5 * Math.sin(t * 0.17 + o * 2), h: 1.5 * k * Math.sin(t * 1.5 + o), a: 0.012 * k * Math.sin(t * 1.1 + o) }; };
-  function drift(m) { for (const p of m.cast) if (p.on && p.base && !p.off) { const lies = Math.abs(p.lieAt) > 0.6, q = sway(m, lies ? 0 : 1), e = Math.min(1, (p.ease = (p.ease || 0) + m.dt * 0.5)); p.X = p.base.x + q.x * e; p.Z = p.base.z + q.z * e; p.h = p.base.h + q.h * e; if (lies) p.lieAt = -1 + q.a * e; } }
+  function drift(m) { for (const p of m.cast) if (p.on && p.base && !p.off) { const lies = Math.abs(p.lieAt) > 0.6, q = sway(m, lies ? 0 : 1), e = Math.min(1, (p.ease = (p.ease || 0) + m.dt * 0.5)); p.X = p.base.x + q.x * e; p.Z = p.base.z + q.z * e; p.h = p.base.h + q.h * e; if (lies) p.lieAt = -p.back + q.a * e; } }
   function mattress(K, fb, S, m) { const p = m.cast.find(p => p.on && !p.off && Math.abs(p.lieAt) > 0.6), q = sway(m, 0), e = p ? Math.min(1, p.ease || 0) : 0; const a = K.at(S, m.B.x + q.x * e, -13 + 20 + q.h * (p ? e : 0.6), m.B.z + q.z * e); K.put(fb, S, 'mat', (c, w, h) => art('float-bed')(c, w, h, { t: 0 }), 178, 40, a.x, a.y, S.P.s(m.B.z), K.light(S, m.B.x, 30, m.B.z, 0.6)); }
   function ring(K, fb, S, m, front) { const p = m.he, q = sway(m, 1), e = p.on && !p.off ? Math.min(1, p.ease || 0) : 0, a = K.at(S, m.R.x + q.x * e, 5 + q.h * Math.max(0.6 * (1 - e), e), m.R.z + q.z * e); if (!front && p.on && !p.off) return; if (front && !(p.on || p.slide && p.h > -100 && p.A.sits) ) return; K.put(fb, S, 'ring', (c, w, h) => art('float-donut')(c, w, h, { t: 0 }), 116, 36, a.x, a.y, S.P.s(m.R.z), K.light(S, m.R.x, 30, m.R.z, 0.6)); }
   function leave(K, S, u, m, p, i) {
-    const P = K.POOL, x = clamp(p.X - (Math.abs(p.lieAt) > 0.6 ? 80 : 0), P.x0 + 50, P.x1 - 50); p.off = 1; p.lieTo = 0; S.sound('splash', { x: K.across(S, x, p.Z), power: 0.6 }); p.A.pose('standing', { seconds: 0.6 }); p.seat = null;
+    const P = K.POOL, x = clamp(p.X, P.x0 + 50, P.x1 - 50); p.off = 1; if (p.flat) { p.edge = { x: p.X, z: p.Z - 3, h: -4 }; p.A.hang = true; K.rouse(m, p, () => { p.A.hang = false; leave(K, S, u, m, p, i); }); return; } p.lieTo = 0; S.sound('splash', { x: K.across(S, x, p.Z), power: 0.6 }); p.A.pose('standing', { seconds: 0.6 }); p.seat = null;
     leap(m, p, { x, z: p.Z - 26, h: -106, lie: 0 }, 0.9, 6, () => { W.plunge(S, p.X, p.Z, 0.6); p.A.pose('gliding', { seconds: 0.5 }); K.face(m, p, 'away'); K.slide(m, p, { z: P.z0 + 24 }, 1.8, () => { p.A.pose('jumping', { seconds: 0.3 }); S.sound('splash', { x: K.across(S, x, p.Z), power: 0.5 }); W.drops(S, p.X, 0, p.Z, 12, 0.9); leap(m, p, { x: p.X, z: P.z0 - 26, h: 0 }, 0.8, 34, () => { K.face(m, p, 'front'); p.A.pose('standing', { seconds: 0.4 }); W.drops(S, p.X, 60, p.Z, 9, 0.5); if (i) K.say(S, 'he', 'Ven, te seco.', 2.2); K.slide(m, p, {}, 0.7, () => { m.wrap[p.who] = { t: 0, k: 0 }; }); }); }); });
   }
   D.towel = col => (c, w, h) => { const g = c.createLinearGradient(0, 0, w, 0); g.addColorStop(0, '#ffffff'); g.addColorStop(0.3, col); g.addColorStop(1, '#2c4a66'); c.fillStyle = col; c.beginPath(); c.moveTo(w * 0.22, 2); c.quadraticCurveTo(w * 0.5, h * 0.05, w * 0.78, 2); c.quadraticCurveTo(w * 0.98, h * 0.3, w * 0.9, h); c.lineTo(w * 0.1, h); c.quadraticCurveTo(w * 0.02, h * 0.3, w * 0.22, 2); c.fill(); c.save(); c.clip(); c.fillStyle = 'rgba(255,255,255,.86)'; for (let i = 0; i < 4; i++) c.fillRect(0, h * (0.2 + i * 0.22), w, h * 0.07); c.globalAlpha = 0.3; c.fillStyle = g; c.fillRect(0, 0, w, h); c.restore(); c.strokeStyle = 'rgba(40,50,80,.4)'; c.lineWidth = 2; c.beginPath(); c.moveTo(w * 0.56, 4); c.quadraticCurveTo(w * 0.46, h * 0.5, w * 0.54, h); c.stroke(); };
@@ -118,37 +122,70 @@
   });
 
   /* ---------- The hammock ----------
-     It holds two, if they agree. After a while they do not. */
+     It gives way under whoever sits down in it. First he, then she: they sit down,
+     swing their legs in and lie close together. Her head is on his shoulder. */
 
-  const SLING = { dip: 44, y: 36 }, COLS = ['#ef7f62', '#fbf6ec', '#4fb0bc', '#ffcf5a', '#fbf6ec', '#f27a9e', '#4fb0bc', '#fbf6ec', '#ef7f62'];
-  D.sling = (c, w, h) => { const n = 24; for (let i = 0; i < n; i++) { const a = i / n, b = (i + 1) / n, Y = u => 3 + SLING.dip * Math.sin(u * Math.PI), X = u => u * w; c.fillStyle = COLS[Math.min(8, a * 9 | 0)]; c.beginPath(); c.moveTo(X(a), Y(a)); c.lineTo(X(b) + 0.5, Y(b)); c.lineTo(X(b) + 0.5, Y(b) + 17); c.lineTo(X(a), Y(a) + 17); c.fill(); c.fillStyle = 'rgba(255,255,255,.34)'; c.fillRect(X(a), Y(a), X(b) - X(a) + 0.5, 3); c.fillStyle = 'rgba(70,30,60,.20)'; c.fillRect(X(a), Y(a) + 11, X(b) - X(a) + 0.5, 6); c.strokeStyle = '#fbf6ec'; c.lineWidth = 1.6; c.beginPath(); c.moveTo((X(a) + X(b)) / 2, Y(a) + 17); c.lineTo((X(a) + X(b)) / 2, Y(a) + 25); c.stroke(); } };
+  const WEB = ['#ef7f62', '#fbf6ec', '#4fb0bc', '#ffcf5a', '#fbf6ec', '#f27a9e', '#4fb0bc', '#fbf6ec', '#ef7f62'], KNOT = 76;
+  const shade = (c, k) => { const n = parseInt(c.slice(1), 16), f = v => clamp(Math.round(k > 0 ? v + (255 - v) * k : v * (1 + k)), 0, 255); return 'rgb(' + f(n >> 16) + ',' + f(n >> 8 & 255) + ',' + f(n & 255) + ')'; };
+  // Height of the cloth at x (0..270): lower where somebody is
+  const web = (m, x) => { const u = clamp((x - 34) / 202, 0, 1), d = (x - m.px) / 52; return KNOT - 40 * Math.sin(u * Math.PI) - m.dip * Math.exp(-d * d) * Math.min(1, 4 * u, 4 * (1 - u)); };
+  const strip = (c, h, m, a, b, wide, tone, fringe) => { for (let x = 34; x < 236; x += 2) { const y = h - web(m, x), k = Math.min(8, (x - 34) / 202 * 9 | 0), g = c.createLinearGradient(0, y - a, 0, y + b); g.addColorStop(0, shade(WEB[k], tone + 0.24)); g.addColorStop(0.45, shade(WEB[k], tone)); g.addColorStop(1, shade(WEB[k], tone - 0.34)); c.fillStyle = g; c.fillRect(x, y - a, 2.5, a + b); if (fringe && (x - 34) % 8 === 0) { c.strokeStyle = '#fbf6ec'; c.lineWidth = 1.7; c.beginPath(); c.moveTo(x + 1, y + b); c.lineTo(x + 1 + m.sw * 1.2, y + b + 8); c.stroke(); } } };
+  D.webBack = m => (c, w, h) => {
+    const W = '#c08a52', line = (l, col, a, b) => { c.strokeStyle = col; c.lineWidth = l; c.beginPath(); c.moveTo(a[0], a[1]); c.lineTo(b[0], b[1]); c.stroke(); };
+    for (const x of [9, w - 9]) { const s = x < 50 ? 1 : -1; line(8, '#ad7c49', [x, 6], [x + 4 * s, h - 2]); line(5, '#86603a', [x + 4 * s, h - 28], [x + 34 * s, h - 2]); c.fillStyle = '#d6a878'; c.beginPath(); c.arc(x, 7, 6, 0, 7); c.fill(); } line(5, '#86603a', [14, h - 4], [w - 14, h - 4]);
+    for (const e of [0, 1]) for (let i = 0; i < 5; i++) line(1.8, '#f3e4c8', [e ? w - 10 : 10, 16], [e ? w - 36 : 36, h - KNOT - 16 + i * 6]);
+    strip(c, h, m, 16, 8, 0, -0.16); c.save(); c.translate(58, h - web(m, 62) - 15); c.rotate(0.28); c.fillStyle = '#fffaf0'; c.beginPath(); c.roundRect(-19, -8, 38, 16, 8); c.fill(); c.restore();
+  };
+  D.webFront = m => (c, w, h) => strip(c, h, m, 1, 13, 0, 0.02, true);
   M.define('hammock', {
     cast: true, calm: true,
     begin(K, S, u, m) {
-      const T = m.T = K.thing(S, u); m.on = 0; m.sw = 0; K.shoo(S, m, [T.key]); m.amp = m.fast ? 1 : 0;
-      m.enter = (p, i) => K.go(m, p, T.x + 46 + i * 22, T.z + 30, () => { K.lie(m, p, { x: T.x + (p.who === 'he' ? 92 : 84), z: T.z + (p.who === 'he' ? 0 : 1), h: two(m) ? p.who === 'he' ? 58 : 40 : 46, side: -1, outX: T.x + 40 + i * 24, outZ: T.z + 34 }, () => { p.on = 1; p.base = p.X; p.high = p.h; S.sound('creak', { x: K.across(S, T.x, T.z) }); }); if (!m.fast) S.sound('cloth', { x: K.across(S, T.x, T.z) }); });
-      take(K, S, m, T); m.cast.forEach((p, i) => { if (m.fast) m.enter(p, i); else K.slide(m, p, {}, 0.1 + i * 1.5, () => m.enter(p, i)); });
+      const T = m.T = K.thing(S, u), pair = two(m), R = Math.random; m.on = 0; m.sw = 0; m.kick = 0; m.dip = 4; m.px = 135; m.how = R() < 0.5 ? 0 : 1; K.shoo(S, m, [T.key]); m.amp = m.fast ? 1 : 0;
+      m.enter = (p, i) => {
+        const he = p.who === 'he', back = pair && he, seat = 26; p.spot = { x: T.x + (back ? -3 : pair ? 17 : 4), z: T.z + (back ? 0 : 5), h: back ? 6 : pair ? -8 : 0, side: -1, seat, back: back ? 0.74 : 0.8, legs: 0.2, pillow: 52, slow: 1.1, face: !pair && he || back ? null : 'front', head: back || !pair ? 0.95 : 0, hands: back ? ['belly', 'nape'] : pair ? ['pillow', 'pillow'] : he ? ['nape', 'nape'] : ['pillow', 'belly'] };
+        p.edge = { x: T.x + (pair ? he ? 22 : -14 : 6), z: T.z + 9, h: 0 }; const x = K.across(S, T.x, T.z), lie = () => K.recline(m, p, p.spot, () => { p.on = 1; p.ease = 0; }); if (m.fast) { p.seat = seat; lie(); p.ease = 1; return; }
+        // Turned round, a look back at it, and down
+        K.go(m, p, p.edge.x, T.z + 32, () => K.sit(m, p, { x: p.edge.x, z: p.edge.z, seat, facing: 'front', look: 'down' }, () => {
+          p.rise = [p.edge.x, T.z + 34]; m.kick = 1; S.sound('creak', { x, power: 1 }); p.A.pose('sitting', { sit: true, seconds: 0.5, hands: ['edge', 'edge'], look: 'down' }); if (R() < 0.6) p.A.laugh(1.1);
+          K.slide(m, p, {}, K.tempo(p, 0.9), () => { S.sound('cloth', { x }); lie(); if (!i) m.free = 1; });
+        }));
+      };
+      (S.away || (S.away = {}))[T.key] = 1; m.took = [T.key]; K.refresh(S);
+      m.cast.forEach((p, i) => { if (m.fast) m.enter(p, i); else if (!i) K.slide(m, p, {}, 0.2, () => m.enter(p, i)); else { const wait = () => m.free ? m.enter(p, i) : K.slide(m, p, {}, 0.3, wait); K.go(m, p, T.x - 66, T.z + 40, () => { K.face(m, p, 'right'); wait(); }); } });
+      if (m.fast) { m.dip = 14; m.on = 3; }
+    },
+    always(K, S, u, m, dt) {
+      const T = m.T; let w = 0, at = 0; for (const p of m.cast) if (p.A.sits && !p.leap) { w += 1; at += p.X - T.x + 135; }
+      m.dip += ((w ? 7 + 5 * w : 0) - m.dip) * damp(5, dt); if (w) m.px += (at / w - m.px) * damp(4, dt); m.kick = Math.max(0, m.kick - dt * 0.7);
+      const was = m.sw; m.amp += ((m.over ? 0.2 : w ? m.wild ? 3 : 0.9 : 0.12) - m.amp) * Math.min(1, dt * 0.9); m.sw = (m.amp + m.kick * 1.2) * Math.sin(m.t * (m.wild ? 2.5 : 1.35)); if (was > 0 !== m.sw > 0 && w) S.sound('creak', { x: K.across(S, T.x, T.z), power: m.wild ? 1 : 0.5 });
+      // Towards us and away again: it comes nearer, and a little higher at both ends
+      for (const p of m.cast) if (p.on && p.flat && !p.leap && !p.slide) { const e = p.ease = Math.min(1, (p.ease || 0) + dt * 0.6); p.X = p.spot.x + m.sw * 1.6 * e; p.Z = p.spot.z + m.sw * 1.1 * e; p.h = p.spot.h + (Math.abs(m.sw) * 0.9 - m.sw * 0.9) * e; p.lieAt = -p.back + m.sw * 0.012 * e; }
     },
     tick(K, S, u, m, dt) {
-      const T = m.T, R = S.rand, x = K.across(S, T.x, T.z), was = m.sw; if (m.over) return; fly(m, dt); const all = m.cast.every(p => p.on); m.amp += ((all ? m.wild ? 3.2 : 1 : 0.25) - m.amp) * Math.min(1, dt * 1.2); m.sw = m.amp * Math.sin(m.t * (m.wild ? 2.5 : 1.35));
-      for (const p of m.cast) if (p.on && !p.leap) { p.X = p.base + m.sw * 5; p.lieAt = -1 + m.sw * 0.022; p.h = p.high + Math.abs(m.sw) * 0.8; }
-      if (was > 0 !== m.sw > 0) S.sound('creak', { x, power: m.wild ? 1 : 0.55 });
-      if (!all) return; m.on += dt;
-      if (m.on > 5 && !m.cat) { m.cat = 1; if (!K.perch(S, R() < 0.5 ? 'luna' : 'cat', { key: T.key, x: T.x + 8, z: T.z + 2, h: 66, order: T.z + 8, base: T.z + 40, pose: 'loaf', long: 60 })) m.cat = 0, m.on = Math.min(m.on, 4.6); else m.puss = S.pets.find(q => q.to && q.to.key === T.key); }
-      if (m.puss && m.puss.spot && m.puss.spot.key === T.key) m.puss.spot.x = T.x + 8 + m.sw * 5;
+      const T = m.T, R = S.rand, x = K.across(S, T.x, T.z); if (m.over) return; fly(m, dt); if (!m.cast.every(p => p.on)) return; m.on += dt;
+      if (m.on > 5 && !m.cat) { m.cat = 1; if (!K.perch(S, R() < 0.5 ? 'luna' : 'cat', { key: T.key, x: T.x + 14, z: T.z + 2, h: 58, order: T.z + 9.5, base: T.z + 40, pose: 'loaf', long: 60 })) m.cat = 0, m.on = Math.min(m.on, 4.6); else m.puss = S.pets.find(q => q.to && q.to.key === T.key); }
+      if (m.puss && m.puss.spot && m.puss.spot.key === T.key) m.puss.spot.x = T.x + 14 + m.sw * 1.6;
+      if (two(m)) K.every(m, 'love', dt, 9, 16, () => { const h = m.she.A.anchor('heads'); K.love(S, h.x + 2, h.y - 2, 3); });
+      for (const p of m.cast) { const k = p.A.knees || (p.A.knees = [0.12, 0.12]), w = p.bend || (p.bend = [0.1, 0.4]); for (const i of [0, 1]) k[i] += (w[i] - k[i]) * damp(1.2, dt); K.every(m, 'knee' + p.who, dt, 5, 11, () => { w[0] = R() * 0.55; w[1] = R() * 0.55; }); }
       // One of them wanted to turn over
       if (m.on > 12 && !m.tip && u.left > 15) { m.tip = 1; m.wild = 1; K.say(S, two(m) ? 'she' : call(u), two(m) ? '¡No te muevas!' : 'Uy, uy, uy…', 2); }
       if (m.tip === 1 && m.on > 15) {
-        m.tip = 2; m.wild = 0; S.sound('flip', { x }); const c = m.puss; if (c && c.spot && c.spot.key === T.key) K.wakePet(S, c); m.cast.forEach((p, i) => { p.on = 0; leap(m, p, { x: p.X + (i ? 14 : -34), z: T.z + 34 + i * 12, h: 5, lie: -1 }, 0.55, 26, () => { S.sound('cloth', { x }); const q = K.at(S, p.X - 80, 6, p.Z); for (let k = 0; k < 12; k++) K.mote(S, { x: q.x + (R() - 0.5) * 30, y: q.y, vx: (R() - 0.5) * 9, vy: -3 - R() * 3, life: 0.9, g: K.GL[R() < 0.5 ? "'" : ','] || K.GL['·'], c: [0.62, 0.86, 0.4], glow: 0.1 }); }); });
-        later(S, u, m, 1.5, () => { giggles(S, m, x); K.say(S, two(m) ? 'he' : call(u), two(m) ? 'Fue la hamaca.' : 'Nadie vio nada.', 2.4); const h = m.cast[0].A.anchor('heads'); if (two(m)) K.love(S, h.x + 4, h.y - 2, 7); K.gather(S, ['dog', 'saga', 'pup'], [[T.x - 128, T.z + 62, 'right'], [T.x + 132, T.z + 58, 'left'], [T.x + 20, T.z + 92, 'away']], { long: 16 }); });
-        m.cast.forEach((p, i) => later(S, u, m, 4 + i * 0.7, () => K.slide(m, p, { x: p.X - 60, h: 0, lie: 0 }, 1.2, () => { m.enter(p, i); }))); m.on = 13; u.left = Math.max(u.left, 24);
+        m.tip = 2; m.wild = 0; m.kick = 1; S.sound('flip', { x }); const c = m.puss; if (c && c.spot && c.spot.key === T.key) K.wakePet(S, c);
+        m.cast.forEach((p, i) => { p.on = 0; p.A.legUp = 0; p.A.pose('lying', { seconds: 0.4, hands: ['open', 'open'] }); leap(m, p, { x: p.X + (i ? 46 : -26), z: T.z + 36 + i * 13, h: -p.seat, lie: -0.96 }, 0.6, 24, () => { S.sound('cloth', { x }); const q = K.at(S, p.X - 30, 6, p.Z); for (let k = 0; k < 14; k++) K.mote(S, { x: q.x + (R() - 0.5) * 60, y: q.y, vx: (R() - 0.5) * 9, vy: -3 - R() * 3, life: 0.9, g: K.GL[R() < 0.5 ? "'" : ','] || K.GL['·'], c: [0.62, 0.86, 0.4], glow: 0.1 }); }); });
+        later(S, u, m, 1.5, () => { giggles(S, m, x); m.cast.forEach(p => p.A.pose('lying', { seconds: 0.5, hands: ['belly', p.who === 'she' ? 'mouth' : 'belly'] })); K.say(S, two(m) ? 'he' : call(u), two(m) ? 'Fue la hamaca.' : 'Nadie vio nada.', 2.4); const h = m.cast[0].A.anchor('heads'); if (two(m)) K.love(S, h.x + 4, h.y - 2, 7); K.gather(S, ['dog', 'saga', 'pup'], [[T.x - 128, T.z + 62, 'right'], [T.x + 132, T.z + 58, 'left'], [T.x + 20, T.z + 92, 'away']], { long: 16 }); });
+        m.free = 0; m.cast.forEach((p, i) => later(S, u, m, 4 + i * 0.8, () => { p.edge = { x: p.X, z: p.Z + 3, h: -p.seat }; p.rise = [p.X, p.Z + 6]; K.rouse(m, p, () => K.getUp(m, p, () => { const wait = () => !i || m.free ? m.enter(p, i) : K.slide(m, p, {}, 0.3, wait); wait(); })); })); m.on = 13; u.left = Math.max(u.left, 28);
       }
       if (m.tip === 2) K.sleepy(S, m.cast[R() * m.cast.length | 0], m, dt); K.every(m, 'leaf', dt, 2, 5, () => { const q = K.at(S, T.x + (R() - 0.5) * 200, 190, T.z); K.mote(S, { x: q.x, y: q.y, vx: 1.4, vy: 2, life: 4.4, g: K.GL['•'] || K.GL['·'], c: [0.6, 0.82, 0.36], glow: 0.05, sway: 7 }); });
     },
-    back(K, fb, S, u, m, p) { if (p !== m.cast[0]) return; const T = m.T, n = Math.round(clamp(m.sw, -3.4, 3.4) * 2), q = K.at(S, T.x, T.it.h / 2, T.z); K.put(fb, S, 'hammock' + n, (c, w, h) => art('hammock')(c, w, h, { t: 0, swing: n * 1.6, dip: SLING.dip }), T.it.w, T.it.h, q.x, q.y, S.P.s(T.z), K.light(S, T.x, 60, T.z, 0.6)); },
-    front(K, fb, S, u, m, p) { if (p !== m.cast[m.cast.length - 1] || !m.cast.some(p => p.on)) return; const T = m.T, w = 196, h = 76, q = K.at(S, T.x + m.sw * 5, T.it.h - SLING.y - h / 2 + 2, T.z); K.put(fb, S, 'sling', D.sling, w, h, q.x, q.y, S.P.s(T.z), K.light(S, T.x, 60, T.z, 0.6)); },
-    end(K, S, u, m) { give(K, S, m); for (const q of S.pets) if (q.spot && q.spot.key === m.T.key) q.left = Math.min(q.left, 0.4); }
+    layers(K, S, u, m) {
+      const T = m.T, s = S.P.s(T.z), sig = Math.round(m.dip * 2) + '|' + Math.round(m.px / 2) + '|' + Math.round(m.sw * 2), l = K.light(S, T.x, 60, T.z, 0.6), draw = (name, art) => fb => { const b = K.live(S, m, name, T.it.w, T.it.h, s, sig, art(m)), q = K.at(S, T.x - T.it.w / 2, 0, T.z); K.blitLit(fb, b, q.x - 1 + m.sw * 0.4, q.y - b.rows + (name === 'web' ? m.sw * 0.25 : 0), l, 1); };
+      return [{ z: T.z - 2, draw: draw('posts', D.webBack) }, { z: T.z + 8.6, draw: draw('web', D.webFront) }];
+    },
+    leave(K, S, u, m, p, walk) { p.leap = null; m.wild = 0; const i = two(m) && p.who === 'he' ? 1 : 0; if (p.flat && p.h < -p.seat + 4) { p.edge = { x: p.X, z: p.Z + 3, h: -p.seat }; p.rise = [p.X, p.Z + 6]; } p.way = p.slide = null; if (p.flat) K.slide(m, p, {}, 0.1 + i * K.tempo(p, 1.1), () => K.rouse(m, p, () => { m.kick = 1; K.getUp(m, p, walk); })); else if (p.A.sits) K.getUp(m, p, walk); else walk(); },
+    end(K, S, u, m) { for (const q of S.pets) if (q.spot && q.spot.key === m.T.key) q.left = Math.min(q.left, 0.4); }
   });
+  // The hammock belongs to the room again once they stand beside it
+  const over = M.back; M.back = function (S, u, dt) { const m = u.m, done = over(S, u, dt); if (done && m && m.act === 'hammock') give(M.kit(), S, m); return done; };
 
   /* ---------- The barbecue ---------- */
 

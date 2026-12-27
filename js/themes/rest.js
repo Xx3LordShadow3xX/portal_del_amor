@@ -8,6 +8,7 @@
          comfortable side. x, z: where the hips end up. side -1: head to the
          left. back: how far they lean (1 = flat). face: 'front' on the side,
          towards us; nothing: on the back. hands: see HANDS in engine/couple.js
+         pillow: how high above the floor their hair comes to rest
      K.rouse(m, p, then)      the way back to sitting on the edge
      K.tempo(p, k)            seconds, a little different for each of them and every time
 
@@ -23,7 +24,7 @@
   K.tempo = (p, k) => (k === undefined ? 1 : k) * (p.who === 'he' ? 1.08 : 0.94) * (0.86 + Math.random() * 0.3);
 
   K.recline = function (m, p, o, then) {
-    const A = p.A, fast = m.fast, k = o.slow || 1; p.flat = true; p.side = o.side; p.lieTo = 0; A.along = -o.side; p.edge = p.edge || { x: p.X, z: p.Z, h: p.h || 0 }; p.back = o.back === undefined ? 0.9 : o.back;
+    const A = p.A, fast = m.fast, k = o.slow || 1; p.flat = true; p.side = o.side; p.lieTo = 0; A.along = -o.side; A.legUp = o.legs || 0; A.pillow = o.pillow === undefined ? null : (o.pillow - (o.h || 0)) / 175; p.edge = p.edge || { x: p.X, z: p.Z, h: p.h || 0 }; p.back = o.back === undefined ? 0.9 : o.back;
     if (fast) { p.seat = o.seat === undefined ? p.seat : o.seat; A.seat = (p.seat || 0) * A.at.scale / 175; A.laid = 1; p.X = o.x; p.Z = o.z; p.h = o.h || 0; p.lieAt = o.side * p.back; A.pose('lying', { seconds: 0, hands: o.hands, head: o.head }); A.facing = ''; A.face(o.face || inward(p), 0); A.pose('lying', { seconds: 0, hands: o.hands, head: o.head }); if (then) then(p); return; }
     A.pose('sitting', { sit: true, look: 'down', hands: ['edge', 'edge'] }); A.facing = ''; A.face(inward(p), K.tempo(p, 1.15 * k));
     K.slide(m, p, { x: o.x, z: o.z, h: o.h || 0, laid: 1 }, K.tempo(p, 1.3 * k), () => {
@@ -43,6 +44,13 @@
   // The first minute after sleep: a stretch, sleepy eyes, or simply up
   const wakes = [['stretch', 'stretch', 'up'], ['eyes', 'eyes', 'down'], ['stretch', 'mouth', 'up'], ['knees', 'knees', 'down']];
   K.wakeUp = function (m, p, then) { const w = wakes[Math.random() * 4 | 0]; p.A.pose('sitting', { sit: true, seconds: 0.55, look: w[2], hands: [w[0], w[1]] }); K.slide(m, p, {}, K.tempo(p, 1.25), then); };
+
+  /* A drawing that changes while they use it: W x H cm, painted again when `sig` is another one */
+  K.live = function (S, m, name, W, H, s, sig, draw) {
+    const L = m.live || (m.live = {}), q = L[name] || (L[name] = {}), cols = Math.ceil(W * s) + 2, rows = Math.ceil(H * s / S.aspect) + 1; if (q.cols !== cols) { q.painter = S.painter(cols, rows); q.cols = cols; q.sig = null; }
+    if (q.sig !== sig) { q.sig = sig; q.fb = q.painter.paint(c => { c.translate(1, rows * S.aspect - H * s); c.scale(s, s); c.lineCap = c.lineJoin = 'round'; draw(c, W, H); }, { fill: 0.92, ink: 1.16 }); }
+    return q.fb;
+  };
 
   /* ---------- The quilt ----------
      A cloth that lies on whatever is under it. x runs from the head of the bed
@@ -101,7 +109,7 @@
       const T = m.T = K.thing(S, u), f = T.flip ? -1 : 1, B = m.B = { f, at: x => T.x + f * (x - T.it.w / 2), z: T.z + 3 }, edge = T.z + 15, pair = two(m), R = Math.random;
       m.long = 0; m.wave = 0; m.how = R() < 0.6 ? 0 : 1; m.hem = m.to = m.fast ? REST : 78; K.shoo(S, m, [T.key]); (S.bare || (S.bare = {}))[T.key] = 1; K.refresh(S);
       m.cast.forEach((p, i) => {
-        const he = p.who === 'he', back = pair && he, spot = { x: B.at(back ? 119 : pair ? 122 : 120), z: T.z + (back ? 1 : 9), h: back ? 5 : pair ? -3 : 2, side: -f, seat: SEAT, back: back ? 0.86 : 0.93, face: back || !pair && he && R() < 0.6 ? null : 'front', head: back || !pair && he ? -f * 0.95 : 0, hands: back ? ['belly', m.how ? 'grab' : 'nape'] : !pair && he ? ['nape', 'belly'] : ['pillow', 'pillow'] };
+        const he = p.who === 'he', back = pair && he, spot = { x: B.at(back ? 119 : pair ? 122 : 120), z: T.z + (back ? 1 : 9), h: back ? 5 : pair ? -3 : 2, side: -f, seat: SEAT, pillow: 60, back: back ? 0.86 : 0.93, face: back || !pair && he && R() < 0.6 ? null : 'front', head: back || !pair && he ? -f * 0.95 : 0, hands: back ? ['belly', m.how ? 'grab' : 'nape'] : !pair && he ? ['nape', 'belly'] : ['pillow', 'pillow'] };
         p.spot = spot; p.edge = { x: B.at(pair ? he ? 142 : 100 : 122), z: edge, h: 0 }; p.rise = [p.edge.x, edge + 24];
         const settle = () => K.recline(m, p, spot, () => { p.in = 1; });
         if (m.fast) { K.wear(p.A, p.who, 'pajamas'); m.dressed = true; m.long = 6; settle(); return; }
@@ -150,5 +158,5 @@
     end(K, S, u, m) { m.pull = null; }
   });
   // The made bed is back when the last of them stands on the floor
-  const back = M.back; M.back = function (S, u, dt) { const m = u.m, done = back(S, u, dt); if (done && m && m.T && S.bare && S.bare[m.T.key]) { delete S.bare[m.T.key]; K.refresh(S); } return done; };
+  const back = M.back; M.back = function (S, u, dt) { const m = u.m, done = back(S, u, dt); if (done && m && m.T && S.bare && S.bare[m.T.key]) { delete S.bare[m.T.key]; M.kit().refresh(S); } return done; };
 })(typeof globalThis !== 'undefined' ? globalThis : this);
