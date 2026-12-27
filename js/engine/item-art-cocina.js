@@ -86,8 +86,8 @@
     clip(c, 2, 2, 74, 163, 9, () => boards(c, 2, 2, 74, 163, 5, HONEY));
     box(c, 2, 2, 74, 7, 4, WALNUT, 1.2); shine(c, 6, 3, 58, WALNUT, 0.55); box(c, 2, 157, 74, 8, 2, WALNUT, 1);
     flat(c, 3, 51, 72, 5, tone(DARK, -0.4)); flat(c, 3, 56, 72, 2.4, tone(HONEY, 0.5));
-    for (const y of [19, 38, 72, 140]) { box(c, 1, y, 20, 6, 3, BRASS, 1.2); ball(c, 17, y + 3, 1.8, 1.8, tone(BRASS, -0.5)); }
-    for (const y of [22, 66]) { flat(c, 60, y - 1, 11, 26, tone(HONEY, -0.45), 5); box(c, 62, y, 7, 24, 3, BRASS, 1.3); }
+    for (const y of [19, 38, 72, 140]) { box(c, 1, y, 21, 7, 3, tone(IRON, -0.15), 1.3); ball(c, 17, y + 3.5, 2, 2, tone(IRON, 0.6)); }
+    for (const y of [22, 66]) { flat(c, 60, y - 1, 11, 26, tone(HONEY, -0.45), 5); box(c, 61.6, y, 8, 25, 3, tone(IRON, -0.1), 1.4); flat(c, 63, y + 3, 2, 18, tone(IRON, 0.6), 1); }
     // A checked towel over the handle, and a heart cut into the wood
     clip(c, 52, 80, 21, 40, 3, () => { checks(c, 52, 80, 21, 40, 5.3, RED); folds(c, 52, 80, 21, 40, 2); }); flat(c, 52, 118, 21, 3, tone(RED, -0.2), 1); 
     heart(c, 38, 30, 9, tone(DARK, 0.05)); heart(c, 38.8, 31, 6.6, tone(HONEY, -0.35));
@@ -119,13 +119,13 @@
     box(c, 0, 4, 112, 10, 3, HONEY, 1.2); shine(c, 5, 5, 92, HONEY, 0.55); box(c, 2, 183, 108, 5, 2, WALNUT);
   });
   A.define('island-cabana', (c, w, h) => {
-    for (const x of [12, w - 20]) box(c, x, 16, 9, h - 17, 2, tone(PINE, -0.24)); 
-    box(c, 10, 66, w - 20, 7, 2, PINE, 1);
-    const basket = (x, W, col) => { shape(c, grad(c, x, 0, x + W, 0, tone(col, 0.3), col, tone(col, -0.42)), [x, 47], [x + W, 47], [x + W - 3, 67], [x + 3, 67]); for (let j = 0; j < 3; j++) for (let i = 0; i < W / 7 - 1; i++) flat(c, x + 4 + i * 7 + (j % 2) * 3, 50 + j * 5.4, 4, 3.4, tone(col, j % 2 ? -0.3 : 0.36), 1); line(c, 3, tone(col, 0.35), [x, 47], [x + W, 47]); };
-    for (const [x, y, q] of [[32, 44, 5], [41, 42, 6], [50, 44, 5]]) ball(c, x, y, q, q, '#d99a4e'); basket(24, 36, '#c9975c'); for (const [x, y] of [[80, 45], [104, 45]]) { ball(c, x, y, 6, 6, '#e8604a'); } lawn(c, 84, 47, 16, 5, 13, 3, LEAF, DEEP); basket(72, 42, '#b98248');
-    box(c, 4, 15, w - 8, 25, 3, PINE, 1.1); for (const x of [10, 54, 98]) { door(c, x, 19, 36, 17, PINE, 3.4); knob(c, x + 18, 27.5, BRASS, 3); }
-    line(c, 3.4, BRASS, [w - 4, 25], [w + 0, 25]); clip(c, w - 13, 24, 11, 32, 2, () => { checks(c, w - 13, 24, 11, 32, 3.8, SEA); folds(c, w - 13, 24, 11, 32, 1); });
-    clip(c, 0, 3, w, 13, 3, () => { boards(c, 0, 3, w, 13, 9, HONEY); flat(c, 0, 3, w, 3.6, tone(HONEY, 0.55)); flat(c, 0, 13, w, 3, tone(HONEY, -0.5)); }); for (const x of [8, w - 13]) { box(c, x, 73, 6, 15, 2, tone(PINE, -0.3)); }
+    const G = '#6f9a7c'; flat(c, 14, 40, w - 28, 28, 'rgba(52,22,30,.72)');
+    const basket = (x, W, col) => { shape(c, grad(c, x, 0, x + W, 0, tone(col, 0.35), col, tone(col, -0.42)), [x, 54], [x + W, 54], [x + W - 3, 73], [x + 3, 73]); for (let j = 0; j < 2; j++) for (let i = 0; i < W / 9 - 1; i++) flat(c, x + 4 + i * 9 + j * 4, 60 + j * 6, 5.4, 3.6, tone(col, j ? 0.4 : -0.34), 1); line(c, 3.4, tone(col, 0.5), [x, 55], [x + W, 55]); };
+    for (const [x, y, q] of [[32, 51, 7], [45, 49, 7.4], [57, 51, 7]]) { ball(c, x, y, q, q, '#e0a35a'); } basket(24, 41, '#d2a25e'); lawn(c, 78, 55, 18, 5, 17, 3, '#7fbf5a', DEEP); for (const x of [102, 114]) ball(c, x, 51, 7, 7, '#e8543e'); basket(77, 43, '#d2a25e');
+    box(c, 6, 72, w - 12, 7, 2, G, 1); for (const x of [8, w - 18]) box(c, x, 38, 10, h - 39, 2, G, 1.1);
+    box(c, 5, 15, w - 10, 25, 3, G, 1.1); for (const x of [11, 53, 95]) { door(c, x, 20, 36, 16, tone(G, 0.12), 0); box(c, x + 11, 26, 14, 4.4, 2, BRASS, 1.2); }
+    line(c, 3.4, BRASS, [w - 6, 24], [w, 24]); clip(c, w - 13, 23, 12, 34, 2, () => { checks(c, w - 13, 23, 12, 34, 4, RED); folds(c, w - 13, 23, 12, 34, 1); });
+    clip(c, 0, 3, w, 13, 3, () => { boards(c, 0, 3, w, 13, 9, HONEY); flat(c, 0, 3, w, 3.6, tone(HONEY, 0.55)); flat(c, 0, 13, w, 3, tone(HONEY, -0.5)); });
   });
   A.define('shelf-cabana', (c, w, h) => {
     for (const x of [14, w - 20]) { box(c, x, 8, 6, 44, 2, tone(WALNUT, -0.1)); bend(c, 4, tone(WALNUT, -0.2), x + 3, 22, x + 14, 20, x + 14, 11); bend(c, 4, tone(WALNUT, -0.2), x + 3, 63, x + 14, 61, x + 14, 52); }
@@ -144,9 +144,9 @@
     hook(44); line(c, 2.8, HONEY, [44, 42], [44, 60]); oval(c, 44, 64, 4, 5.4, HONEY); hook(76); line(c, 2.6, '#cfd6da', [76, 42], [76, 57]); c.strokeStyle = '#cfd6da'; c.lineWidth = 1.7; for (const q of [2, 5]) { c.beginPath(); c.ellipse(76, 65, q, 8, 0, 0, 7); c.stroke(); } hook(114); lawn(c, 109, 42, 10, 1, 1, 2, LEAF, DEEP); for (let i = 0; i < 6; i++) leaf(c, 114, 44, 1.57 + (i - 2.5) * 0.24, 19, 6, i % 2 ? LEAF : GREEN); flat(c, 111, 41, 6, 5, HONEY, 1);
   });
   A.define('hood-copper', (c, w, h) => {
-    box(c, 33, 0, 34, 34, 2, COPPER, 1.15); for (const y of [10, 26]) flat(c, 32, y, 36, 3.4, tone(COPPER, -0.35), 1);
+    box(c, 33, 0, 34, 34, 2, COPPER, 1.15); for (const y of [9, 26]) { box(c, 31, y, 38, 5, 1.6, BRASS, 1.2); }
     c.fillStyle = grad(c, 6, 20, 94, 60, tone(COPPER, 0.1), tone(COPPER, 0.42), COPPER, tone(COPPER, -0.42)); c.beginPath(); c.moveTo(32, 32); c.lineTo(68, 32); c.bezierCurveTo(72, 52, 88, 58, 97, 70); c.lineTo(3, 70); c.bezierCurveTo(12, 58, 28, 52, 32, 32); c.fill();
-    bend(c, 2.4, tone(COPPER, -0.32), 44, 34, 40, 56, 32, 68); bend(c, 2.4, tone(COPPER, -0.4), 57, 34, 61, 56, 69, 68); bend(c, 3, tone(COPPER, 0.75), 34, 40, 29, 56, 18, 65);
+    bend(c, 2.4, tone(COPPER, -0.5), 44, 34, 40, 56, 32, 68); bend(c, 2.4, tone(COPPER, -0.55), 57, 34, 61, 56, 69, 68); bend(c, 3, tone(COPPER, 0.75), 34, 40, 29, 56, 18, 65);
     box(c, 0, 68, w, 11, 3, WALNUT, 1.2); shine(c, 5, 69, 80, WALNUT, 0.5); for (let i = 0; i < 6; i++) ball(c, 10 + i * 16, 74, 2.2, 2.2, BRASS);
     for (const [x, col] of [[20, '#cfd6da'], [36, HONEY], [66, COPPER], [80, '#cfd6da']]) { line(c, 2.2, col, [x, 79], [x, 84]); oval(c, x, 85, 3.6, 3, col); }
   });
@@ -196,12 +196,12 @@
     for (const x of [10, 58]) { door(c, x, 108, 44, 72, B, 5); for (let i = 0; i < 6; i++) { flat(c, x + 9, 118 + i * 9.6, 26, 4, tone(B, -0.42), 1); flat(c, x + 9, 118 + i * 9.6, 26, 1.6, tone(B, 0.4), 1); } knob(c, x === 10 ? 50 : 62, 143, SUN); }
     box(c, 0, 4, 112, 10, 3, tone(B, 0.2), 1.1); shine(c, 5, 5, 92, B, 0.7); box(c, 2, 183, 108, 5, 2, tone(B, -0.2));
   });
-  const stool = (c, x, y, h, col, seat) => { for (const [a, b] of [[-9, -14], [9, 14]]) line(c, 4.6, tone(col, a < 0 ? 0 : -0.25), [x + a, y + 6], [x + b, y + h]); line(c, 3.4, tone(col, -0.18), [x - 11.6, y + h * 0.62], [x + 11.6, y + h * 0.62]); box(c, x - 16, y, 32, 8, 4, seat, 1.2); shine(c, x - 11, y + 0.8, 18, seat, 0.5); };
+  const stool = (c, x, y, h, col, seat) => { for (const [a, b] of [[-9, -14], [9, 14]]) { line(c, 7.4, 'rgba(40,30,60,.4)', [x + a + 1.6, y + 7], [x + b + 1.6, y + h]); line(c, 5.4, tone(col, a < 0 ? 0.1 : -0.2), [x + a, y + 6], [x + b, y + h]); } line(c, 4.4, tone(col, -0.12), [x - 11.6, y + h * 0.62], [x + 11.6, y + h * 0.62]); box(c, x - 18, y - 1, 36, 10, 5, seat, 1.2); shine(c, x - 11, y + 0.8, 18, seat, 0.5); };
   A.define('bar-breakfast', (c, w, h) => {
-    box(c, 14, 14, w - 28, h - 16, 2, '#eef0e6', 0.9); for (let r = 0; r < 4; r++) for (let i = 0; i < 9; i++) tile(c, 17 + i * 16.7, 21 + r * 16.7, 16.3, (i + r) % 2 ? 2 : (i + r) % 4 ? 0 : 1); flat(c, 14, h - 11, w - 28, 10, SEA); shine(c, 18, h - 10, w - 60, SEA, 0.35);
+    box(c, 14, 14, w - 28, h - 16, 2, '#eef0e6', 0.9); for (let r = 0; r < 3; r++) for (let i = 0; i < 7; i++) { const x = 15.6 + i * 21.8, y = 22 + r * 22.4; box(c, x, y, 21, 21.6, 1.5, (i + r) % 2 ? '#f6f3e8' : SKY, 0.6); if ((i + r) % 2) { shape(c, SEA, [x + 10.5, y + 3], [x + 18, y + 10.8], [x + 10.5, y + 18.6], [x + 3, y + 10.8]); oval(c, x + 10.5, y + 10.8, 3.4, 3.4, SUN); } } flat(c, 14, h - 11, w - 28, 10, SEA); shine(c, 18, h - 10, w - 60, SEA, 0.35);
     c.fillStyle = grad(c, 0, 14, 0, 30, 'rgba(50,20,40,.55)', 'rgba(50,20,40,0)'); c.fillRect(14, 14, w - 28, 16);
     clip(c, 0, 3, w, 12, 4, () => { boards(c, 0, 3, w, 12, 2, HONEY, true); flat(c, 0, 3, w, 3.6, tone(HONEY, 0.6)); flat(c, 0, 12, w, 3, tone(HONEY, -0.5)); });
-    stool(c, 56, 46, h - 47, '#f0b63a', '#5b9fca'); stool(c, w - 56, 46, h - 47, '#f0b63a', '#5b9fca');
+    stool(c, 56, 44, h - 46, '#f0b63a', RED); stool(c, w - 56, 44, h - 46, '#f0b63a', RED);
   });
   A.define('stool-kitchen', (c, w, h) => {
     const Y = '#f2b838'; line(c, 4.6, tone(Y, -0.34), [13, 32], [12, h - 2]); line(c, 4.6, tone(Y, -0.4), [33, 32], [34, h - 2]);
@@ -247,9 +247,9 @@
     });
   });
   A.define('garlic-string', (c, w, h) => {
-    c.strokeStyle = '#c9ad7f'; c.lineWidth = 3; c.beginPath(); c.arc(19, 7, 4.6, 0, 7); c.stroke(); line(c, 4, '#d8c08f', [19, 11], [19, 74]);
-    for (let i = 0; i < 9; i++) { const x = 19 + (i % 2 ? 8.4 : -8.4), y = 21 + i * 6; oval(c, x + 0.8, y + 1.4, 8.4, 8, 'rgba(60,24,40,.4)'); ball(c, x, y, 7.8, 7.4, '#f7ecdd', 0.9); bend(c, 1.4, '#d0a9b8', x - 3, y + 5, x - 4, y - 2, x, y - 7); bend(c, 1.4, '#d0a9b8', x + 3, y + 5, x + 4, y - 2, x, y - 7); }
-    for (const [x, a] of [[13, 1.9], [19, 1.57], [25, 1.2]]) { c.save(); c.translate(x, 74); c.rotate(a - 1.57); c.fillStyle = grad(c, -3, 0, 4, 0, '#ff6a5a', '#d02a38', '#8a1428'); c.beginPath(); c.moveTo(-3.4, 0); c.quadraticCurveTo(-3, 7, 0.6, 10); c.quadraticCurveTo(4, 6, 3.4, 0); c.fill(); flat(c, -2.4, -2.4, 5, 3.4, DEEP, 1); c.restore(); } for (const x of [12, 26]) leaf(c, 19, 14, x < 19 ? 2.8 : 0.3, 13, 5, '#8fa85a');
+    c.strokeStyle = '#c9ad7f'; c.lineWidth = 3; c.beginPath(); c.arc(24, 6, 4.4, 0, 7); c.stroke(); line(c, 7, '#b89a5f', [24, 10], [24, 76]); for (let i = 0; i < 9; i++) line(c, 2, '#ead9a8', [21, 14 + i * 7], [27, 17 + i * 7]); for (const [a, l] of [[2.7, 17], [0.4, 17], [2.2, 14], [0.9, 14]]) leaf(c, 24, 11, a, l, 6, '#8fa85a');
+    for (let i = 0; i < 5; i++) { const s = i % 2 ? 1 : -1, x = 24 + s * 12, y = 25 + i * 12; line(c, 5, '#c9b487', [24, y - 9], [x, y - 6]); oval(c, x + 1, y + 2, 10.6, 9.6, 'rgba(50,18,40,.5)'); ball(c, x, y, 10, 9, '#f8efe2', 1); bend(c, 1.8, '#c98fb0', x - 2, y + 8, x - 7, y, x - 1, y - 8); bend(c, 1.8, '#c98fb0', x + 2, y + 8, x + 6, y, x + 1, y - 8); }
+    for (const [x, a] of [[16, 0.5], [24, 0], [32, -0.5]]) { c.save(); c.translate(24, 73); c.rotate(a); c.fillStyle = grad(c, -3, 0, 4, 0, '#ff7a62', '#d8293a', '#8a1428'); c.beginPath(); c.moveTo(-4, 4); c.quadraticCurveTo(-4, 14, 1, 21); c.quadraticCurveTo(5, 13, 4, 4); c.fill(); flat(c, -3.4, 0, 7, 5, DEEP, 2); c.restore(); }
   });
   A.define('apron-hook', (c, w, h) => {
     box(c, 16, 0, 24, 9, 3, WALNUT, 1.2); knob(c, 28, 8, BRASS, 3.8); const P = '#e98a9a';
@@ -276,9 +276,10 @@
     c.fillStyle = grad(c, 2, 30, 36, 48, '#ffffff', '#cfdade', '#8496a4'); c.beginPath(); c.moveTo(2, 31); c.lineTo(34, 31); c.quadraticCurveTo(33, 48, 24, 48); c.lineTo(12, 48); c.quadraticCurveTo(3, 48, 2, 31); c.fill(); for (let i = 0; i < 5; i++) ball(c, 6 + i * 6, 30 - (i % 2) * 2, 4.4, 3.4, '#fff6e4', 0.5); line(c, 2.4, '#ffffff', [7, 35], [10, 43]);
   });
   A.define('cake-stand', (c, w, h) => {
-    oval(c, 27, 55, 13, 3, tone(ROSE, -0.3)); box(c, 24, 45, 6, 10, 2, ROSE, 1.1); oval(c, 27, 45, 25, 4, tone(ROSE, -0.28)); oval(c, 27, 43.4, 25, 3.6, tone(ROSE, 0.42));
-    box(c, 10, 24, 34, 18, 3, '#8a4a34', 1); flat(c, 10, 31.6, 34, 3.4, '#ffe9d4'); c.fillStyle = grad(c, 10, 18, 44, 30, '#ffffff', '#ffdfe6', '#e8a8b8'); c.beginPath(); c.moveTo(9, 26); c.quadraticCurveTo(9, 19, 16, 19); c.lineTo(38, 19); c.quadraticCurveTo(45, 19, 45, 26); for (let i = 0; i < 5; i++) c.quadraticCurveTo(41.4 - i * 7.2, i % 2 ? 29 : 34, 37.8 - i * 7.2, 26); c.closePath(); c.fill(); for (const x of [16, 27, 38]) { ball(c, x, 17, 3.6, 3.8, '#d9304a'); leaf(c, x, 14, -0.6, 5, 3, LEAF); }
-    c.fillStyle = 'rgba(214,240,246,.24)'; c.beginPath(); c.moveTo(4, 43); c.bezierCurveTo(2, -2, 52, -2, 50, 43); c.closePath(); c.fill(); c.strokeStyle = 'rgba(236,250,252,.9)'; c.lineWidth = 2.2; c.stroke(); bend(c, 3, 'rgba(255,255,255,.95)', 9, 32, 9, 15, 19, 11); ball(c, 27, 5.4, 4, 4, '#e4f4f6');
+    oval(c, 29, 58.6, 14, 3, tone(SEA, -0.3)); box(c, 25.6, 48, 7, 10, 2, SKY, 1.1); oval(c, 29, 47.6, 28, 4, tone(SEA, -0.1)); oval(c, 29, 45.6, 28, 3.8, tone(SKY, 0.45));
+    c.fillStyle = 'rgba(206,232,240,.3)'; c.beginPath(); c.moveTo(4, 44); c.bezierCurveTo(2, -2, 56, -2, 54, 44); c.closePath(); c.fill();
+    box(c, 14, 28, 30, 16, 2.6, '#7a3f2c', 1.1); flat(c, 14, 35, 30, 4, '#ffd9e0'); c.fillStyle = grad(c, 12, 20, 46, 32, '#ffd0dc', '#f58fae', '#c85a80'); c.beginPath(); c.moveTo(12.6, 29); c.quadraticCurveTo(13, 22, 19, 22); c.lineTo(39, 22); c.quadraticCurveTo(45, 22, 45.4, 29); for (let i = 0; i < 4; i++) c.quadraticCurveTo(41.3 - i * 8.2, i % 2 ? 31 : 38, 37.2 - i * 8.2, 29); c.closePath(); c.fill(); ball(c, 29, 18.6, 4.6, 4.6, '#d9203a'); for (const x of [19, 39]) oval(c, x, 22, 4, 2.8, '#fff6f0'); 
+    c.strokeStyle = 'rgba(226,244,250,.62)'; c.lineWidth = 1.8; c.beginPath(); c.moveTo(4, 44); c.bezierCurveTo(2, -2, 56, -2, 54, 44); c.stroke(); bend(c, 3, 'rgba(255,255,255,.95)', 9.6, 33, 10, 18, 18, 12.6); knob(c, 29, 5.6, SEA, 4.4);
   });
   A.define('cookie-cat', (c, w, h) => {
     const O = '#e89a4e'; bend(c, 6, tone(O, -0.18), 34, 46, 44, 44, 38, 33); shape(c, O, [7, 14], [9, 1], [18, 8]); shape(c, tone(O, -0.18), [33, 14], [31, 1], [22, 8]); shape(c, '#ffc4b8', [9.6, 11], [10.6, 5], [15, 8.6]); shape(c, '#f0a89c', [30.4, 11], [29.4, 5], [25, 8.6]);
@@ -290,8 +291,8 @@
     c.fillStyle = '#fff9ee'; c.beginPath(); c.moveTo(6, 9); c.quadraticCurveTo(14, -3, 22, 1); c.quadraticCurveTo(32, -1, 38, 9); c.fill(); oval(c, 27, 6, 7, 3, '#e6d8c4'); c.fillStyle = grad(c, 0, 8, 44, 16, tone(BRASS, 0.5), BRASS, tone(BRASS, -0.4)); c.beginPath(); c.moveTo(1, 8); c.lineTo(43, 8); c.quadraticCurveTo(36, 17, 22, 17); c.quadraticCurveTo(8, 17, 1, 8); c.fill();
   });
   A.define('bread-bin', (c, w, h) => {
-    const loaf = (x, y, a, l) => { c.save(); c.translate(x, y); c.rotate(a); box(c, 0, -5, l, 10, 5, '#d9964a', 1.1); for (let i = 0; i < 3; i++) line(c, 2.2, '#fbe0a8', [7 + i * 9, -3], [11 + i * 9, 2]); c.restore(); }; loaf(36, 15, -0.42, 36); loaf(28, 14, -0.2, 34); 
-    c.fillStyle = grad(c, 0, 10, 20, 42, tone(PINE, 0.4), PINE, tone(PINE, -0.35)); c.beginPath(); c.moveTo(2, 40); c.lineTo(2, 25); c.quadraticCurveTo(3, 13, 16, 12); c.lineTo(50, 12); c.quadraticCurveTo(62, 14, 62, 25); c.lineTo(62, 40); c.closePath(); c.fill(); for (let i = 0; i < 4; i++) bend(c, 1.8, tone(PINE, -0.35), 4 + i * 0.4, 18 + i * 4.4, 32, 17 + i * 4.4, 60, 18 + i * 4.4); line(c, 2.6, tone(PINE, 0.6), [14, 13.4], [48, 13.4]); box(c, 0, 36, 65, 6, 2, WALNUT, 1.1); box(c, 25, 29, 14, 5, 2, BRASS, 1.1);
+    const E = '#f3e6cc'; for (const [x, y, a, l] of [[36, 19, -0.62, 33], [28, 18, -0.36, 40]]) { c.save(); c.translate(x, y); c.rotate(a); box(c, 0, -5.6, l, 11.4, 5.6, '#cf8638', 1.15); for (let i = 0; i < 3; i++) line(c, 2.6, '#ffe6b0', [9 + i * 9, -3], [13 + i * 9, 2.6]); c.restore(); }
+    c.fillStyle = grad(c, 0, 12, 16, 44, tone(E, 0.7), E, tone(E, -0.38)); c.beginPath(); c.moveTo(2, 40); c.lineTo(2, 29); c.quadraticCurveTo(3, 17, 17, 16); c.lineTo(50, 16); c.quadraticCurveTo(63, 18, 63, 29); c.lineTo(63, 40); c.closePath(); c.fill(); line(c, 2.6, SEA, [4, 28], [61, 28]); bend(c, 2.6, tone(E, 0.9), 7, 23, 9, 19, 18, 18.6); box(c, 25, 20, 15, 5, 2.4, WALNUT, 1.2); box(c, 0, 37, 66, 7, 2, PINE, 1.1); shine(c, 4, 37.6, 44, PINE, 0.5); for (const [x, a] of [[22, 2.7], [27, 2.5], [44, 0.4], [39, 0.6]]) leaf(c, x + (x < 33 ? 4 : -4), 34, a, 10, 4, '#d99a3c'); oval(c, 33, 33, 3, 2.4, '#d99a3c');
   });
   A.define('bowl-fruit', (c, w, h) => {
     ball(c, 14, 17, 9, 9, '#e8503e'); leaf(c, 14, 9, -0.6, 8, 4, LEAF); ball(c, 45, 17, 9, 9, '#ff9e3a'); ball(c, 30, 12, 10, 10, '#8fc050'); c.fillStyle = grad(c, 0, 0, 0, 22, '#ffe27a', '#e8a830'); c.beginPath(); c.moveTo(20, 20); c.quadraticCurveTo(20, 4, 38, 1); c.quadraticCurveTo(30, 9, 31, 20); c.fill(); for (const [x, y] of [[36, 17], [41, 21], [35, 22], [31, 18]]) ball(c, x, y, 4, 4, '#8a5ab0');
@@ -308,7 +309,7 @@
     box(c, 4, 4, 30, 14, 7, '#cf8840', 1.1); for (let i = 0; i < 3; i++) line(c, 2.2, '#fbe0a8', [10 + i * 7, 6], [13 + i * 7, 11]); oval(c, 34, 11, 5, 7, '#fbe6bc'); shape(c, '#ffd45a', [39, 18], [52, 7], [54, 18]); shape(c, '#e8a83a', [52, 7], [56, 10], [54, 18]); oval(c, 48, 14.4, 1.6, 1.4, '#e8a030'); ball(c, 59, 13, 4.6, 4.6, '#e8443c'); leaf(c, 59, 9, -0.7, 5, 3, LEAF);
   });
   A.define('dish-rack', (c, w, h) => {
-    const N = '#dfe8ec'; [[14, SKY], [26, '#fff'], [38, ROSE]].forEach(([x, col]) => { c.save(); c.translate(x, 19); c.scale(0.62, 1); ball(c, 0, 0, 16.6, 16.6, tone(col, -0.05), 0.8); oval(c, 1, 0.6, 10.6, 10.6, tone(col, 0.5)); c.restore(); }); mug(c, 58, 14, 15, 16, SUN); box(c, 63, 4, 3, 16, 1, '#b9c4cc'); oval(c, 64.6, 4, 2.8, 4, '#d5dde0');
+    const N = '#dfe8ec'; [[14, SKY], [26, '#fff4dc'], [38, ROSE]].forEach(([x, col]) => { c.save(); c.translate(x, 19); c.scale(0.62, 1); ball(c, 0, 0, 16.6, 16.6, tone(col, -0.05), 0.8); oval(c, 1, 0.6, 10.6, 10.6, tone(col, 0.5)); c.restore(); }); mug(c, 58, 14, 15, 16, SUN); box(c, 63, 4, 3, 16, 1, '#b9c4cc'); oval(c, 64.6, 4, 2.8, 4, '#d5dde0');
     line(c, 3.4, N, [2, 22], [70, 22]); for (let i = 0; i < 9; i++) line(c, 2.2, i % 2 ? N : tone(N, -0.25), [4 + i * 8, 22], [6 + i * 7.5, 34]); line(c, 3.4, tone(N, -0.1), [5, 34], [67, 34]); box(c, 0, 35, 72, 7, 3, '#8fc0b0', 1.1); shine(c, 5, 35.6, 50, '#8fc0b0', 0.6); 
   });
   A.define('crock-spoons', (c, w, h) => {
@@ -318,9 +319,10 @@
   });
   const cup = (c, x, y, r, col) => { oval(c, x, y + r + 1.4, r * 1.5, 1.8, tone(col, -0.2)); c.strokeStyle = tone(col, -0.15); c.lineWidth = 2.2; c.beginPath(); c.arc(x + r, y + 2.4, r * 0.42, -1.5, 1.6); c.stroke(); c.fillStyle = grad(c, x - r, y, x + r, y + r, tone(col, 0.4), col, tone(col, -0.3)); c.beginPath(); c.moveTo(x - r, y); c.lineTo(x + r, y); c.quadraticCurveTo(x + r * 0.8, y + r + 1, x, y + r + 1); c.quadraticCurveTo(x - r * 0.8, y + r + 1, x - r, y); c.fill(); oval(c, x, y, r, 1.7, '#b8713a'); };
   A.define('tea-flowers', (c, w, h, o) => {
-    steam(c, 12, 22, 14, o.t, 0); steam(c, 64, 22, 14, o.t, 1); oval(c, 38, 38.4, 37.4, 3.4, tone(BRASS, -0.35)); oval(c, 38, 37, 37.4, 3.2, tone(BRASS, 0.12)); const P = '#fbe3e4';
-    c.strokeStyle = tone(P, -0.22); c.lineWidth = 3.6; c.beginPath(); c.arc(52, 21, 6.4, -1.7, 1.7); c.stroke(); shape(c, tone(P, -0.12), [27, 28], [17, 13], [21, 12], [31, 20]); ball(c, 38, 23.5, 14, 12.4, P, 0.8); oval(c, 38, 12.6, 8, 2.6, tone(P, -0.2)); ball(c, 38, 11, 7, 4, tone(P, 0.2), 0.6); ball(c, 38, 6, 3, 3, '#e8607a');
-    flower(c, 33, 24, 6, '#e8607a', SUN); flower(c, 43, 20, 4.6, '#7fa8d8', SUN); flower(c, 43, 29, 4.4, '#f0a03c', '#fff0c0'); leaf(c, 28, 29, 2.2, 6, 3, LEAF); leaf(c, 38, 30, 1, 6, 3, LEAF); cup(c, 12, 26, 7, P); cup(c, 64, 26, 7, P); oval(c, 12, 29.6, 2, 2, '#e8607a'); oval(c, 64, 29.6, 2, 2, '#7fa8d8');
+    const P = '#7fc0b8', big = (x, y, r, col) => { c.strokeStyle = tone(col, -0.25); c.lineWidth = 3; c.beginPath(); c.arc(x + r, y + 5, r * 0.5, -1.5, 1.7); c.stroke(); c.fillStyle = grad(c, x - r, y, x + r, y + r, tone(col, 0.6), col, tone(col, -0.38)); c.beginPath(); c.moveTo(x - r, y); c.lineTo(x + r, y); c.quadraticCurveTo(x + r * 0.9, y + 13, x + 3, y + 13); c.lineTo(x - 3, y + 13); c.quadraticCurveTo(x - r * 0.9, y + 13, x - r, y); c.fill(); oval(c, x, y, r, 2.4, tone(col, 0.6)); oval(c, x, y + 0.4, r - 2, 1.6, '#a85a2a'); };
+    steam(c, 11, 26, 14, o.t, 0); steam(c, 66, 26, 14, o.t, 1); oval(c, 39, 45.4, 38, 3.4, tone(BRASS, -0.4)); oval(c, 39, 43.8, 38, 3.2, BRASS);
+    c.strokeStyle = tone(P, -0.3); c.lineWidth = 4.4; c.beginPath(); c.arc(52, 26, 7, -1.7, 1.7); c.stroke(); shape(c, tone(P, -0.2), [28, 36], [17, 18], [22, 16], [32, 26]); ball(c, 39, 28, 15.6, 14, P, 1.1); oval(c, 39, 15.4, 9, 2.8, tone(P, -0.4)); ball(c, 39, 13.6, 8, 4.4, tone(P, 0.15), 0.9); knob(c, 39, 7, '#e8607a', 3.8);
+    flower(c, 38, 28, 10.4, '#fff0ea', SUN, 6); leaf(c, 45, 35, 0.6, 7, 4, '#2f7a68'); leaf(c, 31, 35, 2.5, 7, 4, '#2f7a68'); big(11, 29, 8.4, '#f5a0b2'); big(66, 29, 8.4, '#f5a0b2');
   });
   A.define('hen-eggs', (c, w, h) => {
     const W = '#8a7f90'; [[16, 32, '#f3dcc0'], [27, 34, '#fff4e4'], [37, 31, '#e8c49c'], [21, 25, '#fff4e4'], [32, 24, '#f0d2ac'], [25, 38, '#e8c49c'], [36, 38, '#f3dcc0'], [15, 39, '#fff4e4']].forEach(([x, y, col]) => ball(c, x, y, 5.6, 6.4, col, 0.7));
