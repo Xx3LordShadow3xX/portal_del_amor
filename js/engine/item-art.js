@@ -330,8 +330,16 @@
     box(c, 13, 34, 62, 44, 5, tone(CREAM, -0.18)); box(c, 19, 44, 50, 27, 4, '#4a2a30'); flat(c, 22, 60, 44, 8, 'rgba(255,160,80,.55)', 3); line(c, 4, BRASS, [18, 38.5], [70, 38.5]);
     box(c, 1, 6, 86, 8, 3, IRON, 1.2); for (const x of [24, 63]) flat(c, x - 12, 5, 24, 3, tone(IRON, 0.35), 1);
   });
-  A.define('fridge-mint', (c, w, h) => {
-    const M = '#8fc4b0'; legs(c, 164, 8, IRON, 12, 66); box(c, 2, 2, 74, 164, 13, M, 1.2); flat(c, 4, 54, 70, 4, tone(M, -0.45)); flat(c, 8, 8, 6, 40, tone(M, 0.5), 3); flat(c, 8, 64, 6, 84, tone(M, 0.4), 3);
+  A.define('fridge-mint', (c, w, h, o) => {
+    const M = '#8fc4b0'; legs(c, 164, 8, IRON, 12, 66); box(c, 2, 2, 74, 164, 13, M, 1.2);
+    // Open: light, shelves, and the door that stands towards us
+    if (o && o.bare) {
+      box(c, 12, 10, 60, 148, 6, '#fff6dc'); flat(c, 16, 14, 52, 140, '#fffbe9', 3); for (const y of [50, 86, 122]) flat(c, 14, y, 56, 4, '#b9d4cc');
+      box(c, 20, 30, 12, 20, 3, '#f2f6fb'); flat(c, 20, 35, 12, 7, '#6fa3c8'); box(c, 36, 36, 20, 14, 3, '#f0c04a'); ball(c, 62, 44, 5, 5, '#d9574e');
+      box(c, 20, 70, 24, 16, 3, '#ff9db4'); flat(c, 20, 76, 24, 4, '#fff0e4'); ball(c, 32, 68, 3, 3, '#d93c46'); box(c, 50, 60, 9, 26, 3, '#7fc25e'); box(c, 61, 64, 8, 22, 3, '#e8874a');
+      box(c, 18, 106, 48, 16, 4, '#c98a48'); for (const x of [26, 38, 50, 60]) ball(c, x, 144, 7, 7, x === 38 ? '#76b84e' : '#e8874a');
+      box(c, 0, 0, 12, 168, 4, tone(M, -0.2), 1.2); flat(c, 8, 10, 3, 148, tone(M, 0.4)); return;
+    } flat(c, 4, 54, 70, 4, tone(M, -0.45)); flat(c, 8, 8, 6, 40, tone(M, 0.5), 3); flat(c, 8, 64, 6, 84, tone(M, 0.4), 3);
     box(c, 62, 24, 6, 22, 3, '#eef0ea'); box(c, 62, 66, 6, 34, 3, '#eef0ea');
     flat(c, 22, 72, 24, 20, '#fff6e6', 1); heart(c, 34, 82, 6.5, '#e8597c'); flat(c, 30, 104, 22, 18, '#ffe08a', 1); line(c, 2.6, '#7a5a90', [35, 116], [40, 110], [47, 114]); ball(c, 25, 70, 3, 3, '#d9574e'); ball(c, 41, 103, 3, 3, '#5f8fc4');
   });

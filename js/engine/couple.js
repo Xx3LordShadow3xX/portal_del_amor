@@ -681,6 +681,12 @@
       return this.seconds;
     }
 
+    // Turns to any angle: 0 looks at us, + to the right, PI away. For somebody alone, like steer()
+    turn(angle, seconds) {
+      const from = this.base; this.freeze(); this.bearing = near(from, angle); const b = near(0, angle), a = Math.abs(b); this.facing = a < PI * 0.25 ? 'front' : a > PI * 0.75 ? 'away' : b > 0 ? 'right' : 'left';
+      this.aim(); this.seconds = seconds || 0.6; this.p = 0; if (!seconds) for (const q of this.two) { q.c.set(q.to); q.from.set(q.to); this.p = 1; } return this.seconds;
+    }
+
     /* Goes that way (dx to the right, dz towards us): turns there bit by bit, at any
        angle. For somebody alone; two of them side by side keep to `face`. Returns how
        much of the turn is still missing, 0..PI. face() ends it */
@@ -1063,7 +1069,7 @@
         case WALTZ: { const m = this.two; x = (m[0].J[CHE] + m[1].J[CHE]) / 2; y = m[0].J[CHE + 1] - 0.005 + 0.01 * Math.sin(this.phase * TAU); z = (m[0].J[CHE + 2] + m[1].J[CHE + 2]) / 2 + 0.24; break; }
         case HALO: { const m = this.two[1].J, e = this.halo; x = lerp(x + lx * 0.12, m[HED] + (this.only >= 0 ? s * 0.02 : 0), e); y = lerp(y - 0.1, m[HED + 1] + 0.155, e); z = lerp(z + 0.05, m[HED + 2], e); if (this.only === 0) { x = J[HED] + s * 0.02; y = J[HED + 1] + 0.15; z = J[HED + 2]; } break; }
         case HAIRS: x = K[HED] - o.fx * HR * 1.05; y = K[HED + 1] - 0.035; z = K[HED + 2] + 0.05; break;
-        case MOUTH: x = J[HED] + Math.sin(q.yaw) * HR * 0.95; y = J[HED + 1] - 0.058; z = J[HED + 2] + Math.cos(q.yaw) * HR + 0.03; break;
+        case MOUTH: { const w = this.scrub ? Math.sin(this.t * 15 + q.seed) * 0.013 * this.scrub : 0; x = J[HED] + Math.sin(q.yaw) * HR * 0.95 + lx * w; y = J[HED + 1] - 0.058 + w * 0.5; z = J[HED + 2] + Math.cos(q.yaw) * HR + 0.03 + lz * w; break; }
         case POINT: { const b = Noise.noise2(this.t * 1.1, q.seed + 50) * 0.05, l = (UPPER + FORE) * h * 0.97; this.towards(x, y, z); const vx = V3[0] - V3[1] * b, vy = V3[1] + V3[0] * b; x += vx * l; y += vy * l; z += fz * 0.02; break; }
         case LINE: {
           // Both hands on the line, one above the other. While running it is held up behind

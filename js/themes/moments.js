@@ -60,7 +60,7 @@
   // Says whether they need a moment to come back to where they stood
   M.end = function (S, u) {
     const m = u.m; if (!m || m.over) return false; const K = kit(); m.over = true; m.ends = 0; if (m.d.end) m.d.end(K, S, u, m);
-    if (m.cast) { const f = u.place.front || [u.place.x, u.place.z], two = m.cast.length > 1; m.back = 0; for (const p of m.cast) { const at = [f[0] + (two ? p.who === 'he' ? -27 : 27 : 0), f[1]]; const walk = () => K.go(m, p, at[0], at[1], () => { p.home = true; }); if (m.d.leave) m.d.leave(K, S, u, m, p, walk); else if (p.flat) K.rouse(m, p, () => K.getUp(m, p, walk)); else if (p.lieTo) K.rise(m, p, walk); else if (p.A.sits) K.getUp(m, p, walk); else walk(); } return true; }
+    if (m.cast) { const f = u.place.front || [u.place.x, u.place.z], two = m.cast.length > 1; m.back = 0; for (const p of m.cast) { const at = [f[0] + (two ? p.who === 'he' ? -27 : 27 : 0), f[1]]; const walk = () => K.go(m, p, at[0], at[1], () => { p.home = true; }); if (m.d.leave) m.d.leave(K, S, u, m, p, walk); else if (p.flat) K.rouse(m, p, () => K.getUp(m, p, walk)); else if (p.lieTo) K.rise(m, p, walk); else { p.way = p.slide = null; if (p.A.sits) K.getUp(m, p, walk); else walk(); } } return true; }
     if (m.hide || m.gone > 0.05 || m.slow) return true;
     u.m = null; return false;
   };
@@ -117,7 +117,7 @@
       if (m.fast) { p.X = x; p.Z = z; p.way = null; if (then) then(p); return; }
       const d = Math.hypot(x - p.X, z - p.Z); if (d < 5) { if (then) then(p); return; }
       p.way = { x0: p.X, z0: p.Z, x, z, t: 0, long: d / (62 * (fast || 1)) + 0.25, then }; p.seat = null; p.h = 0;
-      p.A.pose(fast > 1.4 ? 'running' : 'walking', { seconds: 0.35 });
+      p.A.pose(p.hold ? 'carrying' : fast > 1.4 ? 'running' : 'walking', { seconds: 0.35 });
     },
     slide(m, p, to, long, then) { const o = Object.assign({ x: p.X, z: p.Z, h: p.h }, to); if (m.fast) { p.X = o.x; p.Z = o.z; p.h = o.h; if (o.lie !== undefined) p.lieAt = o.lie; if (o.laid !== undefined) p.A.laid = o.laid; if (then) then(p); return; } p.slide = Object.assign({ x0: p.X, z0: p.Z, h0: p.h, lie0: p.lieAt, laid0: p.A.laid, t: 0, long, then }, o); },
     sit(m, p, o, then) {
@@ -197,81 +197,6 @@
       if (m.t > 3) K.every(m, 'come', dt, 5, 9, () => K.perch(S, 'pup', { key: p.key + '-feet', x: p.x + 74, z: p.z + 1, h: 60, order: p.z + 4, base: p.z + 30, pose: 'sitting', long: 24, look: 'left' }));
     },
     front(K, fb, S, u, m) { const A = K.body(S, u), h = A.anchor('hands'), s = S.P.s(u.place.z); K.put(fb, S, 'tray', D.tray, 58, 30, h.x, h.y - 4 * s, s, K.light(S, u.place.x, 70, u.place.z + 8)); }
-  });
-
-  /* ---------- Kitchen ---------- */
-
-  M.define('cook', {
-    calm: true,
-    begin(K, S, u, m) { const A = K.body(S, u); A.busyness = 1; K.pose(m, A, 'working', { look: 'down' }); m.flips = 0; m.T = K.thing(S, u); if (!m.fast) S.sound('pour', { x: K.across(S, m.T.x, 0) }); },
-    tick(K, S, u, m, dt) {
-      const A = K.body(S, u), T = m.T, x = K.across(S, T.x, T.z), R = S.rand, px = T.x + (T.flip ? -1 : 1) * 24;
-      K.every(m, 'sizzle', dt, 1.6, 2.6, () => { S.sound('sizzle', { x }); const q = K.at(S, px, 104, T.z); K.steam(S, q.x, q.y, 3, 4); });
-      if (m.t > 2) K.every(m, 'flip', dt, 3.4, 6, () => {
-        const n = ++m.flips, dog = S.pets.find(q => !isCat(q.kind) && q.mode === 'stay' && q.spot && q.spot.key === 'watch');
-        S.sound('flip', { x });
-        // Every now and then one goes its own way: the dogs know
-        if (dog && n % 3 === 0) K.toss(m, { name: 'cake', draw: D.pancake, w: 26, high: 11, x: px, z: T.z + 20, h: 104, vx: (dog.A.X - px) / 1.15, vh: 270, life: 1.5, rest: 14, land: f => { f.gone = true; dog.A.pose('jumping', { seconds: 0.2, then: [0.4, 'happy', 2, 'sitting'] }); S.sound('hop', { x: K.across(S, dog.A.X, dog.A.Z) }); const h = dog.A.anchor('head'); K.love(S, h.x, h.y - 1, 4); if (!A.busy) { A.laugh(2); } } });
-        else K.toss(m, { name: 'cake', draw: D.pancake, w: 26, high: 11, x: px, z: T.z + 6, h: 104, vh: 330 + R() * 60, life: 1.32, rest: 100, land: f => { f.gone = true; S.sound('sizzle', { x }); } });
-      });
-      K.every(m, 'flour', dt, 5, 9, () => { const h = A.anchor('hands'); for (let i = 0; i < 9; i++) K.mote(S, { x: h.x + (R() - 0.5) * 6, y: h.y - R() * 2, vx: (R() - 0.5) * 6, vy: -1.4 + R() * 1.6, life: 0.9 + R() * 0.8, g: R() < 0.5 ? K.GL['·'] : K.GL['°'], c: [1, 0.98, 0.94], glow: 0.05 }); });
-      if (m.t > 1.5 && !m.called) { m.called = true; WOL.Household.smell && WOL.Household.smell(S.cabin ? S.cabin.room : WOL.CabinRoom.where); }
-      K.every(m, 'dogs', dt, 4, 8, () => K.gather(S, ['dog', 'saga', 'pup'], [[u.place.x + 74, u.place.z + 26, 'left'], [u.place.x - 74, u.place.z + 30, 'right'], [u.place.x + 118, u.place.z + 50, 'left'], [u.place.x - 30, u.place.z + 66, 'away']]));
-      m.plate = Math.min(3, m.flips / 2 | 0);
-    },
-    back(K, fb, S, u, m) { const T = m.T, f = T.flip ? -1 : 1, q = K.at(S, T.x + f * 26, 95, T.z + 2), c = K.light(S, T.x, 90, T.z + 20); K.put(fb, S, 'pan', D.pan, 44, 14, q.x, q.y, q.s, c); K.flying(fb, S, m, false); },
-    front(K, fb, S, u, m) { K.flying(fb, S, m, true); },
-    end(K, S, u, m) { const A = K.body(S, u); A.busyness = undefined; if (m.t < 12) return; S.sound('cup', { x: K.across(S, m.T.x, 0) });
-      // Whoever cooked alone sometimes carries it upstairs on a tray, for the other one
-      const W = WOL.Household, bed = 'nieve/dormitorio', other = u.who === 'he' ? 'she' : 'he'; if (!u.who || u.order || W.tray || !W.apart || S.rand() > 0.55 || typeof GameState === 'undefined' || !GameState.lock(bed).open) return;
-      W.tray = u.who; if (W.where(other) !== bed) W.send(other, bed, 0); W.send(u.who, bed, 0);
-    }
-  });
-
-  M.define('wash', {
-    calm: true,
-    begin(K, S, u, m) { K.pose(m, K.body(S, u), 'working', { look: 'down' }); m.T = K.thing(S, u); },
-    tick(K, S, u, m, dt) {
-      const x = K.across(S, m.T.x, 0); K.every(m, 'water', dt, 1.5, 1.9, () => S.sound('water', { x, power: 0.5 })); K.every(m, 'clink', dt, 3, 7, () => S.sound('cup', { x }));
-      K.every(m, 'foam', dt, 0.4, 0.9, () => { const h = K.body(S, u).anchor('hands'), R = S.rand; K.mote(S, { x: h.x + (R() - 0.5) * 6, y: h.y - 1, vx: (R() - 0.5) * 2, vy: -1.5 - R(), life: 1.6 + R(), g: R() < 0.5 ? K.GL.o : K.GL['°'], c: [0.86, 0.95, 1], glow: 0.2, sway: 3 }); });
-      if (!u.who) K.every(m, 'splash', dt, 6, 11, () => { const A = S.couple; A.laugh(2); const h = A.anchor('heads'); for (let i = 0; i < 8; i++) K.mote(S, { x: h.x + (S.rand() - 0.5) * 6, y: h.y, vx: (S.rand() - 0.5) * 9, vy: -3 + S.rand() * 3, life: 0.8, g: K.GL['·'], c: [0.7, 0.9, 1], glow: 0.3 }); });
-    }
-  });
-  M.define('freshen', {
-    calm: true,
-    begin(K, S, u, m) { K.pose(m, K.body(S, u), 'working', { look: 'down' }); m.T = K.thing(S, u); },
-    tick(K, S, u, m, dt) { const x = K.across(S, m.T.x, 0); K.every(m, 'water', dt, 1.5, 2.2, () => S.sound('water', { x, power: 0.4 })); K.every(m, 'brush', dt, 0.5, 0.8, () => S.sound('brush', { x })); K.every(m, 'look', dt, 4, 7, () => { const A = K.body(S, u); if (!A.busy) A.look(S.rand() < 0.5 ? 'up' : 'down'); }); }
-  });
-  M.define('snack', {
-    calm: true,
-    begin(K, S, u, m) { K.pose(m, K.body(S, u), 'working', { look: 'out' }); m.T = K.thing(S, u); if (!m.fast) S.sound('fridge', { x: K.across(S, m.T.x, 0) }); },
-    // The cold light of an open fridge on whoever stands there
-    back(K, fb, S, u, m) { const q = K.at(S, m.T.x, 100, m.T.z + 4), r = 16 * q.s * 2.4, a = Math.min(1, m.t * 2) * (m.over ? 0 : 1); for (let y = -Math.round(r / 1.6); y <= r / 1.3; y++) for (let x = -Math.round(r); x <= r; x++) { const c = Math.round(q.x + x), l = Math.round(q.y + y); if (!fb.inside(c, l)) continue; const d = Math.hypot(x, y * 1.8) / (r * 1.2); if (d < 1) fb.back(l * fb.cols + c, 1, 0.96, 0.8, 0.42 * (1 - d) * a); } },
-    tick(K, S, u, m, dt) { K.every(m, 'munch', dt, 2.4, 4, () => S.sound('munch', { x: K.across(S, m.T.x, 0) })); K.every(m, 'dogs', dt, 3, 6, () => K.gather(S, ['pup', 'saga', 'dog'], [[u.place.x + 60, u.place.z + 26, 'left']])); }
-  });
-
-  // Dinner for two: candles, and one very long spaghetti
-  M.define('dinner', {
-    cast: true, calm: true,
-    begin(K, S, u, m) {
-      const T = m.T = K.thing(S, u); m.lit = m.fast ? 1 : 0; m.at = 0; K.shoo(S, m, [T.key].concat(S.things.filter(t => t.it.sit && t.layer === 'floor' && Math.abs(t.z - T.z) < 40 && Math.abs(t.x - T.x) < 135).map(t => t.key)));
-      for (const p of m.cast) { const s = p.who === 'he' ? -1 : 1, x = T.x + s * 92, C = S.things.find(t => t.it.sit && t.it.w < 100 && t.layer === 'floor' && Math.abs(t.x - x) < 40 && Math.abs(t.z - T.z) < 40); K.go(m, p, C ? C.x : x, T.z + 16, () => K.sit(m, p, { z: (C ? C.z : T.z) + 2, seat: C ? C.it.h - C.it.sit.y : 44, facing: s < 0 ? 'right' : 'left' }, () => { m.at++; if (!m.fast && m.at === 2) S.sound('match', { x: K.across(S, T.x, T.z) }); })); }
-    },
-    tick(K, S, u, m, dt) {
-      const ready = m.fast || m.at > 1; m.lit += ((ready ? 1 : 0) - m.lit) * damp(1.5, dt); if (!ready || m.over) return; m.eat = (m.eat || 0) + dt; const x = K.across(S, m.T.x, m.T.z);
-      K.every(m, 'fork', dt, 1.6, 3.4, () => S.sound(S.rand() < 0.6 ? 'fork' : 'munch', { x })); K.every(m, 'talk', dt, 5, 9, () => { const p = m.cast[S.rand() * 2 | 0]; if (!p.A.busy) p.A.laugh(1.8); });
-      if (m.eat > 9 && !m.long) { m.long = 0.01; for (const p of m.cast) p.A.pose('offering', { sit: true, look: 'out' }); } if (m.long && m.long < 6) { m.long += dt; if (m.long > 4.4 && !m.kiss) { m.kiss = true; const q = K.at(S, m.T.x, 128, m.T.z); K.love(S, q.x, q.y, 9); S.sound('kiss', { x }); } if (m.long >= 6) for (const p of m.cast) p.A.pose('sitting', { sit: true }); }
-      if (m.eat > 19 && !m.clink) { m.clink = true; S.sound('clink', { x }); for (const p of m.cast) p.A.pose('holding-out', { sit: true, then: [1.6, ['sitting', { sit: true }]] }); }
-      K.every(m, 'pup', dt, 4, 8, () => K.gather(S, ['pup', 'dog', 'saga'], [[m.T.x + 20, m.T.z + 40, 'front'], [m.T.x - 60, m.T.z + 52, 'right']]));
-    },
-    front(K, fb, S, u, m, p) {
-      if (p !== m.cast[1] || m.lit < 0.03) return; const T = m.T, z = T.z + 1, c = K.light(S, T.x, 90, T.z, 0.75), h = T.it.h - 2;
-      for (const s of [-1, 1]) { const q = K.at(S, T.x + s * 40, h + 6, z); K.put(fb, S, 'supper', D.supper, 30, 16, q.x, q.y, q.s, c, m.lit); const g = K.at(S, T.x + s * 20, h + 9, z); K.put(fb, S, 'wine', D.glass, 11, 20, g.x, g.y, g.s, c, m.lit); }
-      const q = K.at(S, T.x, h + 14, z), k = m.lit * (0.86 + 0.14 * noise2(m.t * 5, 3)); K.put(fb, S, 'candle', D.candle, 18, 30, q.x, q.y, q.s, [1.2, 1.1, 1], m.lit);
-      K.glow(fb, q.x, q.y - 9 * q.s, 90 * q.s, [1, 0.66, 0.3], 0.34 * k);
-      // The long one, from one mouth to the other. It gets shorter
-      if (m.long && m.long < 4.6) { const a = m.he.A.anchor('heads'), b = m.she.A.anchor('heads'), e = smooth(0.4, 4.4, m.long), x0 = a.x + 2.4 + e * 2, x1 = b.x - 2.4 - e * 2, y = (a.y + b.y) / 2 + 1.2, sag = (1 - e) * 5; for (let x = Math.round(x0); x <= x1; x++) { const v = (x - x0) / Math.max(1, x1 - x0), l = Math.round(y + Math.sin(v * Math.PI) * sag); if (fb.inside(x, l)) fb.ink(l * fb.cols + x, K.GL['~'], 1, 0.84, 0.42, Math.min(1, m.long * 2), 0.2); } }
-    }
   });
 
   /* ---------- Bathroom ----------

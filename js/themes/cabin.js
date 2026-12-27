@@ -1663,9 +1663,9 @@
       const A = o.A; o.clock += dt;
       if (o.mode === 'stay') {
         const p = o.place; if (!WOL.Moments.cast(o)) stand(S, A, p.x, p.z); if (!S.still) o.left -= dt; WOL.Moments.tick(S, o, dt);
-        if ((o.next -= dt) <= 0 && !WOL.Moments.calm(o)) { o.next = 6 + R() * 14; if (!A.busy && R() < 0.4) A.look(p.name === 'busy' ? R() < 0.5 ? 'out' : 'down' : o.want.book ? 'down' : R() < 0.3 ? 'up' : 'out'); }
+        if ((o.next -= dt) <= 0 && !WOL.Moments.calm(o)) { o.next = 6 + R() * 14; if (!A.busy && !o.want.book && !o.want.mug && !o.m && R() < 0.6) { WOL.Moments.fidget(S, o); o.next *= 0.7; } else if (!A.busy && R() < 0.4) A.look(p.name === 'busy' ? R() < 0.5 ? 'out' : 'down' : o.want.book ? 'down' : R() < 0.3 ? 'up' : 'out'); }
         if (o.left <= 0 && !o.off && !o.order && !o.away && !H.goal(o.who) && !WOL.Director.room(astir(S))) o.left = 2 + R() * 4;
-        if (o.left <= 0 && !S.still && !A.busy) {
+        if (o.left <= 0 && !S.still && (!A.busy || WOL.Moments.cast(o))) {
           const kept = H.sent(o.who) === FACE, out = !o.order && (o.off || H.goal(o.who) || !kept && R() < 0.45) && wayOut(S, o.who); o.off = false;
           const list = placesOfSolo(S, o).filter(n => n.key !== p.key || !p.key); const to = o.order; o.order = null; if (o.away) { const r = o.away; o.away = null; H.send(o.who, r, 0); soloGo(S, o, wayOut(S, o.who) || decide(S, o.who, list)); } else soloGo(S, o, to || out || decide(S, o.who, list));
         }
@@ -1702,11 +1702,15 @@
     }
     if (S.solo.some(o => o.gone)) S.solo = S.solo.filter(o => !o.gone);
   }
+  // What they carry stays between their hands, or in the one that has it
+  function held(fb, S, p) {
+    const h = p.hold, A = p.A, s = S.P.s(p.Z), a = A.joint_('hand' + (h.hand || 0), {}), b = h.hand === undefined ? A.joint_('hand1', {}) : a; WOL.RoomKit.put(fb, S, h.name, h.draw, h.w, h.h, (a.x + b.x) / 2, (a.y + b.y) / 2 - (h.up || 0) * s / S.P.a, s, WOL.RoomKit.light(S, p.X, 90, p.Z, 0.6));
+  }
   // Somebody who moves on their own in a moment for two
   function drawPuppet(fb, S, u, p) {
     const A = p.A, K = WOL.RoomKit, m = u.m; if (!A.sits && !p.h && !p.lieTo && !(p.fade < 1)) footShadow(fb, S, p.X, p.Z, 24, 0.5);
-    if (m.d.back) m.d.back(K, fb, S, u, m, p); const wet = POOL && (p.h < -14 || p.A.hang) && WOL.Sunny.dip(fb, S, A, Math.max(p.Z, POOL.z0 + 3)); if (p.fade === undefined || p.fade > 0.03) A.draw(fb, p.fade < 1 ? { alpha: p.fade } : undefined); if (wet) WOL.Sunny.dipped(fb, S, wet);
-    if (Math.abs(p.lieAt) < 0.3) { const w = A.at.scale * 0.6; cover(fb, S, Math.floor(A.at.x - w), Math.floor(A.at.y - A.at.scale / S.P.a * 1.2), Math.ceil(A.at.x + w), Math.ceil(A.at.y + 2), p.Z + (A.sits ? 5 : 3)); }
+    if (m.d.back) m.d.back(K, fb, S, u, m, p); const wet = POOL && (p.h < -14 || p.A.hang) && WOL.Sunny.dip(fb, S, A, Math.max(p.Z, POOL.z0 + 3)); const away = p.hold && Math.cos(A.base) < -0.15; if (away) held(fb, S, p); if (p.fade === undefined || p.fade > 0.03) A.draw(fb, p.fade < 1 ? { alpha: p.fade } : undefined); if (p.hold && !away) held(fb, S, p); if (wet) WOL.Sunny.dipped(fb, S, wet);
+    if (Math.abs(p.lieAt) < 0.3) { const w = A.at.scale * 0.6; cover(fb, S, Math.floor(A.at.x - w), Math.floor(A.at.y - A.at.scale / S.P.a * 1.2), Math.ceil(A.at.x + w), Math.ceil(A.at.y + 2), p.under || p.Z + (A.sits ? 5 : 3)); }
     if (m.d.front) m.d.front(K, fb, S, u, m, p);
   }
   // Before the figure, or behind it
