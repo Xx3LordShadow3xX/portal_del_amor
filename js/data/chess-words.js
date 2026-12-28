@@ -8,7 +8,7 @@ const CHESS_WORDS = {
   hello: ['¿Una partidita?', 'Acomodé las piezas. Bueno, casi todas.', 'Te hice chocolate para que pienses calientita.', 'Hoy juego en serio. Un poquito.', 'Pásale, mi vida, ya está puesto el tablero.'],
   back: ['Aquí dejamos la nuestra.', 'No moví nada, lo juro.', 'La cuidé mientras no estabas.'],
   start: ['Tú primero, preciosa.', 'Las claras salen primero. Tú tienes las claras.', 'Sin prisa, tenemos toda la tarde.'],
-  startDark: ['Me tocó empezar. A ver…', 'Voy primero, no te me distraigas.'],
+  startDark: ['Me tocó empezar. A ver…', 'Voy primero. Y luego tú, con calma.'],
   think: ['Mmm…', 'A ver, a ver…', 'Déjame ver bien esto.', 'Ay, qué buena está esta.'],
   took: ['Con permisito.', 'Esta me la llevo.', 'Perdón, perdón. Bueno, no tanto.', 'Me la guardo aquí conmigo.'],
   lost: ['¡Oye, esa era mía!', 'Ay. La quería mucho.', 'Me distraje viéndote.', 'Bien jugado, eh.', 'Tenía nombre, ¿sabes?'],
