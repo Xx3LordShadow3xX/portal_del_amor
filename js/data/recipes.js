@@ -6,11 +6,13 @@
      id, name     never change an id: her book is kept under it
      art          the picture when it is ready (js/game/kitchen/food-dishes.js)
      about        what he says about it in the book          end   what he says at the first bite
-     after        how many other recipes she must have made. 'all': every one of them
+     after        how many other recipes she must have made. 'all': every one of the house, that is, of this file
      needs        something from the shop that has to be in one of the houses
      note         a line of his own under it, only where there is one
      list         what goes in, as one reads it in a book
      steps        { v: verb, t: 'what the card says', say: 'what he says', ... }
+
+   The other chapters, opened with cucharitas: js/data/recipes-more.js.
 
    The verbs and what each one wants (all pictures by their names in KitchenArt):
      add      at, what: [[picture, 'its name', {look}]], mix, level, rough, bits     one by one into the bowl
@@ -152,7 +154,7 @@ const RECIPES = [
     { v: 'crack', at: 'pan', n: 1, keep: true, t: 'El huevo', say: 'Y el huevo encima de todo. La yema es mía, ya sabes.' },
     { v: 'place', at: 'platter', n: 9, each: true, what: [['rice', 186], ['beans', 186], ['ground', 158, { done: 1 }], ['chicharron', 180], ['chorizo', 168], ['yolk', 134], ['tajada', 128], ['avocado', 88], ['disc', 122, { color: '#f6d99a', edge: '#c98a3c', spots: 1, done: 1 }]], t: 'Sirve la bandeja', say: 'A ver si cabe todo. Siempre cabe.' }] },
 
-  { id: 'picada', name: 'Picada para dos', art: 'picada', after: 9, about: 'Una tabla, dos tenedores y ningún afán.', end: 'La última papita criolla la peleamos.', list: ['Pollo y carne', 'Chorizo y morcilla', 'Totopos', 'Mazorca salada', 'Papa criolla', 'Guacamole y ají'], steps: [
+  { id: 'picada', name: 'Picada para dos', art: 'picada', after: 9, about: 'Una tabla, dos tenedores y ningún afán.', end: 'La última papita criolla la peleamos.', list: ['Pollo y carne', 'Chorizo y morcilla', 'Nachos', 'Mazorca salada', 'Papa criolla', 'Guacamole y ají'], steps: [
     { v: 'chop', what: [['chorizo', 'coin', 4], ['corn', 'corn-bit', 3], ['avocado', 'avocado-slice', 3]], t: 'Corta', say: 'En bocados, para picar.' },
     { v: 'fry', at: 'comal', n: 4, art: 'beef', w: 118, flip: true, t: 'La carne', say: 'La carne a la parrilla.' },
     { v: 'fry', at: 'comal', n: 4, art: 'chicken', w: 118, flip: true, t: 'El pollo', say: 'El pollo, con su marquita de parrilla.' },
@@ -169,7 +171,7 @@ const RECIPES = [
     { v: 'fry', at: 'pan', n: 2, art: 'patty', w: 150, flip: true, t: 'La carne', say: 'La carne, al punto que te gusta.' },
     { v: 'stack', at: 'platter', what: [['bun', 'Pan', 250, 26, { part: 'low' }], ['lettuce', 'Lechuga', 250, 12], ['patty', 'Carne', 230, 26, { done: 1 }], ['cheese-slice', 'Queso', 220, 10], ['tomato-slice', 'Tomate', 190, 12], ['bun', 'El pan con cebolla', 250, 0, { part: 'top', onion: 1 }]], t: 'Ármala', say: 'Tal cual la de esa vez.' }] },
 
-  { id: 'tiramisu', name: 'Tiramisú', art: 'tiramisu', after: 'all', about: 'Tu favorito. Por eso es la última página: lo mejor se guarda para el final.', end: 'Todas las recetas, y tú. No me falta nada.', grand: true, list: ['4 yemas', 'Azúcar', 'Mascarpone', 'Café bien cargado', 'Bizcochos de soletilla', 'Cacao', 'Todo el tiempo del mundo'], steps: [
+  { id: 'tiramisu', name: 'Tiramisú', art: 'tiramisu', after: 'all', about: 'Tu favorito. Por eso es la última página: lo mejor se guarda para el final.', end: 'La última página, y tú aquí conmigo. No me falta nada.', grand: true, list: ['4 yemas', 'Azúcar', 'Mascarpone', 'Café bien cargado', 'Bizcochos de soletilla', 'Cacao', 'Todo el tiempo del mundo'], steps: [
     { v: 'crack', at: 'bowl', n: 3, t: 'Las yemas', say: 'Este lo hacemos sin afán. Primero, las yemas.' },
     { v: 'add', at: 'bowl', what: [['sugar', 'Azúcar']], mix: '#fbe08a', level: 0.3, rough: 0.5, t: 'El azúcar', say: 'El azúcar, como lluvia.' },
     { v: 'stir', at: 'bowl', tool: 'whisk', mix: '#fff0b8', t: 'Bate hasta que aclaren', say: 'Bate hasta que se pongan claritas.' },

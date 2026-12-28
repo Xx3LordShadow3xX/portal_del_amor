@@ -48,14 +48,18 @@ Testing: open `index.html?scene=love-snow` (any weather, or `cabin`). More switc
 - **How strong he is**: `LEVELS` at the top of `js/game/chess/engine.js`. `miss` is how often he overlooks something, `depth` how far he thinks.
 - **What the animals say across the board**: `js/data/chess-rivals.js`. How each of them plays: `RIVALS` in `engine.js`.
 - **New pieces or boards**: `js/game/chess/styles.js`, a line each; the price goes in `chess.styles` in `js/data/economy.js`. Look at every new one on every board: the pieces must stay clear.
+- **What lies on the chess table** (the tab "Mesa" of the showcase): prices in `chess.table` in `js/data/economy.js`. A tablecloth is a line in `CLOTHS` in `js/game/chess/table.js`; a decoration is the id of any small thing of the shop. What she owns at home is free on this table.
 - **Another chess set for the house**: any thing with `use: 'chess'` in its line opens it. With `does: 'chess', around: 44` (or `does: 'chess'` for a small one that stands on something) the two of them also sit down there on their own. When she sends them there, or touches it, they walk over, sit, and then the game opens; until she has begun something in it, a small sign hangs over it.
 
 ## The cooking
 
 - **Recipes**: `js/data/recipes.js`, one each, explained at the top of the file: what he says in the book (`about`, `note`), at every step (`say`) and at the first bite (`end`), when it unlocks (`after`) and what it needs from the shop (`needs`). Never change an `id`.
+- **More recipes**: `js/data/recipes-more.js`, written the same way, in chapters (`sushi`, `antojos`, `dulces`). They are opened with little spoons ("cucharitas"), which she only gets by cooking: what each one costs and what cooking gives is `recipes` and `spoons` under `kitchen` in `js/data/economy.js`. The tiramisu stays the last page.
 - **What he says the rest of the time**: `js/data/kitchen-words.js`.
 - **What it pays**: `kitchen` in `js/data/economy.js`: the first time, the last recipe, and again.
+- **Plates ("Vajilla")**: drawn in `js/game/kitchen/food-tools.js`, named in `js/data/kitchen-words.js`, priced in `kitchen.plates` in `js/data/economy.js`.
 - **A new step**: the verbs (`add`, `crack`, `stir`...) are in `js/game/kitchen/steps.js`. Every one must also work with clicks alone.
+- **A tool in a step** is made with `tool()` in `steps.js`: it lies on the table and nothing moves before she takes it. Never let anything follow the mouse on its own.
 - **The food**: drawn in `js/game/kitchen/food-*.js` and turned into characters by `food.js`. Look at anything new beside him and the table: same letters, same light.
 - **Another stove**: any thing with `use: 'cook'` in its line opens the cookbook.
 

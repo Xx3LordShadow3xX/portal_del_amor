@@ -74,6 +74,11 @@
 .chess-tile:hover, .chess-tile:focus-visible { background: rgba(255, 246, 241, .19); }
 .chess-tile[aria-pressed="true"] { background: var(--paper); color: var(--ink); text-shadow: none; }
 
+.chess-shelf .chess-row { grid-column: 1 / -1; margin: 6px 4px 0; }
+.chess-lay { position: absolute; inset: 0; touch-action: none; }
+.chess-lay[hidden] { display: none; }
+.stage:not([inert]) .chess-lay { pointer-events: auto; }
+
 .chess-new .tabs { margin: 4px 0; flex-wrap: nowrap; }
 .chess-new .chip { padding: .45em .8em .52em; font-size: 13.5px; }
 .chess-new .hint { margin: 2px 4px 8px; font-size: 14.5px; line-height: 1.5; }

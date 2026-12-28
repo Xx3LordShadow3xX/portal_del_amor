@@ -30,14 +30,16 @@
   const there = (S, o) => S.pets.includes(o) && o.mode !== 'through' && o.mode !== 'enter' && o.mode !== 'wait' && !(o.to && o.to.door && o.mode !== 'stay');
   const room = (S, x, z, o, w) => Math.abs(x) < K().HALF - 44 && z > 64 && z < K().DEEP - 10 && K().free(S, x, z, w || 0, o);
 
+  const inRoom = x => Math.max(12 - K().HALF, Math.min(K().HALF - 12, x));
   // Off to x, z, and then `on`
   function run(S, o, x, z, to, on) {
+    x = inRoom(x);
     const t = Object.assign({ key: 'romp', x, z, h: 0, pose: 'sitting', base: z, order: null, brief: true, on: on || null }, to);
     if (o.mode === 'stay' && !t.gait) K().wakePet(S, o, t); else { o.to = t; o.round = false; K().walk(S, o); }
     return true;
   }
   // From where it stands, in one leap
-  function pounce(S, o, x, z, on) { o.to = { key: 'romp', x, z, h: 0, pose: 'sitting', base: z, order: null, brief: true, leap: true, on }; o.spot = null; K().leap(o, 'up', x, z, 0, S.rand); }
+  function pounce(S, o, x, z, on) { x = inRoom(x); o.to = { key: 'romp', x, z, h: 0, pose: 'sitting', base: z, order: null, brief: true, leap: true, on }; o.spot = null; K().leap(o, 'up', x, z, 0, S.rand); }
   // The floor beside somebody: on the side from which it comes
   function near(S, o, to, gap) {
     const r = K().girth(o) + K().girth(to) + gap, s = o.A.X > to.A.X ? 1 : -1;

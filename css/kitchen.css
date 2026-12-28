@@ -31,3 +31,17 @@
 .cook-end .cook-news { color: #ffd27a; font-weight: 600; }
 
 .cocina.narrow .chess-card { top: auto; bottom: 10px; max-height: 36vh; padding: 10px 12px 12px; }
+
+/* The chapters, and what a page costs */
+.cocina .chess-tabs { flex: none; gap: 5px; justify-content: space-between; }
+.cocina .chess-tabs .chip { padding: .42em .78em .5em; font-size: 13.5px; }
+.chess-body.book { display: flex; flex-direction: column; overflow: hidden; }
+.book .chess-index { flex: 1; min-height: 0; overflow: auto; padding: 3px; margin: -3px; scrollbar-width: thin; scrollbar-color: rgba(255, 246, 241, .3) transparent; }
+.cook-more { flex: none; margin-top: 10px; }
+.chess-page i { display: block; font-style: normal; font-weight: 500; font-size: 12.5px; }
+.book-leaf .crown { fill: #a8642a; }
+.chess-page[aria-pressed="true"] .crown { fill: #b9762a; }
+.book-ink.main .crown { fill: #ffd27a; }
+.book-leaf .cook-lack { align-self: flex-start; margin: 0 0 10px; }
+.cocina.narrow .cook-more .chess-big { padding: 7px 14px 8px; }
+.cocina .chess-page { display: grid; align-content: start; }

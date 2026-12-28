@@ -59,14 +59,30 @@ const ECONOMY = {
     lesson: { hearts: 5, crowns: 8, first: 20 },      // each one once. The very first pays about one set of pieces
     // The showcase, in crowns. A text: not for sale, it is earned with that part of the notebook ('todo': all of it, 'tema': all puzzles of any one theme)
     styles: {
-      pieces: { marble: 20, paper: 20, china: 40, candy: 40, glass: 60, gold: 90, neon: 'mates', gem: 'acertijos', us: 'todo' },
-      boards: { green: 15, pink: 15, gingham: 20, slate: 20, lavender: 20, sea: 25, snow: 25, blossom: 30, night: 'jugadas', letters: 'tema' }
+      pieces: { marble: 20, paper: 20, china: 40, candy: 40, clay: 25, melon: 30, choco: 35, petal: 35, wool: 45, moon: 50, amber: 60, glass: 60, gold: 90, neon: 'mates', gem: 'acertijos', us: 'todo' },
+      boards: { green: 15, pink: 15, gingham: 20, slate: 20, lavender: 20, sea: 25, snow: 25, blossom: 30, coffee: 15, paws: 25, hearts: 25, autumn: 25, sunflower: 30, quilt: 35, night: 'jugadas', letters: 'tema' }
+    },
+    // What she can put on the table where they play. What stands in one of her houses costs nothing here
+    table: {
+      cloths: { dark: 10, white: 10, gingham: 20, rose: 20, lace: 25, stars: 30, petals: 30, winter: 30 },
+      things: { candles: 0, cocoa: 0, books: 5, cookies: 5, 'mug-kitten': 5, 'vase-daisy': 5, 'plant-cactus': 6, 'letters-tied': 6, 'frame-heart': 8, 'bowl-fruit': 8, pancakes: 8, 'pot-lavender': 8, 'vase-tulips': 10, 'tea-flowers': 12, 'vase-sunflowers': 12, 'cookie-cat': 12, 'bouquet-peonies': 15, 'gnome-reader': 15, 'jar-fireflies': 15, 'lamp-bunny': 18, 'snow-globe': 18, 'lamp-mushroom': 18, candelabra: 20, terrarium: 20, 'radio-old': 22, 'lamp-moon': 22, 'bonsai-cherry': 25, 'fish-tank': 30 }
     }
   },
 
   /* Cooking (js/game/kitchen/kitchen.js), in hearts: a recipe for the first time, the last one of the
-     book, and every other time */
-  kitchen: { first: 20, grand: 100, again: 3 },
+     book, and every other time. `spoons`: the same three in cucharitas, a currency of the cookbook
+     only, and how many she finds there the first time. With them she opens the recipes of the other
+     chapters (js/data/recipes-more.js) and takes other plates. A plate that costs a text is not for
+     sale: 'todo' comes with all the recipes made */
+  kitchen: {
+    first: 20, grand: 100, again: 3, spoons: { start: 3, first: 3, grand: 10, again: 1 },
+    recipes: {
+      'tempura-camaron': 3, 'tempura-verduras': 3, 'roll-tempura': 4, 'hot-roll': 5, 'roll-dinamita': 5, 'roll-dragon': 6, california: 3, filadelfia: 4, arcoiris: 5, nigiri: 3, temaki: 4, onigiri: 3, udon: 4, 'helado-tempura': 5, barco: 8,
+      patacones: 3, bunuelos: 3, pandebono: 3, ajiaco: 5, perro: 3, espagueti: 4, lasana: 5, ceviche: 4,
+      brownies: 3, cheesecake: 5, donas: 4, 'arroz-leche': 3, obleas: 3, fresas: 2, malteada: 3, limonada: 3, chocolate: 3
+    },
+    plates: { talavera: 5, cerezo: 5, gatitos: 6, girasol: 5, amor: 5, hojas: 4, estrellas: 5, oro: 'todo' }
+  },
 
   /* How many hearts fill the lock of each door. 0: never locked. What she has put
      in stays in. A room that is not named here has no lock */
