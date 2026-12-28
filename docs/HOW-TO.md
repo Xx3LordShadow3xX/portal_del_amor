@@ -64,6 +64,14 @@ Testing: open `index.html?scene=love-snow` (any weather, or `cabin`). More switc
 - **The food**: drawn in `js/game/kitchen/food-*.js` and turned into characters by `food.js`. Look at anything new beside him and the table: same letters, same light.
 - **Another stove**: any thing with `use: 'cook'` in its line opens the cookbook.
 
+## The painting
+
+- **What he says, names of tools, colours and frames**: `js/data/paint-words.js`. A comment on a finished drawing goes under `about`, with the id of the drawing.
+- **A new drawing to colour in**: one block in `js/game/paint/drawings.js`, explained at the top of the file. Whatever is in front comes last, and it hides the lines behind it.
+- **A new brush or stamp**: `TOOLS` and `STAMPS` in `js/game/paint/brush.js`.
+- **Her pictures** are kept in her progress, up to 40, and are things of the house without a price: `js/game/paint/gallery.js`. The export code takes them along.
+- **Another easel**: any thing with `does: 'easel'` and `use: 'paint'` in its line.
+
 ## What they do in the house
 
 Three small files work together:

@@ -56,7 +56,7 @@
     o = Object.assign({ t: 0, on: true, flip: false }, o);
     const high = o.high || 1, thin = o.thin || 1;
     const store = S.itemSprites || (S.itemSprites = new Map()), part = WOL.Stage && WOL.Stage[id], frame = part !== undefined ? 's' + Math.round(part * 48) : o.frame !== undefined ? o.frame : item.fps ? Math.floor(o.t * item.fps) : 0; o.stage = part;          // o.frame: whoever asks knows better when it changes (the screens)
-    const key = id + '|' + k.toFixed(4) + '|' + (o.flip ? 1 : 0) + (o.on ? 1 : 0) + '|' + thin.toFixed(2) + '|' + high.toFixed(2) + (o.sig ? '|' + o.sig : '');
+    const key = id + '|' + k.toFixed(4) + '|' + (o.flip ? 1 : 0) + (o.on ? 1 : 0) + '|' + thin.toFixed(2) + '|' + high.toFixed(2) + (o.sig ? '|' + o.sig : '') + (item.rev || '');          // rev: it was changed by her own hand
     let s = store.get(key);
     if (s && s.frame === frame) return s;
     const cols = Math.ceil(item.w * k * thin) + PAD * 2, rows = Math.ceil(item.h * k * high / S.aspect) + PAD * 2;
@@ -71,7 +71,7 @@
   // The plain drawing at `q` pixels per centimetre, for whoever bends it (the side walls of a room)
   A.canvas = function (S, id, q, o) {
     const it = itemFor(id); if (!it || !arts[id]) return null;
-    const store = S.itemPlates || (S.itemPlates = new Map()), t = o.t || 0, frame = o.frame !== undefined ? o.frame : it.fps ? Math.floor(t * it.fps) : 0, key = id + (o.flip ? 1 : 0) + (o.on ? 1 : 0) + (o.sig || '');
+    const store = S.itemPlates || (S.itemPlates = new Map()), t = o.t || 0, frame = o.frame !== undefined ? o.frame : it.fps ? Math.floor(t * it.fps) : 0, key = id + (o.flip ? 1 : 0) + (o.on ? 1 : 0) + (o.sig || '') + (it.rev || '');
     let p = store.get(key);
     if (p && p.frame === frame) return p.canvas;
     if (!p) { p = { canvas: document.createElement('canvas') }; p.canvas.width = Math.ceil(it.w * q); p.canvas.height = Math.ceil(it.h * q); store.set(key, p); }
@@ -508,7 +508,7 @@
   const clamp01 = v => v < 0 ? 0 : v > 1 ? 1 : v;
   A.define('easel', (c, w, h, o) => {
     const E = WOL.Easel || { n: 0, v: 1 }; line(c, 5, tone(OAK, -0.35), [42, 10], [48, h - 10]); line(c, 5.4, OAK, [40, 4], [8, h - 2]); line(c, 5.4, tone(OAK, -0.12), [44, 4], [76, h - 2]); box(c, 8, 92, 68, 6, 2, tone(OAK, 0.1), 1.2);
-    box(c, 9, 30, 66, 62, 1, '#e4d4bc', 0.9); c.save(); c.translate(12, 34); c.beginPath(); c.rect(0, 0, 60, 54); c.clip(); c.fillStyle = '#fff8ea'; c.fillRect(0, 0, 60, 54); CANVASES[(o.thumb ? 0 : E.n) % CANVASES.length](c, o.thumb ? 1 : E.v); c.restore(); c.globalAlpha = 1;
+    box(c, 9, 30, 66, 62, 1, '#e4d4bc', 0.9); c.save(); c.translate(12, 34); c.beginPath(); c.rect(0, 0, 60, 54); c.clip(); c.fillStyle = '#fff8ea'; c.fillRect(0, 0, 60, 54); const own = !o.thumb && E.mine && WOL.Paintings && WOL.Paintings.get(E.mine); if (own) { const [a, b] = WOL.Paintings.SIZES[own.s], k = Math.min(60 / a, 54 / b); WOL.Paintings.draw(c, own, 30 - a * k / 2, 27 - b * k / 2, a * k, b * k); } else CANVASES[(o.thumb ? 0 : E.n) % CANVASES.length](c, o.thumb ? 1 : E.v); c.restore(); c.globalAlpha = 1;
     for (const [x, col] of [[20, '#d8315e'], [30, '#ffd24a'], [40, '#4f9fc8'], [50, '#6f9f5a']]) box(c, x, 87, 6, 5, 1, col); box(c, 38, 20, 8, 11, 1, tone(OAK, 0.1));
   });
   A.define('tv-retro', (c, w, h, o) => {

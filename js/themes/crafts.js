@@ -104,11 +104,26 @@
   /* ---------- The easel ---------- */
 
   // The picture stays where it is until the next one is begun
-  WOL.Easel = { n: Math.random() * 3 | 0, v: 1 };
+  // mine: one of hers stands on it (js/game/paint/). ask('he' | 'she'): go and paint something, whatever it is
+  WOL.Easel = { n: Math.random() * 3 | 0, v: 1, mine: '', ask: who => { want = { who, t: 0, next: 0 }; } }; let want = null;
+  const onEasel = () => { WOL.Easel.mine = WOL.Paintings ? WOL.Paintings.bag().easel || '' : ''; }; onEasel(); GameState.on('games', q => { if (q.all) onEasel(); });
+  const anew = fast => { const E = WOL.Easel; if (E.mine) { E.mine = ''; WOL.Paintings.bag().easel = ''; GameState.keepBag('art', { easel: true }); } E.n++; E.v = fast ? 0.4 : 0; };
+  function asked(S) {
+    const q = want; if (!q || typeof Stage !== 'undefined' && Stage.on || (q.next -= S.dt || 0) > 0) return; q.next = 1; if ((q.t += 1) > 90 || !S.cabin) { want = null; return; }
+    const u = [S.two].concat(S.solo).find(u => u && !u.gone && u.mode === 'stay' && u.act === 'paint' && u.m && !u.m.over && u.who === q.who); if (u) { want = null; if (u.place) u.place.play = false; for (const p of u.m.cast) p.way = p.slide = null; u.m.done = 0; u.m.on = 0; u.left = 40; anew(); u.m.cast[0].free = true; return; }
+    const here = S.cabin.people(); if (!here.includes(q.who) && !here.includes('two')) { if (!q.called) { q.called = true; S.cabin.summon(q.who); } return; }
+    const m = S.cabin.targets(q.who).find(m => m.acts.includes('paint')); if (m && S.cabin.send(q.who, { place: m.place, act: 'paint', own: true }) === 'ok') want = null;
+    if (m) return; const other = [S.two].concat(S.solo).find(u => u && !u.gone && u.mode === 'stay' && u.act === 'paint' && u.who !== q.who);
+    // The other one is at it: lets them have it
+    if (other && !q.asked) { q.asked = true; S.cabin.halt(other.who || 'two'); }
+  }
+  Weather.overlays.push({ update(S) { if (S.cabin && !S.tiny) asked(S); } });
   M.define('paint', {
     cast: true, calm: true,
-    begin(K, S, u, m) { const E = WOL.Easel, p = m.cast[0]; m.T = K.thing(S, u); if (!S.tiny && E.v >= 1) { E.n++; E.v = m.fast ? 0.4 : 0; } p.home_ = [p.X, p.Z]; m.look = p.A.base === undefined ? PI : p.A.base; m.side = p.X >= m.T.x ? 1 : -1; m.look = -m.side * PI * 0.66; K.turn(m, p, m.look, 0.5); stand(m, p); K.wait(m, p, 0.6, () => { p.free = true; }); },
+    begin(K, S, u, m) { const E = WOL.Easel, p = m.cast[0]; m.T = K.thing(S, u); if (!S.tiny && E.v >= 1 && !u.place.play && !(E.mine && m.fast)) anew(m.fast); p.home_ = [p.X, p.Z]; m.look = p.A.base === undefined ? PI : p.A.base; m.side = p.X >= m.T.x ? 1 : -1; m.look = -m.side * PI * 0.66; K.turn(m, p, m.look, 0.5); stand(m, p); K.wait(m, p, 0.6, () => { p.free = true; }); },
     tick(K, S, u, m, dt) {
+      // She sent them here: as soon as they stand at it, she paints (js/game/paint/paint.js)
+      if (u.place.play && !S.tiny) { if (m.over || !m.cast[0].free) return; m.wait = (m.wait || 0) + dt; u.left = Math.max(u.left, 24); if (m.wait > 0.5 && typeof Paint !== 'undefined' && Paint.seated() || m.wait > 12) u.place.play = false; return; }
       if (m.over) return; const E = WOL.Easel, p = m.cast[0], A = p.A, T = m.T, d = m.side, x = K.across(S, T.x, T.z), far = d < 0 ? ['work', 'out'] : ['out', 'work'];
       const dabs = () => { S.sound('brush', { x }); const q = K.at(S, T.x - 30 + R() * 60, 84 + R() * 50, T.z + 1); for (let i = 0; i < 2; i++) K.mote(S, { x: q.x + R() * 2, y: q.y, vx: (R() - 0.3) * 3, vy: 1 + R() * 2, life: 0.6 + R() * 0.4, g: K.GL['•'], c: K.PINKS[R() * 6 | 0], glow: 0.2 }); };
       if (m.on && E.v < 1) { E.v = Math.min(1, E.v + dt / 21); A.busyness = 0.7 + 0.5 * noise2(m.t * 0.7, 2); K.every(m, 'dab', dt, 0.7, 1.5, dabs); }

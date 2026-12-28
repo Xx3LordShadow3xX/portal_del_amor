@@ -470,13 +470,13 @@ const Cabin = (function () {
   }
   function card(it) {
     let q = cards.get(it.id);
-    if (q && q.atlas === Weather.renderer.atlas) return q;
+    if (q && q.atlas === Weather.renderer.atlas && q.rev === it.rev) return q;
     if (q) q.el.remove();
     const b = document.createElement('button'), canvas = document.createElement('canvas');
     b.type = 'button'; b.className = 'cabin-thing'; b.dataset.id = it.id;
     b.innerHTML = '<span class="cabin-name"></span><b></b>'; b.prepend(canvas); b.querySelector('.cabin-name').textContent = it.name;
     const mini = new WOL.Mini(canvas, { cols: 18, rows: 7 });
-    q = { el: b, mini, atlas: Weather.renderer.atlas, count: b.querySelector('b'), n: 0 };
+    q = { el: b, mini, rev: it.rev, atlas: Weather.renderer.atlas, count: b.querySelector('b'), n: 0 };
     b.addEventListener('pointerdown', e => { if (e.button) return; press = { from: 'box', id: it.id, x: e.clientX, y: e.clientY, touch: e.pointerType === 'touch', pointer: e.pointerId }; });
     b.addEventListener('click', e => { if (e.detail === 0 || b.tapped) { b.tapped = false; bring(it.id); } });
     b.addEventListener('dragstart', e => e.preventDefault());
@@ -698,6 +698,7 @@ const Cabin = (function () {
     const m = R.middle(chosen), S = Weather.scene.S; if (m && R.slim && (m.x < S.cols * 0.15 || m.x > S.cols * 0.85)) R.look(m.x - S.cols / 2);
   }
 
+  C.bring = id => { if (C.decorating && boxed().some(q => q[0].id === id)) bring(id); };
   C.decorate = function (on, id) {
     if (on === C.decorating || on && (!C.inside || film)) return;
     shut();

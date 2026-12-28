@@ -1,0 +1,57 @@
+/* ========================================
+   PAINT (js/game/paint/)
+   The canvas on the table, and the card with the brushes. Cards, bubbles and tiles are those of the chess.
+   ======================================== */
+
+.paint-table, .paint-table:focus-visible { position: absolute; outline: none; box-shadow: none; touch-action: none; }
+.stage:not([inert]) .paint-table, .stage:not([inert]) .pintura .chess-card { pointer-events: auto; }
+.paint-ring { position: absolute; left: 0; top: 0; border: 1.5px dotted #fff6f1; border-radius: 50%; box-shadow: 0 0 0 1px rgba(42, 11, 34, .55); pointer-events: none; }
+.paint-ring.down { border-style: solid; }
+.paint-pen { position: absolute; left: 0; top: 0; pointer-events: none; filter: drop-shadow(3px 5px 3px rgba(30, 8, 18, .4)); }
+.paint-ring[hidden], .paint-pen[hidden], .paint-stamps[hidden] { display: none; }
+
+.paint-who { display: flex; flex-wrap: wrap; align-items: center; gap: 8px; margin: 14px 4px 4px; font-size: 14px; }
+.paint-who span { margin-right: 4px; opacity: .9; }
+.paint-who .pill { padding: .42em 1.1em .5em; font-size: 14px; }
+.paint-shelf { display: grid; grid-template-columns: 1fr 1fr; gap: 8px; }
+.paint-shelf.three { grid-template-columns: repeat(3, 1fr); }
+.paint-shelf .chess-tile { display: grid; grid-template-rows: 1fr auto auto; justify-items: center; }
+.paint-shelf .chess-tile canvas { min-height: 0; align-self: center; height: auto; }
+.paint-shelf .chess-tile b { max-width: 100%; overflow: hidden; text-overflow: ellipsis; }
+
+.paint-tools { display: grid; grid-template-columns: repeat(3, 1fr); gap: 5px; }
+.paint-tool { display: grid; justify-items: center; gap: 1px; padding: 6px 2px 7px; border-radius: 14px; font-size: 12px; font-weight: 600; background: rgba(255, 246, 241, .08); }
+.paint-tool svg { width: 23px; height: 23px; }
+.paint-tool:hover, .paint-tool:focus-visible, .paint-size:hover, .paint-stamp:hover { background: rgba(255, 246, 241, .19); }
+.paint-tool[aria-pressed="true"], .paint-size[aria-pressed="true"], .paint-stamp[aria-pressed="true"] { background: var(--paper); color: var(--ink); text-shadow: none; }
+.paint-sizes, .paint-shades { display: flex; justify-content: space-between; gap: 6px; margin-top: 9px; }
+.paint-sizes.off { opacity: .35; }
+.paint-size { flex: 1; height: 36px; display: grid; place-items: center; border-radius: 12px; background: rgba(255, 246, 241, .08); }
+.paint-size i { border-radius: 50%; background: currentColor; }
+.paint-stamps { display: grid; grid-template-columns: repeat(4, 1fr); gap: 5px; margin-top: 7px; }
+.paint-stamp { height: 38px; display: grid; place-items: center; border-radius: 12px; background: rgba(255, 246, 241, .14); }
+.paint-pots { display: grid; grid-template-columns: repeat(6, 1fr); gap: 3px; margin-top: 10px; justify-items: center; }
+.paint-pot, .paint-shade { width: 42px; height: 40px; display: grid; place-items: center; border-radius: 13px; }
+.paint-pot canvas, .paint-shade canvas { width: 32px; height: 32px; }
+.paint-pot:hover, .paint-shade:hover { background: rgba(255, 246, 241, .16); }
+.paint-pot[aria-pressed="true"], .paint-shade[aria-pressed="true"] { background: rgba(255, 246, 241, .26); box-shadow: inset 0 0 0 2px var(--paper); }
+.paint-shades { justify-content: center; gap: 4px; margin-top: 4px; padding-top: 5px; border-top: 1px solid rgba(255, 246, 241, .16); }
+.paint-acts { display: flex; align-items: center; gap: 7px; margin-top: 10px; }
+.paint-acts .round { width: 38px; height: 38px; flex: none; }
+.paint-acts .round:disabled { opacity: .35; }
+.paint-acts .pill { margin-left: auto; }
+
+.paint-name { display: block; margin: 2px 4px 14px; }
+.paint-name span { font-size: 13px; opacity: .9; }
+.paint-name input { width: 100%; padding: 2px 0 5px; border: 0; border-bottom: 1px solid rgba(255, 246, 241, .35); border-radius: 0; background: none; color: inherit; font: 300 23px/1.4 var(--hand); text-shadow: inherit; }
+.paint-name input::placeholder { color: rgba(255, 246, 241, .6); }
+.paint-name input:focus { outline: 0; border-color: var(--paper); }
+.paint-frames { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.paint-frame { display: grid; justify-items: center; gap: 5px; padding: 9px 2px 8px; border-radius: 14px; font-size: 12.5px; background: rgba(255, 246, 241, .08); }
+.paint-frame i { width: 40px; height: 30px; border: 6px solid; background: #faf3e6; }
+.paint-frame:hover, .paint-frame:focus-visible { background: rgba(255, 246, 241, .19); }
+.paint-frame[aria-pressed="true"] { background: var(--paper); color: var(--ink); text-shadow: none; }
+
+@media (max-height: 790px) { .paint-tool { padding: 4px 2px 5px; } .paint-tool svg { width: 20px; height: 20px; } .paint-pot, .paint-shade { height: 34px; } .paint-pot canvas, .paint-shade canvas { width: 28px; height: 28px; } .paint-size { height: 30px; } .paint-sizes, .paint-pots, .paint-acts { margin-top: 7px; } }
+@media (max-height: 670px) { .pintura .chess-card { top: 12px; max-height: calc(100vh - 24px); } .paint-tool { display: flex; justify-content: center; align-items: center; gap: 5px; padding: 5px 2px; } .paint-tool svg { width: 17px; height: 17px; } }
+.pintura.narrow .chess-card { top: auto; bottom: 10px; max-height: 38vh; padding: 10px 12px 12px; }
