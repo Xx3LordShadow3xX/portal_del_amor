@@ -142,9 +142,13 @@
 /* The notebook: the paper is painted, the words lie on it */
 .chess-book { position: absolute; inset: 0; color: #43202c; }
 .chess-book[hidden] { display: none; }
-.chess-leaf { position: absolute; display: flex; flex-direction: column; align-items: flex-start; overflow: auto; scrollbar-width: none; transition: opacity .16s; }
-.chess-book.turning .chess-leaf { opacity: 0; }
-.stage:not([inert]) .chess-leaf, .stage:not([inert]) .chess-corner { pointer-events: auto; }
+.chess-leaf { position: absolute; display: flex; flex-direction: column; align-items: flex-start; overflow: auto; scrollbar-width: none; user-select: none; touch-action: pan-y; }
+.chess-leaf.left { transform-origin: calc(100% + 30px) 50%; }
+.chess-leaf.right { transform-origin: -30px 50%; }
+.chess-edge { position: absolute; width: 52px; cursor: grab; touch-action: none; }
+.chess-edge[hidden] { display: none; }
+.chess-book.held, .chess-book.held * { cursor: grabbing; }
+.stage:not([inert]) .chess-leaf, .stage:not([inert]) .chess-corner, .stage:not([inert]) .chess-edge { pointer-events: auto; }
 .chess-leaf.right { align-items: center; }
 .chess-leaf h3 { margin: 0 0 4px; font: 400 clamp(24px, 2.2vw, 32px)/1.2 var(--hand); color: #8a1f46; text-wrap: balance; }
 .chess-leaf p { margin: 0 0 10px; font: 400 clamp(16px, 1.3vw, 20px)/1.45 var(--hand); text-wrap: pretty; }
@@ -157,7 +161,9 @@
 .chess-own { display: flex; align-items: center; gap: 14px; margin: auto 0 26px; }
 .chess-own.empty i { flex: none; width: clamp(84px, 9vw, 130px); aspect-ratio: 1; border: 2px dashed rgba(138, 31, 70, .34); border-radius: 10px; }
 .chess-own figcaption { font: 400 15px/1.4 var(--hand); color: #6a3345; }
+.chess-own figcaption b, .chess-says b { display: block; margin-bottom: 2px; font-weight: 400; font-size: 1.14em; line-height: 1.3; color: #8a1f46; }
 .chess-own figcaption span { display: block; margin-bottom: 6px; }
+.chess-index .chess-about { margin: -2px 4px 8px; font-size: 13px; line-height: 1.45; opacity: .85; }
 .chess-ink { padding: .4em 1.05em .5em; border-radius: 99px; font-size: 14px; font-weight: 700; color: #7d1c40; background: rgba(150, 40, 80, .14); }
 .chess-ink:hover, .chess-ink:focus-visible { background: rgba(150, 40, 80, .24); }
 .chess-ink.main { color: #fff6f1; background: #a92d58; }

@@ -81,6 +81,14 @@ const CHESS_WORDS = {
     open: ['Tu cuaderno. Lo vamos llenando de a poquitos.', 'Aquí queda todo lo que ya sabes.', 'Escoge una página.'],
     paid: 'Página nueva. {n} coronitas para ti.', lesson: 'Se abre con la lección «{x}».', rival: 'Gánale una partida a {x}.', rivalHim: 'Gáname una partida, sin ayuda.',
     waits: 'Todavía no te ha salido en una partida de verdad. El día que pase, la pego aquí.', yours: 'Tu partida contra {x}', mine: 'Tu partida contra mí', on: ', el {x}',
+    // Why this game is pasted here. By page, or else by its part of the notebook. {x}: whom she beat
+    first: {
+      enroque: '¡Aquí enrocaste por primera vez en una partida!', coronar: '¡Aquí coronaste por primera vez en una partida!', tenedor: '¡Tu primer tenedor en una partida de verdad!', clavada: '¡Tu primera clavada en una partida de verdad!', descubierta: '¡Tu primer jaque a la descubierta en una partida de verdad!', alpaso: '¡Tu primera captura al paso en una partida de verdad!',
+      mates: '¡La primera partida que ganaste con este mate!', aperturas: '¡La primera partida que empezaste así!', defensas: '¡La primera partida en la que te defendiste así!',
+      primera: 'Así terminó la primera partida que ganaste.', intacta: 'La primera que ganaste con tu reina a salvo.', remontada: 'La primera que volteaste cuando ibas perdiendo.', dificil: 'La primera que ganaste en difícil.',
+      rivales: 'La primera vez que le ganaste a {x}.', him: 'La primera vez que me ganaste a mí.'
+    },
+    other: 'La primera vez que te la jugaron a ti. Cuando la juegues tú, pego esa.',
     done: ['¡Eso! Ya está en el cuaderno.', 'Listo, página sellada.', 'Quedó. Ahora a buscarla en una partida.'],
     prize: { mates: 'Llenaste los jaques mate. Te ganaste las piezas de neón: están en la vitrina.', jugadas: 'Llenaste las jugadas. Te ganaste el tablero de noche estrellada: está en la vitrina.', todo: 'Está lleno. Completico. Hay algo tuyo y mío esperándote en la vitrina.' }
   },

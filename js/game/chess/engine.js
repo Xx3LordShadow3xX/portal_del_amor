@@ -7,6 +7,7 @@
      const E = makeChessEngine(ChessRules);
      E.play(P, { level, rival, mercy, rand })   -> { m, score }     a move for the game
      E.best(P, { ms, depth, all })              -> { m, score, line, depth, list }   the truth, for the coach
+                                                  not: ['e2e4']   as if these moves did not exist
      score: in hundredths of a pawn, for whoever moves. A mate is 30000 minus the half moves to it
 
    level   'easy' | 'medium' | 'hard'
@@ -94,7 +95,7 @@ const makeChessEngine = function (R) {
 
   /* The truth, as far as time allows. all: a number for every move, not only for the best */
   function best(P, o) {
-    o = o || {}; over = false; nodes = 0; stop = now() + (o.ms || 600); for (let i = 0; i < story.length; i++) story[i] >>= 3; const L = R.legal(P).map(m => ({ m, v: 0 })); if (!L.length) return { m: 0, score: check(P) ? -MATE : 0, line: [], depth: 0, list: [] };
+    o = o || {}; over = false; nodes = 0; stop = now() + (o.ms || 600); for (let i = 0; i < story.length; i++) story[i] >>= 3; const L = R.legal(P).filter(m => !o.not || !o.not.includes(R.uci(m))).map(m => ({ m, v: 0 })); if (!L.length) return { m: 0, score: o.not ? -MATE : check(P) ? -MATE : 0, line: [], depth: 0, list: [] };
     let done = null, deep = 0;
     for (let d = 1; d <= (o.depth || 30); d++) {
       let a = -MATE; const res = []; for (const q of L) { make(P, q.m); let v; if (o.all || !res.length) v = -look(P, d - 1, -MATE, o.all ? MATE : -a, 1); else { v = -look(P, d - 1, -a - 1, -a, 1); if (v > a) v = -look(P, d - 1, -MATE, -a, 1); } unmake(P); if (over) break; res.push({ m: q.m, v }); if (v > a) a = v; }

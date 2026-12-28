@@ -11,7 +11,7 @@
      steps  what she does under "Practicar", as in js/data/chess-lessons.js. Without steps it is
             the three quick moves of the lesson     extra   not needed for a full notebook
 
-   An opening has `says` instead of steps: one sentence for each of her moves. dark: she has the
+   An opening or a defence has `says` instead of steps: one sentence for each of her moves. dark: she has the
    dark pieces. A rival has `who`, and is called what the house calls them.
 
    OPENINGS. They are recognised in her games by the position on the board, so
@@ -49,7 +49,10 @@ const CHESS_OPENINGS = [
   { id: 'peondama', name: 'Peón de dama', lines: ['d2d4', 'd2d4 d7d5', 'd2d4 g8f6'] }
 ];
 
-const CHESS_SECTIONS = { piezas: 'Piezas', jugadas: 'Jugadas', mates: 'Jaques mate', aperturas: 'Aperturas', momentos: 'Momentos', rivales: 'Rivales' };
+const CHESS_SECTIONS = { piezas: 'Piezas', jugadas: 'Jugadas', mates: 'Jaques mate', aperturas: 'Aperturas', defensas: 'Defensas', momentos: 'Momentos', rivales: 'Rivales' };
+
+// A line under the name of a part, where it needs one
+const CHESS_ABOUT = { aperturas: 'Tienes las claras, y empiezas tú.', defensas: 'Tienes las oscuras: el otro empieza y tú contestas.' };
 
 const CHESS_PAGES = [
   /* ---------- Piezas ---------- */
@@ -103,12 +106,17 @@ const CHESS_PAGES = [
     show: [{ fen: '', line: ['d2d4', 'd7d5', 'c2c4', 'd5c4', 'e2e3', 'g8f6', 'f1c4'], says: ['El peón de la reina.', '', '¿Lo quieres? Tómalo.', 'Lo tomó.', '', '', 'Y aquí te lo cobras.'] }], says: ['Esta vez, el peón que está delante de tu reina.', 'Y ahora me ofreces este otro.'] },
   { id: 'londres', sec: 'aperturas', name: 'La Londres', need: 'inicio', text: 'La puedes jugar casi igual contra lo que sea. Peón al centro y el alfil sale temprano, antes de que la puerta se le cierre.', tip: 'Perfecta para un día en que no quieres pensar mucho al principio.',
     show: [{ fen: '', line: ['d2d4', 'd7d5', 'c1f4', 'g8f6', 'e2e3'], says: ['El peón de la reina.', '', 'El alfil sale primero.', '', 'Y ahora sí se cierra la puerta.'] }], says: ['El peón que está delante de tu reina.', 'El alfil sale antes que nadie.', 'Y un pasito para cerrar la puerta.'] },
-  { id: 'siciliana', sec: 'aperturas', name: 'La siciliana', need: 'inicio', dark: true, text: 'Para cuando tienes las oscuras. En vez de copiarle el peón, le disputas el centro desde un lado. Es peleona.', tip: 'Salen partidas enredadas. Si quieres calma, hoy no es el día.',
+  /* ---------- Defensas: the other side begins ---------- */
+  { id: 'siciliana', sec: 'defensas', name: 'La siciliana', need: 'inicio', dark: true, text: 'Para cuando tienes las oscuras. En vez de copiarle el peón, le disputas el centro desde un lado. Es peleona.', tip: 'Salen partidas enredadas. Si quieres calma, hoy no es el día.',
     show: [{ fen: '', line: ['e2e4', 'c7c5', 'g1f3', 'd7d6'], says: ['Él va al centro…', '…y tú contestas de lado.', '', 'Y le abres camino a tu alfil.'] }], says: ['Yo ya moví. Contesta con el peón de c7, dos pasos.', 'Y ahora un pasito con el de d7.'] },
-  { id: 'francesa', sec: 'aperturas', name: 'La francesa', need: 'inicio', dark: true, text: 'Con las oscuras: un pasito tímido, y a la siguiente le atacas el centro con otro peón que ya está cuidado.', tip: 'Es firme como una pared. Al alfil de las casillas claras le cuesta salir: tenle paciencia.',
+  { id: 'francesa', sec: 'defensas', name: 'La francesa', need: 'inicio', dark: true, text: 'Con las oscuras: un pasito tímido, y a la siguiente le atacas el centro con otro peón que ya está cuidado.', tip: 'Es firme como una pared. Al alfil de las casillas claras le cuesta salir: tenle paciencia.',
     show: [{ fen: '', line: ['e2e4', 'e7e6', 'd2d4', 'd7d5'], says: ['Él va al centro…', 'Un pasito, con cara de inocente.', '', '¡Y ahí le atacas el centro!'] }], says: ['Yo ya moví. Un solo pasito con el peón de e7.', 'Y ahora dos pasos con el de d7.'] },
-  { id: 'caro', sec: 'aperturas', name: 'La Caro-Kann', need: 'inicio', dark: true, text: 'Prima de la francesa, también para las oscuras. Empieza con el peón de al lado, y así el alfil sí encuentra la puerta abierta.', tip: 'Calmada y sólida. Ideal para que el otro se desespere.',
+  { id: 'caro', sec: 'defensas', name: 'La Caro-Kann', need: 'inicio', dark: true, text: 'Prima de la francesa, también para las oscuras. Empieza con el peón de al lado, y así el alfil sí encuentra la puerta abierta.', tip: 'Calmada y sólida. Ideal para que el otro se desespere.',
     show: [{ fen: '', line: ['e2e4', 'c7c6', 'd2d4', 'd7d5'], says: ['Él va al centro…', 'Un pasito por aquí, preparando.', '', 'Y ahora sí, al centro.'] }], says: ['Yo ya moví. Un pasito con el peón de c7.', 'Y ahora dos pasos con el de d7.'] },
+  { id: 'escandinava', sec: 'defensas', name: 'La escandinava', need: 'inicio', dark: true, text: 'Sin rodeos: a la primera jugada ya estás peleando el centro. Tu reina sale temprano, captura, y se pone a salvo a un lado.', tip: 'Es la excepción: aquí la reina sí madruga. Pero que no se quede en el centro.',
+    show: [{ fen: '', line: ['e2e4', 'd7d5', 'e4d5', 'd8d5', 'b1c3', 'd5a5'], says: ['Él va al centro…', '¡Y tú se lo discutes de una!', '', 'Recuperas el peón.', 'El caballo la ataca…', '…y ella se va para un lado, tranquila.'] }], says: ['Yo ya moví. Atácame el centro con el peón de d7, dos pasos.', 'Me llevé tu peón. Recupéralo con la reina.', 'Mi caballo la mira. Llévala a a5.'] },
+  { id: 'indiarey', sec: 'defensas', name: 'La india de rey', need: 'inicio', dark: true, text: 'Para cuando empiezan con el peón de la reina. Dejas que el otro llene el centro, y tú armas una casita para tu rey, con el alfil vigilando desde la esquina.', tip: 'Ese alfil es el alma de todo. No lo cambies así no más.',
+    show: [{ fen: '', line: ['d2d4', 'g8f6', 'c2c4', 'g7g6', 'b1c3', 'f8g7'], says: ['Él empieza con el peón de la reina…', 'Tu caballo sale primero.', '', 'Un pasito, y le abres la puerta al alfil.', '', 'Desde ahí mira todo el tablero.'] }], says: ['Yo ya moví. Saca el caballo de g8 hacia el centro.', 'Un solo pasito con el peón de g7.', 'Y tu alfil, a la casilla que quedó libre: g7.'] },
 
   /* ---------- Momentos ---------- */
   { id: 'primera', sec: 'momentos', name: 'La primera', piece: 6, hint: 'El día que ganes por primera vez, sin ayuda.', text: 'Tu primera victoria. Empezaste sin saber qué era un jaque, y mira. Esta página la voy a leer yo más veces que tú.', tip: 'Aquí a la derecha está cómo terminó. Se puede ver las veces que quieras.' },

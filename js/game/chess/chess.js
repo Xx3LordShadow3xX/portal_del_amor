@@ -9,7 +9,9 @@
    More pages have files of their own and come in through Chess.pages (js/game/chess/showcase.js):
      Chess.pages.name = { title, note(data), open }    a door in the menu. They work with Chess.kit
                           tick(dt) draw(fb, S, dt) key(e) size() leave()    while it is open
+                          move(m, carried)          she moved a piece on it, after Chess.kit.turn(true)
      Chess.after = [fn(game, box)]                      a game is over. box: where buttons can be put
+     Chess.arrive = [fn()]                              she is at the menu. true: something is shown there now
 
    rules.js what is allowed, engine.js + mind.js who thinks, board.js + sets.js how it looks,
    table.js him and the table. What he teaches: js/data/chess-lessons.js. What he says:
@@ -89,6 +91,7 @@ const Chess = (function () {
     button('pill main', go, 'Jugar', begin(false)); const help = button('pill', go, 'Jugar juntos', begin(true)); help.title = 'Con pistas, y puedes regresar jugadas'; box.tell = tell; pick('Nivel', LEVELS, d.level, v => { data().level = v; d.level = v; keep(); tell(); }); tell(); box.append(about);
     pick('Tus piezas', [['light', 'Claras'], ['dark', 'Oscuras'], ['any', 'Sorpresa']], d.side, v => { data().side = v; d.side = v; keep(); if (!data().game) { turnBoard(v === 'dark'); B.place(P.b); } });
     box.append(go, note);
+    if (!w) for (const fn of C.arrive) if (fn()) return;
     if (!quiet) say(w ? one(words('back', sits)) : known || sits !== 'him' ? one(words('hello', sits)) : 'Ven, siéntate. Te enseño a jugar.');
   }
   // Whom she plays: their faces. Who is still missing is a dark shape
@@ -130,11 +133,13 @@ const Chess = (function () {
     if (!mine || B.busy) return null; const p = P.b[sq]; if (!p || L && L.step.tap) return null; if ((p & 8) !== P.side || G && !turnOf()) return null; const seen = new Set(); return R.legal(P).filter(m => R.from(m) === sq && !seen.has(R.to(m)) && seen.add(R.to(m))).map(m => ({ to: R.to(m), take: !!(m & R.TAKE) }));
   }
   function go(a, b, carried) {
-    if (!mine) return false; const all = R.legal(P).filter(m => R.from(m) === a && R.to(m) === b); if (!all.length) return false; if (all.length > 1) { promo(all, b); return false; } C.moved = (C.moved || 0) + 1; if (L) learn(all[0], carried); else mineMove(all[0], carried);
+    if (!mine) return false; const all = R.legal(P).filter(m => R.from(m) === a && R.to(m) === b); if (!all.length) return false; if (all.length > 1) { promo(all, b); return false; } C.moved = (C.moved || 0) + 1; hand(all[0], carried);
   }
+  // Her move goes to whoever is asking for it: a page of its own, a lesson, or the game
+  const hand = (m, carried) => { const pg = C.pages[view]; if (pg && pg.move) pg.move(m, carried); else if (L) learn(m, carried); else mineMove(m, carried); };
   function promo(list, sq) {
     if (!el || !el.promo) return; el.promo.hidden = !list; el.promo.replaceChildren(); if (!list) return; const w = B.where(sq), x = el.board.offsetLeft + w.x, y = el.board.offsetTop + w.y; make('span', '', el.promo, '¿En qué se convierte?'); const row = make('div', '', el.promo);
-    for (const k of [5, 4, 3, 2]) { const m = list.find(q => R.promo(q) === k), b = button('', row, '', () => { promo(null); if (L) learn(m); else mineMove(m); }); b.setAttribute('aria-label', low(ChessBoard.NAMES[k])); b.title = low(ChessBoard.NAMES[k]); const c = make('canvas', '', b), q = 54 * B.dpr; let s = null; while (!(s = ChessSets.sprite(data().set.pieces, P.side >> 3, k, q))) ChessSets.work(400); c.width = s.width * 0.8; c.height = s.height * 0.94; c.style.width = c.width / B.dpr + 'px'; c.getContext('2d').drawImage(s, -s.width * 0.1, 0); }
+    for (const k of [5, 4, 3, 2]) { const m = list.find(q => R.promo(q) === k), b = button('', row, '', () => { promo(null); hand(m); }); b.setAttribute('aria-label', low(ChessBoard.NAMES[k])); b.title = low(ChessBoard.NAMES[k]); const c = make('canvas', '', b), q = 54 * B.dpr; let s = null; while (!(s = ChessSets.sprite(data().set.pieces, P.side >> 3, k, q))) ChessSets.work(400); c.width = s.width * 0.8; c.height = s.height * 0.94; c.style.width = c.width / B.dpr + 'px'; c.getContext('2d').drawImage(s, -s.width * 0.1, 0); }
     el.promo.style.left = Math.round(Math.max(150, Math.min((el.wide ? el.cardX : innerWidth) - 150, x))) + 'px'; el.promo.style.top = Math.round(Math.max(70, y + (B.uv(sq)[1] > 3 ? -150 : 30))) + 'px'; row.firstChild.focus({ preventScroll: true });
   }
 
@@ -285,7 +290,8 @@ const Chess = (function () {
     if (/^Arrow/.test(e.key) && document.activeElement !== el.board && !(document.activeElement && document.activeElement.closest('.chess-card'))) { el.board.focus({ preventScroll: true }); B.key(e); return true; } return false;
   }
 
-  C.pages = {}; C.after = []; C.kit = { R, W, V, E, CROWN, LEVELS, one, low, make, button, data, keep, say, sound, page, show, mark: l => mark(l), dress, turnBoard, later, drop, earn, crowns, menu, resume: q => resume(q), start: h => start(h), lesson: l => lesson(l), nameOf, here, arrow: u => arrow(u), size: () => size(innerWidth, innerHeight), get el() { return el; }, get B() { return B; }, get P() { return P; }, get view() { return view; }, step(p, m, marks) { P = p; const t = B.play(m, p.b, { slow: true }); B.marks = marks || {}; B.touch(); return t; }, attempt: g => resume(true, g), practise, get cardX() { return el.cardX; }, clear() { G = L = null; over = false; } };
+  const san1 = m => R.san(P, m);
+  C.pages = {}; C.after = []; C.arrive = []; C.kit = { R, W, V, E, CROWN, LEVELS, one, low, make, button, data, keep, say, sound, page, show, mark: l => mark(l), dress, turnBoard, later, drop, earn, crowns, menu, resume: q => resume(q), start: h => start(h), lesson: l => lesson(l), nameOf, here, arrow: u => arrow(u), size: () => size(innerWidth, innerHeight), get el() { return el; }, get B() { return B; }, get P() { return P; }, get view() { return view; }, step(p, m, marks) { P = p; const t = B.play(m, p.b, { slow: true }); B.marks = marks || {}; B.touch(); return t; }, attempt: g => resume(true, g), practise, turn: on => { mine = on; still = 0; }, play(m, o) { heavy = !!(m & R.TAKE); const t = san1(m); R.make(P, m); const n = B.play(m, P.b, o || {}); mark([R.from(m), R.to(m)]); el.voice.textContent = t; return n; }, get cardX() { return el.cardX; }, clear() { G = L = null; over = false; } };
   C.open = function () { ChessMind.warm(); return Stage.open('chess', { build, size, update, draw, key, open() { ChessTable.reset(); dress(); B.base = null; B.still = false; first = true; menu(); setTimeout(() => el.body.querySelector('button').focus({ preventScroll: true }), 60); }, close() { drop(); hearts = []; const g = C.pages[view]; if (g && g.leave) g.leave(); } }); };
   // They have just sat down at the board. True: it is open now
   C.seated = () => !(Panels.current || Stage.on || !Cabin.mine || Cabin.decorating || Weather.cover) && C.open();
