@@ -56,6 +56,12 @@
     let k = Math.pow(1 - clamp(q.nz, 0, 1), 1.7); for (const y of [0.075, 0.2, 0.44]) k = Math.max(k, 1 - Math.abs(q.y - y) / 0.026); k = clamp(k * 1.15, 0, 1); blend(q, a, b, k); q.glow = Math.max(o.own || 0, k); } }, o); };
   P.neon = { name: 'Neón', light: neon('#ff8fc4', '#fff0fa', { own: 0.62 }), dark: neon('#1d1240', '#3fe6ff', { own: 0.1 }) };
 
+  // Cut stones: every face throws its own light
+  const gem = (deep, main, spark, o) => { const a = hex(deep), b = hex(main), c = hex(spark); return Object.assign({ gloss: 1.1, sharp: 60, coat: 0.4, edgeK: 0.55, deep: 0.4, fold(q) {
+    const f = Math.atan2(q.nx, q.nz), w = Math.PI / 5, h0 = Math.floor(q.y * 8), g = (Math.round(f / w + (h0 & 1) * 0.5) - (h0 & 1) * 0.5) * w, v = clamp(Math.round(q.ny * 2) / 2 + ((h0 & 1) - 0.5) * 0.24, -0.9, 0.9), h = Math.sqrt(1 - v * v); return [Math.sin(g) * h, v, Math.cos(g) * h]; },
+  paint(q) { const f = Math.atan2(q.nx, q.nz), w = Math.PI / 5, h0 = Math.floor(q.y * 8), k = hash(Math.round(f / w + (h0 & 1) * 0.5), h0, 7), line = Math.abs(q.y * 8 - h0 - 0.5) > 0.44; if (k < 0.55) blend(q, a, b, k / 0.55); else blend(q, b, c, (k - 0.55) / 0.45); if (line) for (let i = 0; i < 3; i++) q.c[i] = mix(q.c[i], c[i], 0.45); q.glow = 0.3; } }, o); };
+  P.gem = { name: 'Rubí y diamante', light: gem('#9fc4e6', '#e4f3ff', '#ffffff', { edge: '#36506e', tint: [1, 1, 1], halo: [0.9, 0.97, 1] }), dark: gem('#4d0418', '#a30f35', '#f0506e', { edge: '#ffb0bf', lift: 0.16, tint: [1, 0.85, 0.88], halo: [1, 0.6, 0.7] }) };
+
   /* ---------- Their own set ----------
      He is the king and she is the queen, the way they walk about at home. The pawns carry a heart.
      id: what a point belongs to, see WEAR */
@@ -111,4 +117,7 @@
   const ICE = hex('#ffffff'); B.snow = flat('Nieve', '#f6fafe', '#9ebbd8', '#54749a', { dust: 0.09, line: '#e4f0fb', words: '#ffffff', draw(q, u, v, k) { const i = Math.floor(u * 11), j = Math.floor(v * 11), h = hash(i, j, 4), x = u * 11 - i - 0.5, y = v * 11 - j - 0.5; if (h > 0.86 && Math.hypot(x, y) < 0.26) add(q, ICE, k ? 0.6 : 0.9); } });
   const PETAL = [hex('#f7a8bd'), hex('#ffd3dd')]; B.blossom = T('Flor de cerezo', '#fbeee6', '#b98484', '#5a3034', { line: '#f3b8c4', words: '#ffdfe6' }); { const wood = B.blossom.square; B.blossom.square = (q, u, v, k) => { wood(q, u, v, k); const n = 2.2, i = Math.floor(u * n), j = Math.floor(v * n), h = hash(i, j, 21); if (h < 0.5) return; const a = h * 40, x = u * n - i - 0.5 - (hash(i, j, 22) - 0.5) * 0.4, y = v * n - j - 0.5 - (hash(i, j, 23) - 0.5) * 0.4, X = x * Math.cos(a) + y * Math.sin(a), Y = -x * Math.sin(a) + y * Math.cos(a); if ((X / 0.2) ** 2 + (Y / (0.11 + X * 0.2)) ** 2 < 1) add(q, PETAL[k ? 1 : 0], k ? 0.62 : 0.8); }; }
   const STAR = hex('#fff6d8'); B.night = flat('Noche estrellada', '#a9aee0', '#3d4084', '#20224f', { line: '#8f96e6', words: '#dfe2ff', draw(q, u, v, k) { const n = 5, i = Math.floor(u * n), j = Math.floor(v * n), h = hash(i, j, 31), x = Math.abs(u * n - i - 0.5), y = Math.abs(v * n - j - 0.5), m = 1 - Math.exp(-((u + v * 0.8 - 7) ** 2) / 1.6) * 0.3; if (k) add(q, STAR, (1 - m) * 0.4); if (h > (k ? 0.8 : 0.88) && Math.hypot(x, y) < 0.1 + 0.4 * (h - 0.8)) add(q, STAR, k ? 0.85 : 0.7); } });
+  // Written instead of painted. Small letters of five by three
+  const TYPE = { T: '111010010010010', E: '111100110100111', A: '010101111101101', M: '101111111101101', O: '111101101101111' }, INK = hex('#5a3550'), CHALK = hex('#ffe9d8'); B.letters = flat('Letras', '#fbf0de', '#8a6382', '#3d2239', { dust: 0.04, line: '#e8b9c8', words: '#ffeadf', draw(q, u, v, k) {
+    const n = 3, i = Math.floor(u * n), j = Math.floor(v * n), x = Math.floor((u * n - i) * 5) - 1, y = Math.floor((v * n - j) * 7) - 1; if (x < 0 || x > 2 || y < 0 || y > 4) return; if (TYPE['TEAMO'[((i + j * 2) % 5 + 5) % 5]][y * 3 + x] === '1') add(q, k ? CHALK : INK, k ? 0.32 : 0.2); } });
 })();

@@ -1,0 +1,27 @@
+/* ========================================
+   OPEN BOOK (js/ui/open-book.js)
+   What lies on the painted paper: words, small pictures, and where it can be taken.
+   ======================================== */
+
+.open-book { position: absolute; inset: 0; color: #43202c; }
+.open-book[hidden] { display: none; }
+.book-leaf { position: absolute; display: flex; flex-direction: column; align-items: flex-start; overflow: auto; scrollbar-width: none; user-select: none; touch-action: pan-y; }
+.book-leaf.left { transform-origin: calc(100% + 30px) 50%; }
+.book-leaf.right { transform-origin: -30px 50%; }
+.book-edge { position: absolute; width: 52px; cursor: grab; touch-action: none; }
+.book-edge[hidden] { display: none; }
+.open-book.held, .open-book.held * { cursor: grabbing; }
+.stage:not([inert]) .book-leaf, .stage:not([inert]) .book-corner, .stage:not([inert]) .book-edge { pointer-events: auto; }
+.book-leaf.right { align-items: center; }
+.book-leaf h3 { margin: 0 0 4px; font: 400 clamp(24px, 2.2vw, 32px)/1.2 var(--hand); color: #8a1f46; text-wrap: balance; }
+.book-leaf p { margin: 0 0 10px; font: 400 clamp(16px, 1.3vw, 20px)/1.45 var(--hand); text-wrap: pretty; }
+.book-leaf .book-tip { padding: 1px 0 1px 12px; border-left: 3px solid #d8486f; font-size: clamp(15px, 1.16vw, 17.5px); color: #6a3345; }
+.book-ink { padding: .4em 1.05em .5em; border-radius: 99px; font-size: 14px; font-weight: 700; color: #7d1c40; background: rgba(150, 40, 80, .14); }
+.book-ink:hover, .book-ink:focus-visible { background: rgba(150, 40, 80, .24); }
+.book-ink.main { color: #fff6f1; background: #a92d58; }
+.book-ink.main:hover, .book-ink.main:focus-visible { background: #8f2148; }
+.book-ink:focus-visible, .book-corner:focus-visible { outline-color: #43202c; }
+.book-corner { position: absolute; width: 36px; height: 36px; border-radius: 50%; color: #8a1f46; display: grid; place-items: center; }
+.book-corner svg { width: 24px; }
+.book-corner:hover { background: rgba(150, 40, 80, .16); }
+.book-corner:disabled { opacity: .25; pointer-events: none; }

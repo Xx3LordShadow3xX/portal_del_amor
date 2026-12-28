@@ -49,7 +49,7 @@ const CHESS_OPENINGS = [
   { id: 'peondama', name: 'Peón de dama', lines: ['d2d4', 'd2d4 d7d5', 'd2d4 g8f6'] }
 ];
 
-const CHESS_SECTIONS = { piezas: 'Piezas', jugadas: 'Jugadas', mates: 'Jaques mate', aperturas: 'Aperturas', defensas: 'Defensas', momentos: 'Momentos', rivales: 'Rivales' };
+const CHESS_SECTIONS = { piezas: 'Piezas', jugadas: 'Jugadas', mates: 'Jaques mate', aperturas: 'Aperturas', defensas: 'Defensas', momentos: 'Momentos', rivales: 'Rivales', acertijos: 'Acertijos' };
 
 // A line under the name of a part, where it needs one
 const CHESS_ABOUT = { aperturas: 'Tienes las claras, y empiezas tú.', defensas: 'Tienes las oscuras: el otro empieza y tú contestas.' };
@@ -130,5 +130,16 @@ const CHESS_PAGES = [
   { id: 'luna', sec: 'rivales', who: 'luna', text: 'Callada, quieta, y de pronto ya caíste. Le gustan las trampas pequeñitas y las siestas largas.', tip: 'Antes de llevarte algo gratis, pregúntate por qué lo dejó ahí.' },
   { id: 'dog', sec: 'rivales', who: 'dog', text: 'La genio de la casa. Planea, no desperdicia nada, y después pide una galleta como si no hubiera pasado nada.', tip: 'Saca todas tus piezas antes de atacarla. Contra ella no sirve ir de afán.' },
   { id: 'saga', sec: 'rivales', who: 'saga', text: 'Juega suavecito y se esconde detrás de sus peones. No es miedo, es estrategia. Bueno, un poquito de miedo.', tip: 'No va a salir a buscarte. Tómate tu tiempo y abre un hueco.' },
-  { id: 'pup', sec: 'rivales', who: 'pup', text: 'Ataca primero y piensa después. A veces ni después. Es la rival más feliz que vas a tener.', tip: 'Guarda a tu rey temprano y espera: sola se queda sin defensa.' }
+  { id: 'pup', sec: 'rivales', who: 'pup', text: 'Ataca primero y piensa después. A veces ni después. Es la rival más feliz que vas a tener.', tip: 'Guarda a tu rey temprano y espera: sola se queda sin defensa.' },
+
+  /* ---------- Acertijos: how far she is with every theme, js/game/chess/puzzles.js ---------- */
+  { id: 'a-mate1', sec: 'acertijos', theme: 'mate1', name: 'Mate en una', text: 'Una sola jugada, y se acabó. Son los más cortos y los que más se escapan en las partidas de verdad.', tip: 'Antes de mover, prueba todos los jaques en tu cabeza. No son tantos.' },
+  { id: 'a-mate2', sec: 'acertijos', theme: 'mate2', name: 'Mate en dos', text: 'La primera jugada cierra la puerta, la segunda remata. A veces la primera ni siquiera es jaque, y por eso sorprende.', tip: 'Pregúntate: ¿a dónde se puede ir el rey? Quítale eso primero.' },
+  { id: 'a-mate3', sec: 'acertijos', theme: 'mate3', name: 'Mate en tres', text: 'Tres jugadas tuyas, y cada una le deja menos aire al rey. Aquí ya estás pensando como una grande.', tip: 'Mira los jaques más fuertes primero: dejan pocas respuestas.' },
+  { id: 'a-tenedores', sec: 'acertijos', theme: 'tenedor', name: 'Tenedores', text: 'Una pieza ataca a dos al tiempo, y solo se puede salvar una. Primero la buscas, después la cobras.', tip: 'Los caballos hacen los mejores, pero la reina y los peones también saben.' },
+  { id: 'a-clavadas', sec: 'acertijos', theme: 'clavada', name: 'Clavadas', text: 'Una pieza no se puede mover por lo que tiene detrás. Eso significa que tampoco cuida nada.', tip: 'Mira las filas y las diagonales donde está el rey. Ahí se esconden.' },
+  { id: 'a-descubiertas', sec: 'acertijos', theme: 'descubierta', name: 'Descubiertas', text: 'Se mueve una, y ataca la que estaba detrás. Es como abrir una cortina.', tip: 'La pieza que se mueve queda libre de hacer daño donde quiera. Aprovecha.' },
+  { id: 'a-piezas-gratis', sec: 'acertijos', theme: 'pieza', name: 'Ganar una pieza', text: 'Algo quedó mal cuidado. A veces está a la vista, y a veces hay que dar un pasito antes.', tip: 'Cuenta quién ataca y quién cuida. Si atacan más de los que cuidan, hay algo.' },
+  { id: 'a-salvarse', sec: 'acertijos', theme: 'salvar', name: 'Salvarse', text: 'Aquí la que está en problemas eres tú, y hay una sola jugada que lo arregla. Defender también es jugar bonito.', tip: 'Las mejores defensas hacen algo más: atacan, o dan jaque.' },
+  { id: 'a-finales', sec: 'acertijos', theme: 'finales', name: 'Finales', text: 'Quedan poquitas piezas, y un paso de más cambia todo. El rey ahora sí sale a trabajar.', tip: 'Un peón que nadie alcanza vale una reina.' }
 ];

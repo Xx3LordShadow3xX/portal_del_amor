@@ -41,6 +41,8 @@ Testing: open `index.html?scene=love-snow` (any weather, or `cabin`). More switc
 - **What he says**: `js/data/chess-words.js`. `{mine}` and `{yours}` become the name of a piece. What he explains while they play together is `coach` in there; when he says it: `js/game/chess/coach.js`.
 - **The Spanish**: neutral, at most a little Colombian (dale, listo, de una). No Mexican words.
 - **Her notebook**: `CHESS_PAGES` in `js/data/chess-book.js`, a page each, explained at the top of the file. How a page is recognised in a real game: `scan` in `js/game/chess/book.js`. Never change an `id`.
+- **Puzzles ("Acertijos")**: `js/data/chess-puzzles.js`, one line each, explained at the top of the file. Every one was checked to have a single best solution, so do not change a position by hand. What he says there: `puzzles` in `js/data/chess-words.js`; the pages: `js/game/chess/puzzles.js`; crowns: `chess.puzzle` in `js/data/economy.js`. They open after all lessons and one win.
+- **An open book**: the paper, and pages that turn by hand, are `js/ui/open-book.js`. Any other book can use it.
 - **What he says about a finished game**: `review` in `js/data/chess-words.js`. The reasons he can give are `why` in there, and how they are found is `js/game/chess/review.js`. Names of openings: `js/data/chess-book.js`.
 - **What it pays**: `chess` in `js/data/economy.js`. A game that is given up pays nothing.
 - **How strong he is**: `LEVELS` at the top of `js/game/chess/engine.js`. `miss` is how often he overlooks something, `depth` how far he thinks.

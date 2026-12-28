@@ -79,7 +79,7 @@ const CHESS_WORDS = {
   // Over her notebook (js/game/chess/book.js)
   book: {
     open: ['Tu cuaderno. Lo vamos llenando de a poquitos.', 'Aquí queda todo lo que ya sabes.', 'Escoge una página.'],
-    paid: 'Página nueva. {n} coronitas para ti.', lesson: 'Se abre con la lección «{x}».', rival: 'Gánale una partida a {x}.', rivalHim: 'Gáname una partida, sin ayuda.',
+    paid: 'Página nueva. {n} coronitas para ti.', lesson: 'Se abre con la lección «{x}».', rival: 'Gánale una partida a {x}.', rivalHim: 'Gáname una partida, sin ayuda.', theme: 'Se abre con el primer acertijo que resuelvas de este tema.', themes: 'Los acertijos llegan cuando sepas todas las lecciones y hayas ganado una partida.',
     waits: 'Todavía no te ha salido en una partida de verdad. El día que pase, la pego aquí.', yours: 'Tu partida contra {x}', mine: 'Tu partida contra mí', on: ', el {x}',
     // Why this game is pasted here. By page, or else by its part of the notebook. {x}: whom she beat
     first: {
@@ -90,7 +90,40 @@ const CHESS_WORDS = {
     },
     other: 'La primera vez que te la jugaron a ti. Cuando la juegues tú, pego esa.',
     done: ['¡Eso! Ya está en el cuaderno.', 'Listo, página sellada.', 'Quedó. Ahora a buscarla en una partida.'],
-    prize: { mates: 'Llenaste los jaques mate. Te ganaste las piezas de neón: están en la vitrina.', jugadas: 'Llenaste las jugadas. Te ganaste el tablero de noche estrellada: está en la vitrina.', todo: 'Está lleno. Completico. Hay algo tuyo y mío esperándote en la vitrina.' }
+    prize: { mates: 'Llenaste los jaques mate. Te ganaste las piezas de neón: están en la vitrina.', jugadas: 'Llenaste las jugadas. Te ganaste el tablero de noche estrellada: está en la vitrina.', acertijos: 'Todos los acertijos. TODOS. Te ganaste las piezas de rubí y diamante, y mi respeto para siempre.', tema: 'Terminaste un tema completo. Te ganaste el tablero de letras: está en la vitrina.', todo: 'Está lleno. Completico. Hay algo tuyo y mío esperándote en la vitrina.' }
+  },
+
+  // Puzzles (js/game/chess/puzzles.js). {mine} is a piece of his, {yours} one of hers
+  puzzles: {
+    // The note he leaves her once, the day they open. One line each
+    note: ['Ya te sabes todas las piezas y ya me ganaste una. Creo que estás lista para esto.', 'Son acertijos: una posición, y una sola jugada que es la mejor. Sin reloj y sin afán. Si te equivocas no pasa nada, la devuelves y ya.', 'Hay unos que me costaron a mí. No te voy a decir cuáles.'],
+    noteOther: 'Ya te sabes todas las piezas y ya le ganaste a {x}. Creo que estás lista para esto.',
+    left: 'Te dejé algo en la mesa.', where: 'Los acertijos quedan en el menú, para cuando quieras.',
+    hello: ['Escoge un tema, o que te sorprenda.', 'Vamos suavecito. Empieza por donde quieras.'], back: ['¿Otro?', 'Aquí te tengo unos cuantos más.', 'Escoge uno. O que te sorprenda.'],
+    find: 'Encuentra la mejor jugada', any: ['Te toca. Mírala con calma.', 'Hay una jugada mejor que todas las demás. ¿Cuál?', 'Esta me gusta. Mira bien quién está cuidando a quién.'],
+    own: 'Esto pasó en una partida conmigo. Había una jugada muy buena, y se nos pasó a los dos.', ownOther: 'Esto pasó en tu partida con {x}. Había una jugada muy buena. ¿Lo ves ahora?',
+    calm: 'Aquí no hay reloj. Si no sale, «Pista».',
+    // The first small help and what he says at the beginning, by theme
+    start: {
+      mate1: 'Una sola jugada y mi rey se queda sin salida.', mate2: 'Dos jugadas tuyas y es mate. La primera prepara, la segunda remata.', mate3: 'Tres jugadas tuyas. Piensa en qué casillas le quedan a mi rey.',
+      tenedor: 'Una pieza tuya puede atacar a dos mías al tiempo.', clavada: 'Hay una pieza mía que no se puede mover, o que está a punto de quedarse quieta.', descubierta: 'Mueve una, y que hable la que está detrás.',
+      pieza: 'Algo mío está mal cuidado. ¿Qué te puedes llevar?', salvar: 'Ojo: aquí la que está en problemas eres tú. ¿Cómo te salvas?', finales: 'Quedan poquitas piezas, y cada paso cuenta.'
+    },
+    hint: {
+      mate1: 'Prueba los jaques uno por uno. ¿En cuál no me puedo ir, ni tapar, ni capturar?', mate2: 'Mira primero a dónde se puede ir mi rey, y quítale esa casilla.', mate3: 'Empieza por la jugada que me deja menos opciones.',
+      tenedor: 'Busca una casilla desde donde ataques a dos. Si uno es mi rey, mejor.', clavada: 'Mira qué hay en fila: una pieza mía, y detrás otra que vale más.', descubierta: 'Busca una pieza tuya que le esté tapando el camino a otra tuya.',
+      pieza: 'Cuenta cuántos cuidan cada pieza mía. Hay una que quedó sola.', salvar: 'Primero mira qué te estoy atacando. Después busca la jugada que lo arregla todo.', finales: '¿Quién llega primero? Cuenta los pasos, los tuyos y los míos.'
+    },
+    follow: { mate2: 'Ya casi. Ahora sí, el jaque que no tiene respuesta.', mate3: 'Vas bien. Sigue quitándole casillas a mi rey.', tenedor: 'Ya me atacaste a dos. Llévate la que quedó.', descubierta: 'Y ahora cobra lo que quedó abierto.', clavada: 'La que está quieta no se va a ir. Aprovecha.', pieza: 'Falta el remate.', finales: 'Sigue el mismo plan, sin afán.' },
+    nudge: 'Mira primero los jaques, después las capturas.', square: 'Empieza por aquí.', arrow: 'Mira, así.', go: ['Eso. ¿Y ahora?', 'Bien. Yo contesto así. ¿Y tú?', 'Vas bien. Sigue.'],
+    // When it was another move: what he does then, and she takes hers back
+    takes: ['Entonces yo me llevo esto con {mine}.', 'Mira: ahí aprovecha {mine}.'], calmly: ['Con esa me das tiempo de acomodarme.', 'No está mal, pero así me salvo.', 'Así me escapo. Hay una mejor.'], away: 'Fue jaque, pero me escapo por aquí.', mated: 'Así el mate te lo doy yo. Mejor devolvamos esa.', slow: 'Con esa también ganas, pero te demoras más. Hay una más rápida.', drawn: 'Así queda en empate, y aquí hay algo mejor.',
+    again: ['Va de nuevo. ¿Qué más ves?', 'Otra vez, sin afán.', 'Mira el tablero completo, también las esquinas.'], yes: ['¡Eso!', '¡La viste!', '¡Qué bonita!', '¡Exacto!'], also: '¡Esa también sirve! Yo tenía otra en mente, pero la tuya es igual de buena.',
+    mates: ['Jaque mate. Mi rey no tenía a dónde ir.', 'Jaque mate, y qué bonito quedó.', 'Mate. Así me ganas cualquier día.'], full: 'Terminaste todos los de {x}. Todos. Estoy muy orgulloso de ti.',
+    why: {
+      fork: 'Era un tenedor: {yours} atacaba al tiempo a {a} y a {b}, y yo solo podía salvar una.', pin: 'Era una clavada: {mine} no se podía quitar, porque detrás estaba {behind}.', stuck: '{mine} parecía cuidar ahí, pero no se podía quitar: detrás estaba {behind}.', open: 'Al moverse {front}, {yours} quedó mirando a {mine}. Dos jugadas en una.',
+      pieza: 'Me quedé con una pieza menos, y ya no la recupero.', salvar: 'Era la única que te sacaba del problema.', promo: 'Desde aquí tu peón llega hasta el fondo y nadie lo para. Mira.', crowned: 'Tu peón llegó, y con una reina así ya está ganada.', gain: 'Con esa ventaja, el final ya es tuyo.', mate: 'Y de aquí ya sale el mate. Mira.'
+    }
   },
 
   his: { 1: 'mi peón', 2: 'mi caballo', 3: 'mi alfil', 4: 'mi torre', 5: 'mi reina', 6: 'mi rey' },

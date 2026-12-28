@@ -54,14 +54,19 @@ const ECONOMY = {
     draw: { hearts: [6, 10, 20],  crowns: [8, 12, 20] },
     together: [8, 3, 8, 5],
     page: { hearts: 3, crowns: 5 },                   // every page of her notebook, once
+    puzzle: { levels: [1, 2, 4, 8], own: 3 },         // crowns, once for each: by how hard it is, and from her own games
     review: 3,                                        // crowns, once for every game she looks at again
     lesson: { hearts: 5, crowns: 8, first: 20 },      // each one once. The very first pays about one set of pieces
-    // The showcase, in crowns. A text: not for sale, it is earned with that part of the notebook ('todo': all of it)
+    // The showcase, in crowns. A text: not for sale, it is earned with that part of the notebook ('todo': all of it, 'tema': all puzzles of any one theme)
     styles: {
-      pieces: { marble: 20, paper: 20, china: 40, candy: 40, glass: 60, gold: 90, neon: 'mates', us: 'todo' },
-      boards: { green: 15, pink: 15, gingham: 20, slate: 20, lavender: 20, sea: 25, snow: 25, blossom: 30, night: 'jugadas' }
+      pieces: { marble: 20, paper: 20, china: 40, candy: 40, glass: 60, gold: 90, neon: 'mates', gem: 'acertijos', us: 'todo' },
+      boards: { green: 15, pink: 15, gingham: 20, slate: 20, lavender: 20, sea: 25, snow: 25, blossom: 30, night: 'jugadas', letters: 'tema' }
     }
   },
+
+  /* Cooking (js/game/kitchen/kitchen.js), in hearts: a recipe for the first time, the last one of the
+     book, and every other time */
+  kitchen: { first: 20, grand: 100, again: 3 },
 
   /* How many hearts fill the lock of each door. 0: never locked. What she has put
      in stays in. A room that is not named here has no lock */

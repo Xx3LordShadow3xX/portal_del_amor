@@ -4,8 +4,6 @@
    openings, her great moments and whoever she has beaten. On the left what it is, on the right a
    small board that plays it again and again. The words and positions: js/data/chess-book.js.
 
-   Pages turn by the corners, the arrow keys, or by hand: she takes one and leads it over.
-
    A page is closed (a dark shape and ???), open (its lesson is done), practised, or real: it
    happened in a game of hers, and then her own position is kept on it.
 
@@ -15,16 +13,17 @@
 
    Kept in GameState.bag('chess').book:  { id: { s: state, p: 1 paid, d: day, w: rival, k: her side,
                                                  f: a position, l: 'the moves from there' } }
-   The paper is painted into the picture, in characters. The words lie on top of it.
+   The book itself, its paper and how pages turn: js/ui/open-book.js
    ======================================== */
 
 const ChessBook = (function () {
-  const K = Chess.kit, Q = ChessReview, R = K.R, Z = ChessSets, { make, button } = K, { clamp, lerp, hash2, noise2 } = Object.assign({}, WOL, WOL.Noise), X = {}, T = CHESS_WORDS.book, WORTH = [0, 1, 3, 3, 5, 9, 99];
-  const byId = id => CHESS_PAGES.find(p => p.id === id), nameOf = p => p.who ? p.who === 'him' ? 'Yo' : K.nameOf(p.who) : p.name, calm = matchMedia('(prefers-reduced-motion: reduce)');
+  const K = Chess.kit, Q = ChessReview, R = K.R, Z = ChessSets, { make, button } = K, X = {}, T = CHESS_WORDS.book, WORTH = [0, 1, 3, 3, 5, 9, 99];
+  const byId = id => CHESS_PAGES.find(p => p.id === id), nameOf = p => p.who ? p.who === 'him' ? 'Yo' : K.nameOf(p.who) : p.name;
   const book = () => { const d = K.data(); if (!d.book || typeof d.book !== 'object') { d.book = {}; for (const g of d.games.slice().reverse()) take(g); K.keep(); } return d.book; };
-  X.state = p => { const d = K.data(), b = book()[p.id]; return b && b.s ? b.s : p.need && d.lessons[p.need] ? p.sec === 'piezas' ? 1 : 0 : -1; };
-  X.full = sec => CHESS_PAGES.every(p => p.extra || sec !== 'todo' && p.sec !== sec || X.state(p) > 0);
-  const fresh = p => X.state(p) > 0 && !(book()[p.id] || {}).p, count = sec => { const l = CHESS_PAGES.filter(p => !p.extra && (!sec || p.sec === sec)); return [l.filter(p => X.state(p) > 0).length, l.length]; };
+  X.state = p => { if (p.theme) { const [a, n] = ChessPuzzles.count(p.theme); return !a ? -1 : a < n ? 1 : 2; } const d = K.data(), b = book()[p.id]; return b && b.s ? b.s : p.need && d.lessons[p.need] ? p.sec === 'piezas' ? 1 : 0 : -1; };
+  // The puzzles have a part of their own, and a full notebook does not wait for it
+  X.full = sec => sec === 'acertijos' ? CHESS_PAGES.every(p => !p.theme || X.state(p) > 1) : sec === 'tema' ? CHESS_PAGES.some(p => p.theme && X.state(p) > 1) : CHESS_PAGES.every(p => p.extra || p.theme || sec !== 'todo' && p.sec !== sec || X.state(p) > 0);
+  const fresh = p => X.state(p) > 0 && !(book()[p.id] || {}).p, count = sec => { const l = CHESS_PAGES.filter(p => !p.extra && (sec ? p.sec === sec : !p.theme)); return [l.filter(p => X.state(p) > 0).length, l.length]; };
 
   /* ---------- What a game brings ---------- */
 
@@ -62,58 +61,18 @@ const ChessBook = (function () {
 
   /* ---------- The page ---------- */
 
-  let el = null, now = null, game = false, tiles = {}, rect = null, turn = null, press = null, peel = null, left = null, right = null, art = null, rows = null, last = '';
+  let pad = null, now = null, game = false, tiles = {}, left = null, right = null, art = null, rows = null, last = '';
   function open(inGame, id) {
     game = !!(inGame && K.data().game); K.drop(); K.clear(); ChessTable.seat('him'); K.page('cuaderno', 'Cuaderno', () => { if (game && K.data().game) K.resume(); else K.menu(); }); ChessTable.bare = true; K.el.board.style.visibility = 'hidden';
-    if (!el) { el = make('div', 'chess-book', K.el.root); el.pairs = [0, 1].map(() => ['left', 'right'].map(c => make('article', 'chess-leaf ' + c, el))); [el.left, el.right] = el.pairs[0]; el.edges = [-1, 1].map(d => { const e = make('i', 'chess-edge ' + (d < 0 ? 'left' : 'right'), el); e.setAttribute('aria-hidden', 'true'); e.addEventListener('pointerenter', () => { if (!turn && beside(d)) peel = { d, e: peel && peel.d === d ? peel.e : 0, to: 0.085 }; }); e.addEventListener('pointerleave', () => { if (peel) peel.to = 0; }); return e; }); grabs(); el.prev = button('chess-corner prev', el, '', () => step(-1)); el.next = button('chess-corner next', el, '', () => step(1)); for (const [b, t, d] of [[el.prev, 'Página anterior', 'M14.5 5.5 8 12l6.5 6.5'], [el.next, 'Página siguiente', 'M9.5 5.5 16 12l-6.5 6.5']]) { b.setAttribute('aria-label', t); b.title = t; b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="' + d + '"/></svg>'; } }
-    el.hidden = false; drop(); layout(); index(); const p = id && byId(id) || CHESS_PAGES.find(fresh) || last && byId(last) || CHESS_PAGES[0]; turn = null; fill(p); if (!fresh(p)) K.say(K.one(T.open)); reward(p); tiles[p.id].focus({ preventScroll: true });
+    if (!pad) pad = makeOpenBook(K.el.root, { pages: () => CHESS_PAGES, place, fill, keep: () => ({ left, right, art }), back(s, p) { ({ left, right, art } = s); now = p; last = p.id; mark(); }, turn(again) { K.sound('page'); if (!again) K.say(''); }, done: reward });
+    index(); const p = id && byId(id) || CHESS_PAGES.find(fresh) || last && byId(last) || CHESS_PAGES[0]; pad.open(p); if (!fresh(p)) K.say(K.one(T.open)); reward(p); tiles[p.id].focus({ preventScroll: true });
   }
-  function leave() { if (el) { drop(); el.hidden = true; } ChessTable.bare = false; K.el.board.style.visibility = ''; now = left = right = art = null; }
+  function leave() { if (pad) pad.close(); ChessTable.bare = false; K.el.board.style.visibility = ''; now = left = right = art = null; }
   function index() {
     tiles = {}; rows = make('div', 'chess-index', K.el.body); const [a, b] = count(); make('p', 'hint', rows, a === b ? 'Completo. Las ' + b + ' páginas.' : 'Llevas ' + a + ' de ' + b + ' páginas.');
-    for (const sec in CHESS_SECTIONS) { const h = make('h3', '', rows, CHESS_SECTIONS[sec]), [x, y] = count(sec); make('span', '', h, x + ' de ' + y); if (CHESS_ABOUT[sec]) make('p', 'chess-about', rows, CHESS_ABOUT[sec]); const box = make('div', 'chess-pages', rows); for (const p of CHESS_PAGES) if (p.sec === sec) { const q = tiles[p.id] = button('chess-page', box, '', () => { if (now !== p) flip(p); }); make('span', '', q); } } mark();
+    for (const sec in CHESS_SECTIONS) { const h = make('h3', '', rows, CHESS_SECTIONS[sec]), [x, y] = count(sec); make('span', '', h, sec === 'acertijos' ? ChessPuzzles.count().join(' de ') : x + ' de ' + y); if (CHESS_ABOUT[sec]) make('p', 'chess-about', rows, CHESS_ABOUT[sec]); const box = make('div', 'chess-pages', rows); for (const p of CHESS_PAGES) if (p.sec === sec) { const q = tiles[p.id] = button('chess-page', box, '', () => { if (now !== p) pad.flip(p); }); make('span', '', q); } } mark();
   }
   function mark() { for (const p of CHESS_PAGES) { const b = tiles[p.id], s = X.state(p); b.className = 'chess-page ' + ['closed', 'open', 'known', 'real'][s + 1] + (fresh(p) ? ' fresh' : ''); b.lastChild.textContent = s < 0 ? '???' : nameOf(p); b.setAttribute('aria-label', (s < 0 ? 'Página cerrada' : nameOf(p)) + (s === 1 ? ', la sabes' : s === 2 ? ', te salió en una partida' : '')); b.setAttribute('aria-pressed', p === now); } }
-  const step = d => { const i = CHESS_PAGES.indexOf(now) + d; if (i >= 0 && i < CHESS_PAGES.length) flip(CHESS_PAGES[i]); };
-  const beside = d => CHESS_PAGES[CHESS_PAGES.indexOf(now) + d];
-
-  /* ---------- Turning a page ----------
-     There are two pairs of leaves. While a page turns, the new pair already lies under it: `e` goes
-     from 0 (nothing yet) to 1 (over), and all that is written is folded and covered along with the paper */
-
-  function flip(p) { if (turn) settle(true); if (p === now) return; if (calm.matches) { K.sound('page'); K.say(''); fill(p); reward(p); return; } lift(p); aim(1, 0.55); }
-  function lift(p) {
-    const old = { now, left, right, art, pair: [el.left, el.right] }, d = CHESS_PAGES.indexOf(p) > CHESS_PAGES.indexOf(now) ? 1 : -1; K.sound('page'); K.say(''); [el.left, el.right] = el.pairs.find(q => q[0] !== el.left); turn = { e: peel && peel.d === d ? peel.e : 0, d, p, old }; peel = null; fill(p); pose();
-  }
-  const aim = (to, dur) => { turn.go = { from: turn.e, to, t: 0, dur: Math.max(0.12, dur * Math.sqrt(Math.abs(to - turn.e))), soft: turn.e < 0.12 }; };
-  // Where the free edge of the leaf is, seen from the middle: 1 at its own side, -1 at the other
-  const reach = q => Math.cos(q.e * Math.PI);
-  function pose() {
-    const r = reach(turn), d = turn.d, half = rect.w / 2, cut = v => Math.max(0, v * half - 30) + 'px', side = d > 0 ? 1 : 0, was = turn.old.pair, is = [el.left, el.right], fold = (n, k) => { n.style.visibility = k > 0.02 ? '' : 'hidden'; n.style.transform = 'scaleX(' + Math.max(0, k).toFixed(4) + ')'; n.style.zIndex = 2; }, hide = (n, k) => { n.style.clipPath = k > 0 ? n.classList.contains('left') ? 'inset(0 ' + cut(k) + ' 0 0)' : 'inset(0 0 0 ' + cut(k) + ')' : ''; };
-    fold(was[side], r); fold(is[1 - side], -r); hide(is[side], r); hide(was[1 - side], -r);
-  }
-  const plain = n => { n.style.visibility = n.style.transform = n.style.zIndex = n.style.clipPath = ''; };
-  // The leaf has come down: on the new side, or back where it was
-  function settle(yes) {
-    const q = turn; if (!q) return; turn = null; press = null; el.classList.remove('held'); if (!yes) { ({ now, left, right, art } = q.old); [el.left, el.right] = q.old.pair; last = now.id; ends(); mark(); } for (const n of el.pairs.flat()) { plain(n); if (n !== el.left && n !== el.right) n.replaceChildren(); } if (yes) reward(q.p);
-  }
-  function drop() { if (turn) { const q = turn; turn = null; for (const n of el.pairs.flat()) { plain(n); if (n !== el.left && n !== el.right) n.replaceChildren(); } void q; } press = peel = null; if (el) el.classList.remove('held'); }
-  const ends = () => { el.prev.disabled = !beside(-1); el.next.disabled = !beside(1); el.edges[0].hidden = !beside(-1); el.edges[1].hidden = !beside(1); };
-  // Taken by the hand: at the edge, or anywhere on the paper. The place she holds stays under her finger
-  function grabs() {
-    const middle = () => rect.x + rect.w / 2;
-    el.addEventListener('pointerdown', e => {
-      if (e.button || press || !now || e.target.closest('button') || !e.target.closest('.chess-leaf, .chess-edge')) return; if (turn) settle(turn.go ? turn.go.to > 0 : false); const x = e.clientX - middle(), d = x > 0 ? 1 : -1, edge = e.target.classList.contains('chess-edge'); if (!beside(d)) return;
-      press = { id: e.pointerId, x: e.clientX, y: e.clientY, d, s: clamp(Math.abs(x) / (rect.w / 2), 0.3, 1), edge, path: [[e.timeStamp, 1]] }; if (edge) { e.preventDefault(); hold(e); }
-    });
-    const hold = e => { try { el.setPointerCapture(e.pointerId); } catch (x) { void x; } el.classList.add('held'); };
-    el.addEventListener('pointermove', e => {
-      const q = press; if (!q || e.pointerId !== q.id) return; const dx = e.clientX - q.x, dy = e.clientY - q.y; if (!q.on) { if (dx * q.d > -(q.edge ? 3 : 9) || !q.edge && Math.abs(dy) > Math.abs(dx)) return; if (!q.edge) hold(e); q.on = true; lift(beside(q.d)); } e.preventDefault();
-      const r = clamp((e.clientX - middle()) * q.d / (rect.w / 2) / q.s, -1, 1); q.path.push([e.timeStamp, r]); turn.e = Math.acos(r) / Math.PI; pose();
-    });
-    const up = (e, off) => { const q = press; if (!q || e.pointerId !== q.id) return; press = null; el.classList.remove('held'); if (!q.on) { if (q.edge && !off) flip(beside(q.d)); return; } if (!turn) return; const l = q.path, b = l[l.length - 1], a = l.slice(0, -1).reverse().find(x => e.timeStamp - x[0] > 90) || l[0], v = a !== b && e.timeStamp - b[0] < 160 ? (b[1] - a[1]) / (Math.max(20, e.timeStamp - a[0]) / 1000) : 0, yes = !off && (v < -0.8 || turn.e > 0.45 && v < 0.8); if (calm.matches) { settle(yes); return; } if (yes) K.sound('page'); aim(yes ? 1 : 0, 0.42); };
-    el.addEventListener('pointerup', e => up(e)); el.addEventListener('pointercancel', e => up(e, true)); el.addEventListener('dragstart', e => e.preventDefault());
-  }
   function reward(p) {
     const s = X.state(p); if (s < 1) return; const B = book(), b = B[p.id] || (B[p.id] = {}); if (b.p) return; b.p = 1; const e = K.E.page; K.earn(e.hearts, e.crowns, 'Tu cuaderno: ' + (p.who ? nameOf(p) : p.name).toLowerCase()); K.sound('twinkle'); const w = prizes(); K.say(w[0] || T.paid.replace('{n}', e.crowns), null, 'clap'); if (w.length) { Chess.party = 2; K.sound('win'); } mark(); const [x, y] = count(); rows.firstChild.textContent = x === y ? 'Completo. Las ' + y + ' páginas.' : 'Llevas ' + x + ' de ' + y + ' páginas.';
   }
@@ -122,18 +81,24 @@ const ChessBook = (function () {
 
   const look = () => ({ small: true, pieces: K.B.pieces, board: K.B.board });
   function board(parent, w, h) { const c = make('canvas', '', parent); c.setAttribute('aria-hidden', 'true'); return new ChessBoard(c, look()).fit(w, h); }
-  function fill(p) {
-    now = p; last = p.id; left = right = art = null; const s = X.state(p), b = book()[p.id] || {}, L = el.left, F = el.right, W = rect.leaf, H = rect.tall; L.replaceChildren(); F.replaceChildren(); L.scrollTop = 0; ends(); el.classList.toggle('closed', s < 0);
-    const picture = big => { const c = make('canvas', 'chess-art', L); c.setAttribute('aria-hidden', 'true'); if (p.who && p.who !== 'him' || p.who === 'him') { c.style.setProperty('--w', Math.round(big * 1.1) + 'px'); art = { c, who: p.who === 'him' ? 'he' : p.who, gone: s < 0 }; } else art = { c, k: p.piece || { jugadas: 2, mates: 6, aperturas: 1, defensas: 1 }[p.sec], q: Math.round(big * 0.74), gone: s < 0 }; };
+  function fill(p, L, F, { leaf: W, tall: H }) {
+    now = p; last = p.id; left = right = art = null; const s = X.state(p), b = book()[p.id] || {};
+    const picture = big => { const c = make('canvas', 'chess-art', L); c.setAttribute('aria-hidden', 'true'); if (p.who && p.who !== 'him' || p.who === 'him') { c.style.setProperty('--w', Math.round(big * 1.1) + 'px'); art = { c, who: p.who === 'him' ? 'he' : p.who, gone: s < 0 }; } else art = { c, k: p.piece || { jugadas: 2, mates: 6, aperturas: 1, defensas: 1, acertijos: (CHESS_THEMES[p.theme] || {}).piece }[p.sec], q: Math.round(big * 0.74), gone: s < 0 }; };
     if (s < 0) {
-      picture(Math.min(230, H * 0.42)); make('h3', '', L, '???'); const l = p.need && CHESS_LESSONS.find(x => x.id === p.need), here = p.who && K.here(p.who); make('p', '', L, l ? T.lesson.replace('{x}', l.name) : p.who ? p.who === 'him' ? T.rivalHim : here ? T.rival.replace('{x}', K.nameOf(p.who)) : PACK_WORDS.absent : p.hint);
-      if (l) button('chess-ink', L, 'Ir a la lección', () => K.lesson(l)); make('p', 'chess-blank', F, '?'); mark(); return;
+      picture(Math.min(230, H * 0.42)); make('h3', '', L, '???'); const l = p.need && CHESS_LESSONS.find(x => x.id === p.need), here = p.who && K.here(p.who); make('p', '', L, l ? T.lesson.replace('{x}', l.name) : p.theme ? ChessPuzzles.ready() ? T.theme : T.themes : p.who ? p.who === 'him' ? T.rivalHim : here ? T.rival.replace('{x}', K.nameOf(p.who)) : PACK_WORDS.absent : p.hint);
+      if (l) button('book-ink', L, 'Ir a la lección', () => K.lesson(l)); make('p', 'chess-blank', F, '?'); mark(); return;
     }
-    const own = s === 2 && b.l, large = p.sec === 'piezas' || p.sec === 'momentos' || p.sec === 'rivales'; if (large) picture(Math.min(200, H * 0.36)); make('h3', '', L, nameOf(p)); if (p.value) make('p', 'chess-value', L, p.value); make('p', '', L, p.text); make('p', 'chess-tip', L, p.tip);
+    if (p.theme) { theme(p, L, F, W, H); return; }
+    const own = s === 2 && b.l, large = p.sec === 'piezas' || p.sec === 'momentos' || p.sec === 'rivales'; if (large) picture(Math.min(200, H * 0.36)); make('h3', '', L, nameOf(p)); if (p.value) make('p', 'chess-value', L, p.value); make('p', '', L, p.text); make('p', 'book-tip', L, p.tip);
     const whose = () => (b.w === 'him' ? T.mine : T.yours.replace('{x}', K.nameOf(b.w))) + (Q.when(b.d) ? T.on.replace('{x}', Q.when(b.d)) : ''), firsts = () => foreign(p, b) ? T.other : (T.first[p.id] || T.first[p.sec] || '').replace('{x}', nameOf(p));
-    if (!large) { if (own) { const box = make('figure', 'chess-own', L), size = Math.round(Math.min(W * 0.46, H * 0.34)); left = { B: board(box, size, size * 0.98), show: [{ fen: b.f, line: b.l.split(' ') }], flip: !!b.k, once: true }; const t = make('figcaption', '', box); make('b', '', t, firsts()); make('span', '', t, whose()); button('chess-ink', t, 'Otra vez', () => begin(left)); begin(left); } else { const box = make('figure', 'chess-own empty', L); make('i', '', box); make('figcaption', '', box, T.waits); } }
+    if (!large) { if (own) { const box = make('figure', 'chess-own', L), size = Math.round(Math.min(W * 0.46, H * 0.34)); left = { B: board(box, size, size * 0.98), show: [{ fen: b.f, line: b.l.split(' ') }], flip: !!b.k, once: true }; const t = make('figcaption', '', box); make('b', '', t, firsts()); make('span', '', t, whose()); button('book-ink', t, 'Otra vez', () => begin(left)); begin(left); } else { const box = make('figure', 'chess-own empty', L); make('i', '', box); make('figcaption', '', box, T.waits); } }
     const wide = Math.round(Math.min(W - 26, (H - 128) * 1.02)); right = { B: board(F, wide, wide * 0.98), show: p.show || own && [{ fen: b.f, line: b.l.split(' ') }], flip: p.show ? !!p.dark : !!b.k, dots: p.sec === 'piezas' || p.sec === 'jugadas', rest: p.show ? 2.4 : 3.4 }; right.says = make('p', 'chess-says', F); if (!p.show && own) { right.says.textContent = ''; make('b', '', right.says, firsts()); make('span', '', right.says, whose()); }
-    if (p.show) { const steps = lines(p); if (steps) button('chess-ink main', F, p.sec === 'piezas' ? 'Pruébala' : 'Practicar', () => practise(p, steps)); } begin(right); mark();
+    if (p.show) { const steps = lines(p); if (steps) button('book-ink main', F, p.sec === 'piezas' ? 'Pruébala' : 'Practicar', () => practise(p, steps)); } begin(right); mark();
+  }
+  // One theme of puzzles: what it is, how far she is, and one she solved, again and again
+  function theme(p, L, F, W, H) {
+    const [a, n] = ChessPuzzles.count(p.theme), z = ChessPuzzles.last(p.theme); make('h3', '', L, p.name); make('p', '', L, p.text); make('p', 'book-tip', L, p.tip); const box = make('div', 'chess-far', L), bar = make('i', '', box, ChessPuzzles.bar(a, n)); bar.setAttribute('aria-hidden', 'true'); make('b', '', box, a === n ? 'Todos: los ' + n : a + ' de ' + n + ' resueltos'); button('book-ink main', box, a === n ? 'Repasar uno' : 'El siguiente', () => ChessPuzzles.open(p.theme, -1));
+    const wide = Math.round(Math.min(W - 26, (H - 128) * 1.02)); right = { B: board(F, wide, wide * 0.98), show: [{ fen: z.f, line: [z.p].concat(z.l, z.tail) }], flip: !/ b /.test(z.f), dots: false, rest: 3 }; right.says = make('p', 'chess-says', F, 'Este ya lo resolviste.'); begin(right); mark();
   }
   // What she does herself
   const START = 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1';
@@ -159,41 +124,16 @@ const ChessBook = (function () {
     const q = a.q * dpr, s = Z.sprite(K.B.pieces, 0, a.k, q); if (!s) { Z.work(8); return; } c.width = s.width; c.height = Math.round(s.height * 0.96); c.style.width = s.width / dpr + 'px'; const g = c.getContext('2d'); g.drawImage(s, 0, 0); if (a.gone) { g.globalCompositeOperation = 'source-in'; g.fillStyle = '#4a2a35'; g.fillRect(0, 0, c.width, c.height); } art = null;
   }
   function tick(dt) {
-    if (peel && (peel.e += (peel.to - peel.e) * Math.min(1, dt * 9)) < 0.004 && !peel.to) peel = null;
-    if (turn && turn.go) { const g = turn.go; g.t = Math.min(1, g.t + dt / g.dur); const k = g.soft ? g.t * g.t * (3 - 2 * g.t) : 1 - Math.pow(1 - g.t, 2.4); turn.e = lerp(g.from, g.to, k); if (g.t >= 1) settle(g.to > 0); else pose(); }
+    pad.tick(dt);
     if (art) picture(); if (right) play(right, dt); if (left) play(left, dt);
   }
 
-  /* ---------- Paper, in characters ---------- */
 
-  // On the table, before him, beside the keys for the music. The words go where the paper is
-  function layout() {
-    if (!el) return; const e = K.el, narrow = !e.wide, room = narrow ? innerWidth : e.cardX - 12, edge = ChessTable.edge + 12, foot = narrow ? innerHeight * 0.62 : innerHeight - 24, h = Math.max(260, foot - edge), keys = narrow ? 0 : 138, w = Math.min(room - 44 - keys, h * 1.72), x = Math.max(keys + 26, room / 2 - w / 2); rect = { x, y: edge, w, h, leaf: Math.round(w / 2 - 74), tall: Math.round(h - 46) };
-    const put = (n, l) => { n.style.left = Math.round(l) + 'px'; n.style.top = Math.round(edge + 26) + 'px'; n.style.width = rect.leaf + 'px'; n.style.height = rect.tall + 'px'; }; for (const [a, b] of el.pairs) { put(a, x + 44); put(b, x + w / 2 + 30); } el.edges.forEach((n, i) => Object.assign(n.style, { left: (i ? x + w - 46 : x - 6) + 'px', top: edge + 6 + 'px', height: h - 12 + 'px' })); el.prev.style.left = x + 12 + 'px'; el.next.style.left = x + w - 48 + 'px'; el.prev.style.top = el.next.style.top = edge + h - 48 + 'px';
-  }
-  const PAPER = WOL.Color.hex('#f7e8d3'), COVER = WOL.Color.hex('#7c2440'), GOLD = WOL.Color.hex('#e8b86a'), PINK = WOL.Color.hex('#d8486f'), MARKS = Array.from('·∙:-~').map(WOL.glyph);
-  function draw(fb, S) {
-    if (!rect || !el || el.hidden) return; const Rr = Weather.renderer, [x0, y0] = Rr.toCells(rect.x, rect.y), [x1, y1] = Rr.toCells(rect.x + rect.w, rect.y + rect.h), { cols, rows: n } = fb, cx = (x0 + x1) / 2, half = (x1 - x0) / 2, tall = y1 - y0, light = 0.95 + 0.02 * Math.sin(S.t * 6.3);
-    // Its shadow, the cover, the leaves. In half cells, so that the edges are fine
-    const at = (c, r) => { const v = (r - y0) / tall, w = half * (0.955 + 0.045 * v), u = (c - cx) / w, a = Math.abs(u), sag = 0.75 * Math.exp(-a * 9) - 0.35 * Math.sin(Math.min(1, a) * Math.PI); return { u, a, top: r - y0 - 0.9 - sag, end: y1 - 0.9 - r + sag * 0.6, v }; };
-    // The leaf that turns: it goes up from one side, over the middle, and down on the other
-    const leaf = turn || peel, up = leaf ? Math.sin(leaf.e * Math.PI) : 0, far = leaf ? (reach(leaf) || 1e-3) * leaf.d * (1 - 1.5 / half) : 0;
-    const tone = (o, c, r, out) => {
-      const { u, a, v } = o, side = (1 - a) * half, x = far ? u / far : -1, rise = x > 0 && x < 1 ? up * x * 1.7 : 0, top = o.top + rise, end = o.end + rise * 1.2; if (top < -0.9 || end < -0.9 || side < 0) return 0; const k = noise2(c * 0.8, r * 1.3);
-      if (top < 0 || end < 0 || side < 1.5 && !rise) { const g = side < 0.7 || top < -0.5 || end < -0.5 ? 0.7 : 1, l = g * (0.9 + k * 0.22) * light; out[0] = COVER[0] * l; out[1] = COVER[1] * l; out[2] = COVER[2] * l; return 1; }
-      let l = 1 - 0.34 * Math.exp(-a * half * 0.34) - 0.1 * Math.exp(-(1 - a) * half * 0.5) - 0.05 * v + k * 0.018; if (u > 0 && a < 0.12) l -= 0.04; if (side < 3.2) l *= Math.floor(side * 2.2) & 1 ? 0.8 : 0.93; if (Math.abs(c - cx) < 0.5) l *= 0.7;
-      if (x > 0 && x < 1) l = (0.98 - 0.3 * up * (0.35 + 0.65 * x)) * (x > 0.965 ? 0.84 : 1); else if (x >= 1 && x < 1 + 0.5 * up) l *= 1 - 0.3 * up * (1 - (x - 1) / (0.5 * up + 0.001));
-      l *= light; out[0] = PAPER[0] * l; out[1] = PAPER[1] * l * (0.985 + 0.015 * l); out[2] = PAPER[2] * l * (0.95 + 0.05 * l); return 2;
-    }, A = [0, 0, 0], B = [0, 0, 0];
-    for (let r = Math.max(0, Math.floor(y0 - 1)); r < Math.min(n, y1 + 3); r++) for (let c = Math.max(0, Math.floor(x0 - 3)); c < Math.min(cols, x1 + 4); c++) {
-      const i = r * cols + c, dx = Math.max(x0 - c, c - x1, 0), dy = Math.max(y0 - r, r - y1, 0) * 2, sh = 0.55 * Math.exp(-Math.hypot(dx, dy) * 0.55); fb.halves(i, 0.05, 0.015, 0.03, sh, 0.05, 0.015, 0.03, sh); const o = at(c + 0.5, r + 0.25), q = at(c + 0.5, r + 0.75), a = tone(o, c, r, A), b = tone(q, c, r + 0.5, B); if (!a && !b) continue; fb.halves(i, A[0], A[1], A[2], a ? 1 : 0, B[0], B[1], B[2], b ? 1 : 0); if (a && b) { fb.gl[i] = 0; fb.ia[i] = 0; }
-      const h = hash2(c * 3 + 1, r * 7 + 2); if (a === 2 && b === 2) { if (h < 0.34) fb.ink(i, MARKS[h * 14.7 | 0], A[0] * 0.86, A[1] * 0.8, A[2] * 0.74, 0.5); } else if (a === 1 && b === 1) { const g = Math.abs((o.a * half | 0) - (half - 1 | 0)) < 1 && h < 0.5; fb.ink(i, MARKS[h * 4.9 | 0], (g ? GOLD : A)[0] * (g ? 0.7 : 1.4), (g ? GOLD : A)[1] * (g ? 0.7 : 1.4), (g ? GOLD : A)[2] * (g ? 0.7 : 1.4), 0.7); }
-    }
-    // A ribbon keeps the place
-    const rx = Math.round(cx + 2); for (let r = Math.floor(y1 - 3); r < Math.min(n, y1 + 1.6); r++) { const i = r * cols + rx, l = r & 1 ? 0.9 : 1; if (fb.inside(rx, r)) { fb.back(i, PINK[0] * l, PINK[1] * l, PINK[2] * l, 0.95); fb.ink(i, WOL.glyph('≈'), 1, 0.7, 0.78, 0.5); } }
-  }
-  function key(e) { const typing = K.el.body.contains(document.activeElement) && /^Arrow(Up|Down)$/.test(e.key); if (e.key === 'ArrowLeft' || e.key === 'ArrowRight') { if (!turn) step(e.key === 'ArrowRight' ? 1 : -1); return true; } if (typing) return true; return false; }
 
-  Chess.pages.cuaderno = { title: 'Cuaderno', note: () => { const [a, b] = count(); return a ? a === b ? 'Completo, de tapa a tapa' : a + ' de ' + b + ' páginas' : ''; }, open, tick, draw, key, leave, size() { layout(); if (turn) settle(true); if (now) fill(now); }, section: id => CHESS_SECTIONS[id] || 'todo' };
-  X.now = () => now && now.id; X.fresh = fresh; X.lines = lines; return X;
+  // On the table, before him, beside the keys for the music
+  function place() { const e = K.el, narrow = !e.wide, room = narrow ? innerWidth : e.cardX - 12, y = ChessTable.edge + 12, foot = narrow ? innerHeight * 0.62 : innerHeight - 24, h = Math.max(260, foot - y), keys = narrow ? 0 : 138, w = Math.min(room - 44 - keys, h * 1.72); return { x: Math.max(keys + 26, room / 2 - w / 2), y, w, h }; }
+  const key = e => pad.key(e) || K.el.body.contains(document.activeElement) && /^Arrow(Up|Down)$/.test(e.key);
+
+  Chess.pages.cuaderno = { title: 'Cuaderno', note: () => { const [a, b] = count(); return a ? a === b ? 'Completo, de tapa a tapa' : a + ' de ' + b + ' páginas' : ''; }, open, tick, draw: (fb, S) => pad.draw(fb, S), key, leave, size() { if (pad && now) pad.size(); }, section: id => CHESS_SECTIONS[id] || 'todo' };
+  X.now = () => now && now.id; X.prizes = prizes; X.fresh = fresh; X.lines = lines; return X;
 })();
