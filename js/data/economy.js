@@ -53,6 +53,7 @@ const ECONOMY = {
     loss: { hearts: [3, 4, 5],    crowns: [5, 8, 12] },
     draw: { hearts: [6, 10, 20],  crowns: [8, 12, 20] },
     together: [8, 3, 8, 5],
+    review: 3,                                        // crowns, once for every game she looks at again
     lesson: { hearts: 5, crowns: 8, first: 20 },      // each one once. The very first pays about one set of pieces
     // The showcase, in crowns. A text: not for sale, it is earned with that part of the notebook ('todo': all of it)
     styles: {

@@ -60,6 +60,22 @@ const CHESS_WORDS = {
   ready: '¿La sientes tuya?', done: ['Ya es tuya. Lo estás haciendo increíble.', 'Listo, ya la sabes. Qué rápido.', 'Una más que ya sabes.'],
   again: 'Antes de lo nuevo, una rapidita.',
 
+  // Looking at a finished game again (js/game/chess/review.js). {yours} is one of hers, {mine} one of the other side
+  review: {
+    list: ['Escoge una y la vemos juntos.', 'Aquí están todas las que hemos terminado.'],
+    open: ['Vamos paso a paso. Las flechas del teclado también sirven.', 'A ver esa partida. Dale adelante cuando quieras.'],
+    kind: { '!': '¡Muy buena!', '=': 'Buena', '.': 'Está bien', '?': 'Aquí había algo mejor' },
+    great: ['¡Esta me encantó!', 'Qué jugada. Era la mejor de todas.', 'Aquí lo viste todo.'],
+    worth: ['Aquí había algo mejor. ¿Lo buscas tú, o te lo muestro?', 'Párate aquí un momentito: había otra opción.', 'Esta la podemos mirar otra vez.'],
+    end: { win: 'Y así me ganaste.', loss: 'Y hasta aquí llegó esta. La próxima la ves venir.', draw: 'Y quedamos iguales.' },
+    same: 'La tuya era la mejor.', paid: 'Mirar una partida otra vez enseña un montón. {n} coronitas para ti.',
+    why: {
+      mate: 'Era jaque mate.', soon: 'Desde ahí ya salía un mate.', promo: 'Tu peón llegaba al fondo y se volvía otra pieza.', free: 'Te llevabas {mine} gratis: nadie cuidaba ahí.', trade: 'Cambiabas {yours} por {mine}, que vale más.',
+      guard: 'Así parabas el jaque mate que venía.', slip: 'Con la que hiciste, {yours} quedaba en peligro.',
+      fork: 'Atacaba a dos al tiempo: {a} y {b}.', save: '{yours} estaba en peligro, y así se salvaba.', castle: 'Así tu rey quedaba guardadito.', hit: 'Atacaba a {mine}, y le tocaba correr.', check: 'Era jaque, y tocaba responder primero a eso.', none: 'Era un poquito mejor. Compáralas con calma.'
+    }
+  },
+
   his: { 1: 'mi peón', 2: 'mi caballo', 3: 'mi alfil', 4: 'mi torre', 5: 'mi reina', 6: 'mi rey' },
   hers: { 1: 'tu peón', 2: 'tu caballo', 3: 'tu alfil', 4: 'tu torre', 5: 'tu reina', 6: 'tu rey' }
 };

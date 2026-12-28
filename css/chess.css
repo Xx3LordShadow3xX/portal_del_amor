@@ -98,6 +98,47 @@
 .chess-won { width: 100%; display: flex; gap: 18px; margin: 0 4px 6px; font-size: 19px; font-weight: 700; }
 .chess-won i { font-style: normal; color: var(--accent-light); }
 
+/* Finished games, and one of them step by step */
+.chess-sum { display: grid; grid-template-columns: auto 1fr; gap: 4px 16px; margin: 4px 4px 14px; font-size: 14px; line-height: 1.5; }
+.chess-sum dt { opacity: .82; }
+.chess-sum dd { margin: 0; font-weight: 600; }
+.chess-games { display: flex; flex-direction: column; gap: 5px; }
+.chess-game { position: relative; padding: 8px 40px 9px 38px; border-radius: 13px; text-align: left; background: rgba(255, 246, 241, .08); }
+.chess-game::before { content: "○"; position: absolute; left: 14px; top: 9px; font-size: 14px; opacity: .8; }
+.chess-game.win::before { content: "♥\FE0E"; color: var(--accent-light); opacity: 1; }
+.chess-game.draw::before { content: "="; }
+.chess-game b { display: block; font-size: 14.5px; line-height: 1.4; }
+.chess-game span { display: block; font-size: 12.5px; line-height: 1.45; opacity: .86; }
+.chess-game i { position: absolute; right: 13px; top: 50%; transform: translateY(-50%); font-size: 16px; line-height: 1; }
+.chess-game:hover, .chess-game:focus-visible { background: rgba(255, 246, 241, .19); }
+.chess-kind { min-height: 50px; margin: 0 4px 8px; }
+.chess-kind b { display: block; font: 300 19px/1.35 var(--hand); }
+.chess-kind span { font-size: 13.5px; line-height: 1.5; opacity: .9; }
+.chess-kind.great span { color: #ffd27a; opacity: 1; font-weight: 600; }
+.chess-kind.worth span { color: #a9d8f5; opacity: 1; font-weight: 600; }
+.chess-nav { display: flex; gap: 6px; }
+.chess-nav .round { flex: 1; width: auto; height: 42px; border-radius: 14px; background: rgba(255, 246, 241, .12); }
+.chess-nav .round:hover { background: rgba(255, 246, 241, .22); }
+.chess-nav .round:disabled, .chess-acts .pill:disabled { opacity: .4; pointer-events: none; }
+.repaso .chess-acts { flex-wrap: nowrap; gap: 6px; margin: 8px 0; }
+.repaso .chess-acts .pill { flex: auto; padding-inline: .7em; font-size: 13px; white-space: nowrap; }
+.repaso .chess-moves { max-height: min(20vh, 170px); }
+.chess-moves button { position: relative; width: 50%; padding: 0 6px; border-radius: 7px; text-align: left; font-size: 13.5px; line-height: 1.75; }
+.chess-moves button:hover { background: rgba(255, 246, 241, .16); }
+.chess-moves [data-now] { background: var(--paper); color: var(--ink); text-shadow: none; }
+.chess-moves [data-kind="great"]::after, .chess-moves [data-kind="worth"]::after { content: "✦"; margin-left: 5px; color: #ffd27a; font-size: 12px; }
+.chess-moves [data-kind="worth"]::after { content: "?"; color: #a9d8f5; font-weight: 700; }
+.chess-moves [data-now][data-kind="great"]::after { color: #96601a; }
+.chess-moves [data-now][data-kind="worth"]::after { color: #24618a; }
+.chess-moments { margin: 10px 0 14px; }
+.chess-moments h3 { margin: 10px 2px 6px; }
+.chess-moments .hint { margin: 0 4px; font-size: 13px; }
+.chess-moment { display: flex; gap: 10px; width: 100%; padding: 7px 13px 8px; border-radius: 12px; font-size: 13.5px; text-align: left; background: rgba(255, 246, 241, .08); }
+.chess-moment + .chess-moment { margin-top: 4px; }
+.chess-moment b { min-width: 74px; }
+.chess-moment:hover, .chess-moment:focus-visible { background: rgba(255, 246, 241, .18); }
+.chess-moment[data-now] { background: var(--paper); color: var(--ink); text-shadow: none; }
+
 .chess-lessons { display: flex; flex-direction: column; gap: 5px; }
 .chess-lesson { position: relative; padding: 8px 14px 9px 38px; border-radius: 13px; text-align: left; font-size: 14.5px; font-weight: 600; background: rgba(255, 246, 241, .08); }
 .chess-lesson:hover, .chess-lesson:focus-visible { background: rgba(255, 246, 241, .18); }
