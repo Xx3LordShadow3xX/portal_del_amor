@@ -40,6 +40,7 @@ Testing: open `index.html?scene=love-snow` (any weather, or `cabin`). More switc
 - **What he teaches**: `js/data/chess-lessons.js`. A lesson is a list of small steps, each with one short sentence (`say`), a position (`fen`, hers are the light ones) and what she should do (`go`, `hearts`, `tap`, `want`, `line`, `play`). The top of the file explains each one. `quick` are the three moves behind "Ya entendí".
 - **What he says**: `js/data/chess-words.js`. `{mine}` and `{yours}` become the name of a piece. What he explains while they play together is `coach` in there; when he says it: `js/game/chess/coach.js`.
 - **The Spanish**: neutral, at most a little Colombian (dale, listo, de una). No Mexican words.
+- **Her notebook**: `CHESS_PAGES` in `js/data/chess-book.js`, a page each, explained at the top of the file. How a page is recognised in a real game: `scan` in `js/game/chess/book.js`. Never change an `id`.
 - **What he says about a finished game**: `review` in `js/data/chess-words.js`. The reasons he can give are `why` in there, and how they are found is `js/game/chess/review.js`. Names of openings: `js/data/chess-book.js`.
 - **What it pays**: `chess` in `js/data/economy.js`. A game that is given up pays nothing.
 - **How strong he is**: `LEVELS` at the top of `js/game/chess/engine.js`. `miss` is how often he overlooks something, `depth` how far he thinks.

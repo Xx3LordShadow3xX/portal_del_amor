@@ -76,6 +76,15 @@ const CHESS_WORDS = {
     }
   },
 
+  // Over her notebook (js/game/chess/book.js)
+  book: {
+    open: ['Tu cuaderno. Lo vamos llenando de a poquitos.', 'Aquí queda todo lo que ya sabes.', 'Escoge una página.'],
+    paid: 'Página nueva. {n} coronitas para ti.', lesson: 'Se abre con la lección «{x}».', rival: 'Gánale una partida a {x}.', rivalHim: 'Gáname una partida, sin ayuda.',
+    waits: 'Todavía no te ha salido en una partida de verdad. El día que pase, la pego aquí.', yours: 'Tu partida contra {x}', mine: 'Tu partida contra mí', on: ', el {x}',
+    done: ['¡Eso! Ya está en el cuaderno.', 'Listo, página sellada.', 'Quedó. Ahora a buscarla en una partida.'],
+    prize: { mates: 'Llenaste los jaques mate. Te ganaste las piezas de neón: están en la vitrina.', jugadas: 'Llenaste las jugadas. Te ganaste el tablero de noche estrellada: está en la vitrina.', todo: 'Está lleno. Completico. Hay algo tuyo y mío esperándote en la vitrina.' }
+  },
+
   his: { 1: 'mi peón', 2: 'mi caballo', 3: 'mi alfil', 4: 'mi torre', 5: 'mi reina', 6: 'mi rey' },
   hers: { 1: 'tu peón', 2: 'tu caballo', 3: 'tu alfil', 4: 'tu torre', 5: 'tu reina', 6: 'tu rey' }
 };

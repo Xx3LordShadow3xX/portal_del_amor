@@ -30,10 +30,10 @@ const ChessReview = (function () {
   /* ---------- Why a move is good ----------
      Only what one can see on the board, in one sentence. `says` knows whose pieces they are */
 
-  const guarded = (P, sq, side) => R.attacked(P, sq, side);
+  const guarded = X.guarded = (P, sq, side) => R.attacked(P, sq, side);
   // The cheapest one of that side that looks at a square: 0 nobody
   function cheapest(P, sq, side) { const was = P.side, ep = P.ep; let low = 0; P.side = side; P.ep = -1; for (const m of R.legal(P)) if (R.to(m) === sq && (m & R.TAKE)) { const w = WORTH[P.b[R.from(m)] & 7]; if (!low || w < low) low = w; } P.side = was; P.ep = ep; return low; }
-  const loose = (P, sq) => { const p = P.b[sq], side = p & 8, a = cheapest(P, sq, side ^ 8); return a && (!guarded(P, sq, side) || a < WORTH[p & 7]); };
+  X.cheapest = cheapest; X.when = s => when(s); const loose = (P, sq) => { const p = P.b[sq], side = p & 8, a = cheapest(P, sq, side ^ 8); return a && (!guarded(P, sq, side) || a < WORTH[p & 7]); };
   X.targets = function (P, sq) { // what the piece on sq could take next, and would like to
     const side = P.b[sq] & 8, mine = WORTH[P.b[sq] & 7], out = [], was = P.side, ep = P.ep; P.side = side; P.ep = -1; for (const m of R.pseudo(P)) if (R.from(m) === sq && (m & R.TAKE)) { const t = R.to(m), k = P.b[t] & 7; if (!k || out.includes(t)) continue; if (k === 6 || WORTH[k] > mine || WORTH[k] > 1 && !guarded(P, t, side ^ 8)) out.push(t); } P.side = was; P.ep = ep; return out;
   };

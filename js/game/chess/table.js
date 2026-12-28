@@ -9,13 +9,14 @@
      ChessTable.mood(name, seconds)      'think' 'talk' 'laugh' 'cheer' 'shy' 'wait' 'look' 'clap'
      ChessTable.seat(who, now)           'him' or one of the animals. now: without the changing of places
      ChessTable.hide(seconds)            ducks behind the table for a moment: only the ears are left
+     ChessTable.bare = true              only the wood, no candles and cups: something else lies there
      ChessTable.head()                   { x, y } of the head in pixels, for what is said
    ======================================== */
 
 const ChessTable = (function () {
   const { clamp, lerp, smooth, glyph, Noise, Color } = WOL, { noise2, hash2 } = Noise, T = {}, G = Array.from(' .-~=≈').map(glyph), STEAM = Array.from("~∙°'").map(glyph);
   let q = null, desk = null, key = '', him = null, forS = null, t = 0, mood = 'wait', left = 0, next = 3, puffs = [], who = 'him', wish = 'him', up = 1, low = 0, rest = null;
-  T.set = o => { q = o; key = ''; };
+  T.set = o => { q = o; key = ''; T.edge = o.edge; };
   T.seat = (w, now) => { wish = w; if (now && who !== w) { who = w; him = null; up = 1; } }; T.hide = s => { low = s; };
   T.reset = () => { him = null; up = 1; low = 0; desk = null; mood = 'wait'; left = 0; next = 2; };
   const flame = () => 0.9 + 0.07 * Math.sin(t * 7.1) + 0.06 * noise2(t * 3.3, 4);
@@ -44,7 +45,7 @@ const ChessTable = (function () {
       const i = r * cols + c; fb.copyCell(i, desk, i); const dx = (c - lx) / (cols * 0.42), dy = (r - ly) * S.aspect / (cols * 0.42), far = Math.sqrt(dx * dx + dy * dy), sh = 0.34 + 0.76 * fl * Math.exp(-far * far * 0.85); const m = Math.abs(c + 0.5 - hx) < scale * 0.2 && r < ey + 5 ? 0.62 + 0.076 * (r - ey) : 1;
       const k = sh * m; for (const n of ['br', 'lr', 'ir']) fb[n][i] *= k * 1.05; for (const n of ['bg', 'lg', 'ig']) fb[n][i] *= k * 0.98; for (const n of ['bb', 'lb', 'ib']) fb[n][i] *= k * 0.86;
     }
-    for (const o of list) {
+    if (!T.bare) for (const o of list) {
       const [x, y] = R.toCells(o.x, o.y), s = WOL.ItemArt.sprite(S, o.id, R.toCells(o.k, 0)[0], { t, on: true }); if (!s) continue; const w = s.w * 0.62; for (let r = Math.floor(y - 1); r < y + 2; r++) for (let c = Math.floor(x - w); c < x + w; c++) if (fb.inside(c, r)) { const e = 1 - Math.hypot((c - x) / w, (r - y) / 1.7); if (e > 0) fb.halves(r * cols + c, 0.06, 0.02, 0.03, e * 0.6, 0.06, 0.02, 0.03, e * 0.6); }
       fb.blit(s.fb, x - s.w / 2 + s.dx, y - s.fb.rows + 1); if (o.id === 'cocoa' && Math.random() < dt * 5) puffs.push({ x: x + (Math.random() - 0.5) * s.w * 0.6, y: y - s.h, t: 0, g: STEAM[Math.random() * 4 | 0] });
     }

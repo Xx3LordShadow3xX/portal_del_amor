@@ -139,6 +139,50 @@
 .chess-moment:hover, .chess-moment:focus-visible { background: rgba(255, 246, 241, .18); }
 .chess-moment[data-now] { background: var(--paper); color: var(--ink); text-shadow: none; }
 
+/* The notebook: the paper is painted, the words lie on it */
+.chess-book { position: absolute; inset: 0; color: #43202c; }
+.chess-book[hidden] { display: none; }
+.chess-leaf { position: absolute; display: flex; flex-direction: column; align-items: flex-start; overflow: auto; scrollbar-width: none; transition: opacity .16s; }
+.chess-book.turning .chess-leaf { opacity: 0; }
+.stage:not([inert]) .chess-leaf, .stage:not([inert]) .chess-corner { pointer-events: auto; }
+.chess-leaf.right { align-items: center; }
+.chess-leaf h3 { margin: 0 0 4px; font: 400 clamp(24px, 2.2vw, 32px)/1.2 var(--hand); color: #8a1f46; text-wrap: balance; }
+.chess-leaf p { margin: 0 0 10px; font: 400 clamp(16px, 1.3vw, 20px)/1.45 var(--hand); text-wrap: pretty; }
+.chess-leaf .chess-value { margin-bottom: 6px; font-size: 17px; color: #8c5a17; }
+.chess-leaf .chess-tip { padding: 1px 0 1px 12px; border-left: 3px solid #d8486f; font-size: clamp(15px, 1.16vw, 17.5px); color: #6a3345; }
+.chess-leaf .chess-says { min-height: 2.9em; margin: 4px 6px 6px; text-align: center; }
+.chess-leaf .chess-blank { margin: auto; font-size: 150px; line-height: 1; color: rgba(110, 50, 70, .2); }
+.chess-art { display: block; flex: none; align-self: center; margin: -4px 0 2px; }
+.chess-art[style*="--w"] { width: var(--w) !important; height: auto !important; border-radius: 18px; background: rgba(110, 50, 70, .16); margin-bottom: 8px; }
+.chess-own { display: flex; align-items: center; gap: 14px; margin: auto 0 26px; }
+.chess-own.empty i { flex: none; width: clamp(84px, 9vw, 130px); aspect-ratio: 1; border: 2px dashed rgba(138, 31, 70, .34); border-radius: 10px; }
+.chess-own figcaption { font: 400 15px/1.4 var(--hand); color: #6a3345; }
+.chess-own figcaption span { display: block; margin-bottom: 6px; }
+.chess-ink { padding: .4em 1.05em .5em; border-radius: 99px; font-size: 14px; font-weight: 700; color: #7d1c40; background: rgba(150, 40, 80, .14); }
+.chess-ink:hover, .chess-ink:focus-visible { background: rgba(150, 40, 80, .24); }
+.chess-ink.main { color: #fff6f1; background: #a92d58; }
+.chess-ink.main:hover, .chess-ink.main:focus-visible { background: #8f2148; }
+.chess-ink:focus-visible, .chess-corner:focus-visible { outline-color: #43202c; }
+.chess-corner { position: absolute; width: 36px; height: 36px; border-radius: 50%; color: #8a1f46; display: grid; place-items: center; }
+.chess-corner svg { width: 24px; }
+.chess-corner:hover { background: rgba(150, 40, 80, .16); }
+.chess-corner:disabled { opacity: .25; pointer-events: none; }
+
+.chess-index h3 { display: flex; justify-content: space-between; align-items: baseline; }
+.chess-index h3 span { font: 500 12.5px/1 var(--body, inherit); opacity: .8; }
+.chess-pages { display: grid; grid-template-columns: 1fr 1fr; gap: 5px; }
+.chess-page { position: relative; min-width: 0; padding: 7px 8px 8px 28px; border-radius: 12px; font-size: 13px; font-weight: 600; line-height: 1.35; text-align: left; background: rgba(255, 246, 241, .09); }
+.chess-page::before { content: "♡\FE0E"; position: absolute; left: 9px; top: 7px; font-size: 14px; line-height: 1.25; opacity: .8; }
+.chess-page.known::before { content: "♥\FE0E"; color: var(--accent-light); opacity: 1; }
+.chess-page.real::before { content: "✦"; color: #ffd27a; opacity: 1; }
+.chess-page.closed { font-weight: 500; color: rgba(255, 246, 241, .72); background: rgba(255, 246, 241, .04); }
+.chess-page.closed::before { content: "·"; }
+.chess-page.fresh::after { content: ""; position: absolute; right: 8px; top: 8px; width: 8px; height: 8px; border-radius: 50%; background: #ff7aa2; }
+.chess-page:hover, .chess-page:focus-visible { background: rgba(255, 246, 241, .2); }
+.chess-page[aria-pressed="true"] { background: var(--paper); color: var(--ink); text-shadow: none; }
+.chess-page.known[aria-pressed="true"]::before { color: #c43b68; }
+.chess-page.real[aria-pressed="true"]::before { color: #96601a; }
+
 .chess-lessons { display: flex; flex-direction: column; gap: 5px; }
 .chess-lesson { position: relative; padding: 8px 14px 9px 38px; border-radius: 13px; text-align: left; font-size: 14.5px; font-weight: 600; background: rgba(255, 246, 241, .08); }
 .chess-lesson:hover, .chess-lesson:focus-visible { background: rgba(255, 246, 241, .18); }
