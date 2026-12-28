@@ -1,0 +1,138 @@
+/* ========================================
+   KITCHEN
+   The cookbook on the table, and cooking from it. It opens from the stoves of the two houses.
+
+     Kitchen.open(id)     the book (at that recipe)          Kitchen.close()
+     Kitchen.state(r)     -1 closed   0 open   1 made         Kitchen.fresh   she has not cooked yet
+     Kitchen.made         how many different dishes so far
+     Kitchen.done = [fn(recipe, first)]    something was cooked
+
+   The recipes: js/data/recipes.js. The steps, and what her hands do: steps.js. How food looks:
+   food.js. The book: js/ui/open-book.js. He, the table and its light: js/game/chess/table.js.
+   Cards and bubbles look like those of the chess (css/chess.css), the rest is css/kitchen.css.
+
+   Kept in GameState.bag('kitchen'): { made: { id: { n: how often, d: the first day } }, last: id, seen: { id: 1 } }
+   ======================================== */
+
+const Kitchen = (function () {
+  const N = { done: [] }, W = KITCHEN_WORDS, S0 = KitchenSteps, A = KitchenArt, one = l => l[Math.random() * l.length | 0], calm = matchMedia('(prefers-reduced-motion: reduce)');
+  let el = null, book = null, view = '', G = null, tiles = {}, rows = null, jobs = [], puffs = [], t = 0, beat = 0, place = null, dpr = 1, hand = null, held = false, first = true, waiting = null;
+
+  /* ---------- What she has made ---------- */
+
+  const bag = () => { const d = GameState.bag('kitchen'); if (!d.made || typeof d.made !== 'object') d.made = {}; if (!d.seen || typeof d.seen !== 'object') d.seen = {}; return d; }, keep = () => GameState.keepBag('kitchen');
+  const count = () => { const m = bag().made; return RECIPES.filter(r => m[r.id]).length; }, has = id => !id || GameState.owns(id), enough = r => r.after === 'all' ? RECIPES.every(q => q === r || bag().made[q.id]) : count() >= (r.after || 0);
+  const state = r => bag().made[r.id] ? 1 : enough(r) && has(r.needs) ? 0 : -1, fresh = r => state(r) === 0 && !bag().seen[r.id]; N.state = state;
+  const sound = name => { const S = Weather.scene && Weather.scene.S; if (S) S.sound(name, { x: 0.36 }); }, later = (s, fn) => jobs.push({ t: s, fn });
+
+  /* ---------- The page ---------- */
+
+  const make = (tag, cls, parent, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; if (parent) parent.append(n); return n; };
+  const button = (cls, parent, text, fn) => { const b = make('button', cls, parent, text); b.type = 'button'; b.addEventListener('click', fn); return b; };
+  function build(root) {
+    el = { root }; el.table = make('canvas', 'cook-table', root); el.table.tabIndex = 0; el.table.setAttribute('role', 'application'); el.say = make('div', 'chess-say', root); el.words = make('p', '', el.say); el.words.setAttribute('role', 'status'); el.asks = make('div', 'chess-asks', el.say);
+    el.card = make('aside', 'chess-card', root); const top = make('header', 'chess-top', el.card); el.back = button('round chess-back', top, '', () => goBack()); el.back.setAttribute('aria-label', 'Volver al recetario'); el.back.title = 'Volver'; el.back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>'; el.title = make('h2', '', top); const x = button('round', top, '', () => Stage.close()); x.setAttribute('aria-label', 'Cerrar la cocina'); x.title = 'Cerrar'; x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></svg>';
+    el.body = make('div', 'chess-body', el.card); Shell.pane({ el: el.card, name: 'cocina', radius: 26, alpha: () => Shell.value('stage') }, [-0.07, -0.09, -0.04], 0.2); hands();
+    book = makeOpenBook(root, { pages: () => RECIPES, place: () => { const s = place, y = s.edge + 14, h = s.foot - y - 10, w = Math.min(s.room - 24, h * 1.75); return { x: s.room / 2 - w / 2, y, w, h }; }, fill, turn(again) { sound('page'); if (!again) say(''); }, done: greet, cover: '#8a4a24', ribbon: '#d8486f' });
+  }
+  function size(w, h) {
+    dpr = Math.min(2, Weather.renderer.dpr || 1); const wide = el.wide = w >= 900, card = wide ? Math.max(292, Math.min(350, w * 0.235)) : w - 24, gap = Math.max(18, w * 0.022); el.root.classList.toggle('narrow', !wide); el.card.style.width = card + 'px'; el.cardX = w - card - gap; el.card.style.right = wide ? gap + 'px' : '12px';
+    const room = wide ? el.cardX - 14 : w, foot = wide ? h : h * 0.62, edge = Math.round(foot * 0.265), k = Math.min(room / S0.W, (foot - edge) / S0.H); place = { room, foot, edge, k, x: room / 2 - S0.W * k / 2, y: edge + Math.max(0, (foot - edge - S0.H * k) * 0.4) }; ChessTable.set({ x: room / 2, edge, size: foot * 0.62, half: room * 0.36, foot });
+    // The letters of the food are as large as those of the room
+    A.cell = Math.max(4, Math.round(innerWidth * dpr / Weather.renderer.cols || 5 * dpr)); A.forget(); const c = el.table; c.width = Math.round(room * dpr); c.height = Math.round((foot - edge + 60) * dpr); Object.assign(c.style, { left: 0, top: edge - 60 + 'px', width: room + 'px', height: foot - edge + 60 + 'px' }); if (view === 'book' && book) book.size(); bubble();
+  }
+  function say(text, buttons, mood) {
+    el.words.textContent = text; el.say.classList.toggle('on', !!text); el.asks.replaceChildren(); el.asks.hidden = !buttons; if (buttons) for (const [name, fn, main] of buttons) { const b = button('chess-ask' + (main ? ' main' : ''), el.asks, name, fn); void b; } el.say.classList.remove('fresh'); void el.say.offsetWidth; el.say.classList.add('fresh'); if (text && mood !== null) ChessTable.mood(mood || 'talk', Math.min(4, 1.4 + text.length / 30)); bubble();
+  }
+  function bubble() { if (!el) return; const h = ChessTable.head(); el.say.style.visibility = h ? '' : 'hidden'; el.lost = !h; if (!h) return; const left = h.x + h.s * 0.12, room = el.wide ? el.cardX - left - 14 : innerWidth - left - 10; el.say.style.maxWidth = Math.round(Math.max(150, Math.min(340, room))) + 'px'; el.say.style.left = Math.round(left) + 'px'; el.say.style.top = Math.round(Math.max(12, h.y - h.s * 0.045)) + 'px'; }
+  let goBack = () => {};
+  function page(name, title, back) { view = name; jobs = []; goBack = back || (() => {}); el.title.textContent = title; el.back.hidden = !back; el.body.replaceChildren(); el.body.className = 'chess-body ' + name; el.body.scrollTop = 0; el.table.hidden = name !== 'cook'; if (name !== 'book' && book) book.close(); }
+
+  /* ---------- The cookbook ---------- */
+
+  function cookbook(id) {
+    G = null; puffs = []; page('book', 'Recetario'); const d = bag(); index(); const r = id && RECIPES.find(q => q.id === id) || RECIPES.find(fresh) || RECIPES.find(q => q.id === d.last) || RECIPES[0]; book.open(r); mark(); say(count() ? one(W.open) : W.first); greet(r); tiles[r.id].focus({ preventScroll: true });
+  }
+  const greet = r => { if (state(r) === 0 && !bag().seen[r.id]) { bag().seen[r.id] = 1; keep(); mark(); } };
+  function index() {
+    tiles = {}; rows = make('div', 'chess-index', el.body); const n = count(), all = RECIPES.length; make('p', 'hint', rows, n === all ? W.full : n ? 'Llevas ' + n + ' de ' + all + ' recetas.' : 'Son ' + all + ' recetas. Se van abriendo a medida que cocinas.'); const box = make('div', 'chess-pages', rows); for (const r of RECIPES) { const b = tiles[r.id] = button('chess-page', box, '', () => { if (book.now !== r) book.flip(r); }); make('span', '', b); }
+  }
+  function mark() { for (const r of RECIPES) { const b = tiles[r.id]; if (!b) continue; const s = state(r); b.className = 'chess-page ' + (s < 0 ? 'closed' : s ? r.grand ? 'real' : 'known' : 'open') + (fresh(r) ? ' fresh' : ''); b.lastChild.textContent = s < 0 && !r.needs || s < 0 && !enough(r) ? '???' : r.name; b.setAttribute('aria-pressed', book.now === r); b.setAttribute('aria-label', s < 0 ? 'Receta cerrada' : r.name + (s ? ', ya la hiciste' : '')); } }
+  // Its picture, in characters like everything. A closed one is only a dark shape
+  function picture(parent, art, w, gone) { const s = A.get(art, w * dpr), c = make('canvas', 'cook-art', parent); c.width = s.width; c.height = s.height; c.style.width = w + 'px'; c.setAttribute('aria-hidden', 'true'); const g = c.getContext('2d'); g.drawImage(s, 0, 0); if (gone) { g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgba(94, 52, 60, .82)'; g.fillRect(0, 0, c.width, c.height); } return c; }
+  function fill(r, L, F, { leaf: w, tall: h }) {
+    const s = state(r), m = bag().made[r.id], big = Math.round(Math.min(w - 8, h * 0.62)); picture(L, r.art, big, s < 0);
+    if (s < 0) { const open = enough(r), item = r.needs && ITEMS_BY_ID(r.needs); make('h3', '', L, open ? r.name : '???'); make('p', '', L, open && item ? W.needs.replace('{x}', item.name) : r.grand ? W.grand.replace('{n}', RECIPES.length - 1 - count()) : W.closed.replace('{n}', r.after - count()).replace('(s)', r.after - count() > 1 ? 's' : '')); if (open && item) button('book-ink main', L, 'Ir a la tienda', () => shop(r.needs)); make('p', 'chess-blank', F, '?'); mark(); return; }
+    make('h3', '', L, r.name); make('p', '', L, r.about); if (r.note) make('p', 'book-tip', L, r.note);
+    make('h4', '', F, 'Lo que lleva'); const list = make('ul', 'cook-list', F); for (const x of r.list) make('li', '', list, x); const n = make('p', 'cook-steps', F, r.steps.length + ' pasos'); void n; button('book-ink main cook-go', F, m ? 'Cocinarla otra vez' : 'Cocinar', () => start(r)); if (m) make('p', 'book-tip cook-count', F, (m.n > 1 ? 'La has hecho ' + m.n + ' veces.' : 'Ya la hiciste.') + (m.d ? ' La primera, el ' + day(m.d) + '.' : '')); mark();
+  }
+  const day = d => { const [y, m, n] = String(d).split('-').map(Number); void y; return n + ' de ' + ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][m - 1]; };
+  const ITEMS_BY_ID = id => ITEMS.find(i => i.id === id), shop = id => { Stage.close(); setTimeout(() => { Panels.open('shop', { id }); }, 380); };
+
+  /* ---------- Cooking ---------- */
+
+  const E = N.kit = {
+    c: null, Z: {}, t: 0, beat: 0, recipe: null, state: at => E.Z[at] || (E.Z[at] = {}), sound, say: x => say(x, null, 'look'),
+    pic(name, x, y, w, o, how) {
+      const c = E.c, k = place.k * dpr, s = A.get(name, w * k, o || undefined); if (!s) return; how = how || {}; const ph = how.h ? how.h * k : s.height, turn = how.turn || 0, q = how.squash === undefined ? 1 : how.squash; c.save(); if (how.alpha !== undefined) c.globalAlpha = Math.max(0, Math.min(1, how.alpha)); c.setTransform(1, 0, 0, 1, 0, 0); let X = (E.ox + x * k), Y = (E.oy + y * k); if (!turn && q === 1) { X = Math.round(X - s.width / 2) + s.width / 2; Y = Math.round(Y - ph / 2) + ph / 2; } c.translate(X, Y); if (turn) c.rotate(turn); if (q !== 1) c.scale(1, q);
+      let img = s; if (how.mask) { const m = E.wipe || (E.wipe = document.createElement('canvas')); m.width = s.width; m.height = s.height; const g = m.getContext('2d'); g.drawImage(s, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(how.mask, 0, 0, s.width, s.height); img = m; }
+      if (how.from !== undefined) { const a = Math.round(s.width * how.from), b = Math.round(s.width * how.to); c.drawImage(img, a, 0, b - a, s.height, Math.round(a - s.width / 2), -ph / 2, b - a, ph); } else if (how.crop) c.drawImage(img, 0, 0, s.width, s.height * (1 - how.crop), -s.width / 2, -ph / 2, s.width, ph * (1 - how.crop)); else c.drawImage(img, -s.width / 2, -ph / 2, s.width, ph); c.restore();
+    },
+    letters(text, x, y, s, color, alpha, plain) { const c = E.c; c.globalAlpha = alpha === undefined ? 1 : Math.max(0, Math.min(1, alpha)); c.font = (plain ? '600 ' : '700 ') + s + 'px ' + E.font; c.textAlign = 'center'; c.textBaseline = 'middle'; if (plain) { c.fillStyle = 'rgba(38,12,16,.75)'; c.fillText(text, x + 1.2, y + 1.6); } c.fillStyle = color; c.fillText(text, x, y); c.globalAlpha = 1; },
+    puff(x, y, o) { if (calm.matches && o.soft) return; const l = Array.from(o.g); for (let i = 0; i < (o.n || 1); i++) puffs.push({ x: x + (Math.random() - 0.5) * (o.wide || 60), y: y + (Math.random() - 0.5) * 14, vx: (Math.random() - 0.5) * (o.soft ? 16 : 90), vy: -(o.up || 40) * (0.6 + Math.random() * 0.8), g: l[Math.random() * l.length | 0], c: o.c || '#fff', t: 0, life: o.soft ? 1.5 + Math.random() : 0.7 + Math.random() * 0.5, s: o.soft ? 20 : 17, w: o.soft ? 0 : 150 }); if (puffs.length > 160) puffs.splice(0, puffs.length - 160); },
+    own(draw) { const was = E.c, ox = E.ox, oy = E.oy, k = place.k * dpr, c = document.createElement('canvas'); c.width = 1000 * k; c.height = 600 * k; E.c = c.getContext('2d'); E.ox = E.oy = 0; E.c.scale(k, k); const pic = E.pic; E.pic = (n, ...r) => { if (n !== 'board' && n !== 'stove') pic(n, ...r); }; try { draw(); } finally { E.pic = pic; E.c = was; E.ox = ox; E.oy = oy; } return c; }
+  };
+  function start(r) {
+    page('cook', r.name, () => leave()); E.Z = {}; E.recipe = r; bag().last = r.id; keep(); G = { r, list: r.steps.concat({ v: 'serve', t: '¡A la mesa!', say: '' }), i: -1, step: null, idle: 0, told: false, fade: 0, rest: 0, helping: false };
+    el.steps = make('ol', 'cook-todo', el.body); G.rows = r.steps.map(s => { const li = make('li', '', el.steps); make('span', '', li, s.t); make('i', '', li); return li; }); el.acts = make('div', 'chess-acts', el.body); el.help = button('pill', el.acts, 'Ayúdame', help); el.help.title = 'Hago esta parte contigo'; button('pill', el.acts, 'Al recetario', () => leave()); el.table.setAttribute('aria-label', 'La mesa de la cocina. Enter hace lo que sigue'); next(); el.table.focus({ preventScroll: true }); el.table.style.cursor = '';
+  }
+  function next() {
+    const q = G; q.i++; const s = q.list[q.i]; q.idle = 0; q.told = q.helping = false; q.over = false; held = false; q.step = S0.make(s, E); q.fade = 0; q.rows.forEach((li, j) => { li.className = j < q.i ? 'done' : j === q.i ? 'now' : ''; if (j === q.i) { li.setAttribute('aria-current', 'step'); li.scrollIntoView({ block: 'nearest' }); } else li.removeAttribute('aria-current'); }); el.help.disabled = s.v === 'serve'; el.help.classList.remove('main'); if (s.say) say(s.say); else say('');
+  }
+  const help = () => { if (!G || !G.step || G.over) return; G.helping = true; G.wait = 0; el.help.classList.remove('main'); say(one(W.help), null, 'cheer'); el.table.focus({ preventScroll: true }); };
+  function leave() { const id = G && G.r.id; cookbook(id); }
+  function finish() {
+    const r = G.r, d = bag(), m = d.made[r.id], was = RECIPES.filter(q => state(q) >= 0).map(q => q.id), e = ECONOMY.kitchen, firstTime = !m; d.made[r.id] = { n: (m ? m.n : 0) + 1, d: m ? m.d : GameState.today ? GameState.today() : new Date().toISOString().slice(0, 10) }; d.dish = { id: r.id }; keep(); const n = firstTime ? r.grand ? e.grand : e.first : e.again; if (n) GameState.earn(n, { why: 'kitchen', say: r.name });
+    const news = RECIPES.filter(q => state(q) === 0 && !was.includes(q.id)); G.end = true; el.body.replaceChildren(); const box = make('div', 'cook-end', el.body); make('h3', '', box, firstTime ? r.promise ? 'Vale por una de verdad' : 'Tu primera vez con esta' : 'Van ' + d.made[r.id].n + ' veces'); make('p', '', box, firstTime ? r.promise ? W.promise : W.made.replace('{x}', r.name).replace('{n}', n) : W.again.replace('{n}', n)); if (news.length) make('p', 'cook-news', box, news.length > 1 ? 'Se abrieron recetas: ' + news.map(q => q.name).join(', ') + '.' : 'Se abrió una receta: ' + news[0].name + '.');
+    const acts = make('div', 'chess-acts', box), b = button('pill main', acts, 'Al recetario', () => cookbook(news[0] ? news[0].id : r.id)); button('pill', acts, 'Otra vez', () => start(r)); b.focus({ preventScroll: true }); ChessTable.mood('cheer', 2.4); say(one(W.taste), null, 'cheer'); later(2.6, () => say(r.end, null, 'laugh')); for (const fn of N.done) try { fn(r, firstTime); } catch (x) { console.error(x); }
+  }
+
+  /* ---------- Her hands ---------- */
+
+  function hands() {
+    const c = el.table, at = e => { const b = c.getBoundingClientRect(); return { x: (e.clientX - b.left - place.x) / place.k, y: (e.clientY - b.top - 60 - (place.y - place.edge)) / place.k }; }, live = () => G && G.step && !G.over && !G.end;
+    c.addEventListener('pointerdown', e => { if (e.button || !live()) return; const q = hand = at(e); G.idle = 0; if (G.step.down(q)) { held = true; try { c.setPointerCapture(e.pointerId); } catch (x) { void x; } } c.focus({ preventScroll: true }); e.preventDefault(); });
+    c.addEventListener('pointermove', e => { hand = at(e); if (!live()) return; if (held) G.idle = 0; G.step.move(hand, held); c.style.cursor = held ? 'grabbing' : G.step.hot && G.step.hot(hand) ? 'grab' : ''; });
+    const up = e => { if (!held) return; held = false; if (live()) G.step.up(at(e)); }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
+  }
+  function key(e) {
+    if (view === 'book') return book.key(e); if (view !== 'cook') return false; if (e.key === 'Escape') { leave(); return true; } if ((e.key === 'Enter' || e.key === ' ') && document.activeElement === el.table && G && G.step && !G.over) { G.idle = 0; G.step.nudge(); return true; } return false;
+  }
+
+  /* ---------- Every frame ---------- */
+
+  function update(dt) {
+    t += dt; E.t = t; if ((beat += dt * 9) > 1e6) beat = 0; E.beat = beat | 0; for (const j of jobs.slice()) if ((j.t -= dt) <= 0) { jobs.splice(jobs.indexOf(j), 1); j.fn(); } if (view === 'book') { book.tick(dt); if (el.lost || Shell.value('stage') < 1) bubble(); return; } bubble(); const q = G; if (!q || !q.step) return;
+    q.fade = Math.min(1, q.fade + dt * 3.4); q.step.tick(dt); if (q.helping && !q.over && (q.wait -= dt) <= 0) { q.wait = 0.42; q.step.nudge(); }
+    const li = q.rows[q.i]; if (li) li.lastChild.style.setProperty('--p', q.step.p.toFixed(3)); if (q.step.over && !q.over) { q.over = true; q.helping = false; held = false; if (q.list[q.i].v === 'serve') { finish(); } else { sound('twinkle'); if (li) li.classList.add('done'); if (Math.random() < 0.6) say(one(W.good), null, Math.random() < 0.4 ? 'clap' : 'cheer'); q.rest = 0.95; } }
+    if (q.over && !q.end && (q.rest -= dt) <= 0) next(); if (q.end || q.over) { for (const p of puffs) move(p, dt); trim(); paint(); return; } q.idle += dt; if (q.idle > 14 && !q.told) { q.told = true; el.help.classList.add('main'); if (q.list[q.i].say) say(q.list[q.i].say); } for (const p of puffs) move(p, dt); trim(); paint();
+  }
+  const move = (p, dt) => { p.t += dt; p.x += p.vx * dt; p.y += p.vy * dt; p.vy += p.w * dt; }, trim = () => { puffs = puffs.filter(p => p.t < p.life); };
+  function paint() {
+    const c = el.table.getContext('2d'), k = place.k * dpr, q = G; E.font = E.font || getComputedStyle(document.body).fontFamily; E.c = c; E.ox = place.x * dpr; E.oy = (60 + place.y - place.edge) * dpr; c.setTransform(1, 0, 0, 1, 0, 0); c.clearRect(0, 0, el.table.width, el.table.height); c.setTransform(k, 0, 0, k, E.ox, E.oy); c.globalAlpha = 1; q.step.draw();
+    // Where to touch, when she waits for a while: a trail of small lights
+    if (!q.over && !held && q.idle > 3.2 && q.step.hint) { const h = q.step.hint(), a = Math.min(1, (q.idle - 3.2) * 1.5); if (h) { const f = t * 0.7 % 1; if (h.turn) { const [x, y, rx, ry] = h.turn; for (let i = 0; i < 12; i++) { const g = t * 3 - i * 0.19; E.letters(i ? '·' : '*', x + Math.cos(g) * rx, y + Math.sin(g) * ry, i ? 28 : 34, '#ffe29a', a * (1 - i / 12)); } } else if (h.tx !== undefined) for (let i = 0; i < 12; i++) { const g = Math.min(1, Math.max(0, f * 1.5 - i * 0.045)), x = h.x + (h.tx - h.x) * g, y = h.y + (h.ty - h.y) * g - Math.sin(g * Math.PI) * 46; E.letters(i ? '·' : '*', x, y, i ? 28 : 34, '#ffe29a', a * (1 - i / 12) * (f * 1.5 > 1.4 ? 0 : 1)); } else for (let i = 0; i < 12; i++) { const g = i / 12 * Math.PI * 2, r = 30 + 26 * (h.hold ? 1 - f : f); E.letters('·', h.x + Math.cos(g) * r, h.y + Math.sin(g) * r * 0.8, 28, '#ffe29a', a * (h.hold ? 0.9 : 1 - f)); } } }
+    for (const p of puffs) E.letters(p.g, p.x, p.y, p.s, p.c, Math.min(1, (1 - p.t / p.life) * 1.6) * (p.w ? 0.95 : 0.55)); if (q.fade < 1) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-in'; c.globalAlpha = q.fade; c.fillRect(0, 0, el.table.width, el.table.height); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; }
+  }
+
+  N.open = function (id) {
+    if (Stage.on) return false; waiting = id || null; return Stage.open('cocina', {
+      build, open() { ChessTable.reset(); ChessTable.seat('him', first); first = false; size(innerWidth, innerHeight); if (G && !G.end && !waiting) { ChessTable.bare = true; say(W.back); el.table.hidden = false; return; } ChessTable.bare = true; cookbook(waiting); }, close() { ChessTable.bare = false; say(''); jobs = []; if (view === 'book' && book) book.close(); held = false; if (G && G.end) G = null; },
+      draw(fb, S, dt) { ChessTable.draw(fb, S, dt); if (view === 'book') book.draw(fb, S); }, update, size, key
+    });
+  };
+  // They stand at the stove: may the book come up now?
+  N.seated = () => !(Panels.current || Stage.on || !Cabin.mine || Cabin.decorating || Weather.cover) && N.open();
+  N.close = () => Stage.close(); Object.defineProperty(N, 'made', { get: count }); Object.defineProperty(N, 'fresh', { get: () => !count() }); Object.defineProperty(N, 'now', { get: () => ({ view, G, el, book, place }) });
+  return N;
+})();

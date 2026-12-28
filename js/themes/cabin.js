@@ -2262,16 +2262,15 @@
 
   // Who comes to a toy: not simply the nearest, some are listening for it
   const keen = (o, T) => Math.abs(o.A.X - T.x) - (o.A.ways.heed || 0) * 330 - (o.A.ways.play || 0) * 110;
-  /* A touch on a chess set: they go there and sit down, and then the game opens (js/themes/manners.js).
-     Touched again on the way, or with nobody in the room who could: it opens right away */
-  function toChess(S, T) {
-    const now = () => { if (typeof Chess !== 'undefined') Chess.open(); };
+  /* A touch on a chess set or a stove: they go there first, and then the game or the cookbook opens
+     (js/themes/manners.js). Touched again on the way, or with nobody in the room who could: right away */
+  function toPlay(S, T, act, open) {
     for (const u of ['two', 'she', 'he']) {
       const q = recordOf(S, u); if (!q) continue; const to = q.order || q.mode !== 'stay' && q.to || q.place;
-      if (to && to.key === T.key && to.act === 'chess') { to.play = false; return now(); }
-      const m = targets(S, u).find(m => m.T === T && m.acts.includes('chess')); if (m && send(S, u, { place: m.place, act: 'chess' }) === 'ok') return;
+      if (to && to.key === T.key && to.act === act) { to.play = false; return open(); }
+      const m = targets(S, u).find(m => m.T === T && m.acts.includes(act)); if (m && send(S, u, { place: m.place, act }) === 'ok') return;
     }
-    now();
+    open();
   }
   function useThing(S, T) {
     if (T.it.use === 'bowl') { if (typeof Cabin !== 'undefined') Cabin.bowl(); return; }
@@ -2286,7 +2285,8 @@
       S.sound('switch', { x }); furnish(S);
       if (!S.tune) letGo(S);
     } else if (use === 'steam' || use === 'snow') { WOL.Wonders.use(S, T, use, x);
-    } else if (use === 'chess') { S.sound('piece', { x }); toChess(S, T);
+    } else if (use === 'chess') { S.sound('piece', { x }); toPlay(S, T, 'chess', () => { if (typeof Chess !== 'undefined') Chess.open(); });
+    } else if (use === 'cook') { S.sound('cup', { x }); toPlay(S, T, 'cook', () => { if (typeof Kitchen !== 'undefined') Kitchen.open(); });
     } else if (use === 'piano') { if (typeof Piano !== 'undefined') Piano.show(T); S.sound('switch', { x });
     } else if (use === 'closet-her' || use === 'closet-him') { S.sound('cloth', { x }); if (typeof Panels !== 'undefined') Panels.open('wardrobe', { who: use.slice(7) });
     } else if (use === 'warm') {
@@ -2396,17 +2396,17 @@
     else for (const m of q.list) if (m.unit) { const h = headOf(S, m.unit); if (h) { m.x = h.x; m.y = h.y; } }
     const p = S.pointer; q.hover = p && p.active ? litAt(S, p.x, p.y) : null; q.foot = p && p.active && !q.hover && !under(S, p.x, p.y) ? ground(S, p.x, p.y) : null;
   }
-  /* As long as she has never played: a small sign over the chess set, and he asks once.
+  /* As long as she has never played, or never cooked: a small sign over the chess set or the stove, and he asks once.
      A touch on the sign is a touch on the set */
   let invited = false;
   function updateNudge(S) {
-    const q = S.nudge || (S.nudge = { at: 0, t: 0, T: null, room: '' }); if ((q.at -= S.dt) <= 0) { q.at = 0.7; q.T = !S.tiny && typeof Chess !== 'undefined' && Chess.fresh && S.things.find(T => T.it.use === 'chess' && T.box) || null; }
-    if (S.sel || !q.T) return; q.t += S.dt; if (invited || typeof Cabin === 'undefined' || !Cabin.mine || Panels.current || S.says.length) { return; } if ((q.calm = (q.calm || 0) + S.dt) < 7) return;
-    const o = recordOf(S, 'he') || recordOf(S, 'two'); if (!o || o.mode !== 'stay' || WOL.Moments.hidden(o) || o.act === 'sleep' || o.act === 'chess') return; invited = true; S.says.push({ unit: 'he', text: '¿Jugamos ajedrez? Toca el tablero.', left: 5 });
+    const q = S.nudge || (S.nudge = { at: 0, t: 0, T: null, room: '' }); if ((q.at -= S.dt) <= 0) { q.at = 0.7; q.T = !S.tiny && (typeof Chess !== 'undefined' && Chess.fresh && S.things.find(T => T.it.use === 'chess' && T.box) || typeof Kitchen !== 'undefined' && Kitchen.fresh && S.things.find(T => T.it.use === 'cook' && T.box)) || null; }
+    if (S.sel || !q.T) return; q.t += S.dt; if (invited === q.T.it.use || typeof Cabin === 'undefined' || !Cabin.mine || Panels.current || S.says.length) { return; } if ((q.calm = (q.calm || 0) + S.dt) < 7) return;
+    const o = recordOf(S, 'he') || recordOf(S, 'two'); if (!o || o.mode !== 'stay' || WOL.Moments.hidden(o) || o.act === 'sleep' || o.act === 'chess' || o.act === 'cook' || invited === q.T.it.use) return; invited = q.T.it.use; S.says.push({ unit: 'he', text: invited === 'cook' ? '¿Cocinamos algo? Toca la estufa.' : '¿Jugamos ajedrez? Toca el tablero.', left: 5 });
   }
-  const nudged = S => S.nudge && S.nudge.T && S.nudge.T.box && !S.sel && S.things.includes(S.nudge.T) && !(S.two.act === 'chess' && !S.two.gone) ? S.nudge.T : null;
+  const nudged = S => S.nudge && S.nudge.T && S.nudge.T.box && !S.sel && S.things.includes(S.nudge.T) && !(/^(chess|cook)$/.test(S.two.act) && !S.two.gone) ? S.nudge.T : null;
   const onNudge = (S, x, y) => { const T = nudged(S), p = T && topOf(S, T); return !!p && Math.hypot((x - p.x) * 0.62, y - (p.y - 1.8)) < 2.6; };
-  function drawNudge(fb, S) { const T = nudged(S); if (!T) return; const p = topOf(S, T), b = 0.5 + 0.5 * Math.sin(S.nudge.t * 3.1); sign(fb, p.x, p.y, '◆', S.pointer && S.pointer.active && onNudge(S, S.pointer.x, S.pointer.y), smooth(0, 0.8, S.nudge.t), b); }
+  function drawNudge(fb, S) { const T = nudged(S); if (!T) return; const p = topOf(S, T), b = 0.5 + 0.5 * Math.sin(S.nudge.t * 3.1); sign(fb, p.x, p.y, T.it.use === 'cook' ? '♥' : '◆', S.pointer && S.pointer.active && onNudge(S, S.pointer.x, S.pointer.y), smooth(0, 0.8, S.nudge.t), b); }
   // A small round sign above something
   function sign(fb, X, Y, g, strong, e, beat) {
     const x = Math.round(X), y = Math.round(Y - 1.8 - 0.35 * beat), s = strong ? 3.4 : 2.7;
@@ -2976,7 +2976,7 @@
       else p = floor(A.X, A.Z + 20);
       if (v.kind && v.mode === 'stay') v.left = Math.max(v.left, 16);
     } else if (to.place) {
-      p = Object.assign({}, to.place, to.act && to.act !== 'pet' ? { act: to.act, play: to.act === 'chess' } : {}, pet ? { long: 45 } : {});
+      p = Object.assign({}, to.place, to.act && to.act !== 'pet' ? { act: to.act, play: to.act === 'chess' || to.act === 'cook' } : {}, pet ? { long: 45 } : {});
       // Is there a way to it? Things stand in front of it: as close as they get
       if (!pet && !p.door) { const f = p.front || [p.x, p.z], r = reachNear(S, me, f[0], f[1], 0); if (r && r[2] > 62) p = floor(f[0], f[1]); }
     } else p = floor(to.x, to.z, to.look);

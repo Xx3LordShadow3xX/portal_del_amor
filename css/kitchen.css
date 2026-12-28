@@ -1,0 +1,33 @@
+/* ========================================
+   KITCHEN (js/game/kitchen/)
+   The table where she cooks and the cookbook. Cards, bubbles and lists are those of the chess.
+   ======================================== */
+
+.cook-table, .cook-table:focus-visible { position: absolute; outline: none; box-shadow: none; touch-action: none; }
+.cook-table[hidden] { display: none; }
+.stage:not([inert]) .cook-table, .stage:not([inert]) .cocina .chess-card { pointer-events: auto; }
+.cook-art { display: block; flex: none; align-self: center; max-width: 100%; height: auto; margin: 0 0 6px; }
+.book-leaf h4 { align-self: flex-start; margin: 2px 0 6px; font: 400 clamp(20px, 1.7vw, 25px)/1.25 var(--hand); color: #8a1f46; }
+.cook-list { align-self: flex-start; margin: 0 0 12px; padding: 0; list-style: none; font: 400 clamp(16px, 1.3vw, 20px)/1.4 var(--hand); }
+.cook-list li { padding: 3px 0 4px 22px; position: relative; }
+.cook-list li::before { content: "♥\FE0E"; position: absolute; left: 0; top: 5px; font-size: 13px; color: #d8486f; }
+.book-leaf .cook-steps { align-self: flex-start; margin: 0 0 12px; font-size: 16px; color: #6a3345; }
+.cook-go { align-self: flex-start; font-size: 16px; }
+.book-leaf .cook-count { align-self: flex-start; margin: 16px 0 0; }
+
+.cocina .chess-index .hint { margin: 0 4px 12px; font-size: 13px; line-height: 1.5; }
+
+.cook-todo { margin: 2px 0 0; padding: 0; list-style: none; counter-reset: a; }
+.cook-todo li { position: relative; padding: 8px 12px 11px 40px; border-radius: 13px; font-size: 14.5px; line-height: 1.4; opacity: .72; counter-increment: a; }
+.cook-todo li::before { content: counter(a); position: absolute; left: 15px; top: 8px; font-weight: 700; opacity: .8; }
+.cook-todo li.now { background: rgba(255, 246, 241, .13); opacity: 1; font-weight: 700; }
+.cook-todo li.done { opacity: .9; }
+.cook-todo li.done::before { content: "♥\FE0E"; left: 13px; color: var(--accent-light); opacity: 1; }
+.cook-todo i { position: absolute; left: 40px; right: 14px; bottom: 5px; height: 3px; border-radius: 3px; overflow: hidden; background: rgba(255, 246, 241, .18); opacity: 0; }
+.cook-todo li.now i { opacity: 1; }
+.cook-todo i::before { content: ""; position: absolute; inset: 0; border-radius: 3px; background: #ffd27a; transform-origin: 0 50%; transform: scaleX(var(--p, 0)); }
+.cook-end h3 { margin: 6px 2px 8px; font: 300 24px/1.3 var(--hand); }
+.cook-end p { margin: 0 2px 10px; font-size: 14.5px; line-height: 1.55; }
+.cook-end .cook-news { color: #ffd27a; font-weight: 600; }
+
+.cocina.narrow .chess-card { top: auto; bottom: 10px; max-height: 36vh; padding: 10px 12px 12px; }

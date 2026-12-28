@@ -96,6 +96,8 @@
     tick(K, S, u, m, dt) {
       const T = m.T, x = K.across(S, T.x, T.z), d = this, P = m.pan, px = m.px; P.v += ((P.to - P.h) * 190 - P.v * 15) * dt; P.h += P.v * dt;
       if (!m.cast.some(p => p.free !== undefined)) return;
+      // She sent them here: once they stand at the stove, the cookbook opens (js/game/kitchen/kitchen.js)
+      if (u.place.play && !S.tiny) { if (!m.chef.free) return; m.wait = (m.wait || 0) + dt; u.left = Math.max(u.left, 24); if (m.wait > 0.5 && typeof Kitchen !== 'undefined' && Kitchen.seated() || m.wait > 12) u.place.play = false; return; }
       K.every(m, 'sizzle', dt, 1.6, 2.6, () => { S.sound('sizzle', { x }); const q = K.at(S, px, 104, T.z); K.steam(S, q.x, q.y, 3, 4); });
       if (m.t > 1.5 && !m.called) { m.called = true; WOL.Household.smell && WOL.Household.smell(S.cabin ? S.cabin.room : WOL.CabinRoom.where); }
       K.every(m, 'dogs', dt, 4, 8, () => K.gather(S, ['dog', 'saga', 'pup'], [[px + 100, u.place.z + 40, 'left'], [px - 100, u.place.z + 44, 'right'], [px + 130, u.place.z + 66, 'left'], [px - 20, u.place.z + 74, 'away']]));

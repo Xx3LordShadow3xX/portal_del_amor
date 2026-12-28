@@ -50,6 +50,15 @@ Testing: open `index.html?scene=love-snow` (any weather, or `cabin`). More switc
 - **New pieces or boards**: `js/game/chess/styles.js`, a line each; the price goes in `chess.styles` in `js/data/economy.js`. Look at every new one on every board: the pieces must stay clear.
 - **Another chess set for the house**: any thing with `use: 'chess'` in its line opens it. With `does: 'chess', around: 44` (or `does: 'chess'` for a small one that stands on something) the two of them also sit down there on their own. When she sends them there, or touches it, they walk over, sit, and then the game opens; until she has begun something in it, a small sign hangs over it.
 
+## The cooking
+
+- **Recipes**: `js/data/recipes.js`, one each, explained at the top of the file: what he says in the book (`about`, `note`), at every step (`say`) and at the first bite (`end`), when it unlocks (`after`) and what it needs from the shop (`needs`). Never change an `id`.
+- **What he says the rest of the time**: `js/data/kitchen-words.js`.
+- **What it pays**: `kitchen` in `js/data/economy.js`: the first time, the last recipe, and again.
+- **A new step**: the verbs (`add`, `crack`, `stir`...) are in `js/game/kitchen/steps.js`. Every one must also work with clicks alone.
+- **The food**: drawn in `js/game/kitchen/food-*.js` and turned into characters by `food.js`. Look at anything new beside him and the table: same letters, same light.
+- **Another stove**: any thing with `use: 'cook'` in its line opens the cookbook.
+
 ## What they do in the house
 
 Three small files work together:

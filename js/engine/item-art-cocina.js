@@ -643,4 +643,16 @@
     const M = '#cfd6de'; for (const s of [-1, 1]) { c.strokeStyle = tone(M, s < 0 ? 0.1 : -0.25); c.lineWidth = 3.2; c.beginPath(); c.moveTo(23 + s * 4, 34); c.bezierCurveTo(23 + s * 9, 20, 23 + s * 24, 2, 23 + s * 16, 2); c.bezierCurveTo(23 + s * 9, 2, 23 + s * 4, 20, 23 + s * 4, 34); c.stroke(); line(c, 2, '#ffb0c0', [23 + s * 7, 24], [23 + s * 13, 9]); }
     const B = '#f4ece2'; ball(c, 23, 51, 17, 7, tone(B, -0.08), 0.9); ball(c, 23, 40, 14, 12, B, 0.9); for (const x of [17.6, 28.4]) { oval(c, x, 38, 2.2, 2.7, INK); oval(c, x - 0.7, 37, 0.8, 0.9, '#fff'); } for (const x of [13, 33]) oval(c, x, 43, 3, 2, '#ffb8c4'); shape(c, '#e8708a', [21, 41.4], [25, 41.4], [23, 44]); bend(c, 1.4, INK, 19.6, 46, 23, 48.6, 26.4, 46); box(c, 6, 53, 34, 5, 2.4, '#6fa8a0', 1.15);
   });
+  A.define('blender', (c, w, h) => {
+    const P = '#e2607e'; shape(c, grad(c, 2, 42, 32, 62, tone(P, 0.4), P, tone(P, -0.42)), [8, 42], [26, 42], [31, 60], [3, 60]); knob(c, 17, 52, '#fff0ea', 3.8); c.fillStyle = 'rgba(214,236,244,.62)'; c.beginPath(); c.moveTo(4, 9); c.lineTo(29, 9); c.lineTo(25, 42); c.lineTo(9, 42); c.closePath(); c.fill();
+    c.fillStyle = grad(c, 6, 20, 27, 42, '#ffd0dc', '#f58fae', '#c85a80'); c.beginPath(); c.moveTo(5.6, 21); c.quadraticCurveTo(17, 18, 27.6, 21); c.lineTo(25, 41); c.lineTo(9, 41); c.closePath(); c.fill(); for (const [x, y] of [[13, 26], [20, 31], [15, 36]]) oval(c, x, y, 2, 2, '#fff2f4'); bend(c, 3, '#e6f2f6', 28, 14, 35, 24, 26, 34); line(c, 2.2, '#ffffff', [8, 13], [11, 37]); box(c, 2, 5, 29, 6, 2.4, tone(P, -0.1), 1.1); box(c, 11, 0, 11, 6, 2.4, P, 1.1);
+  });
+  A.define('pizza-stone', (c, w, h) => {
+    box(c, 40, 0, 9, 30, 4, PINE, 1.1); c.fillStyle = grad(c, 18, 14, 60, 50, tone(PINE, 0.35), PINE, tone(PINE, -0.35)); c.beginPath(); c.roundRect(27, 20, 35, 31, 9); c.fill(); for (const x of [36, 45, 54]) line(c, 1.4, tone(PINE, -0.3), [x, 24], [x, 48]);
+    ball(c, 25, 27, 25, 25, '#c9a184', 1); oval(c, 25, 27, 20.6, 20.6, '#e8c9ac'); oval(c, 25, 27, 17, 17, '#d64a34'); oval(c, 25, 27, 15.4, 15.4, '#ffd96e'); for (const [x, y] of [[19, 20], [31, 22], [25, 31], [16, 31], [33, 34]]) oval(c, x, y, 3, 3, '#c8362a'); for (const [x, y] of [[25, 21], [20, 26], [30, 28]]) oval(c, x, y, 2, 1.4, LEAF);
+  });
+  A.define('sushi-mat', (c, w, h) => {
+    box(c, 0, 18, 60, 6, 2, WALNUT, 1.1); c.fillStyle = '#a8bf66'; c.beginPath(); c.roundRect(3, 9, 40, 10, 4); c.fill(); for (let i = 0; i < 10; i++) line(c, 1.5, i % 2 ? '#d3e29a' : '#86a048', [6 + i * 4, 10], [6 + i * 4, 18]); for (const y of [12, 16]) line(c, 1, '#fff6d8', [3, y], [43, y]);
+    for (const [x, y] of [[9, 5], [20, 5], [31, 5]]) { ball(c, x, y + 1, 5.4, 5, '#1f3a2e', 0.8); oval(c, x, y - 0.4, 4, 3, '#ffffff'); oval(c, x, y - 0.4, 1.8, 1.4, '#ff8a5c'); } oval(c, 51, 15, 7, 3.4, SKY); oval(c, 51, 14.4, 5, 2.2, '#3a1a14'); line(c, 1.8, '#e6b377', [38, 21], [58, 4]); line(c, 1.8, '#c98d52', [42, 21], [60, 7]);
+  });
 })(window);
