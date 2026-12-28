@@ -2213,7 +2213,7 @@
     const list = S.cast; list.length = 0;
     if (!S.two.gone) list.push({ z: S.couple.beyond ? -99 : S.two.mode === 'stay' && S.two.place.seat ? S.couple.Z + 2 : S.couple.Z, two: true }); for (const o of S.solo) if (!WOL.Moments.cast(o)) list.push({ z: o.A.beyond ? -99 : o.A.Z + (o.A.sits ? S.beds && S.beds.has(o.place.key) ? 18 : 2 : 0), solo: o });     // on the edge of a bed where somebody sleeps: before the quilt
     for (const u of [S.two].concat(S.solo)) if (!u.gone && WOL.Moments.cast(u)) for (const p of u.m.cast) list.push({ z: (p.order || p.Z) + (p.A.sits ? 2 : 0), puppet: p, u }); for (const u of [S.two].concat(S.solo)) if (!u.gone && u.m && u.m.d.layers) list.push(...u.m.d.layers(WOL.RoomKit, S, u, u.m)); for (const o of S.pets) list.push({ z: o.A.beyond ? -99 : depthOf(o), o });     // whoever is behind the wall comes first: what covers them would cover others too
-    list.sort((a, b) => a.z - b.z);
+    if (WOL.Cooking) list.push(...WOL.Cooking.folk(S)); list.sort((a, b) => a.z - b.z);
     if (WOL.Party.run || WOL.Party.day(FACE)) { list.push(...WOL.Party.folk(S)); list.sort((a, b) => a.z - b.z); }
     const door = WOL.Arrivals ? WOL.Arrivals.folk(S) : []; if (door.length) { list.push(...door); list.sort((a, b) => a.z - b.z); }
     for (const n of list) if (n.draw) n.draw(fb); else if (n.puppet) drawPuppet(fb, S, n.u, n.puppet); else if (n.two) drawTwo(fb, S); else if (n.solo) drawSolo(fb, S, n.solo); else drawPet(fb, S, n.o);
@@ -2871,7 +2871,7 @@
     const q = recordOf(S, (u === 'he' || u === 'she') && !S.two.gone ? 'two' : u), D = WOL.Director; if (!q) return '';
     if (q.kind) return q.mode === 'wait' ? PET_DOING.waiting : q.mode !== 'stay' && q.to && q.to.door ? 'saliendo' : PET_DOING[q.A.name] || (q.mode === 'stay' ? 'mirándolo todo' : 'dando una vuelta');
     if (q.mode !== 'stay') return q.to && q.to.door ? 'saliendo' : 'caminando'; if (WOL.Household.tray === q.who && q.who) return 'llevando el desayuno';
-    return D.doing(q.who || 'two', q.act, SUN);
+    return WOL.Cooking && WOL.Cooking.doing(q) || D.doing(q.who || 'two', q.act, SUN);
   }
   function targets(S, u) {
     const out = [], pet = PETS.includes(u), me = recordOf(S, u) || (u === 'he' || u === 'she' ? { who: u } : null); if (!me) return out;
@@ -2976,7 +2976,7 @@
       else p = floor(A.X, A.Z + 20);
       if (v.kind && v.mode === 'stay') v.left = Math.max(v.left, 16);
     } else if (to.place) {
-      p = Object.assign({}, to.place, to.act && to.act !== 'pet' ? { act: to.act, play: to.act === 'chess' || to.act === 'cook' } : {}, pet ? { long: 45 } : {});
+      p = Object.assign({}, to.place, to.act && to.act !== 'pet' ? { act: to.act, play: !to.dish && (to.act === 'chess' || to.act === 'cook'), dish: to.dish } : {}, pet ? { long: 45 } : {});
       // Is there a way to it? Things stand in front of it: as close as they get
       if (!pet && !p.door) { const f = p.front || [p.x, p.z], r = reachNear(S, me, f[0], f[1], 0); if (r && r[2] > 62) p = floor(f[0], f[1]); }
     } else p = floor(to.x, to.z, to.look);

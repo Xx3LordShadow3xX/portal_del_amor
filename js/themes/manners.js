@@ -259,7 +259,7 @@
   M.define('dinner', {
     cast: true, calm: true,
     begin(K, S, u, m) {
-      const T = m.T = K.thing(S, u); m.lit = m.fast ? 1 : 0; m.at = 0; m.set = m.fast ? [1, 1] : [0, 0]; m.glass = m.fast ? [1, 1] : [0, 0]; m.full = [3, 3]; const D_ = m.far = Math.max(64, T.it.w / 2 + 27); m.plate = Math.max(21, D_ - 54); m.wine = m.plate > 30 ? m.plate - 20 : 7; m.pull = [0, 0]; m.out = [0, 0]; K.shoo(S, m, [T.key].concat(S.things.filter(t => t.it.sit && t.layer === 'floor' && Math.abs(t.z - T.z) < 40 && Math.abs(t.x - T.x) < D_ + 43).map(t => t.key)));
+      const T = m.T = K.thing(S, u); m.lit = m.fast ? 1 : 0; m.at = 0; m.set = m.fast ? [1, 1] : [0, 0]; m.glass = m.fast ? [1, 1] : [0, 0]; m.full = [3, 3]; const D_ = m.far = Math.max(64, T.it.w / 2 + 27); m.plate = Math.max(21, D_ - 54); m.wine = m.plate > 30 ? m.plate - 20 : 7; m.pull = [0, 0]; m.out = [0, 0]; const r = WOL.Cooking && WOL.Cooking.dish(S); m.dish = r && r.id; m.portions = m.fast && !!r; K.shoo(S, m, [T.key].concat(S.things.filter(t => t.it.sit && t.layer === 'floor' && Math.abs(t.z - T.z) < 40 && Math.abs(t.x - T.x) < D_ + 43).map(t => t.key)));
       const wall = Math.max(...S.things.map(t => Math.abs(t.x))) + 20;
       m.cast.forEach((p, i) => {
         const s = p.s = p.who === 'he' ? -1 : 1, C = p.C = chairAt(S, T, T.x + s * D_); p.i = i; p.near = [T.x + s * (D_ - 21), T.z + 18]; p.round = [clamp(T.x + s * (D_ + 48), -wall, wall), T.z - 26]; p.sx = C ? C.x : T.x + s * D_; if (!C && m.fast) m.pull[i] = m.out[i] = 1;
@@ -268,7 +268,7 @@
         const sit = () => K.go(m, p, p.sx, T.z + 16, () => pulled(() => K.sit(m, p, { z: (C ? C.z : T.z) + 2, seat: C ? C.it.h - C.it.sit.y : 42, facing: s < 0 ? 'right' : 'left' }, () => { p.under = C ? Math.max(T.z - 1, C.z + 0.6) : T.z - 1; m.at++; p.free = true; if (!m.fast && m.at === 2) { S.sound('match', { x: K.across(S, T.x, T.z) }); } })));
         if (m.fast) { sit(); return; } if (!p.from) { m.set[i] = m.glass[i] = 1; sit(); return; }
         K.go(m, p, p.from.x + (i ? -20 : 0), p.from.z + 40, () => { K.turn(m, p, PI * 0.93 * -s, 0.45); stand(m, p, { hands: ['work', 'work'], fwd: 0.24 }); K.wait(m, p, 0.75, () => {
-          p.hold = { name: 'supper3', draw: SUPPER[3], w: 30, h: 16, up: 4 }; p.A.busyness = 0; S.sound('cup', { x: K.across(S, p.X, p.Z) }); stand(m, p, { hands: ['work', 'work'], look: 'down' });
+          p.hold = this.food(m, 3); p.A.busyness = 0; S.sound('cup', { x: K.across(S, p.X, p.Z) }); stand(m, p, { hands: ['work', 'work'], look: 'down' });
           K.wait(m, p, 0.4, () => this.round(K, m, p, false, () => this.put(K, S, m, p, 1, sit))); }); });
       });
     },
@@ -276,16 +276,18 @@
     round(K, m, p, back, then) { const w = back ? [[p.round[0], m.T.z + 10], p.round] : [p.round, [p.round[0], m.T.z + 14], p.near]; const step = () => { const n = w.shift(); if (n) K.go(m, p, n[0], n[1], step); else then(); }; step(); },
     // Where a chair is missing there is a little stool under the table
     always(K, S, u, m, dt) { if (m.pull) for (const i of [0, 1]) m.pull[i] += (m.out[i] - m.pull[i]) * damp(5, dt); },
+    // What stood on the table (js/themes/cooking.js), or spaghetti
+    food(m, n) { const a = m.dish ? WOL.Cooking.plate(m.dish, n) : { name: 'supper' + n, draw: SUPPER[n] }; return Object.assign(a, m.dish ? { w: 32, h: 22, up: 6 } : { w: 30, h: 16, up: 4 }); },
     // Bends over the table: the plate goes down, or comes up again
     put(K, S, m, p, down, then) {
       const s = p.s, T = m.T; K.turn(m, p, -s * 1.95, 0.45); p.A.busyness = 0; stand(m, p, { hands: ['work', 'work'], fwd: 0.42, hip: 0.97, look: 'down' });
-      K.wait(m, p, 0.7, () => { m.set[p.i] = down; m.glass[p.i] = down; p.hold = down ? null : { name: 'supper' + m.full[p.i], draw: SUPPER[m.full[p.i]], w: 30, h: 16, up: 4 }; S.sound('cup', { x: K.across(S, T.x, T.z) }); stand(m, p, { hands: down ? ['side', 'side'] : ['work', 'work'], look: 'out' }); K.wait(m, p, 0.45, then); });
+      K.wait(m, p, 0.7, () => { m.set[p.i] = down; m.glass[p.i] = down; p.hold = down ? null : this.food(m, m.full[p.i]); m.portions = m.portions || !!m.dish; S.sound('cup', { x: K.across(S, T.x, T.z) }); stand(m, p, { hands: down ? ['side', 'side'] : ['work', 'work'], look: 'out' }); K.wait(m, p, 0.45, then); });
     },
     tick(K, S, u, m, dt) {
       const ready = m.fast || m.at > 1, T = m.T, x = K.across(S, T.x, T.z); m.lit += ((ready ? 1 : 0) - m.lit) * damp(1.5, dt); if (!ready) return; m.eat = (m.eat || 0) + dt;
       const sit = (p, o) => p.A.pose('sitting', Object.assign({ sit: true, look: 'out', seconds: K.tempo(p, 0.6) }, o)), lead = (p, a, b) => p.s < 0 ? [b, a] : [a, b];
       // The long one, from one mouth to the other
-      if (m.eat > 9 && !m.long && m.cast.every(p => p.free)) { m.long = 0.01; for (const p of m.cast) { p.free = false; p.A.pose('offering', { sit: true, look: 'out', fwd: 0.1 }); p.A.busyness = 0; } }
+      if (m.eat > 9 && !m.long && (!m.dish || m.dish === 'espagueti') && m.cast.every(p => p.free)) { m.long = 0.01; for (const p of m.cast) { p.free = false; p.A.pose('offering', { sit: true, look: 'out', fwd: 0.1 }); p.A.busyness = 0; } }
       if (m.long && m.long < 6) { m.long += dt; if (m.long > 4.4 && !m.kiss) { m.kiss = true; const q = K.at(S, T.x, 128, T.z); K.love(S, q.x, q.y, 9); S.sound('kiss', { x }); } if (m.long >= 6) for (const p of m.cast) { calm(p); sit(p); p.A.laugh(1.6); p.free = true; } return; }
       if (m.eat > 19 && !m.clink && m.cast.every(p => p.free)) { m.clink = true; for (const p of m.cast) { p.free = false; m.glass[p.i] = 0; p.hold = { name: 'wine', draw: D.glass, w: 11, h: 20, up: 7, hand: p.s < 0 ? 1 : 0 }; sit(p, { hands: lead(p, 'hold', 'lap'), fwd: 0.16 }); K.slide(m, p, {}, 1, () => { if (p.i) S.sound('clink', { x }); sit(p, { hands: lead(p, 'mouth', 'lap') }); K.wait(m, p, 0.9, () => { p.hold = null; m.glass[p.i] = 1; sit(p); p.free = true; }); }); } return; }
       for (const p of m.cast) {
@@ -302,14 +304,14 @@
     // What stands on the table stands on the table: whoever passes before it covers it
     layers: (K, S, u, m) => [{ z: m.T.z - 1.6, draw: fb => { for (const i of [0, 1]) { const v = m.pull ? m.pull[i] : 0; if (v < 0.03) continue; const T = m.T, p = m.cast[i], q = K.at(S, T.x + (p.s || (i ? 1 : -1)) * lerp(T.it.w * 0.22, m.far, v), 23, T.z - 1); K.put(fb, S, 'stool-under', WOL.ItemArt.art('stool-wood'), 44, 46, q.x, q.y, q.s, K.light(S, T.x, 40, T.z, 0.7), Math.min(1, v * 6)); } } }, { z: m.T.z + 0.6, draw: fb => {
       const T = m.T, z = T.z + 1, c = K.light(S, T.x, 90, T.z, 0.75), h = T.it.h - 2;
-      for (const p of m.cast) { const s = p.s || (p.who === 'he' ? -1 : 1), i = p.i || 0; if (m.set[i]) { const q = K.at(S, T.x + s * m.plate, h + 6, z); K.put(fb, S, 'supper' + m.full[i], SUPPER[m.full[i]], 30, 16, q.x, q.y, q.s, c); } if (m.glass[i]) { const g = K.at(S, T.x + s * m.wine, h + 9, z + (m.plate > 30 ? 0 : 3)); K.put(fb, S, 'wine', D.glass, 11, 20, g.x, g.y, g.s, c); } }
+      for (const p of m.cast) { const s = p.s || (p.who === 'he' ? -1 : 1), i = p.i || 0; if (m.set[i]) { const q = K.at(S, T.x + s * m.plate, h + 6, z); const f = m.d.food(m, m.full[i]); K.put(fb, S, f.name, f.draw, f.w, f.h, q.x, q.y - (f.h - 16) * 0.4 * q.s, q.s, c); } if (m.glass[i]) { const g = K.at(S, T.x + s * m.wine, h + 9, z + (m.plate > 30 ? 0 : 3)); K.put(fb, S, 'wine', D.glass, 11, 20, g.x, g.y, g.s, c); } }
       const q = K.at(S, T.x, h + 14, z), k = m.lit * (0.86 + 0.14 * Noise.noise2(m.t * 5, 3)); if (m.lit > 0.03) { K.put(fb, S, 'candle', D.candle, 18, 30, q.x, q.y, q.s, [1.2, 1.1, 1], m.lit); K.glow(fb, q.x, q.y - 9 * q.s, 90 * q.s, [1, 0.66, 0.3], 0.34 * k); }
     } }],
     front(K, fb, S, u, m, p) {
       if (p !== m.cast[1] || !m.long || m.long >= 4.6) return;
       const a = m.he.A.anchor('heads'), b = m.she.A.anchor('heads'), e = smooth(0.4, 4.4, m.long), x0 = a.x + 2.4 + e * 2, x1 = b.x - 2.4 - e * 2, y = (a.y + b.y) / 2 + 1.2, sag = (1 - e) * 5; for (let x = Math.round(x0); x <= x1; x++) { const v = (x - x0) / Math.max(1, x1 - x0), l = Math.round(y + Math.sin(v * PI) * sag); if (fb.inside(x, l)) fb.ink(l * fb.cols + x, K.GL['~'], 1, 0.84, 0.42, Math.min(1, m.long * 2), 0.2); }
     },
-    end(K, S, u, m) { m.long = m.long ? 9 : 0; for (const p of m.cast) { calm(p); p.under = null; if (p.hold && p.hold.name === 'wine') { p.hold = null; m.glass[p.i] = 1; } } m.rush = hurried(S, u); },
+    end(K, S, u, m) { m.long = m.long ? 9 : 0; if (m.dish && m.eat > 8) WOL.Cooking.eaten(); for (const p of m.cast) { calm(p); p.under = null; if (p.hold && p.hold.name === 'wine') { p.hold = null; m.glass[p.i] = 1; } } m.rush = hurried(S, u); },
     leave(K, S, u, m, p, walk) {
       const clear = !m.rush && p.from && m.set[p.i] && m.at > 1; p.way = p.slide = null; if (!clear) { p.hold = null; if (p.A.sits) K.getUp(m, p, () => { m.out[p.i] = 0; walk(); }); else { m.out[p.i] = 0; walk(); } return; }
       // Not both at once: whoever is quicker takes the first plate

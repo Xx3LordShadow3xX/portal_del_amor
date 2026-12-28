@@ -60,6 +60,7 @@ Testing: open `index.html?scene=love-snow` (any weather, or `cabin`). More switc
 - **Plates ("Vajilla")**: drawn in `js/game/kitchen/food-tools.js`, named in `js/data/kitchen-words.js`, priced in `kitchen.plates` in `js/data/economy.js`.
 - **A new step**: the verbs (`add`, `crack`, `stir`...) are in `js/game/kitchen/steps.js`. Every one must also work with clicks alone.
 - **A tool in a step** is made with `tool()` in `steps.js`: it lies on the table and nothing moves before she takes it. Never let anything follow the mouse on its own.
+- **He, she or both cook it in the room**: `js/themes/cooking.js`. There is nothing to write for a new recipe: what they do at the stove comes from its steps, and its picture is carried to the table. What they say: `room` in `js/data/kitchen-words.js`. What stands on the table is eaten at the next dinner.
 - **The food**: drawn in `js/game/kitchen/food-*.js` and turned into characters by `food.js`. Look at anything new beside him and the table: same letters, same light.
 - **Another stove**: any thing with `use: 'cook'` in its line opens the cookbook.
 

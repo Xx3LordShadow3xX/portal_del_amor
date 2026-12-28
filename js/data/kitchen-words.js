@@ -15,6 +15,11 @@ const KITCHEN_WORDS = {
   open1: 'Abrirla por', lack: 'Cuesta {p} y te faltan {n}. Se juntan cocinando.', also: 'Para hacerla también necesitas: {x}. La venden en la tienda.',
   opened: ['¡Buena esa! Yo también la quería.', 'Abierta. ¿Empezamos ya?', 'Esa la iba a escoger yo.', 'Listo, esa ya es nuestra.'],
 
+  // When they cook it in the room (js/themes/cooking.js)
+  room: {
+    ask: 'O que la hagan ellos', who: { he: 'Él', she: 'Ella', two: 'Los dos' }, done: ['¡Listo!', '¡A la mesa!', '¡Quedó buenísimo!', 'Mira esto.', '¡A comer!'], taste: ['¡Qué rico!', 'Ay, qué delicia.', 'Me repito.', 'Esto quedó increíble.', '¿Hay más?', 'El mejor plato de la casa.'], smells: ['Huele delicioso.', '¡Qué rico huele!', 'Yo pongo los platos.', '¿Ya se puede probar?']
+  },
+
   // The crockery
   plates: { talavera: 'Pintado a mano', cerezo: 'Cerezos', gatitos: 'Gatitos', girasol: 'Girasoles', amor: 'Corazones', hojas: 'Hojitas', estrellas: 'Noche', oro: 'De gala' }, usual: 'Los de siempre', usualAbout: 'Cada receta con el suyo', crockery: 'Vajilla', crockeryAbout: 'Otros platos para servir',
   platesHi: ['Escoge en qué servimos.', 'Toca uno y lo ves en la mesa.', 'La comida entra por los ojos.'], platesTook: ['Qué belleza. Ese lo lavo yo, con cuidado.', 'Con ese plato todo sabe mejor.', 'Qué buen gusto tienes.'], platesAll: 'Llega cuando hayas hecho todas las recetas'

@@ -13,6 +13,11 @@
 .cook-list li::before { content: "♥\FE0E"; position: absolute; left: 0; top: 5px; font-size: 13px; color: #d8486f; }
 .book-leaf .cook-steps { align-self: flex-start; margin: 0 0 12px; font-size: 16px; color: #6a3345; }
 .cook-go { align-self: flex-start; font-size: 16px; }
+/* Or somebody else cooks it */
+.cook-who { align-self: flex-start; display: flex; flex-wrap: wrap; align-items: center; gap: 6px; margin: 12px 0 0; }
+.cook-who span { flex-basis: 100%; font-size: 13.5px; opacity: .8; }
+@media (max-height: 760px) { .book-leaf .cook-list { font-size: 15.5px; line-height: 1.28; } .book-leaf .cook-list li { padding: 1px 0 1px 22px; } .cook-list li::before { top: 2px; } .book-leaf .cook-steps { margin: 4px 0 8px; } .cook-who { margin-top: 8px; } .book-leaf .cook-count { margin-top: 8px; } }
+@media (max-height: 660px) { .book-leaf .cook-list { margin-bottom: 4px; } .book-leaf .cook-list li { padding: 0 0 0 22px; } .book-leaf .cook-steps { margin: 2px 0 6px; } }
 .book-leaf .cook-count { align-self: flex-start; margin: 16px 0 0; }
 
 .cocina .chess-index .hint { margin: 0 4px 12px; font-size: 13px; line-height: 1.5; }

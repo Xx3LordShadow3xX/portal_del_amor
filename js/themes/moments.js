@@ -37,7 +37,7 @@
   const G = {}; for (const c of "·.:'*+•●∙°✦✧|!-=~○o♥♡♪♫❄✻▀▄█zZ?") G[c] = glyph(c);
   const isCat = k => CHARACTERS[k].kind === 'cat', ease = u => u * u * (3 - 2 * u);
   M.define = (act, d) => { defs[act] = d; };
-  M.has = act => !!defs[act];
+  M.has = act => !!defs[act]; M.of = act => defs[act];
 
   /* ---------- Beginning, middle and end ---------- */
 
