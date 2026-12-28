@@ -323,19 +323,24 @@
   M.define('chess', {
     cast: true, calm: true,
     begin(K, S, u, m) {
-      const T = m.T = K.thing(S, u), far = m.far = Math.max(66, T.it.w / 2 + 24); m.pull = [0, 0]; m.out = [0, 0]; m.at = 0; m.line = CHECKS[R() * CHECKS.length | 0]; m.end = Math.max(22, u.left - 11);
-      K.shoo(S, m, [T.key].concat(S.things.filter(t => t.it.sit && t.layer === 'floor' && Math.abs(t.z - T.z) < 40 && Math.abs(t.x - T.x) < far + 43).map(t => t.key)));
+      const T0 = K.thing(S, u), T = m.T = T0.host && u.place.name === 'around' ? T0.host : T0, up = m.up = !!T0.host && T === T0, low = !up && T.it.h < 58, far = m.far = up ? 36 : Math.max(66, T.it.w / 2 + 24); m.set = T0; m.low = low || up; m.pull = [0, 0]; m.out = [0, 0]; m.at = 0; m.line = CHECKS[R() * CHECKS.length | 0]; m.end = Math.max(22, u.left - 11);
+      K.shoo(S, m, [T.key, T0.key].concat(S.things.filter(t => t.it.sit && t.layer === 'floor' && Math.abs(t.z - T.z) < 40 && Math.abs(t.x - T.x) < far + 43).map(t => t.key)));
+      if (up) { m.cast.forEach((p, i) => { p.i = i; const s = p.s = p.who === 'he' ? -1 : 1; K.go(m, p, T.x + s * far, u.place.z, () => { K.turn(m, p, -s * 2.1); m.at++; p.free = true; }); }); return; }
       m.cast.forEach((p, i) => {
-        const s = p.s = p.who === 'he' ? -1 : 1, C = chairAt(S, T, T.x + s * far); p.i = i; p.sx = C ? C.x : T.x + s * far; if (!C && m.fast) m.pull[i] = m.out[i] = 1;
-        K.go(m, p, p.sx, T.z + 16, () => { if (!C && !m.out[i]) { m.out[i] = 1; S.sound('place', { x: K.across(S, p.X, p.Z), power: 0.5 }); } K.wait(m, p, m.fast ? 0 : 0.6, () => K.sit(m, p, { z: (C ? C.z : T.z) + 2, seat: C ? C.it.h - C.it.sit.y : 42, facing: s < 0 ? 'right' : 'left' }, () => { p.under = C ? Math.max(T.z - 1, C.z + 0.6) : T.z - 1; m.at++; })); });
+        const s = p.s = p.who === 'he' ? -1 : 1, C = chairAt(S, T, T.x + s * far); p.i = i; p.sx = C ? C.x : T.x + s * far; if (!C && !low && m.fast) m.pull[i] = m.out[i] = 1;
+        K.go(m, p, p.sx, T.z + 16, () => { if (!C && !low && !m.out[i]) { m.out[i] = 1; S.sound('place', { x: K.across(S, p.X, p.Z), power: 0.5 }); } K.wait(m, p, m.fast ? 0 : 0.6, () => K.sit(m, p, { z: (C ? C.z : T.z) + 2, seat: C ? C.it.h - C.it.sit.y : low ? 0 : 42, facing: s < 0 ? 'right' : 'left' }, () => { p.under = C ? Math.max(T.z - 1, C.z + 0.6) : T.z - 1; m.at++; p.free = true; })); });
       });
     },
     always(K, S, u, m, dt) { if (m.pull) for (const i of [0, 1]) m.pull[i] += (m.out[i] - m.pull[i]) * damp(5, dt); },
     tick(K, S, u, m, dt) {
-      if (m.at < 2 || m.over) return; const T = m.T, x = K.across(S, T.x, T.z), sit = (p, o) => p.A.pose('sitting', Object.assign({ sit: true, look: 'down', seconds: K.tempo(p, 0.6) }, o)), lead = (p, a, b) => p.s < 0 ? [b, a] : [a, b]; m.play = (m.play || 0) + dt;
+      if (m.at < m.cast.length || m.over) return;
+      // She sent them here: as soon as they sit, the board comes up (js/game/chess/chess.js)
+      if (u.place.play && !S.tiny) { m.wait = (m.wait || 0) + dt; u.left = Math.max(u.left, 30); m.end = Math.max(m.end, (m.play || 0) + 16); if (m.wait > 0.7 && typeof Chess !== 'undefined' && Chess.seated() || m.wait > 14) u.place.play = false; return; }
+      if (m.cast.length < 2) { this.alone(K, S, u, m, dt); return; }
+      const T = m.set, x = K.across(S, T.x, T.z), sit = (p, o) => p.A.pose(m.up ? 'standing' : 'sitting', Object.assign({ sit: !m.up, look: 'down', seconds: K.tempo(p, 0.6) }, o)), lead = (p, a, b) => p.s < 0 ? [b, a] : [a, b]; m.play = (m.play || 0) + dt;
       if (m.play > m.end && !m.won && !m.turn) {
         m.won = 1; u.left = Math.max(u.left, 9); const w = R() < 0.6 ? m.she : m.he, l = other(m, w); S.sound('piece', { x }); sit(w, { hands: ['high', 'high'], look: 'up', seconds: 0.3 }); K.say(S, w.who, '¡Jaque mate!', 2.2); S.sound('win', { x }); const h = headOf(w); K.love(S, h.x, h.y - 2, 7);
-        K.wait(m, l, 0.8, () => { sit(l, { hands: ['cheek', 'cheek'] }); K.wait(m, l, 1.3, () => { l.A.laugh(2); w.A.laugh(2); sit(w, { look: 'out' }); sit(l, { hands: lead(l, 'open', 'lap'), look: 'out' }); K.say(S, l.who, 'Otra. Ahorita mismo.', 2.2); K.wait(m, l, 2, () => { for (const p of m.cast) p.A.pose('offering', { sit: true, look: 'out', fwd: 0.16 }); K.wait(m, l, 0.9, () => { const q = K.at(S, T.x, 124, T.z); K.love(S, q.x, q.y, 6); S.sound('kiss', { x }); K.wait(m, l, 1, () => { for (const p of m.cast) sit(p, { look: 'out' }); }); }); }); }); });
+        K.wait(m, l, 0.8, () => { sit(l, { hands: ['cheek', 'cheek'] }); K.wait(m, l, 1.3, () => { l.A.laugh(2); w.A.laugh(2); sit(w, { look: 'out' }); sit(l, { hands: lead(l, 'open', 'lap'), look: 'out' }); K.say(S, l.who, 'Otra. Ahorita mismo.', 2.2); K.wait(m, l, 2, () => { for (const p of m.cast) p.A.pose('offering', { sit: !m.up, look: 'out', fwd: 0.16 }); K.wait(m, l, 0.9, () => { const q = K.at(S, T.x, 124, T.z); K.love(S, q.x, q.y, 6); S.sound('kiss', { x }); K.wait(m, l, 1, () => { for (const p of m.cast) sit(p, { look: 'out' }); }); }); }); }); });
       }
       if (m.won) return;
       // Whose turn it is thinks, reaches out, and sits back. The other one waits, more or less patiently
@@ -345,10 +350,19 @@
           S.sound('piece', { x }); sit(p, { hands: ['lap', 'lap'], look: 'out', fwd: -0.02 }); const talk = m.play > 7 && !m.said; if (talk) { m.said = 1; K.say(S, p.who, m.line[0], 1.9); K.wait(m, o, 1.6, () => { K.say(S, o.who, m.line[1], 2.2); sit(o, { hands: lead(o, 'open', 'lap'), look: 'out' }); p.A.laugh(1.8); }); }
           K.wait(m, p, talk ? 3.6 : 0.8 + R() * 0.8, () => { m.turn = null; }); }); });
       }
-      if (m.play > 13 && !m.cat) K.every(m, 'cat', dt, 2, 6, () => { if (m.cat) return; if (K.perch(S, 'cat', { key: T.key + '-board', x: T.x + 4, z: T.z + 2, h: T.it.h - 22, order: T.z + 4, base: T.z + 34, pose: 'sitting', long: 16 })) { m.cat = 1; S.after.push([5, () => { if (u.m === m && !m.won) { K.say(S, 'he', pick(['Misi, esa era mi torre.', 'Misi, no te toca.', 'Eso no se vale, Misi.']), 2.2); m.she.A.laugh(2.2); } }]); } else m.cat = 2; });
+      if (m.play > 13 && !m.cat && m.T === m.set) K.every(m, 'cat', dt, 2, 6, () => { if (m.cat) return; if (K.perch(S, 'cat', { key: T.key + '-board', x: T.x + 4, z: T.z + 2, h: T.it.h - 22, order: T.z + 4, base: T.z + 34, pose: 'sitting', long: 16 })) { m.cat = 1; S.after.push([5, () => { if (u.m === m && !m.won) { K.say(S, 'he', pick(['Misi, esa era mi torre.', 'Misi, no te toca.', 'Eso no se vale, Misi.']), 2.2); m.she.A.laugh(2.2); } }]); } else m.cat = 2; });
       K.every(m, 'dog', dt, 6, 11, () => K.gather(S, ['dog', 'saga', 'pup'], [[T.x - 24, T.z + 50, 'right'], [T.x + 50, T.z + 56, 'left']], { pose: 'lying', long: 30 }));
     },
-    layers: (K, S, u, m) => [{ z: m.T.z - 1.6, draw: fb => { for (const i of [0, 1]) { const v = m.pull ? m.pull[i] : 0; if (v < 0.03) continue; const T = m.T, q = K.at(S, T.x + (m.cast[i].s || (i ? 1 : -1)) * lerp(T.it.w * 0.22, m.far, v), 23, T.z - 1); K.put(fb, S, 'stool-under', WOL.ItemArt.art('stool-wood'), 44, 46, q.x, q.y, q.s, K.light(S, T.x, 40, T.z, 0.7), Math.min(1, v * 6)); } } }],
+    // One of them alone tries out moves for both sides
+    alone(K, S, u, m, dt) {
+      const p = m.cast[0], x = K.across(S, m.set.x, m.set.z), sit = o => p.A.pose(m.up ? 'standing' : 'sitting', Object.assign({ sit: !m.up, look: 'down', seconds: K.tempo(p, 0.6) }, o)), lead = (a, b) => p.s < 0 ? [b, a] : [a, b];
+      busy(K, S, u, m, p, {
+        think: [3, next => { sit({ hands: pick([lead('cheek', 'lap'), ['mouth', 'lap'], ['crossed', 'crossed']]), fwd: 0.12 }); K.wait(m, p, 1.6 + R() * 2.4, next); }],
+        move: [4, next => { sit({ hands: lead('work', 'lap'), fwd: 0.24, seconds: 0.4 }); K.wait(m, p, 0.55, () => { S.sound('piece', { x }); sit({ hands: ['lap', 'lap'], fwd: -0.02 }); K.wait(m, p, 1 + R(), next); }); }],
+        dream: [1.2, next => { sit({ look: R() < 0.5 ? 'up' : 'out', fwd: -0.06 }); K.wait(m, p, 1.8 + R() * 1.5, next); }]
+      });
+    },
+    layers: (K, S, u, m) => m.low ? [] : [{ z: m.T.z - 1.6, draw: fb => { for (const i of [0, 1]) { if (!m.cast[i]) continue; const v = m.pull ? m.pull[i] : 0; if (v < 0.03) continue; const T = m.T, q = K.at(S, T.x + (m.cast[i].s || (i ? 1 : -1)) * lerp(T.it.w * 0.22, m.far, v), 23, T.z - 1); K.put(fb, S, 'stool-under', WOL.ItemArt.art('stool-wood'), 44, 46, q.x, q.y, q.s, K.light(S, T.x, 40, T.z, 0.7), Math.min(1, v * 6)); } } }],
     end(K, S, u, m) { for (const p of m.cast) { calm(p); p.under = null; } },
     leave(K, S, u, m, p, walk) { p.way = p.slide = null; const up = () => { m.out[p.i] = 0; walk(); }; if (p.A.sits) K.getUp(m, p, up); else up(); }
   });

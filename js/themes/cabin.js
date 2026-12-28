@@ -1438,6 +1438,11 @@
       if (T.layer === 'floor' && T.it.around) { const x = T.x, z = Math.min(DEEP - 12, T.z + T.it.around); if (Math.abs(x) < HALF - 60 && free(S, x, z, 8, me)) out.push({ name: 'around', kind: d, key: T.key, x, z, facing: 'front', like: 2.6 }); continue; }
       // Something that swims: from the edge of the water
       if (T.it.swims) { if (!POOL) continue; for (const dx of [0, -70, 70, -130, 130]) { const x = clamp(T.x + dx, POOL.x0 + 20, POOL.x1 - 20), z = POOL.z0 - 22; if (free(S, x, z, two ? 10 : 0, me)) { out.push({ name: 'busy', kind: d, key: T.key, x, z, facing: 'front', like: 3 }); break; } } continue; }
+      // A small chess set: down at the table it stands on, or on their feet before the shelf
+      if (d === 'chess' && T.host) {
+        const B = T.host, low = B.layer === 'floor' && B.it.surface && B.it.surface.kind === 'table' && B.it.h < 96 && B.it.w <= 190, x = low ? B.x : T.x, z = low ? Math.min(DEEP - 12, B.z + 44) : Math.max(66, B.z + 28);
+        if (Math.abs(x) < HALF - (low ? 60 : 40) && free(S, x, z, low ? 8 : two ? 14 : 0, me)) out.push({ name: low ? 'around' : 'busy', kind: d, key: T.key, x, z, facing: low ? 'front' : 'away', like: 2.2 }); continue;
+      }
       // To the side of it, on the floor, where one sees it well
       if (T.it.beside) for (const s of [1, -1]) { const x = T.x + s * ((T.host ? T.host.it.w : T.it.w) / 2 + T.it.beside), z = Math.max(84, (T.host ? T.host.z : T.z) + 24); if (free(S, x, z, 6, me)) { out.push({ name: 'beside', kind: d, key: T.key, x, z, seat: 0, facing: 'front', like: 2 }); break; } }
     }
@@ -2257,6 +2262,17 @@
 
   // Who comes to a toy: not simply the nearest, some are listening for it
   const keen = (o, T) => Math.abs(o.A.X - T.x) - (o.A.ways.heed || 0) * 330 - (o.A.ways.play || 0) * 110;
+  /* A touch on a chess set: they go there and sit down, and then the game opens (js/themes/manners.js).
+     Touched again on the way, or with nobody in the room who could: it opens right away */
+  function toChess(S, T) {
+    const now = () => { if (typeof Chess !== 'undefined') Chess.open(); };
+    for (const u of ['two', 'she', 'he']) {
+      const q = recordOf(S, u); if (!q) continue; const to = q.order || q.mode !== 'stay' && q.to || q.place;
+      if (to && to.key === T.key && to.act === 'chess') { to.play = false; return now(); }
+      const m = targets(S, u).find(m => m.T === T && m.acts.includes('chess')); if (m && send(S, u, { place: m.place, act: 'chess' }) === 'ok') return;
+    }
+    now();
+  }
   function useThing(S, T) {
     if (T.it.use === 'bowl') { if (typeof Cabin !== 'undefined') Cabin.bowl(); return; }
     const use = T.it.use, x = across(S, T.x, T.z), at = topOf(S, T), R = S.rand;
@@ -2270,7 +2286,7 @@
       S.sound('switch', { x }); furnish(S);
       if (!S.tune) letGo(S);
     } else if (use === 'steam' || use === 'snow') { WOL.Wonders.use(S, T, use, x);
-    } else if (use === 'chess') { S.sound('piece', { x }); if (typeof Chess !== 'undefined') Chess.open();
+    } else if (use === 'chess') { S.sound('piece', { x }); toChess(S, T);
     } else if (use === 'piano') { if (typeof Piano !== 'undefined') Piano.show(T); S.sound('switch', { x });
     } else if (use === 'closet-her' || use === 'closet-him') { S.sound('cloth', { x }); if (typeof Panels !== 'undefined') Panels.open('wardrobe', { who: use.slice(7) });
     } else if (use === 'warm') {
@@ -2380,6 +2396,23 @@
     else for (const m of q.list) if (m.unit) { const h = headOf(S, m.unit); if (h) { m.x = h.x; m.y = h.y; } }
     const p = S.pointer; q.hover = p && p.active ? litAt(S, p.x, p.y) : null; q.foot = p && p.active && !q.hover && !under(S, p.x, p.y) ? ground(S, p.x, p.y) : null;
   }
+  /* As long as she has never played: a small sign over the chess set, and he asks once.
+     A touch on the sign is a touch on the set */
+  let invited = false;
+  function updateNudge(S) {
+    const q = S.nudge || (S.nudge = { at: 0, t: 0, T: null, room: '' }); if ((q.at -= S.dt) <= 0) { q.at = 0.7; q.T = !S.tiny && typeof Chess !== 'undefined' && Chess.fresh && S.things.find(T => T.it.use === 'chess' && T.box) || null; }
+    if (S.sel || !q.T) return; q.t += S.dt; if (invited || typeof Cabin === 'undefined' || !Cabin.mine || Panels.current || S.says.length) { return; } if ((q.calm = (q.calm || 0) + S.dt) < 7) return;
+    const o = recordOf(S, 'he') || recordOf(S, 'two'); if (!o || o.mode !== 'stay' || WOL.Moments.hidden(o) || o.act === 'sleep' || o.act === 'chess') return; invited = true; S.says.push({ unit: 'he', text: '¿Jugamos ajedrez? Toca el tablero.', left: 5 });
+  }
+  const nudged = S => S.nudge && S.nudge.T && S.nudge.T.box && !S.sel && S.things.includes(S.nudge.T) && !(S.two.act === 'chess' && !S.two.gone) ? S.nudge.T : null;
+  const onNudge = (S, x, y) => { const T = nudged(S), p = T && topOf(S, T); return !!p && Math.hypot((x - p.x) * 0.62, y - (p.y - 1.8)) < 2.6; };
+  function drawNudge(fb, S) { const T = nudged(S); if (!T) return; const p = topOf(S, T), b = 0.5 + 0.5 * Math.sin(S.nudge.t * 3.1); sign(fb, p.x, p.y, '◆', S.pointer && S.pointer.active && onNudge(S, S.pointer.x, S.pointer.y), smooth(0, 0.8, S.nudge.t), b); }
+  // A small round sign above something
+  function sign(fb, X, Y, g, strong, e, beat) {
+    const x = Math.round(X), y = Math.round(Y - 1.8 - 0.35 * beat), s = strong ? 3.4 : 2.7;
+    for (let r = -2; r <= 2; r++) for (let c = -4; c <= 4; c++) { const d = Math.hypot(c, r * 1.85) / s; if (d < 1.15 && fb.inside(x + c, y + r)) { const v = smooth(1.15, 0.8, d) * e; if (strong) fb.back((y + r) * fb.cols + x + c, 1, 0.93, 0.86, 0.96 * v); else fb.back((y + r) * fb.cols + x + c, 0.93, 0.42, 0.54, 0.94 * v); } }
+    if (fb.inside(x, y)) { const n = glyph(g); if (strong) fb.ink(y * fb.cols + x, n, 0.72, 0.1, 0.3, e, 0); else fb.ink(y * fb.cols + x, n, 1, 0.9, 0.86, e, 0.25); }
+  }
   const FEET = (c, w, h) => { c.fillStyle = '#fff2dc'; for (const [x, y] of [[0.24, 0.62], [0.7, 0.36]]) { c.beginPath(); c.ellipse(w * x, h * y, w * 0.13, h * 0.24, 0, 0, 7); c.fill(); c.beginPath(); c.ellipse(w * (x + 0.02), h * (y - 0.3), w * 0.11, h * 0.1, 0, 0, 7); c.fill(); } }, PAWS = (c, w, h) => { c.fillStyle = '#fff2dc'; for (const [x, y] of [[0.26, 0.68], [0.7, 0.4]]) { c.beginPath(); c.ellipse(w * x, h * y, w * 0.13, h * 0.18, 0, 0, 7); c.fill(); for (const d of [-0.12, 0, 0.12]) { c.beginPath(); c.ellipse(w * (x + d), h * (y - 0.27 + Math.abs(d) * 0.6), w * 0.045, h * 0.08, 0, 0, 7); c.fill(); } } };
   function drawChosen(fb, S) {
     const q = S.sel, e = smooth(0, 0.35, q.t), beat = 0.5 + 0.5 * Math.sin(q.t * 3.1), P = S.P, cam = S.cam, now = q.list[q.aim] || q.hover;
@@ -2388,9 +2421,7 @@
       // The thing itself, a little brighter
       if (T && T.box && !T.rug) { const b = T.box, k = (0.1 + 0.05 * beat + 0.2 * strong) * e, n = T.n; for (let r = Math.max(0, Math.floor(b.top)); r <= Math.min(P.rows - 1, b.top + b.tall); r++) for (let c = Math.max(0, Math.floor(b.left - cam)); c <= Math.min(S.cols - 1, b.left + b.wide - cam); c++) if (S.own[r * P.cols + c + cam] === n) { const i = r * fb.cols + c; fb.br[i] += k; fb.bg[i] += k * 0.76; fb.bb[i] += k * 0.66; fb.lr[i] += k; fb.lg[i] += k * 0.76; fb.lb[i] += k * 0.66; } }
       // And a small sign above it
-      const x = Math.round(m.x), y = Math.round(m.y - 1.8 - 0.35 * beat), s = m === now ? 3.4 : 2.7;
-      for (let r = -2; r <= 2; r++) for (let c = -4; c <= 4; c++) { const d = Math.hypot(c, r * 1.85) / s; if (d < 1.15 && fb.inside(x + c, y + r)) { const v = smooth(1.15, 0.8, d) * e; if (strong) fb.back((y + r) * fb.cols + x + c, 1, 0.93, 0.86, 0.96 * v); else fb.back((y + r) * fb.cols + x + c, 0.93, 0.42, 0.54, 0.94 * v); } }
-      if (fb.inside(x, y)) { const g = glyph(m.glyph || '•'); if (strong) fb.ink(y * fb.cols + x, g, 0.72, 0.1, 0.3, e, 0); else fb.ink(y * fb.cols + x, g, 1, 0.9, 0.86, e, 0.25); }
+      sign(fb, m.x, m.y, m.glyph || '•', strong, e, beat);
     }
     if (q.foot) { const f = q.foot, s = P.s(f.z), pet = PETS.includes(q.unit); WOL.RoomKit.put(fb, S, pet ? 'paws' : 'feet', pet ? PAWS : FEET, 34, 20, P.X(f.x, f.z) - cam, P.Y(0, f.z) / P.a, s, [1.1, 1, 0.92], 0.55 + 0.3 * beat); }
   }
@@ -2786,7 +2817,7 @@
     // Whoever was on the way between two rooms is there now. Nobody else comes along: they have their own things to do
     S.late = null;
     S.off = offOf(); makeWay(S); S.cast = []; S.pets = [];
-    S.map = S.show = null; S.away = S.dusk = S.bare = S.beds = null; S.rings = []; S.fogged = null; S.says = []; S.after = []; S.sel = S.asked = null; S.coming = {}; S.call = null; S.solo = []; S.found = true; setupTwo(S); setupPets(S);          // she finds them in the middle of something
+    S.map = S.show = null; S.away = S.dusk = S.bare = S.beds = null; S.rings = []; S.fogged = S.nudge = null; S.says = []; S.after = []; S.sel = S.asked = null; S.coming = {}; S.call = null; S.solo = []; S.found = true; setupTwo(S); setupPets(S);          // she finds them in the middle of something
     // They were just coming through that door
     for (const [u, from, to] of late) if (to === name && doorTo(from)) { H.land(u); if (u === 'two') S.two.gone = true; S.solo = S.solo.filter(o => o.who !== u); S.pets = S.pets.filter(o => o.kind !== u); comeIn(S, u, from); const o = S.pets.find(o => o.kind === u); if (o && u === guest) o.first = o.eager = true; }
     S.film = { from: old, t: 0, dx: 0, dy: 0 };
@@ -2930,6 +2961,8 @@
 
   // to: { place, act } from targets(), { unit }, { x, z } on the floor. quiet: without an answer
   function send(S, u, to, quiet) {
+    // It takes two: whoever of them is asked, the other one comes along
+    if (to.act === 'chess' && (u === 'he' || u === 'she') && !S.two.gone) u = 'two';
     const q = recordOf(S, u), solo = u === 'he' || u === 'she', pet = PETS.includes(u), H = WOL.Household;
     // The other one lets go of their hand first
     if (!q && solo && !S.two.gone) { if (to.unit && !PETS.includes(to.unit)) return ''; const o = S.two; H.free('two'); o.order = null; o.go = false; o.askSolo = [u, to]; if (!quiet) hears(S, u, YES); return 'ok'; }
@@ -2943,7 +2976,7 @@
       else p = floor(A.X, A.Z + 20);
       if (v.kind && v.mode === 'stay') v.left = Math.max(v.left, 16);
     } else if (to.place) {
-      p = Object.assign({}, to.place, to.act && to.act !== 'pet' ? { act: to.act } : {}, pet ? { long: 45 } : {});
+      p = Object.assign({}, to.place, to.act && to.act !== 'pet' ? { act: to.act, play: to.act === 'chess' } : {}, pet ? { long: 45 } : {});
       // Is there a way to it? Things stand in front of it: as close as they get
       if (!pet && !p.door) { const f = p.front || [p.x, p.z], r = reachNear(S, me, f[0], f[1], 0); if (r && r[2] > 62) p = floor(f[0], f[1]); }
     } else p = floor(to.x, to.z, to.look);
@@ -3290,7 +3323,7 @@
     updateView(S); updateTune(S);
     if (S.paste) { S.paste.u += dt / 0.7; S.relit = -1; if (S.paste.u > 1.15) S.paste = null; }
     // While she looks at a wall the others have a rest: nobody would see them
-    if (S.view === 'room' && !S.bedtime) { updateShow(S); updateTwo(S); updateSolo(S); if (!S.show) WOL.Moments.tools.beds(S); updatePets(S); updateDoors(S); updateChosen(S); updateCall(S, dt); tend(S, dt); WOL.Wonders.tick(S, dt); WOL.Party.tick(S); WOL.Party.rest(S); if (WOL.Arrivals) WOL.Arrivals.tick(S); }
+    if (S.view === 'room' && !S.bedtime) { updateShow(S); updateTwo(S); updateSolo(S); if (!S.show) WOL.Moments.tools.beds(S); updatePets(S); updateDoors(S); updateChosen(S); updateNudge(S); updateCall(S, dt); tend(S, dt); WOL.Wonders.tick(S, dt); WOL.Party.tick(S); WOL.Party.rest(S); if (WOL.Arrivals) WOL.Arrivals.tick(S); }
     // "Buenas noches": first everybody walks, wherever she was looking, then nobody gets up any more
     if (S.hush) { for (const o of S.solo) if (o.mode === 'stay' && o.act === 'sleep') o.left = 30; } else { WOL.Household.hour = S.hour(); WOL.Household.tick(dt, S.bedtime ? '' : FACE, (unit, from) => { if (S.view === 'room') comeIn(S, unit, from); else S.late = (S.late || []).concat([[unit, from]]); }); }
     if (S.late && S.view === 'room') { const l = S.late; S.late = null; for (const [u, from] of l) comeIn(S, u, from); }
@@ -3358,15 +3391,17 @@
       { name: 'fitting', draw(fb, t, S) { WOL.Fitting.over(fb, S); }, when: S => !!WOL.Fitting && !!WOL.Fitting.run && !S.map && S.view === 'room' },
       { name: 'arrival', draw(fb, t, S) { WOL.Arrivals.over(fb, S); }, when: S => !!WOL.Arrivals && !!WOL.Arrivals.run && !S.map },
       { name: 'chosen', draw(fb, t, S) { drawChosen(fb, S); }, when: S => !!S.sel && !S.map && S.view === 'room' && !S.still },
+      { name: 'nudge', draw(fb, t, S) { drawNudge(fb, S); }, when: S => !!S.nudge && !!S.nudge.T && !S.map && S.view === 'room' && !S.still && !S.film },
       { name: 'hand', draw(fb, t, S) { if (!S.last || S.last.n !== fb.n) S.last = new FrameBuffer(fb.cols, fb.rows, S.atlas); S.last.copyFrom(fb); drawPicked(fb, S); drawGhost(fb, S); }, when: S => S.still },
       { name: 'turn', draw(fb, t, S) { drawTurn(fb, S); }, when: S => !!S.film },
       { name: 'leaf', draw(fb, t, S) { if (!S.leaf || S.leaf.n !== fb.n) S.leaf = new FrameBuffer(fb.cols, fb.rows, S.atlas); S.leaf.copyFrom(fb); }, when: S => S.view === 'room' && !S.still && !S.film }
     ],
 
-    hot: (S, x, y) => !S.still && !S.map && (!!under(S, x, y) || !!S.sel && !!(litAt(S, x, y) || ground(S, x, y))),
+    hot: (S, x, y) => !S.still && !S.map && (!!under(S, x, y) || onNudge(S, x, y) || !!S.sel && !!(litAt(S, x, y) || ground(S, x, y))),
     click(S, x, y) {
       // Somebody is chosen: is this where they should go? js/ui/family.js asks for `asked`
       if (S.sel && !S.map) { const m = litAt(S, x, y), w = under(S, x, y), f = !m && !w && ground(S, x, y), v = w && (w.what === 'two' ? w.who : w.what === 'pet' || w.what === 'one' ? w.o.who || w.o.kind : ''); if (m) { S.asked = { mark: m }; return; } if (f) { S.asked = { floor: f }; return; } if (v && v === S.sel.unit) { S.asked = { same: v, x }; return; } if (!w) { S.asked = { none: true }; return; } }
+      if (!S.map && !S.still && onNudge(S, x, y)) { useThing(S, S.nudge.T); return; }
       const u = S.map ? null : under(S, x, y); if (!u) return;
       if (u.what === 'pet' || u.what === 'two' || u.what === 'one') S.touched = u.what === 'two' ? u.who : u.o.who || u.o.kind;
       if (u.what === 'pet') u.o.A.touch(x, y);

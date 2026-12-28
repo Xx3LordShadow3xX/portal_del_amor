@@ -44,7 +44,7 @@ Testing: open `index.html?scene=love-snow` (any weather, or `cabin`). More switc
 - **How strong he is**: `LEVELS` at the top of `js/game/chess/engine.js`. `miss` is how often he overlooks something, `depth` how far he thinks.
 - **What the animals say across the board**: `js/data/chess-rivals.js`. How each of them plays: `RIVALS` in `engine.js`.
 - **New pieces or boards**: `js/game/chess/styles.js`, a line each; the price goes in `chess.styles` in `js/data/economy.js`. Look at every new one on every board: the pieces must stay clear.
-- **Another chess set for the house**: any thing with `use: 'chess'` in its line opens it. With `does: 'chess', around: 44` the two of them also sit down there on their own.
+- **Another chess set for the house**: any thing with `use: 'chess'` in its line opens it. With `does: 'chess', around: 44` (or `does: 'chess'` for a small one that stands on something) the two of them also sit down there on their own. When she sends them there, or touches it, they walk over, sit, and then the game opens; until she has begun something in it, a small sign hangs over it.
 
 ## What they do in the house
 

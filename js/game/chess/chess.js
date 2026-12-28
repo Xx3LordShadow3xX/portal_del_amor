@@ -287,6 +287,10 @@ const Chess = (function () {
 
   C.pages = {}; C.after = []; C.kit = { R, W, V, E, CROWN, LEVELS, one, low, make, button, data, keep, say, sound, page, show, mark: l => mark(l), dress, turnBoard, later, drop, earn, crowns, menu, resume: q => resume(q), start: h => start(h), lesson: l => lesson(l), nameOf, here, arrow: u => arrow(u), size: () => size(innerWidth, innerHeight), get el() { return el; }, get B() { return B; }, get P() { return P; }, get view() { return view; }, step(p, m, marks) { P = p; const t = B.play(m, p.b, { slow: true }); B.marks = marks || {}; B.touch(); return t; }, attempt: g => resume(true, g), practise, get cardX() { return el.cardX; }, clear() { G = L = null; over = false; } };
   C.open = function () { ChessMind.warm(); return Stage.open('chess', { build, size, update, draw, key, open() { ChessTable.reset(); dress(); B.base = null; B.still = false; first = true; menu(); setTimeout(() => el.body.querySelector('button').focus({ preventScroll: true }), 60); }, close() { drop(); hearts = []; const g = C.pages[view]; if (g && g.leave) g.leave(); } }); };
+  // They have just sat down at the board. True: it is open now
+  C.seated = () => !(Panels.current || Stage.on || !Cabin.mine || Cabin.decorating || Weather.cover) && C.open();
+  // Has she ever begun anything here?
+  Object.defineProperty(C, 'fresh', { get: () => { const d = data(); return !d.games.length && !d.crowns && !Object.keys(d.lessons).length; } });
   C.close = () => Stage.close(); Object.defineProperty(C, 'state', { get: () => ({ view, G, L, P, mine, over, jobs: jobs.length }) });
   return C;
 })();
