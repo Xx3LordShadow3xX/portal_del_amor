@@ -45,6 +45,17 @@ const ECONOMY = {
     mostPerRun: 60                // so the shop keeps its magic
   },
 
+  /* Chess (js/game/chess/chess.js). Lists: easy, medium, hard. Crowns are only for chess and cannot be
+     exchanged. together: [hearts won, hearts not won, crowns won, crowns not won] when he helps.
+     A game that is given up pays nothing */
+  chess: {
+    win:  { hearts: [15, 30, 60], crowns: [12, 20, 35] },
+    loss: { hearts: [3, 4, 5],    crowns: [5, 8, 12] },
+    draw: { hearts: [6, 10, 20],  crowns: [8, 12, 20] },
+    together: [8, 3, 8, 5],
+    lesson: { hearts: 5, crowns: 8, first: 20 }       // each one once. The very first pays about one set of pieces
+  },
+
   /* How many hearts fill the lock of each door. 0: never locked. What she has put
      in stays in. A room that is not named here has no lock */
   rooms: {

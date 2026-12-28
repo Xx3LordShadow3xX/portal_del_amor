@@ -64,6 +64,8 @@
     if (m.hide || m.gone > 0.05 || m.slow) return true;
     u.m = null; return false;
   };
+  // The thing they were at is gone: over at once, without a goodbye
+  M.drop = function (S, u) { const m = u.m; if (!m) return; if (!m.over) { m.over = true; if (m.d.end) m.d.end(kit(), S, u, m); } if (m.T && S.bare) delete S.bare[m.T.key]; u.m = null; };
   // Back again? Then the room goes on with them
   M.back = function (S, u, dt) {
     const m = u.m; if (!m) return true; m.ends += dt;

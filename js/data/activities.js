@@ -40,6 +40,7 @@ const ACTIVITIES = {
   lava: { name: 'Mirar la lámpara', doing: ['mirando la lámpara de lava', 'mirando la lámpara de lava', 'mirando la lámpara de lava'], at: ['lava'], who: 'any', like: 1.3, last: [18, 32], hours: { from: 19, to: 3, more: 1.5 }, glyph: '°' },
   fort: { name: 'Meterse al fuerte', doing: ['en el fuerte', 'en el fuerte', 'en el fuerte de mantas'], at: ['fort'], who: 'any', like: 2.2, last: [28, 50], storm: 1.6, glyph: '✦' },
   game: { name: 'Jugar', doing: ['', '', 'jugando'], at: ['game'], who: 'two', like: 1.8, last: [30, 42], glyph: '•' },
+  chess: { name: 'Jugar ajedrez', doing: ['', '', 'jugando ajedrez'], at: ['chess'], who: 'two', like: 1.8, last: [34, 50], hours: { from: 16, to: 24, more: 1.4 }, glyph: '◆' },
   sleep: { name: 'Dormir', doing: ['durmiendo', 'durmiendo', 'durmiendo abrazados'], at: ['bed'], who: 'any', like: 1.6, last: [40, 80], hours: { from: 21, to: 9, more: 3 }, glyph: 'z' },
   breakfast: { name: 'Desayunar en la cama', doing: ['desayunando', 'desayunando', 'desayunando en la cama'], at: ['bed'], who: 'two', like: 0.8, last: [24, 38], hours: { from: 6, to: 12, more: 3 }, weekend: 1.6, glyph: '○' },
   cook: { name: 'Cocinar', doing: ['haciendo pancakes', 'haciendo pancakes', 'haciendo pancakes juntos'], at: ['stove'], who: 'any', like: 2.2, last: [24, 40], hours: { from: 7, to: 13, more: 1.6 }, weekend: 1.5, glyph: '○' },

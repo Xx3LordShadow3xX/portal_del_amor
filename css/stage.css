@@ -1,0 +1,17 @@
+/* ========================================
+   STAGE (js/ui/stage.js)
+   A window of its own for one game. The canvas paints it; this only says where the page
+   parts go and where music and sound stay at hand meanwhile.
+   ======================================== */
+
+.stage { position: fixed; inset: 0; opacity: 0; visibility: hidden; pointer-events: none; }
+.stage-page { position: absolute; inset: 0; }
+.stage-page[hidden] { display: none; }
+.stage .round svg, .stage .crown { flex: none; }
+
+/* Music and sound in the lower left corner, one above the other, where a game leaves room */
+.on-stage .music-button { right: auto; left: max(14px, 1.6vw); bottom: calc(var(--low) + 60px); }
+@media (max-width: 1280px) { .on-stage .music-button { width: 50px; padding: 0 13px; } .on-stage .music-water { display: none; } }
+.on-stage .music-panel { right: auto; left: max(14px, 1.6vw); bottom: calc(var(--low) + 122px); z-index: 2; }
+.on-stage .sound { right: auto; left: max(14px, 1.6vw); top: auto; bottom: calc(clamp(14px, 4.4vh, 40px) + env(safe-area-inset-bottom, 0px)); }
+.on-stage .dock-toast { right: auto; left: max(14px, 1.6vw); top: 16px; bottom: auto; max-width: min(300px, 24vw); text-align: left; z-index: 2; }

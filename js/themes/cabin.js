@@ -2222,11 +2222,11 @@
     const same = placesOfTwo(S), p = q.place;
     if (q.mode === 'stay' || q.mode === 'sit') {
       const now = p.key ? same.find(n => n.key === p.key) : p.name === 'hearth' || p.name === 'window' || p.name === 'dance' ? free(S, p.x, p.z, 0) ? p : null : p;
-      if (q.gone) { /* not here */ } else if (now) { q.place = now; if (C.sits) C.seat = (now.seat || 0) * S.P.s(now.z); } else { q.left = 0; q.want = {}; if (p.key) { q.place = { name: 'stand', x: p.x, z: Math.min(DEEP - 8, p.z + 24), facing: 'front', like: 1 }; C.pose('standing', { seconds: 0.7 }); q.act = 'look'; q.left = 2.5; q.mode = 'stay'; } }
+      if (q.gone) { /* not here */ } else if (now) { q.place = now; if (C.sits) C.seat = (now.seat || 0) * S.P.s(now.z); } else { q.left = 0; q.want = {}; WOL.Moments.drop(S, q); if (p.key) { q.place = { name: 'stand', x: p.x, z: Math.min(DEEP - 8, p.z + 24), facing: 'front', like: 1 }; C.pose('standing', { seconds: 0.7 }); q.act = 'look'; q.left = 2.5; q.mode = 'stay'; } }
     }
     for (const o of S.solo) if (o.mode === 'stay' && (o.place.key || !free(S, o.A.X, o.A.Z, 0))) {
       const p = o.place, now = p.key && placesOfSolo(S, o).find(n => n.key === p.key && n.name === p.name);
-      if (now) o.place = now; else { if (p.front) o.place = { name: 'stand', x: p.x, z: Math.min(DEEP - 8, p.z + 24), facing: 'front' }; o.want = {}; o.left = 0.3; o.A.pose('standing', { seconds: 0.6 }); }
+      if (now) o.place = now; else { WOL.Moments.drop(S, o); if (p.front) o.place = { name: 'stand', x: p.x, z: Math.min(DEEP - 8, p.z + 24), facing: 'front' }; o.want = {}; o.left = 0.3; o.A.pose('standing', { seconds: 0.6 }); }
     }
     for (const o of S.pets) if (o.mode === 'stay' && o.h < 6 && !free(S, o.A.X, o.A.Z, 0)) o.left = 0.2;
     for (const o of S.pets) if (o.mode === 'stay' && o.spot && o.spot.key && !['fire', 'walk', 'beside', 'romp', 'toy', 'watch', 'come'].includes(o.spot.key) && !(o.spot.key.includes('-') && S.byKey.has(o.spot.key.slice(0, o.spot.key.lastIndexOf('-'))))) {
@@ -2270,6 +2270,7 @@
       S.sound('switch', { x }); furnish(S);
       if (!S.tune) letGo(S);
     } else if (use === 'steam' || use === 'snow') { WOL.Wonders.use(S, T, use, x);
+    } else if (use === 'chess') { S.sound('piece', { x }); if (typeof Chess !== 'undefined') Chess.open();
     } else if (use === 'piano') { if (typeof Piano !== 'undefined') Piano.show(T); S.sound('switch', { x });
     } else if (use === 'closet-her' || use === 'closet-him') { S.sound('cloth', { x }); if (typeof Panels !== 'undefined') Panels.open('wardrobe', { who: use.slice(7) });
     } else if (use === 'warm') {
@@ -2329,9 +2330,11 @@
   function under(S, x, y) {
     const c = Math.floor(x), r = Math.floor(y), P = S.P;
     if (c < 0 || r < 0 || c >= S.cols || r >= P.rows) return null;
-    for (const o of S.pets) if (o.A.hit(x, y)) return { what: 'pet', o };
-    const cast = WOL.Moments.cast(S.two); if (!S.two.gone && (cast ? cast.some(p => p.A.hit(x, y)) : S.couple.hit(x, y))) return { what: 'two', who: whoOf(S, cast, x, y) };
-    for (const o of S.solo) if (!WOL.Moments.hidden(o) && o.A.hit(x, y)) return { what: 'one', o };
+    // Something to use that stands well before somebody is what she sees there, and what she touches
+    const F = S.own[r * P.cols + c + S.cam], N = F ? S.things[F - 1] : null, B = N && (N.host || N), over = N && N.it.use && B.layer === 'floor' ? B.z - 26 : -1e9, seen = A => A.hit(x, y) && !(A.Z < over);
+    for (const o of S.pets) if (seen(o.A)) return { what: 'pet', o };
+    const cast = WOL.Moments.cast(S.two); if (!S.two.gone && (cast ? cast.some(p => p.A.hit(x, y) && !(p.Z < over)) : seen(S.couple))) return { what: 'two', who: whoOf(S, cast, x, y) };
+    for (const o of S.solo) if (!WOL.Moments.hidden(o) && seen(o.A)) return { what: 'one', o };
     const j = r * P.cols + c + S.cam, T = thingAt(S, x, y, true);
     if (T) return { what: 'thing', o: T };
     const k = S.M.kind[j], mx = S.M.x[j];

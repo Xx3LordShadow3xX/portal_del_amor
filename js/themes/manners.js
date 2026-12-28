@@ -36,7 +36,7 @@
   M.busy = busy;
   // Somebody asked for them: no time to clear the table
   const hurried = (S, u) => !!(u.order || u.away || u.told > S.t || u.off || u.hurry);
-  const headOf = p => p.A.joint_('head', {});
+  const headOf = p => p.A.joint_('head', {}), pick = l => l[R() * l.length | 0];
 
   /* ---------- What they do when they do nothing ----------
      He: hands on the hips, a scratch at the neck, a long stretch, arms crossed.
@@ -313,5 +313,43 @@
       // Not both at once: whoever is quicker takes the first plate
       K.wait(m, p, 0.15 + p.i * 0.8, () => K.getUp(m, p, () => { m.out[p.i] = 0; K.go(m, p, p.near[0], p.near[1], () => this.put(K, S, m, p, 0, () => this.round(K, m, p, true, () => K.go(m, p, p.from.x + (p.i ? -20 : 0), p.from.z + 40, () => { K.turn(m, p, PI * 0.93 * -p.s, 0.4); stand(m, p, { hands: ['work', 'work'], fwd: 0.26 }); K.wait(m, p, 0.6, () => { p.hold = null; S.sound('cup', { x: K.across(S, p.X, p.Z) }); p.home = true; }); })))); }));
     }
+  });
+
+  /* ---------- A game of chess ----------
+     One on each side. A move, a long look, another move. Somebody always says
+     check, and the cat knows a move nobody else knows. */
+
+  const CHECKS = [['¡Jaque!', 'No lo vi venir…'], ['Jaque, mi amor.', '¿Desde cuándo está ahí?'], ['¿Ahí? ¿De verdad?', 'Confía en mí.'], ['Te estás riendo.', 'No me estoy riendo.'], ['Ese caballo me cae mal.', 'A él le caes muy bien.'], ['¿Me la regresas?', 'Solo por un beso.']];
+  M.define('chess', {
+    cast: true, calm: true,
+    begin(K, S, u, m) {
+      const T = m.T = K.thing(S, u), far = m.far = Math.max(66, T.it.w / 2 + 24); m.pull = [0, 0]; m.out = [0, 0]; m.at = 0; m.line = CHECKS[R() * CHECKS.length | 0]; m.end = Math.max(22, u.left - 11);
+      K.shoo(S, m, [T.key].concat(S.things.filter(t => t.it.sit && t.layer === 'floor' && Math.abs(t.z - T.z) < 40 && Math.abs(t.x - T.x) < far + 43).map(t => t.key)));
+      m.cast.forEach((p, i) => {
+        const s = p.s = p.who === 'he' ? -1 : 1, C = chairAt(S, T, T.x + s * far); p.i = i; p.sx = C ? C.x : T.x + s * far; if (!C && m.fast) m.pull[i] = m.out[i] = 1;
+        K.go(m, p, p.sx, T.z + 16, () => { if (!C && !m.out[i]) { m.out[i] = 1; S.sound('place', { x: K.across(S, p.X, p.Z), power: 0.5 }); } K.wait(m, p, m.fast ? 0 : 0.6, () => K.sit(m, p, { z: (C ? C.z : T.z) + 2, seat: C ? C.it.h - C.it.sit.y : 42, facing: s < 0 ? 'right' : 'left' }, () => { p.under = C ? Math.max(T.z - 1, C.z + 0.6) : T.z - 1; m.at++; })); });
+      });
+    },
+    always(K, S, u, m, dt) { if (m.pull) for (const i of [0, 1]) m.pull[i] += (m.out[i] - m.pull[i]) * damp(5, dt); },
+    tick(K, S, u, m, dt) {
+      if (m.at < 2 || m.over) return; const T = m.T, x = K.across(S, T.x, T.z), sit = (p, o) => p.A.pose('sitting', Object.assign({ sit: true, look: 'down', seconds: K.tempo(p, 0.6) }, o)), lead = (p, a, b) => p.s < 0 ? [b, a] : [a, b]; m.play = (m.play || 0) + dt;
+      if (m.play > m.end && !m.won && !m.turn) {
+        m.won = 1; u.left = Math.max(u.left, 9); const w = R() < 0.6 ? m.she : m.he, l = other(m, w); S.sound('piece', { x }); sit(w, { hands: ['high', 'high'], look: 'up', seconds: 0.3 }); K.say(S, w.who, '¡Jaque mate!', 2.2); S.sound('win', { x }); const h = headOf(w); K.love(S, h.x, h.y - 2, 7);
+        K.wait(m, l, 0.8, () => { sit(l, { hands: ['cheek', 'cheek'] }); K.wait(m, l, 1.3, () => { l.A.laugh(2); w.A.laugh(2); sit(w, { look: 'out' }); sit(l, { hands: lead(l, 'open', 'lap'), look: 'out' }); K.say(S, l.who, 'Otra. Ahorita mismo.', 2.2); K.wait(m, l, 2, () => { for (const p of m.cast) p.A.pose('offering', { sit: true, look: 'out', fwd: 0.16 }); K.wait(m, l, 0.9, () => { const q = K.at(S, T.x, 124, T.z); K.love(S, q.x, q.y, 6); S.sound('kiss', { x }); K.wait(m, l, 1, () => { for (const p of m.cast) sit(p, { look: 'out' }); }); }); }); }); });
+      }
+      if (m.won) return;
+      // Whose turn it is thinks, reaches out, and sits back. The other one waits, more or less patiently
+      if (!m.turn) {
+        const p = m.turn = m.next || m.she, o = m.next = other(m, p); sit(p, { hands: pick([lead(p, 'cheek', 'lap'), ['mouth', 'lap'], lead(p, 'lap', 'cheek')]), fwd: 0.12 }); sit(o, { hands: pick([['lap', 'lap'], ['crossed', 'crossed'], lead(o, 'cheek', 'lap')]), look: R() < 0.45 ? 'out' : 'down', fwd: 0.02 });
+        K.wait(m, p, 1.3 + R() * 2.6, () => { sit(p, { hands: lead(p, 'work', 'lap'), fwd: 0.24, seconds: 0.4 }); K.wait(m, p, 0.55, () => {
+          S.sound('piece', { x }); sit(p, { hands: ['lap', 'lap'], look: 'out', fwd: -0.02 }); const talk = m.play > 7 && !m.said; if (talk) { m.said = 1; K.say(S, p.who, m.line[0], 1.9); K.wait(m, o, 1.6, () => { K.say(S, o.who, m.line[1], 2.2); sit(o, { hands: lead(o, 'open', 'lap'), look: 'out' }); p.A.laugh(1.8); }); }
+          K.wait(m, p, talk ? 3.6 : 0.8 + R() * 0.8, () => { m.turn = null; }); }); });
+      }
+      if (m.play > 13 && !m.cat) K.every(m, 'cat', dt, 2, 6, () => { if (m.cat) return; if (K.perch(S, 'cat', { key: T.key + '-board', x: T.x + 4, z: T.z + 2, h: T.it.h - 22, order: T.z + 4, base: T.z + 34, pose: 'sitting', long: 16 })) { m.cat = 1; S.after.push([5, () => { if (u.m === m && !m.won) { K.say(S, 'he', pick(['Misi, esa era mi torre.', 'Misi, no te toca.', 'Eso no se vale, Misi.']), 2.2); m.she.A.laugh(2.2); } }]); } else m.cat = 2; });
+      K.every(m, 'dog', dt, 6, 11, () => K.gather(S, ['dog', 'saga', 'pup'], [[T.x - 24, T.z + 50, 'right'], [T.x + 50, T.z + 56, 'left']], { pose: 'lying', long: 30 }));
+    },
+    layers: (K, S, u, m) => [{ z: m.T.z - 1.6, draw: fb => { for (const i of [0, 1]) { const v = m.pull ? m.pull[i] : 0; if (v < 0.03) continue; const T = m.T, q = K.at(S, T.x + (m.cast[i].s || (i ? 1 : -1)) * lerp(T.it.w * 0.22, m.far, v), 23, T.z - 1); K.put(fb, S, 'stool-under', WOL.ItemArt.art('stool-wood'), 44, 46, q.x, q.y, q.s, K.light(S, T.x, 40, T.z, 0.7), Math.min(1, v * 6)); } } }],
+    end(K, S, u, m) { for (const p of m.cast) { calm(p); p.under = null; } },
+    leave(K, S, u, m, p, walk) { p.way = p.slide = null; const up = () => { m.out[p.i] = 0; walk(); }; if (p.A.sits) K.getUp(m, p, up); else up(); }
   });
 })(typeof globalThis !== 'undefined' ? globalThis : this);

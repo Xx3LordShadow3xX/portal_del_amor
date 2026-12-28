@@ -27,6 +27,7 @@ No framework, no build step, no server: open `index.html` in a browser.
 - **Mapa de la casa** (`M`) shows the house cut open, with everybody where they are. `[` and `]` go from room to room, and whoever leaves can be followed.
 - **A life of their own.** They cook pancakes, have dinner by candlelight, watch television, sleep, shower behind a lot of steam, roast marshmallows and build a blanket fort. Click one of them to see what they are doing and where they could go, or open "Llamar" (`L`) to call somebody from another room. Everybody has their own rooms, hours and pace, keeps their place when the page is closed, and does at once what they are told; "Deja eso" (`X`) stops whatever they are at. With the keyboard: `Tab`, arrows, `Enter`, `Esc`.
 - **¿Qué ponemos?** Click any television or cinema screen, or press `T`: thirteen channels and eleven short films, all drawn and played by the page itself. `T` closes it again, the arrows choose, `Space` pauses. Every screen remembers what was on.
+- **Ajedrez.** Click a chess set in the house: he sits down across the table. Eighteen small lessons from the very beginning, and games on three levels, or "Juntos" with hints and moves taken back. No clocks. A game waits for as long as it likes. It pays in hearts and in *coronitas*, which are only for chess.
 - **Notitas de la casa.** Each house and each room has a small note the first time. They can be read again in "Mis corazones".
 - **Buenas noches** in "Llamar" sends everybody to bed on the map, and the lights go out behind them.
 - **The music comes along.** In the house and in the runner a small button with a bit of water in it opens the same player, only smaller.
@@ -47,8 +48,8 @@ js/
   weather.js    the stage: one canvas, one loop, one scene at a time
   themes/   one file per weather, the inside of the cabin, what they do there (moments.js, moments-more.js), light, steam and paw prints (wonders.js) and the first time a door opens (openings.js). The sunny house: sunny-house.js (light, walls, water), moments-sun.js, openings-sun.js, villa.js (from outside). party.js: a special day in the living room. How they sit, lie down, eat and work: rest.js, manners.js, crafts.js. The animals among themselves: pet-life.js, and how they arrive: arrivals.js. In front of a screen: moments-shows.js
   ui/       shell, loader, weather-menu, music-visualizer, song-pulse, heart-burst, ambient-sound, love-notes,
-            music-panel, piano, dock, panels, shop, wardrobe, progress, rewards, cabin, house-map, good-night, family, party, house-sounds, arrivals, remote, photo-mode
-  game/     the runner
+            music-panel, piano, stage (a whole window for one game), dock, panels, shop, wardrobe, progress, rewards, cabin, house-map, good-night, family, party, house-sounds, arrivals, remote, photo-mode
+  game/     the runner; chess/ (rules, the thinking, the pieces, the board, him at the table)
   save/     storage (versions, export, import) and game-state (hearts, things, outfits, records), special-days (kept only in the browser)
   data/     love-notes, letters, characters, outfits, items, rooms, economy, gifts, special-words, pack, shows, films
   song-store.js downloads each song completely before it plays

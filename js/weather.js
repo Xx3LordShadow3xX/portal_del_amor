@@ -21,6 +21,7 @@ const Weather = (function () {
     music: { playing: false, level: 0, bass: 0, bars: null },   // filled in by the visualizer
     glass: [],            // [{ el, radius, alpha(), tint, card }] registered by the interface
     // An overlay with top() -> true is painted after the dissolve: it stays whole while the scene behind it changes
+    cover: null,          // { draw(fb, S) } takes the whole picture (js/ui/stage.js): the world behind it stands still meanwhile
     overlays: [],         // { start(S), update(S), draw(fb, t, S), click(S, x, y), hot(S, x, y) } over every theme; click returns true to keep it
     options: {},          // switches from the address, for testing: time, phase, now (see js/main.js)
     sound: null,          // fn(name, details, S), set by js/ui/ambient-sound.js
@@ -157,17 +158,17 @@ const Weather = (function () {
 
   function step(dt) {
     const S = W.scene.S, theme = W.scene.theme;
-    S.t += dt; S.dt = dt;
+    if (!W.cover) S.t += dt; S.dt = dt;
     layoutAge += dt;
     if (layoutAge > 0.2) { layoutAge = 0; readLayout(S); }
     W.pointer.update(dt);
     S.wind.update(dt);
-    if (theme.update) theme.update(S);
+    if (theme.update && !W.cover) theme.update(S);
     for (const o of W.overlays) if (o.update) o.update(S);
     for (const c of W.pointer.clicks) {
       if (W.overlays.some(o => o.click && o.click(S, c[0], c[1]))) continue;
       if (S.acc) S.acc.burst(c[0], c[1], S.acc.o.radius * 1.5, 0.8);
-      if (theme.click) theme.click(S, c[0], c[1]);
+      if (theme.click && !W.cover) theme.click(S, c[0], c[1]);
     }
     W.pointer.clicks.length = 0;
     // The hand appears over whatever a theme says can be clicked
@@ -175,7 +176,7 @@ const Weather = (function () {
     if (hotAge > 0.1) {
       hotAge = 0;
       const x = W.pointer.x, y = W.pointer.y;
-      const want = W.pointer.active && (W.overlays.some(o => o.hot && o.hot(S, x, y)) || (theme.hot && theme.hot(S, x, y))) ? 'pointer' : '', style = W.renderer.canvas.style;
+      const want = W.pointer.active && (W.overlays.some(o => o.hot && o.hot(S, x, y)) || (theme.hot && !W.cover && theme.hot(S, x, y))) ? 'pointer' : '', style = W.renderer.canvas.style;
       if (style.cursor !== want) style.cursor = want;
     }
     if (S.acc) S.acc.update(dt);
@@ -184,8 +185,8 @@ const Weather = (function () {
 
   function draw(dt) {
     const S = W.scene.S, fb = W.renderer.clear();
-    W.scene.run(fb, S.t);
-    const top = W.overlays.filter(o => o.draw && o.top && o.top());
+    if (W.cover) W.cover.draw(fb, S, dt); else W.scene.run(fb, S.t);
+    const top = W.cover ? [] : W.overlays.filter(o => o.draw && o.top && o.top());
     for (const o of W.overlays) if (o.draw && !top.includes(o)) o.draw(fb, S.t, S);
     if (S.trail) S.trail.draw(fb);
     if (mix < 1) dissolve(fb, mix = Math.min(1, mix + dt / SWITCH_SECONDS));

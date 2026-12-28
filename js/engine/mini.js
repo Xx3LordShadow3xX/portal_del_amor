@@ -8,6 +8,7 @@
      m.fb                 a FrameBuffer, draw into it with everything the engine has
      m.S                  enough of a scene for WOL.placeCouple(m.S, ...), Painter, SubBuffer...
      m.clear(); ...draw...; m.show();
+     atlas: new WOL.GlyphAtlas(cw, ch)    smaller or larger characters than the stage has
      m.step(dt)           moves m.S.t along, for things that live
 
    Cells nobody paints stay transparent. The canvas gets its size in CSS
@@ -34,7 +35,7 @@
 
   class Mini {
     constructor(canvas, o) {
-      const R = Weather.renderer, atlas = R.atlas;
+      const R = Weather.renderer, atlas = o.atlas || R.atlas;
       this.canvas = canvas; this.cols = o.cols; this.rows = o.rows; this.atlas = atlas;
       this.fb = new FrameBuffer(o.cols, o.rows, atlas);
       canvas.width = o.cols * atlas.cw; canvas.height = o.rows * atlas.ch;
