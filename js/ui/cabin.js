@@ -399,10 +399,12 @@ const Cabin = (function () {
     el.drawer = document.createElement('div'); el.drawer.className = 'cabin-drawer';
     el.chips = document.createElement('div'); el.chips.className = 'cabin-chips'; el.chips.setAttribute('role', 'group'); el.chips.setAttribute('aria-label', 'Qué enseñar del inventario');
     for (const [id, name] of KINDS) { const b = button('chip', '', name, () => { tab = id; fill(); el.shelf.scrollLeft = 0; }); b.dataset.kind = id; el.chips.append(b); }
+    el.sift = Sieve({ label: 'Buscar en el inventario', orders: [['last', 'Lo último que llegó', (a, b) => came.indexOf(b.id) - came.indexOf(a.id)], ['kind', 'Por tipo', null], ['big', 'Lo más grande primero', (a, b) => (b.w || 0) * (b.h || 0) - (a.w || 0) * (a.h || 0)], ['name', 'De la A a la Z', (a, b) => a.name.localeCompare(b.name, 'es')]], change() { fill(); el.shelf.scrollLeft = 0; }, enter() { const b = el.shelf.querySelector('.cabin-thing[data-id]'); if (b) b.focus({ preventScroll: true }); } });
     el.shelf = document.createElement('div'); el.shelf.className = 'cabin-shelf';
     el.wood = button('cabin-thing more', '', 'La madera de siempre', () => wear(null, bare()));
     el.styles = document.createElement('div'); el.styles.className = 'cabin-styles';
-    el.drawer.append(el.chips, el.shelf, el.styles);
+    el.none = button('cabin-thing more', '', 'Nada así por aquí. Ver todo otra vez', () => { el.sift.reset(); tab = 'all'; fill(); });
+    el.drawer.append(el.chips, el.sift.el, el.shelf, el.styles);
     // Which wall she is looking at
     el.views = document.createElement('nav'); el.views.className = 'cabin-views'; el.views.dataset.ui = ''; el.views.setAttribute('aria-label', 'Qué parte de la sala ver');
     const arrow = (icon, name, d) => { const b = button('cabin-step', icon, '', () => turnWall(d)); b.setAttribute('aria-label', name); return b; };
@@ -449,7 +451,8 @@ const Cabin = (function () {
   /* ---------- What is in the box ---------- */
 
   const cards = new Map();        // id -> { el, mini, count }: kept for the next time
-  let queue = [];
+  let queue = [], came = [];      // came: everything she has, in the order in which it came
+  const MANY = 9;                 // more than this and it is worth looking for
 
   function boxed() {
     const used = {}, out = [];
@@ -480,12 +483,15 @@ const Cabin = (function () {
     cards.set(it.id, q); queue.push(it.id);
     return q;
   }
+  // The glass follows when the drawer gets higher or lower
+  function tall(on) { if (el.drawer.classList.contains('tall') === on) return; el.drawer.classList.toggle('tall', on); el.drawer.shown = null; }
   function fill() {
     const all_ = boxed(), here = all_.filter(q => suits(q[0])), has = id => id === 'all' || here.some(q => q[0].category === id);
     if (!has(tab)) tab = 'all';
     for (const b of el.chips.children) { b.hidden = !has(b.dataset.kind); b.setAttribute('aria-pressed', b.dataset.kind === tab); }
-    const list = here.filter(q => tab === 'all' || q[0].category === tab), now = list.map(([it, n]) => { const q = card(it); if (q.n !== n) { q.n = n; q.count.textContent = n > 1 ? '×' + n : ''; } q.el.setAttribute('aria-label', it.name + (n > 1 ? ', ' + n : '')); return q.el; });
-    const worn = GameState.covers(roomNow()), all = [...((tab === 'covers' || tab === 'all') && bare().some(k => worn[k]) ? tab === 'covers' ? [el.wood, ...now] : [...now, el.wood] : now), el.more];
+    const shelf_ = here.filter(q => tab === 'all' || q[0].category === tab), sift = el.sift, wide = here.length > MANY; came = GameState.bought(); if (!wide) sift.reset(); if (sift.el.hidden === wide) sift.el.hidden = !wide; tall(wide && open !== 'styles');
+    const its = shelf_.map(q => q[0]), much = new Map(shelf_); sift.choices(its); const list = sift.sieve(its).map(it => [it, much.get(it)]); sift.many(sift.idle ? null : list.length); const now = list.map(([it, n]) => { const q = card(it); if (q.n !== n) { q.n = n; q.count.textContent = n > 1 ? '×' + n : ''; } q.el.setAttribute('aria-label', it.name + (n > 1 ? ', ' + n : '')); return q.el; });
+    const worn = GameState.covers(roomNow()), all = [...((tab === 'covers' || tab === 'all') && sift.idle && bare().some(k => worn[k]) ? tab === 'covers' ? [el.wood, ...now] : [...now, el.wood] : now), ...(!list.length && !sift.idle ? [el.none] : []), el.more];
     if (all.length !== el.shelf.children.length || all.some((n, i) => el.shelf.children[i] !== n)) { const x = el.shelf.scrollLeft; el.shelf.replaceChildren(...all); el.shelf.scrollLeft = x; }
     { const n = all_.reduce((n, q) => n + (q[0].cover ? 0 : q[1]), 0); el.boxed.lastChild.textContent = 'Inventario' + (n ? ' · ' + n : ''); }
     for (const b of el.views.querySelectorAll('[data-view]')) b.setAttribute('aria-pressed', b.dataset.view === room().view);
@@ -497,7 +503,7 @@ const Cabin = (function () {
   }
   function shelf() {
     el.boxed.setAttribute('aria-expanded', open === 'box'); el.style.setAttribute('aria-expanded', open === 'styles');
-    el.chips.hidden = el.shelf.hidden = open === 'styles'; el.styles.hidden = open !== 'styles'; if (open === 'styles') styles(); if (C.decorating) say();
+    el.chips.hidden = el.shelf.hidden = open === 'styles'; tall(open !== 'styles' && !el.sift.el.hidden); el.drawer.classList.toggle('styled', open === 'styles'); el.styles.hidden = open !== 'styles'; if (open === 'styles') styles(); if (C.decorating) say();
   }
 
   /* ---------- What the line says ---------- */
@@ -765,6 +771,7 @@ const Cabin = (function () {
       if (tour.step === 'party' && (e.key === ' ' || e.key === 'Enter')) { if (e.target.closest && e.target.closest('button, a, input, textarea')) return; e.preventDefault(); if (!e.repeat) Party.blow(true); return; }
       if (tour.step) { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { if (tour.step !== 'read') { e.preventDefault(); if (tour.step === 'night' && e.key === 'Escape') GoodNight.stop(true); else if (tour.step === 'arrival' && e.key === 'Escape') Arrival.stop(); else if (!e.repeat || tour.step !== 'arrival') skip(); } else if (e.key !== 'Escape' && !e.repeat) { e.preventDefault(); if (!LoveNotes.hurry()) LoveNotes.close(); } } return; }
       const letter = e.key.length === 1 ? e.key.toLowerCase() : '';
+      if (e.target.closest && e.target.closest('.sift')) return;            // js/ui/sieve.js has keys of its own
       if (e.target.matches && e.target.matches('input')) { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.target.blur(); el.style.focus({ preventScroll: true }); } return; }
       if (C.decorating && !asking && (letter === 'z' || letter === 'y' && (e.ctrlKey || e.metaKey))) { e.preventDefault(); if (e.shiftKey || letter === 'y') travel(future, past); else travel(past, future); return; }
       if (e.ctrlKey || e.metaKey) return;

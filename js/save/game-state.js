@@ -5,7 +5,7 @@
    changes it only through the functions here; nobody else touches storage.
 
    LISTEN   GameState.on('hearts', fn) -> a function that stops listening
-            topics: hearts, owned, placed, doors, pack, looks, runner, found, settings, screens
+            topics: hearts, owned, placed, doors, pack, looks, runner, found, settings, screens, games
             fn(details). '*' hears everything; { all: true } after an import
    HEARTS   GameState.hearts
             GameState.earn(n, { why, x, y })        x, y: px on the screen, for the little animation
@@ -101,7 +101,7 @@ const GameState = (function () {
       v: SaveFile.VERSION, hearts: whole(E.start, 0, RICH, 0), owned: {}, looks: {},
       casas: { nieve: { rooms: { sala: emptyRoom({ open: true }), dormitorio: emptyRoom({ open: true, gift: true }) } } }, letters: { dormitorio: 'new' }, pack: { v: 1, has: {}, bowl: 0 }, granted: {}, flags: {},
       runner: { best: 0, byTheme: {}, runs: 0, metres: 0 }, found: {}, counters: {}, paid: {}, day: { date: '', paid: {} },
-      done: {}, codes: {}, settings: {}, screens: {}
+      done: {}, codes: {}, settings: {}, screens: {}, games: {}
     };
   }
 
@@ -139,6 +139,8 @@ const GameState = (function () {
       s.vol = Number.isFinite(q.vol) ? Math.min(1, Math.max(0, q.vol)) : 0.7; s.t = Number.isFinite(q.t) ? Math.min(1e5, Math.max(0, q.t)) : 0; s.on = !!q.on; s.play = q.play !== false; s.done = !!q.done;
       if (plain(q.marks)) for (const m in q.marks) if (Number.isFinite(q.marks[m]) && q.marks[m] > 0) marks[m] = Math.min(1e5, q.marks[m]); s.marks = marks;
     }
+    // Each bag belongs to its game, which looks after what is in it
+    o.games = {}; if (plain(d.games)) for (const k in d.games) if (plain(d.games[k])) o.games[k] = d.games[k];
     o.day = plain(d.day) && typeof d.day.date === 'string' ? { date: d.day.date, paid: plain(d.day.paid) ? d.day.paid : {} } : f.day;
     return o;
   }
@@ -200,6 +202,7 @@ const GameState = (function () {
   /* ---------- Things ---------- */
 
   const free = id => { const it = Catalog.get(id); return it && it.free ? it.free === true ? 1 : whole(it.free, 1, MOST, 1) : 0; };
+  G.bought = () => Object.keys(D.owned);                          // in the order in which they came
   G.count_ = id => (D.owned[id] || 0) + free(id);
   G.owns = id => G.count_(id) > 0;
   G.give = function (id, n) {
@@ -379,7 +382,12 @@ const GameState = (function () {
   G.screen = key => copy(D.screens[key]) || null;
   G.setScreen = (key, state) => { D.screens[key] = copy(state); save(); };
 
-  const everything = () => { grants(); for (const t of ['hearts', 'owned', 'pack', 'placed', 'doors', 'looks', 'runner', 'found', 'settings', 'screens']) for (const fn of ears[t] || []) { try { fn({ all: true }, t); } catch (e) { console.error(e); } } (ears['*'] || []).forEach(fn => fn({ all: true }, '*')); };
+  /* The bag of a game: a plain object that is hers to fill. Ask for it every time (another tab or
+     an import puts a new one in its place), change it, and say keepBag */
+  G.bag = name => plain(D.games[name]) ? D.games[name] : D.games[name] = {};
+  G.keepBag = (name, details) => changed('games', Object.assign({ name }, details));
+
+  const everything = () => { grants(); for (const t of ['hearts', 'owned', 'pack', 'placed', 'doors', 'looks', 'runner', 'found', 'settings', 'screens', 'games']) for (const fn of ears[t] || []) { try { fn({ all: true }, t); } catch (e) { console.error(e); } } (ears['*'] || []).forEach(fn => fn({ all: true }, '*')); };
   G.exportCode = () => SaveFile.pack(D);
   const inside = text => {
     const d = SaveFile.unpack(text);

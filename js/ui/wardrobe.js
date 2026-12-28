@@ -9,6 +9,9 @@
      Panels.open('wardrobe', { who: 'her', id: 'her-beret-red' })   puts it on if it is hers,
                                                             tries it on in the mirror if it is not
 
+     Panels.open('wardrobe', { who: 'her', stand: true, side: true })   they stand in the room, before
+                                                            the mirror there: js/themes/fitting.js
+
    What there is comes from js/data/outfits.js, who they are from
    js/data/characters.js, the names of the weathers from the weather menu.
    What is worn is kept by GameState.setLook, nothing is remembered here.
@@ -31,7 +34,7 @@
   const PLAIN = { him: { top: 'him-tee-white', bottom: 'him-jeans', shoes: 'him-sneakers-leather' }, her: { top: 'her-blouse-white', bottom: 'her-jeans', shoes: 'her-sneakers' } };
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  let el = null, who = 'her', when = 'default', part = 0, trying = null, together = false;
+  let el = null, who = 'her', when = 'default', part = 0, trying = null, together = false, stand = false;
   let tiles = [], waiting = [], eye = null, small = null, glass = null, last = {};
 
   const Looks = () => WOL.Looks;
@@ -174,6 +177,8 @@
   const DROP = glyph('│'), FLAKE = [glyph('·'), glyph('•'), glyph('*')], PETAL = [glyph('•'), glyph('◗') || glyph('°'), glyph('∘')], STAR = [glyph('·'), glyph('+'), glyph('✦')];
   const rgb = h => WOL.Color.hex(h);
 
+  // Whoever stands in the room is the mirror
+  function real() { const F = WOL.Fitting, dress = () => F.dress(shown(), at()); dress(); return { cast: dress, dress, spin: F.spin, drag: F.drag, drop: F.drop, update() {} }; }
   function mirror() {
     const m = new WOL.Mini(el.canvas, { cols: COLS, rows: ROWS, seed: 1 + Math.floor(Math.random() * 9999) }), S = m.S, G = {};
     el.canvas.style.width = el.canvas.style.height = '';
@@ -438,11 +443,11 @@
     el.back.addEventListener('click', () => { trying = null; GameState.setLook(who, at(), null); refresh(); say('Como al principio.'); });
 
     // The mirror follows the hand
-    let x = null;
-    el.canvas.addEventListener('pointerdown', e => { if (together) return; x = e.clientX; el.canvas.setPointerCapture(e.pointerId); });
-    el.canvas.addEventListener('pointermove', e => { if (x === null || !glass) return; glass.drag(e.clientX - x); x = e.clientX; });
+    let x = null, moved = 0;
+    el.canvas.addEventListener('pointerdown', e => { if (together) return; x = e.clientX; moved = 0; el.canvas.setPointerCapture(e.pointerId); });
+    el.canvas.addEventListener('pointermove', e => { if (x === null || !glass) return; moved += Math.abs(e.clientX - x); glass.drag(e.clientX - x); x = e.clientX; });
     const up = () => { x = null; if (glass) glass.drop(); };
-    el.canvas.addEventListener('pointerup', up); el.canvas.addEventListener('pointercancel', up);
+    el.canvas.addEventListener('pointerup', () => { if (stand && x !== null && moved < 5) WOL.Fitting.touch(); up(); }); el.canvas.addEventListener('pointercancel', up);
     el.canvas.addEventListener('keydown', e => { const d = { ArrowLeft: -24, ArrowRight: 24 }[e.key]; if (!d || !glass || together) return; e.preventDefault(); glass.drag(d); glass.drop(); });
 
     GameState.on('looks', refresh);
@@ -466,9 +471,14 @@
         if (!mine(it)) hold(it); else if (worn()[it.slot] !== it.id) put(it);
         const q = tiles.find(q => q.it === it); if (q) q.el.scrollIntoView({ block: 'nearest' });
       } else say('Toca algo para ponérselo.');
-      glass = mirror(); refresh();
+      stand = !!o.stand && !!(WOL.Fitting && WOL.Fitting.run); el.page.classList.toggle('standing', stand); if (stand) { together = false; when = 'default'; rail(); Panels.name('Probador'); }
+      el.canvas.setAttribute('aria-label', stand ? CHARACTERS[who].name + ' frente al espejo. Con las flechas se da la vuelta' : 'Espejo. Con las flechas se da la vuelta');
+      glass = stand ? real() : mirror(); refresh();
     },
+    // Beside it they stand: a touch there is for them
+    outside() { if (!stand) return false; WOL.Fitting.touch(); return true; },
     close() {
+      if (stand) { stand = false; WOL.Fitting.done(); }
       eye.disconnect(); waiting = []; tiles.forEach(drop); tiles = []; el.rail.replaceChildren();
       glass = null; trying = null; el.canvas.width = el.canvas.height = 0;
     },

@@ -38,40 +38,24 @@
 
   /* ---------- Looking for something ---------- */
 
-  const F = { word: '', room: '', kind: '', sort: 'new', missing: false };      // kind: 'style:cabana' | 'set:cocina-menta'
-  const plain = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
-  const known = new Map(), wordsOf = it => { let w = known.get(it.id); if (!w) known.set(it.id, w = plain([it.name, it.about, it.set && SETS[it.set], it.style && STYLES[it.style], (it.rooms || []).map(r => SHOP_ROOMS[r] && SHOP_ROOMS[r].name.replace(/^Para (el|la) /, '')).join(' ')].join(' '))); return w; };
-  const rooms = () => Object.keys(SHOP_ROOMS).filter(r => !SHOP_ROOMS[r].need || SHOP_ROOMS[r].need.some(n => GameState.lock(n).open));
-  const plainly = () => !F.word && !F.room && !F.kind && !F.missing;
   /* New is what came after she last had everything in sight. Whoever starts today finds
      nothing marked: to them the whole shop is new. NOW: the newest delivery (`since` of an item) */
   const NOW = 2, since_ = it => it.since || (isWear(it) || it.kind && !it.rooms ? 1 : NOW);
   const fresh = it => { let v = GameState.setting('shop-seen', null); if (!v) { v = { upto: GameState.hearts !== ECONOMY.start || Catalog.all(q => Number.isFinite(q.price) && !q.free && GameState.count_(q.id)).length ? 1 : NOW, ids: [] }; GameState.set('shop-seen', v); } return since_(it) > v.upto && !v.ids.includes(it.id); };
   const seen = it => { if (!fresh(it)) return; const v = GameState.setting('shop-seen', null); GameState.set('shop-seen', { upto: v.upto, ids: v.ids.concat(it.id) }); };
-  const ORDER = { new: (a, b) => fresh(b) - fresh(a) || since_(b) - since_(a), low: (a, b) => a.price - b.price, high: (a, b) => b.price - a.price, name: (a, b) => a.name.localeCompare(b.name, 'es') };
-  function found() {
-    const w = plain(F.word).split(/\s+/).filter(Boolean), [by, what] = F.kind.split(':');
-    // Names first, then what is written about it
-    const hit = it => w.every(q => wordsOf(it).includes(q)), list = goods(tab).filter(it => (!w.length || hit(it)) && (!F.room || (it.rooms || []).includes(F.room)) && (!by || it[by] === what) && (!F.missing || !GameState.count_(it.id)));
-    list.sort(ORDER[F.sort]); if (w.length) { const top = it => w.every(q => plain(it.name).includes(q)) ? 0 : 1; list.sort((a, b) => top(a) - top(b)); } return list;
-  }
-  const option = (v, text) => { const o = document.createElement('option'); o.value = v; o.textContent = text; return o; };
-  // Only what leads somewhere can be chosen
-  function choices() {
-    const list = goods(tab), has = (k, v) => list.some(it => k === 'rooms' ? (it.rooms || []).includes(v) : it[k] === v), group = (name, opts) => { const g = document.createElement('optgroup'); g.label = name; g.append(...opts); return g; };
-    const R = rooms().filter(r => has('rooms', r)); if (F.room && !R.includes(F.room)) F.room = '';
-    el.room.replaceChildren(option('', 'Cualquier lugar'), ...R.map(r => option(r, SHOP_ROOMS[r].name))); el.room.value = F.room; el.room.parentNode.hidden = !R.length;
-    const st = Object.keys(STYLES).filter(k => has('style', k)), se = Object.keys(SETS).filter(k => has('set', k)); const [by, what] = F.kind.split(':'); if (F.kind && !(by === 'style' ? st : se).includes(what)) F.kind = '';
-    el.kind.replaceChildren(option('', 'Cualquier estilo'), ...(st.length ? [group('Estilos', st.map(k => option('style:' + k, STYLES[k])))] : []), ...(se.length ? [group('Juegos', se.map(k => option('set:' + k, SETS[k])))] : [])); el.kind.value = F.kind; el.kind.parentNode.hidden = !(st.length + se.length);
-    el.sort.value = F.sort; el.missing.setAttribute('aria-pressed', F.missing); if (el.word.value !== F.word) el.word.value = F.word;
-    for (const s of [el.room, el.kind]) s.parentNode.classList.toggle('on', !!s.value);
+  // js/ui/sieve.js: the row with the word, the rooms, the styles and the order
+  let sieve = null; const found = () => sieve.sieve(goods(tab));
+  function look_for() {
+    sieve = Sieve({
+      label: 'Buscar en la tiendita', toggle: { name: 'Lo que me falta', test: it => !GameState.count_(it.id) },
+      orders: [['new', 'Lo nuevo primero', (a, b) => fresh(b) - fresh(a) || since_(b) - since_(a)], ['low', 'Lo más barato primero', (a, b) => a.price - b.price], ['high', 'Lo más caro primero', (a, b) => b.price - a.price], ['name', 'De la A a la Z', (a, b) => a.name.localeCompare(b.name, 'es')]],
+      change(what) { if (tab !== 'all' && (what === 'word' && sieve.F.word || what === 'room' && sieve.F.room || what === 'kind' && sieve.F.kind)) show('all', { again: true, keep: true }); else sift(); },
+      enter() { if (tiles.length) { pick(tiles[0].it); tiles[0].el.focus({ preventScroll: true }); } }
+    }); return sieve.el;
   }
   // Something was chosen: the shelves again, and in her hand what she already had, if it is still there
-  function sift(o) {
-    if (F.word && tab !== 'all' && o && o.typed) { show('all', { again: true, keep: true }); return; }
-    choices(); shelves(); pick(tiles.some(q => q.it === held) ? held : tiles.length ? tiles[0].it : null, { quiet: true });
-  }
-  function clear() { F.word = F.room = F.kind = ''; F.missing = false; sift(); }
+  function sift() { sieve.choices(goods(tab)); shelves(); pick(tiles.some(q => q.it === held) ? held : tiles.length ? tiles[0].it : null, { quiet: true }); }
+  function clear() { sieve.reset(); sift(); }
 
   /* ---------- Pictures ---------- */
 
@@ -160,8 +144,8 @@
       b.children[1].textContent = it.name;
       return { it, el: b, canvas: b.querySelector('canvas'), tag: b.children[2], done: false };
     });
-    const none = document.createElement('div'); none.className = 'shelves-none'; if (!tiles.length) none.append(say(F.word ? 'Con esas letras no hay nada en los estantes.' : F.missing ? 'De aquí ya lo tienes todo.' : 'Aquí no hay nada así, todavía.'), button('Ver todo otra vez', true, clear));
-    el.shelves.replaceChildren(...tiles.length ? tiles.map(q => q.el) : [none]); el.many.textContent = plainly() ? '' : tiles.length === 1 ? 'Una cosa' : tiles.length + ' cosas';
+    const none = document.createElement('div'); none.className = 'shelves-none'; if (!tiles.length) none.append(say(sieve.F.word ? 'Con esas letras no hay nada en los estantes.' : sieve.F.on ? 'De aquí ya lo tienes todo.' : 'Aquí no hay nada así, todavía.'), button('Ver todo otra vez', true, clear), ...(sieve.F.word ? [button('Pedirlo en el buzón', false, () => Panels.open('wishes', { text: 'Me gustaría que hubiera ' + sieve.F.word.trim() }))] : []));
+    el.shelves.replaceChildren(...tiles.length ? tiles.map(q => q.el) : [none]); sieve.many(sieve.idle ? null : tiles.length);
     el.shelves.scrollTop = 0;
     tags();
     tiles.forEach(q => eye.observe(q.el));
@@ -170,14 +154,14 @@
   function show(id, o) {
     o = o || {};
     if (tab === id && tiles.length && !o.again) return;
-    tab = id; if (!o.keep && !o.again) F.word = '';
+    tab = id; if (!o.keep && !o.again) sieve.F.word = '';
     for (const b of el.tabs.children) { const on = b.dataset.tab === id; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; if (on && o.reveal !== false) b.scrollIntoView({ block: 'nearest', inline: 'center' }); }
     el.page.dataset.tab = id;
     const box = id === 'gift';
     el.gift.hidden = !box; el.shelves.hidden = el.shown.hidden = el.sift.hidden = box;
     if (box) { eye.disconnect(); tiles.forEach(drop); tiles = []; wrap(); return; }
     unwrap();
-    choices(); let it = o.id && Catalog.get(o.id); if (it && !found().includes(it)) { F.word = F.room = F.kind = ''; F.missing = false; choices(); }
+    sieve.choices(goods(tab)); let it = o.id && Catalog.get(o.id); if (it && !found().includes(it)) { sieve.reset(); sieve.choices(goods(tab)); }
     shelves();
     pick(it && tiles.some(q => q.it === it) ? it : tiles.length ? tiles[0].it : null, { quiet: !o.id });
   }
@@ -208,7 +192,7 @@
     const kin = it.set ? Catalog.all(q => q.set === it.set && Number.isFinite(q.price) && !(q.secret && !GameState.lock(q.secret).open)) : [];
     if (kin.length > 1) {
       const n = kin.filter(q => GameState.count_(q.id)).length, box = document.createElement('div'), h = document.createElement('button'); box.className = 'kin'; h.type = 'button'; h.className = 'kin-name'; h.textContent = SETS[it.set] + ' · ' + (n === kin.length ? '¡completo!' : n + ' de ' + kin.length); h.title = 'Ver el juego completo';
-      h.addEventListener('click', () => { F.kind = 'set:' + it.set; F.word = F.room = ''; F.missing = false; show('all', { again: true, keep: true, id: it.id }); }); const row = document.createElement('div'); row.className = 'kin-row';
+      h.addEventListener('click', () => { sieve.reset(); sieve.F.kind = 'set:' + it.set; show('all', { again: true, keep: true, id: it.id }); }); const row = document.createElement('div'); row.className = 'kin-row';
       for (const q of kin) { const b = document.createElement('button'), c = document.createElement('canvas'); b.type = 'button'; b.className = 'kin-one' + (GameState.count_(q.id) ? ' mine' : ''); b.title = q.name; b.setAttribute('aria-label', q.name); b.setAttribute('aria-pressed', q === it); b.append(c); picture({ it: q, canvas: c }); b.addEventListener('click', () => { const t = tiles.find(k => k.it === q); if (t) pick(q, { scroll: true }); else show('all', { again: true, keep: true, id: q.id }); }); row.append(b); }
       box.append(h, row); out.push(box);
     }
@@ -365,10 +349,6 @@
   function build(body) {
     body.innerHTML =
       '<div class="tabs" role="tablist" aria-label="Estantes"></div>' +
-      '<div class="sift" role="search"><label class="sift-word"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="10.5" cy="10.5" r="6"/><path d="m15 15 5 5"/></svg><input type="search" autocomplete="off" spellcheck="false" placeholder="Buscar" aria-label="Buscar en la tiendita"></label>' +
-        '<label class="sift-pick"><select aria-label="Para qué cuarto"></select></label><label class="sift-pick"><select aria-label="Estilo o juego"></select></label>' +
-        '<label class="sift-pick"><select aria-label="Orden"><option value="new">Lo nuevo primero</option><option value="low">Lo más barato primero</option><option value="high">Lo más caro primero</option><option value="name">De la A a la Z</option></select></label>' +
-        '<button class="chip sift-missing" type="button" aria-pressed="false">Lo que me falta</button><span class="sift-many" role="status"></span></div>' +
       '<div class="shelves" role="group" aria-label="Cosas"></div>' +
       '<section class="shown" aria-label="Lo que estás viendo"><button class="round shown-back" type="button" aria-label="Volver a los estantes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5.5-7 6.5 7 6.5"/></svg></button>' +
         '<button class="shown-picture" type="button"><canvas aria-hidden="true"></canvas></button><button class="shown-home" type="button" aria-pressed="false">Verlo en el cuarto</button><h3 class="shown-name"></h3><p class="hint shown-about"></p><div class="shown-facts"></div><div class="deal" aria-live="polite"></div></section>' +
@@ -376,11 +356,7 @@
         '<form class="gift-form"><input class="field" type="text" maxlength="600" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Palabra secreta" placeholder="Tu palabra secreta"><button class="pill main" type="submit">Abrir</button></form><div class="gift-got"></div></section>';
     const $ = s => body.querySelector(s);
     el = { page: body, tabs: $('.tabs'), shelves: $('.shelves'), shown: $('.shown'), picture: $('.shown-picture'), canvas: $('.shown-picture canvas'), name: $('.shown-name'), about: $('.shown-about'), deal: $('.deal'), gift: $('.gift'), said: $('.gift-said'), form: $('.gift-form'), code: $('.gift-form input'), got: $('.gift-got') };
-    const picks = body.querySelectorAll('.sift select'); Object.assign(el, { sift: $('.sift'), word: $('.sift input'), room: picks[0], kind: picks[1], sort: picks[2], missing: $('.sift-missing'), many: $('.sift-many'), facts: $('.shown-facts'), home: $('.shown-home') });
-    let typing = 0; el.word.addEventListener('input', () => { clearTimeout(typing); typing = setTimeout(() => { F.word = el.word.value; sift({ typed: true }); }, 140); });
-    el.word.addEventListener('keydown', e => { e.stopPropagation(); if (e.key === 'Escape') { if (el.word.value) { e.preventDefault(); el.word.value = F.word = ''; sift(); } else el.word.blur(); } else if (e.key === 'Enter' && tiles.length) { clearTimeout(typing); F.word = el.word.value; sift({ typed: true }); if (tiles.length) { pick(tiles[0].it); tiles[0].el.focus({ preventScroll: true }); } } });
-    for (const [s, k] of [[el.room, 'room'], [el.kind, 'kind'], [el.sort, 'sort']]) s.addEventListener('change', () => { F[k] = s.value; if (k !== 'sort' && s.value && tab !== 'all') show('all', { again: true, keep: true }); else sift(); });
-    el.missing.addEventListener('click', () => { F.missing = !F.missing; sift(); });
+    Object.assign(el, { sift: look_for(), facts: $('.shown-facts'), home: $('.shown-home') }); el.tabs.after(el.sift);
     el.home.addEventListener('click', () => { inside = !inside; el.home.setAttribute('aria-pressed', inside); dirty = true; });
     for (const [id, name] of TABS) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.tab = id; b.setAttribute('role', 'tab'); b.textContent = name; el.tabs.append(b); }
     eye = new IntersectionObserver(look, { root: el.shelves, rootMargin: '220px 0px' });
@@ -415,7 +391,7 @@
       const it = o.id && Catalog.get(o.id);
       body.classList.remove('close-up');
       let where = TABS.some(q => q[0] === o.tab) ? o.tab : tab;
-      if (o.room && SHOP_ROOMS[o.room]) { F.word = F.kind = ''; F.missing = false; F.room = o.room; where = 'all'; } else if (o.tab || it) F.word = '';
+      if (o.room && SHOP_ROOMS[o.room]) { sieve.reset(); sieve.F.room = o.room; where = 'all'; } else if (o.tab || it) sieve.F.word = '';
       if (it && !inTab(it, where)) where = (TABS.slice(1).find(q => inTab(it, q[0])) || [tab])[0];
       show(where, { again: true, id: it ? it.id : held && inTab(held, where) ? held.id : null });
       if (!it) body.classList.remove('close-up');

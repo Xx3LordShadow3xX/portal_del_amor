@@ -16,6 +16,9 @@
      storm     more while it storms outside
      only      { from, to }   never at another hour
      sun       another `doing` for the sunny house
+     once      true: there is only one of it (a guitar), so not both of them on their own
+     told      true: only when she says so, nobody thinks of it alone
+     alone     true: the other way round, she is not asked for it
      dear      true: one of the romantic ones. They stay rare, so they stay special
      glyph     the sign above the furniture that can be used for it
    TASTES      for each of them, how much more (or less) than the others. Animals
@@ -47,8 +50,9 @@ const ACTIVITIES = {
   shower: { name: 'Bañarse', doing: ['en la regadera', 'en la regadera', ''], at: ['shower'], who: 'one', like: 1.8, last: [20, 32], hours: { from: 6, to: 10, more: 2 }, glyph: "'" },
   bath: { name: 'Darse un baño de burbujas', doing: ['en la tina', 'en la tina', ''], at: ['bath'], who: 'one', like: 1.4, last: [26, 42], hours: { from: 19, to: 23, more: 1.8 }, glyph: 'o' },
   piano: { name: 'Tocar el piano', doing: ['tocando el piano', 'tocando el piano', 'tocando a cuatro manos'], at: ['piano'], who: 'any', like: 2.4, last: [30, 40], hours: { from: 17, to: 23, more: 1.3 }, glyph: '♪' },
-  guitar: { name: 'Tocar la guitarra', doing: ['tocando la guitarra', 'tocando la guitarra', 'cantándose bajito'], at: ['sofa', 'chair', 'hearth'], needs: 'guitar', who: 'any', like: 1.6, last: [30, 38], hours: { from: 18, to: 24, more: 1.5 }, glyph: '♫' },
-  tryon: { name: 'Probarse ropa', doing: ['probándose ropa', 'probándose ropa', ''], at: ['booth'], who: 'one', like: 2, last: [26, 34], glyph: '✦' },
+  guitar: { name: 'Tocar la guitarra', once: true, doing: ['tocando la guitarra', 'tocando la guitarra', 'cantándose bajito'], at: ['sofa', 'chair', 'hearth'], needs: 'guitar', who: 'any', like: 1.6, last: [30, 38], hours: { from: 18, to: 24, more: 1.5 }, glyph: '♫' },
+  dressup: { name: 'Probarse ropa', doing: ['probándose ropa', 'probándose ropa', ''], at: ['booth', 'mirror'], who: 'one', told: true, like: 1, last: [26, 34], glyph: '✦' },
+  tryon: { name: 'Probarse ropa', doing: ['probándose ropa', 'probándose ropa', ''], at: ['booth'], who: 'one', alone: true, like: 2, last: [26, 34], glyph: '✦' },
   mirror: { name: 'Mirarse al espejo', doing: ['acomodándose el pelo', 'mirándose al espejo', ''], at: ['mirror'], who: 'one', like: 1.2, last: [9, 15], glyph: '✧' },
   vanity: { name: 'Arreglarse en el tocador', doing: ['', 'arreglándose', 'arreglándose, y él de ayudante'], at: ['vanity'], who: ['she', 'two'], like: 1.9, last: [22, 34], glyph: '✧' },
   study: { name: 'Sentarse a escribir', doing: ['escribiendo algo importante', 'escribiendo algo bonito', ''], at: ['desk'], who: 'one', like: 1.8, last: [24, 40], hours: { from: 9, to: 19, more: 1.4 }, glyph: '≡' },
@@ -61,7 +65,7 @@ const ACTIVITIES = {
   edge: { name: 'Mojarse los pies', doing: ['con los pies en el agua', 'con los pies en el agua', 'con los pies en el agua'], at: ['edge'], who: 'any', like: 2, last: [28, 42], glyph: '~' },
   grill: { name: 'Hacer carne asada', doing: ['echándose una carne asada', 'echándose una carne asada', ''], at: ['grill'], who: 'one', like: 2.4, last: [34, 44], hours: { from: 12, to: 20, more: 1.6 }, weekend: 1.6, glyph: '~' },
   hammock: { name: 'Echarse en la hamaca', doing: ['en la hamaca', 'en la hamaca', 'juntitos en la hamaca'], at: ['hammock'], who: 'any', like: 2.4, last: [40, 56], hours: { from: 13, to: 18, more: 1.5 }, glyph: 'z' },
-  water: { name: 'Regar las plantas', doing: ['regando las plantas', 'regando las plantas', ''], at: ['water'], needs: 'can', who: 'one', like: 1.8, last: [30, 42], hours: { from: 7, to: 11, more: 1.7 }, glyph: "'" },
+  water: { name: 'Regar las plantas', once: true, doing: ['regando las plantas', 'regando las plantas', ''], at: ['water'], needs: 'can', who: 'one', like: 1.8, last: [30, 42], hours: { from: 7, to: 11, more: 1.7 }, glyph: "'" },
   fetch: { name: 'Jugar a la pelota', doing: ['jugando con {dogs}', 'jugando con {dogs}', 'jugando con {dogs}'], at: ['fetch'], needs: 'dog', who: 'any', like: 1.8, last: [34, 46], glyph: 'o' },
   sunset: { name: 'Ver el atardecer', doing: ['viendo el atardecer', 'viendo el atardecer', 'viendo el atardecer'], at: ['rail'], who: 'any', like: 2.4, last: [40, 48], only: { from: 7, to: 20.6 }, hours: { from: 17, to: 20, more: 2 }, dear: true, glyph: '☼' },
   stars: { name: 'Buscar estrellas', doing: ['buscando estrellas', 'buscando estrellas', 'buscando estrellas'], at: ['rail'], who: 'any', like: 2.2, last: [28, 40], only: { from: 20.6, to: 5.6 }, glyph: '✦' },

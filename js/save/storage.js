@@ -18,10 +18,10 @@
    ======================================== */
 
 const SaveFile = (function () {
-  const KEY = 'portal-del-amor', SPARE = KEY + ':spare', VERSION = 4, MARK = 'AMOR1.';
+  const KEY = 'portal-del-amor', SPARE = KEY + ':spare', VERSION = 5, MARK = 'AMOR1.';
 
   /* MIGRATIONS[n] takes data of version n and returns version n + 1. Example:
-       4: d => { d.garden = []; return d; }        (and VERSION = 5)            */
+       5: d => { d.stars = []; return d; }         (and VERSION = 6)            */
   const MIGRATIONS = {
     0: d => d,                                       // before versions existed
     // One room with one list becomes a house with rooms. Her list is the living room, thing by thing
@@ -37,7 +37,9 @@ const SaveFile = (function () {
     // The animals arrive one after the other. Nobody is here yet, whatever was found before stays found
     2: d => { if (!isData(d.pack)) d.pack = { v: 1, has: {}, bowl: 0 }; return d; },
     // Every screen in the houses remembers what is on. Nothing is written for the old ones: they begin as js/engine/shows.js says
-    3: d => { if (!isData(d.screens)) d.screens = {}; return d; }
+    3: d => { if (!isData(d.screens)) d.screens = {}; return d; },
+    // One bag for each game and for the wishes. New ones need no step here
+    4: d => { if (!isData(d.games)) d.games = {}; return d; }
   };
 
   const T = { VERSION, KEY, works: true, onOther: null };

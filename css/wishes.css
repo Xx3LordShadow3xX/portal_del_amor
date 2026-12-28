@@ -1,0 +1,54 @@
+/* ========================================
+   WISHES (js/ui/wishes.js)
+   A sheet of paper beside a mailbox, and below it everything she has wished for.
+   ======================================== */
+
+.wish-write { display: grid; grid-template-columns: 230px minmax(0, 1fr); align-items: center; gap: 26px; }
+.wish-box { display: block; width: 100%; aspect-ratio: 34 / 40; }
+.wish-paper { display: flex; flex-direction: column; gap: 10px; min-width: 0; }
+.wish-paper textarea {
+  width: 100%;
+  height: 190px;
+  resize: vertical;
+  min-height: 120px;
+  max-height: 420px;
+  padding: 14px 20px 14px 46px;
+  border: 0;
+  border-radius: 5px 16px 16px 5px;
+  color: #4b2437;
+  font: 400 16px/29px var(--hand);
+  background: linear-gradient(90deg, transparent 32px, rgba(222, 92, 122, .5) 32px 33px, transparent 33px), repeating-linear-gradient(transparent 0 28px, rgba(120, 90, 150, .2) 28px 29px) 0 13px local, #fff8ee;
+  box-shadow: 0 12px 26px -12px rgba(20, 4, 16, .7);
+}
+.wish-paper textarea::placeholder { color: rgba(75, 36, 55, .58); }
+.wish-paper textarea:focus-visible { outline: 2px solid var(--accent-light); outline-offset: 3px; }
+.wish-kinds .chip { padding: .4em .95em .46em; font-size: 13.5px; }
+.wish-send { display: flex; align-items: center; gap: 14px; }
+.wish-said { flex: 1; min-height: 1.75em; }
+.wish-count { font-size: 12.5px; font-variant-numeric: tabular-nums; opacity: .8; }
+.wish-send .pill { flex: none; }
+
+.wish-title { margin: 22px 0 8px; font: 300 20px/1.5 var(--hand); }
+.wish-list { margin: 0; padding: 0; list-style: none; display: flex; flex-direction: column; }
+.wish { padding: 13px 2px 14px; border-top: 1px solid rgba(255, 246, 241, .2); }
+.wish h4 { margin: 0 0 6px; font: 300 19px/1.5 var(--hand); color: var(--accent-light); }
+.wish.here { margin-bottom: 14px; padding: 15px 20px 16px; border: 0; border-radius: 18px; background: rgba(255, 214, 180, .15); box-shadow: inset 0 0 0 1px rgba(255, 220, 190, .4); }
+.wish-text { margin: 0; max-width: 72ch; white-space: pre-wrap; overflow-wrap: anywhere; font-size: 14.5px; line-height: 1.65; }
+.wish-text.short { display: -webkit-box; -webkit-line-clamp: 4; -webkit-box-orient: vertical; overflow: hidden; }
+.wish-foot { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 14px; margin-top: 7px; font-size: 12.5px; color: rgba(255, 246, 241, .8); }
+.wish-foot b { margin-left: auto; font-weight: 600; }
+.wish-foot .gone { color: var(--accent-light); }
+.wish-foot .pill { padding: .36em 1.1em .42em; font-size: 13px; }
+.wish-foot span + .pill { margin-left: auto; }
+.wish-more { order: 9; padding: 2px 0; font-size: 12.5px; font-weight: 600; text-decoration: underline; text-underline-offset: 3px; }
+
+.dock-button.news svg { color: var(--accent-light); animation: wish-news 2.4s ease-in-out infinite; }
+@keyframes wish-news { 50% { transform: translateY(-3px) rotate(-6deg); } }
+
+@media (max-width: 760px) {
+  .wish-write { grid-template-columns: minmax(0, 1fr); gap: 8px; }
+  .wish-box { width: 110px; margin: 0 auto; }
+  .wish-send { flex-wrap: wrap; }
+  .wish-said { flex-basis: 100%; }
+}
+@media (prefers-reduced-motion: reduce) { .dock-button.news svg { animation: none; } }

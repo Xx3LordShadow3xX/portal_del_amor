@@ -44,9 +44,11 @@ const Family = (function () {
     el.love = button('family-love', '♥', () => { const R = room(); if (R) R.love(); }); el.love.setAttribute('aria-label', 'Un cariñito'); el.love.title = 'Un cariñito';
     // The wardrobe of whoever is chosen, without the walk to the closet
     el.wear = button('family-love family-wear', '', () => { const R = room(), u = R && R.chosen; if (!u) return; Panels.open('wardrobe', { who: u === 'he' ? 'him' : u === 'she' || u === 'two' ? 'her' : u }); });
+    // At the mirror of this room: they go and stand there, and the wardrobe opens beside them (js/themes/fitting.js)
+    el.fit = button('family-halt family-fit', 'Probarse ropa', () => { const m = fitting(); if (m) use(m, 'dressup'); });
     el.halt = button('family-halt', 'Deja eso', stop); el.halt.title = 'Que deje lo que está haciendo (X)';
     el.wear.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M12 9.2V8c0-.7.4-1.1 1-1.5.7-.4 1.1-1 1.1-1.7a2.1 2.1 0 0 0-4.2 0"/><path d="m12 9.2 8.6 6.3c.9.7.5 2-.6 2H4c-1.1 0-1.5-1.3-.6-2Z"/></svg>'; el.wear.setAttribute('aria-label', 'Cambio rápido'); el.wear.title = 'Cambio rápido';
-    const line = make('p'); line.append(el.name, el.doing); el.tag.append(line, el.which, el.halt, el.wear, el.love);
+    const line = make('p'); line.append(el.name, el.doing); el.tag.append(line, el.which, el.fit, el.halt, el.wear, el.love);
     el.menu = make('div', 'family-menu'); el.menu.dataset.ui = ''; el.menu.setAttribute('role', 'menu');
     el.tray = make('section', 'family-tray'); el.tray.dataset.ui = ''; el.tray.setAttribute('aria-label', 'Llamar a alguien');
     el.row = make('div', 'family-row'); el.what = make('div', 'family-what'); el.say = make('p', 'family-say', '¿A quién llamas?'); el.say.setAttribute('aria-live', 'polite');
@@ -128,6 +130,7 @@ const Family = (function () {
     if (!act && m.acts.length > 1) { menu = { m, at: 0 }; el.menu.replaceChildren(...m.acts.map((a, i) => { const b = button('', ACTIVITIES[a].name, () => use(m, a)); b.setAttribute('role', 'menuitem'); b.addEventListener('pointerenter', () => aim(i)); return b; })); aim(0); sound('switch'); return; }
     sent(R.send(u, { place: m.place, act: act || m.acts[0] }));
   }
+  const fitting = () => { const R = room(); return R && R.lit.find(m => m.acts.includes('dressup')); };
   function aim(i) { if (!menu) return; const n = el.menu.children.length; menu.at = (i + n) % n; Array.from(el.menu.children).forEach((b, k) => b.toggleAttribute('data-on', k === menu.at)); }
   function asked(R) {
     const q = R.asked; if (!q) return; if (menu) { shut(); if (!q.mark) return; }
@@ -154,12 +157,14 @@ const Family = (function () {
   function tick(S) {
     const R = room(), mine = !!R && Cabin.mine && !Cabin.decorating && !R.map && R.view === 'room', r = Weather.renderer, px = r.cw / r.dpr, py = r.ch / r.dpr, dt = S.dt;
     if (!mine) { if (F.open && !(R && Cabin.mine)) F.toggle(false); if (R && R.chosen && (Cabin.decorating || R.map)) R.choose(null); if (menu) shut(); }
+    // Somebody stands before the mirror and waits for clothes
+    if (WOL.Fitting && WOL.Fitting.ask) { const u = WOL.Fitting.ask; if (!mine || Panels.current) { if (!R || Panels.current) { WOL.Fitting.ask = null; WOL.Fitting.done(true); } } else { WOL.Fitting.ask = null; F.toggle(false); if (R.chosen) R.choose(null); const stand = !!WOL.Fitting.run; Panels.open('wardrobe', { who: u === 'he' ? 'him' : 'her', stand, side: stand }); } }
     if (mine) asked(R); if (R && !R.chosen && menu) shut(); const u = mine ? R.chosen : null;
     want.tag = u && !F.open && !menu ? 1 : 0; want.tray = mine && F.open ? 1 : 0; want.menu = menu ? 1 : 0;
     for (const k in seen) { const v = seen[k]; seen[k] = still.matches ? want[k] : want[k] > v ? Math.min(1, v + dt / 0.18) : Math.max(0, v - dt / 0.16); const o = seen[k] * (1 - Shell.value('panel')), n = el[k]; if (n.shown === o) continue; n.shown = o; n.style.opacity = o; n.style.visibility = o < 0.01 ? 'hidden' : 'visible'; n.inert = want[k] < 1; }
     if (u) {
       const h = R.head(u), m = R.aim || S.sel && S.sel.hover; if (el.unit !== u) { el.unit = u; el.name.textContent = name(u); }
-      const two = R.people().includes('two') && !isPet(u); el.which.hidden = !two; el.love.hidden = !two; const idle = !R.busy(u); if (el.halt.hidden !== idle) el.halt.hidden = idle; const what = u === 'two' ? 'Dejen eso' : 'Deja eso'; if (el.halt.textContent !== what) el.halt.textContent = what; for (const b of el.which.children) b.setAttribute('aria-pressed', b.dataset.unit === u);
+      const two = R.people().includes('two') && !isPet(u); el.which.hidden = !two; el.love.hidden = !two; const fit = !fitting(); if (el.fit.hidden !== fit) el.fit.hidden = fit; const idle = !R.busy(u); if (el.halt.hidden !== idle) el.halt.hidden = idle; const what = u === 'two' ? 'Dejen eso' : 'Deja eso'; if (el.halt.textContent !== what) el.halt.textContent = what; for (const b of el.which.children) b.setAttribute('aria-pressed', b.dataset.unit === u);
       const text = m && !menu ? m.name : R.doing(u); if (el.doing.textContent !== text) el.doing.textContent = text; el.tag.toggleAttribute('data-aim', !!m && !menu); if (h) put(el.tag, h.x * px, h.y * py, el.tag.offsetWidth, el.tag.offsetHeight, 16);
     }
     if (menu) put(el.menu, menu.m.x * px, menu.m.y * py, el.menu.offsetWidth, el.menu.offsetHeight, menu.m.y * py < el.menu.offsetHeight + 60 ? -el.menu.offsetHeight - 10 : 26);

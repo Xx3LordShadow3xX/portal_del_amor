@@ -603,6 +603,7 @@
     const o = { flip: T.flip, on: lit(S, T), t: t || 0 };
     Object.assign(o, doorLook(T)); if (S.bare && S.bare[T.key]) { o.bare = S.bare[T.key]; o.sig = 'bare' + o.bare; } Object.assign(o, played(S, T, t || 0)); if (o.screen) o.words = [];      // bare: a part of it is in use and drawn by whoever uses it
     if (T.show === 'top') o.high = T.rug ? RUG : SQUASH; else if (T.show === 'ghost' && S.P.view !== 'back') o.thin = thinOf(T);
+    if (T.turned && T.show === 'front') { o.flip = T.turned < 0; return WOL.ItemArt.sprite(S, WOL.ItemArt.side(T.it.id), Math.exp(k), o); }
     return WOL.ItemArt.sprite(S, T.it.id, Math.exp(k), o);
   }
   // A screen shows what js/engine/shows.js says, and only then is it painted again
@@ -650,11 +651,20 @@
   const lit = (S, T) => T.it.use === 'music' ? !!(S.tune && S.tune.key === T.key && S.tune.on) : !S.off[T.key];
   const order = T => T.rug ? -50 : T.layer === 'floor' ? T.z : T.host ? order(T.host) + (T.host.house ? 1 : 0.4) : T.side ? T.z - T.it.w / 2 - 1 : T.z;
 
+  /* A chair at the end of a table looks at the table: 1 = to the right, -1 = to the left,
+     0 = no table there. The drawing from the side: js/engine/item-art-side.js */
+  function atTable(T, all) {
+    if (T.layer !== 'floor' || !WOL.ItemArt.side(T.it.id)) return 0; let best = 0, near = 1e9;
+    for (const t of all) { if (t.layer !== 'floor' || t.it.does !== 'table' && t.it.does !== 'chess') continue; const d = t.x - T.x, gap = Math.abs(d) - t.it.w / 2; if (Math.abs(t.z - T.z) < 34 && gap > -8 && gap < 62 && gap < near) { near = gap; best = d > 0 ? 1 : -1; } }
+    return best;
+  }
+
   /* Everything that changes when a thing is placed, moved or switched */
   function furnish(S, now) {
     const P = S.P, byKey = new Map(), list = [], up = S.still ? [] : WOL.Party.extra(S).concat(WOL.Arrivals ? WOL.Arrivals.extra(S) : []), all = up.length ? S.entries.concat(up) : S.entries;          // a special day brings things along
     for (const e of all) if (e.layer !== 'on' && !S.lifted.has(e.key)) { const T = locate(S, e, byKey); if (T) { byKey.set(e.key, T); list.push(T); } }
     for (const e of all) if (e.layer === 'on' && !S.lifted.has(e.key)) { const T = locate(S, e, byKey); if (T) { byKey.set(e.key, T); list.push(T); } }
+    for (const T of list) T.turned = atTable(T, list);
     for (const d of DOORS) list.push(doorThing(S, d));
     (ROOMQ.lamps || []).forEach((x, n) => { const T = lampThing(S, x, n); byKey.set(T.key, T); list.push(T); });
     list.sort((a, b) => order(a) - order(b) || (a.host ? 1 : 0) - (b.host ? 1 : 0));
@@ -1442,7 +1452,8 @@
   const nowOf = S => { const d = new Date().getDay(); return { t: WOL.Household.clock, hour: S.hour(), weekend: d === 0 || d === 6, storm: S.storm > 0.3 }; };
   const has = (S, what) => !what || (what === 'dog' ? WOL.Pack.list().some(k => CHARACTERS[k].kind === 'dog') : S.things.some(T => T.it.gives === what));
   const intime = (a, h) => !a.only || (a.only.from <= a.only.to ? h >= a.only.from && h < a.only.to : h >= a.only.from || h < a.only.to);
-  const actsAt = (S, p, unit) => Object.keys(ACTIVITIES).filter(a => intime(ACTIVITIES[a], S.hour()) && ACTIVITIES[a].at.includes(p.kind) && has(S, ACTIVITIES[a].needs) && WOL.Director.fits(a, unit) && (a === 'dance') === (p.name === 'dance'));
+  const atIt = (S, unit, a) => S.solo.some(o => o.who !== unit && (o.mode === 'stay' || o.mode === 'sit' || o.mode === 'turn' ? o.act === a || o.place && o.place.act === a : o.to && o.to.act === a));
+  const actsAt = (S, p, unit, hers) => Object.keys(ACTIVITIES).filter(a => !ACTIVITIES[a][hers ? 'alone' : 'told'] && !(a === 'tryon' && S.fitted && S.fitted[unit] > S.t) && !(ACTIVITIES[a].once && atIt(S, unit, a)) && intime(ACTIVITIES[a], S.hour()) && ACTIVITIES[a].at.includes(p.kind) && has(S, ACTIVITIES[a].needs) && WOL.Director.fits(a, unit) && (a === 'dance') === (p.name === 'dance'));
   const offers = (S, places, unit) => [].concat(...places.map(p => actsAt(S, p, unit).map(act => ({ act, place: p }))));
   function decide(S, unit, places) {
     const o = WOL.Director.pick(unit, offers(S, places, unit), nowOf(S), S.rand); return o ? Object.assign({}, o.place, { act: o.act }) : places[0];
@@ -1643,7 +1654,7 @@
     const out = [], used = o => S.solo.some(q => q !== me && (q.mode === 'stay' ? q.place : q.to || q.place).key === o) || S.pets.some(q => (q.mode === 'stay' ? q.spot : q.to) && (q.mode === 'stay' ? q.spot : q.to).key === o);
     for (const T of S.things) {
       if (T.layer !== 'floor') continue; const side = T.flip ? -1 : 1;
-      if (T.it.sit && !(T.it.w < 150 && used(T.key))) { const x = T.x + side * (T.it.sit.x - T.it.w / 2) + (T.it.w >= 150 ? me.who === 'he' ? -24 : 24 : 0); out.push({ name: 'seat', kind: T.it.does || (T.it.w >= 150 ? 'sofa' : 'chair'), key: T.key, x, z: T.z, seat: T.it.h - T.it.sit.y, facing: 'front', like: T.it.w >= 150 ? 2.4 : 1.6, front: [x, Math.min(DEEP - 8, T.z + 24)] }); }
+      if (T.it.sit && !(T.it.w < 150 && used(T.key))) { const x = T.x + side * (T.it.sit.x - T.it.w / 2) + (T.it.w >= 150 ? me.who === 'he' ? -24 : 24 : 0); out.push({ name: 'seat', kind: T.it.does || (T.it.w >= 150 ? 'sofa' : 'chair'), key: T.key, x, z: T.z, seat: T.it.h - T.it.sit.y, facing: T.turned ? T.turned > 0 ? 'right' : 'left' : 'front', like: T.it.w >= 150 ? 2.4 : 1.6, front: [x, Math.min(DEEP - 8, T.z + 24)] }); }
     }
     out.push(...placesAt(S, me, false, used)); for (const side of [1, -1]) { const x = FIRE.x + side * 92, z = 122; if (!FIRE.none && !used('hearth') && free(S, x, z, 8, me)) { out.push({ name: 'hearth', kind: 'hearth', key: 'hearth', x, z, seat: 0, facing: side > 0 ? 'left' : 'right', like: 1.4 }); break; } }
     for (const dx of [-20, 20, -52, 52]) if (!WINDOW.none && free(S, WINDOW.x + dx, 66, 4, me) && !S.things.some(T => T.layer === 'floor' && T.it.h > 50 && T.z > 64 && Math.abs(T.x - WINDOW.x - dx) < T.it.w / 2 + 20)) { out.push({ name: 'window', kind: 'window', key: 'pane', x: WINDOW.x + dx, z: 64, facing: 'away', like: 1.2 }); break; }
@@ -2195,7 +2206,7 @@
   // From the farthest to the nearest
   function drawFolk(fb, t, S) {
     const list = S.cast; list.length = 0;
-    if (!S.two.gone) list.push({ z: S.couple.beyond ? -99 : S.two.mode === 'stay' && S.two.place.seat ? S.couple.Z + 2 : S.couple.Z, two: true }); for (const o of S.solo) if (!WOL.Moments.cast(o)) list.push({ z: o.A.beyond ? -99 : o.A.Z + (o.A.sits ? 2 : 0), solo: o });
+    if (!S.two.gone) list.push({ z: S.couple.beyond ? -99 : S.two.mode === 'stay' && S.two.place.seat ? S.couple.Z + 2 : S.couple.Z, two: true }); for (const o of S.solo) if (!WOL.Moments.cast(o)) list.push({ z: o.A.beyond ? -99 : o.A.Z + (o.A.sits ? S.beds && S.beds.has(o.place.key) ? 18 : 2 : 0), solo: o });     // on the edge of a bed where somebody sleeps: before the quilt
     for (const u of [S.two].concat(S.solo)) if (!u.gone && WOL.Moments.cast(u)) for (const p of u.m.cast) list.push({ z: (p.order || p.Z) + (p.A.sits ? 2 : 0), puppet: p, u }); for (const u of [S.two].concat(S.solo)) if (!u.gone && u.m && u.m.d.layers) list.push(...u.m.d.layers(WOL.RoomKit, S, u, u.m)); for (const o of S.pets) list.push({ z: o.A.beyond ? -99 : depthOf(o), o });     // whoever is behind the wall comes first: what covers them would cover others too
     list.sort((a, b) => a.z - b.z);
     if (WOL.Party.run || WOL.Party.day(FACE)) { list.push(...WOL.Party.folk(S)); list.sort((a, b) => a.z - b.z); }
@@ -2772,7 +2783,7 @@
     // Whoever was on the way between two rooms is there now. Nobody else comes along: they have their own things to do
     S.late = null;
     S.off = offOf(); makeWay(S); S.cast = []; S.pets = [];
-    S.map = S.show = null; S.away = S.dusk = S.bare = null; S.rings = []; S.fogged = null; S.says = []; S.after = []; S.sel = S.asked = null; S.coming = {}; S.call = null; S.solo = []; S.found = true; setupTwo(S); setupPets(S);          // she finds them in the middle of something
+    S.map = S.show = null; S.away = S.dusk = S.bare = S.beds = null; S.rings = []; S.fogged = null; S.says = []; S.after = []; S.sel = S.asked = null; S.coming = {}; S.call = null; S.solo = []; S.found = true; setupTwo(S); setupPets(S);          // she finds them in the middle of something
     // They were just coming through that door
     for (const [u, from, to] of late) if (to === name && doorTo(from)) { H.land(u); if (u === 'two') S.two.gone = true; S.solo = S.solo.filter(o => o.who !== u); S.pets = S.pets.filter(o => o.kind !== u); comeIn(S, u, from); const o = S.pets.find(o => o.kind === u); if (o && u === guest) o.first = o.eager = true; }
     S.film = { from: old, t: 0, dx: 0, dy: 0 };
@@ -2836,7 +2847,7 @@
       for (const T of S.things) if (T.it.use === 'toy' && T.layer === 'floor' && T.it.tags.includes(CHARACTERS[u].kind)) { const s = (me.A ? me.A.X : 0) > T.x ? 1 : -1, x = T.x + s * (T.it.w / 2 + 16), z = clamp(T.z + 2, 60, DEEP - 6); if (free(S, x, z, 0, me)) out.push(mark({ key: T.key, x, z, h: 0, pose: 'playing', base: z, order: null, brief: true, look: s > 0 ? 'left' : 'right' }, { acts: ['pet'], glyph: '•', name: T.it.name })); }
     } else {
       const solo = u !== 'two', list = solo ? placesOfSolo(S, me) : placesOfTwo(S, 'two'), by = new Map();
-      for (const p of list) { const acts = actsAt(S, p, u).filter(a => a !== 'stand'); if (!acts.length || p.name === 'stand') continue; const k = p.key || p.name, was = by.get(k); if (was) { was.acts.push(...acts.filter(a => !was.acts.includes(a))); continue; } const m = mark(p, { acts }); by.set(k, m); out.push(m); }
+      for (const p of list) { const acts = actsAt(S, p, u, true).filter(a => a !== 'stand'); if (!acts.length || p.name === 'stand') continue; const k = p.key || p.name, was = by.get(k); if (was) { was.acts.push(...acts.filter(a => !was.acts.includes(a))); continue; } const m = mark(p, { acts }); by.set(k, m); out.push(m); }
       for (const m of out) { m.acts.sort((a, b) => WOL.Director.weigh(u, { act: b }, nowOf(S)) - WOL.Director.weigh(u, { act: a }, nowOf(S))); m.name = m.acts.length === 1 ? ACTIVITIES[m.acts[0]].name : m.T ? m.T.it.name : ACTIVITIES[m.acts[0]].name; m.glyph = ACTIVITIES[m.acts[0]].glyph; }
     }
     // Somebody else to go to
@@ -3276,7 +3287,7 @@
     updateView(S); updateTune(S);
     if (S.paste) { S.paste.u += dt / 0.7; S.relit = -1; if (S.paste.u > 1.15) S.paste = null; }
     // While she looks at a wall the others have a rest: nobody would see them
-    if (S.view === 'room' && !S.bedtime) { updateShow(S); updateTwo(S); updateSolo(S); updatePets(S); updateDoors(S); updateChosen(S); updateCall(S, dt); tend(S, dt); WOL.Wonders.tick(S, dt); WOL.Party.tick(S); WOL.Party.rest(S); if (WOL.Arrivals) WOL.Arrivals.tick(S); }
+    if (S.view === 'room' && !S.bedtime) { updateShow(S); updateTwo(S); updateSolo(S); if (!S.show) WOL.Moments.tools.beds(S); updatePets(S); updateDoors(S); updateChosen(S); updateCall(S, dt); tend(S, dt); WOL.Wonders.tick(S, dt); WOL.Party.tick(S); WOL.Party.rest(S); if (WOL.Arrivals) WOL.Arrivals.tick(S); }
     // "Buenas noches": first everybody walks, wherever she was looking, then nobody gets up any more
     if (S.hush) { for (const o of S.solo) if (o.mode === 'stay' && o.act === 'sleep') o.left = 30; } else { WOL.Household.hour = S.hour(); WOL.Household.tick(dt, S.bedtime ? '' : FACE, (unit, from) => { if (S.view === 'room') comeIn(S, unit, from); else S.late = (S.late || []).concat([[unit, from]]); }); }
     if (S.late && S.view === 'room') { const l = S.late; S.late = null; for (const [u, from] of l) comeIn(S, u, from); }
@@ -3341,6 +3352,7 @@
       { name: 'folk', draw: drawFolk, when: S => !S.map && S.view === 'room' },
       { name: 'air', when: S => !S.map, draw(fb, t, S) { const flat = S.view === 'room' || S.view === 'back'; if (flat) drawSparks(fb, S); drawHalos(fb, S); if (S.view === 'room') WOL.Wonders.front(fb, S); if (S.glow && flat) drawGlow(fb, S); if (S.fogged && flat) drawMist(fb, S); if (S.show && S.view === 'room') drawShow(fb, S); drawMotes(fb, S); } },
       { name: 'lids', draw(fb, t, S) { WOL.Party.lids(fb, S); }, when: S => WOL.Party.shut > 0.004 && !S.map },
+      { name: 'fitting', draw(fb, t, S) { WOL.Fitting.over(fb, S); }, when: S => !!WOL.Fitting && !!WOL.Fitting.run && !S.map && S.view === 'room' },
       { name: 'arrival', draw(fb, t, S) { WOL.Arrivals.over(fb, S); }, when: S => !!WOL.Arrivals && !!WOL.Arrivals.run && !S.map },
       { name: 'chosen', draw(fb, t, S) { drawChosen(fb, S); }, when: S => !!S.sel && !S.map && S.view === 'room' && !S.still },
       { name: 'hand', draw(fb, t, S) { if (!S.last || S.last.n !== fb.n) S.last = new FrameBuffer(fb.cols, fb.rows, S.atlas); S.last.copyFrom(fb); drawPicked(fb, S); drawGhost(fb, S); }, when: S => S.still },

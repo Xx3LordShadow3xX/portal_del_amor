@@ -11,6 +11,7 @@
 | add **clothes** | `js/data/outfits.js` | [outfit-guide.md](outfit-guide.md) |
 | change **what is worn in which weather** | `js/data/outfits.js` | `THEME_CONTEXT` |
 | add a **thing for the cabin** | `js/data/items.js` and `js/engine/item-art.js` | one entry, and one drawing under the same id |
+| let a **chair be seen from the side** (at a dining table) | `js/engine/item-art-side.js` | one line in `CHAIRS`: its colours and its shape |
 | add a **wallpaper, floor or trim** | `js/data/items.js` and `js/engine/covers.js` | one entry with `category: 'covers'` and `cover: 'wall'`, `'floor'` or `'trim'`, and one small function `C.define(id, (a, b, o) => ...)` that says which colour is at a point, in cm |
 | add a **channel** for the televisions | `js/data/shows.js` | one entry with a few scenes, drawn with the pen of `js/engine/shows-art.js`. The remote finds it by itself |
 | add a **film** for the cinemas | `js/data/films.js`, `js/data/films-more.js` | one entry with its scenes, a title card, a poster and one last line. Only stories of our own |
@@ -24,6 +25,7 @@
 | give a room **open sky, a pool or glass walls** | `js/data/rooms.js` | `open`, `pool`, `glass`, explained at the top of the file |
 | change **prices, rewards, achievements** | `js/data/economy.js`, prices next to each thing | plain numbers |
 | send her a **gift code** | `js/data/gifts.js` | one line per code; it works once |
+| say that a **wish** from the "Buzón de deseos" is here | `js/data/wishes.js` | one line in `granted` with the code that came in the message. She sees her own words again, which never leave her browser except when she sends them |
 | tell the house about a **special day** | Mis corazones, "Fechas especiales" | by hand, or with a code in Tiendita > Regalo that begins with DIAS. No day is written in this folder, please keep it like that: the site is public |
 | change **what is said** on such a day | `js/data/special-words.js` | plain lines |
 | add **reference photos** | `reference-photos/` | private, ignored by git, see the README there |
@@ -42,6 +44,8 @@ Three small files work together:
 - `js/themes/moments.js`: what one sees while it lasts. An activity without a moment simply uses a pose.
 
 To add one: write the line in `ACTIVITIES`, give a piece of furniture the matching `does`, and, if it deserves something to look at, add `M.define('name', { begin, tick, back, front, end })`. The sounds are in `js/ui/house-sounds.js`.
+
+"Probarse ropa": they walk to the mirror, the picture comes close and the wardrobe opens beside them (`js/themes/fitting.js`, `js/ui/wardrobe.js`). In `ACTIVITIES`, `told: true` means only when somebody is told to, `alone: true` only by themselves, `once: true` that there is only one of it in a room.
 
 Music they play, or that the piano teaches: `js/data/tunes.js`. Only very old music that belongs to everybody; the notes are written as text (`C4:1 E4 G4:2`), and `learn: true` puts a tune on the keys of the piano (`js/ui/piano.js`).
 

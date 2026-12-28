@@ -10,10 +10,14 @@
        build(body, panel) { ... },    // once, before it opens for the first time. body is an empty <div>
        open(body, details) { ... },   // every time
        close() { ... },
+       outside() { ... },             // a click beside it; without this it closes
        update(dt, S) { ... }          // every frame while open, on the clock of the stage: no timers needed
      });
      Panels.open('shop', details)   Panels.close()   Panels.current -> id or null
      Panels.onChange = fn(id | null)
+
+   Panels.open(id, { side: true }): narrow, on the right; what happens on the left stays
+   to be seen, and Panels.room() says where the middle of that is (0..1).
 
    Closes with Escape, the round button, or a click beside it. The keyboard
    stays inside while it is open, and goes back to where it was afterwards.
@@ -47,6 +51,9 @@ const Panels = (function () {
     Shell.pane({ el: el.box, name: 'panel', radius: 28, alpha: () => Shell.value('panel') }, [-0.07, -0.09, -0.04], 0.2);
   }
 
+  P.name = text => { el.title.textContent = text; };
+  P.room = () => el && el.box.hasAttribute('data-side') ? el.box.offsetLeft / 2 / innerWidth : 0.5;
+
   P.open = function (id, details) {
     const p = all[id];
     if (!p || !el) return false;
@@ -59,7 +66,7 @@ const Panels = (function () {
     }
     for (const k in all) if (all[k].body) all[k].body.hidden = all[k] !== p;
     P.current = id;
-    el.title.textContent = p.title; el.box.dataset.size = p.size;
+    el.title.textContent = p.title; el.box.dataset.size = p.size; el.box.toggleAttribute('data-side', !!(details && details.side));
     clearTimeout(timer);
     el.box.style.visibility = 'visible'; el.box.inert = false;
     if (WeatherMenu.toggle) WeatherMenu.toggle(false);
@@ -114,7 +121,7 @@ const Panels = (function () {
         if (p && p.update) p.update(S.dt, S);
       },
       // Beside the panel is outside. The scene does not hear this click
-      click() { if (!P.current) return false; P.close(); return true; }
+      click() { if (!P.current) return false; const p = all[P.current]; if (p.outside) { if (p.outside()) return true; } P.close(); return true; }
     });
     return P;
   };

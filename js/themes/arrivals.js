@@ -232,7 +232,7 @@
   function follow(q, e, k) { const S = q.S, was = S.cam; S.pan.hold = 1; S.pan.v = 0; q.K.panTo(S, S.pan.x + (S.P.X(e.x, e.z) - S.cols / 2 - S.pan.x) * k); const d = S.cam - was; for (const A of [couple(q), q.A && q.A.A, ...(q.rest || []).map(o => o.A)]) if (A && A.at && A.Z !== undefined) A.at.x = S.P.X(A.X, A.Z) - S.cam; if (!d) return; q.cam.x -= d; for (const b of q.bits) b.x -= d; if (q.sign) q.sign.x -= d; }
   const seen = q => { const S = q.S, c = q.cam, z = c.z; return { z, x: clamp(c.x, S.W / 2 / z, S.W - S.W / 2 / z), y: clamp(c.y, S.H / 2 / z, S.H - S.H / 2 / z) }; };
   V.view = function (x, y) { const q = V.run; if (!q || q.calm || q.cam.z < 1.004) return null; const S = q.S, v = seen(q); return { x: (x - v.x) * v.z + S.W / 2, y: ((y * S.aspect - v.y) * v.z + S.H / 2) / S.aspect }; };
-  let copy = null;
+  V.seen = seen; let copy = null;
   V.over = function (fb, S) {
     const q = V.run; if (!q) return; const K = q.K, { cols, rows } = fb, a = S.aspect;
     // The light of the room, and a circle that stays bright round whoever it is about
@@ -267,6 +267,7 @@
       const n = clamp(Math.floor((((r + 0.5) * a - S.H / 2) / z + cy) / a), 0, rows - 1) * cols + clamp(Math.floor(x), 0, cols - 1); fb.gl[i] = A.gl[n]; if (n === was) k2 = 0.25; else k2 = 1; was = n; fb.ir[i] = A.ir[n]; fb.ig[i] = A.ig[n]; fb.ib[i] = A.ib[n]; fb.ia[i] = A.ia[n] * k2; fb.glow[i] = A.glow[n]; fb.cov[i] = fb.lov[i] = 1;
     }
   }
+  V.closer = closer;                                                     // also for js/themes/fitting.js
   // The picture closes to a heart, and opens again out of it
   function iris(fb, S, q) {
     const a = S.aspect, D = WOL.CabinRoom.DOOR, p = q.ready ? { x: fb.cols / 2, y: fb.rows * 0.52 } : at(q, D.x + 40, 40, 34), e = 1 - ease(q.iris), big = Math.hypot(fb.cols, fb.rows * a) * 0.95 * Math.pow(e, 1.5) + 0.01;

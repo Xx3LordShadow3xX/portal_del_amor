@@ -63,6 +63,8 @@
 .dock-toast b { font: 700 15px/1.6 var(--typed); color: var(--accent-light); white-space: nowrap; }
 .dock-toast span + b { margin-left: 12px; }
 .dock-toast.up { animation: rise 2.5s ease-out both; }
+/* Not over the buttons of a pane on the right */
+body:has(.panel[data-side]:not([inert])) .dock-toast { right: auto; left: 34px; bottom: 34px; }
 @keyframes rise {
   0% { opacity: 0; transform: translateY(12px); visibility: visible; }
   12%, 74% { opacity: 1; transform: none; visibility: visible; }
@@ -86,6 +88,8 @@
 }
 .panel[data-size="large"] { width: min(1220px, calc(100vw - 48px)); height: min(840px, calc(100vh - 40px)); }
 .panel[data-size="small"] { width: min(520px, calc(100vw - 48px)); height: min(600px, calc(100vh - 48px)); }
+/* On the right, narrow: the house goes on beside it ("Probarse ropa") */
+@media (min-width: 761px) { .panel[data-side] { margin: auto 26px auto auto; width: min(600px, 47vw); height: min(780px, calc(100vh - 48px)); } }
 .panel-head { flex: none; display: flex; align-items: center; gap: 16px; padding: 18px 18px 8px 28px; }
 .panel-title { flex: 1; font: 300 clamp(21px, 2vw, 27px)/1.6 var(--hand); }
 .panel-hearts { display: flex; align-items: center; gap: 8px; font-size: 16px; font-weight: 700; font-variant-numeric: tabular-nums; }

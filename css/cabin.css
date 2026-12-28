@@ -68,6 +68,12 @@
 .cabin-view[aria-pressed="true"] { color: var(--ink); background: var(--paper); text-shadow: none; }
 
 .cabin-drawer { position: absolute; left: 0; right: 0; bottom: 100%; height: 148px; }
+.cabin-drawer.tall { height: 190px; }
+.cabin-drawer.styled .sift { display: none; }
+.cabin-drawer .sift { flex-wrap: nowrap; padding: 7px 16px 0; }
+.cabin-drawer .sift input, .cabin-drawer .sift select { height: 32px; font-size: 13px; }
+.cabin-drawer .sift select { background-position: calc(100% - 19px) 13px, calc(100% - 13px) 13px; }
+.cabin-drawer .sift-word { flex: 0 1 200px; }
 .cabin-chips { display: flex; gap: 2px; padding: 9px 16px 0; }
 .cabin-chips[hidden], .cabin-shelf[hidden], .cabin-styles[hidden], .cabin-chips .chip[hidden] { display: none; }
 .cabin-chips .chip { flex: none; padding: .36em .9em .42em; font-size: 13px; text-shadow: inherit; }
@@ -109,6 +115,8 @@
   .cabin-step { display: none; }
   .cabin-view { padding-inline: clamp(8px, 2.7vw, 14px); font-size: clamp(11.5px, 3.3vw, 14px); }
   .cabin-chips { overflow: auto hidden; scrollbar-width: none; }
+  .cabin-drawer .sift { overflow: auto hidden; scrollbar-width: none; }
+  .cabin-drawer .sift > * { flex: none; }
   .cabin-styles { gap: 6px; padding: 12px 8px 4px; }
   .cabin-style { padding: 7px 9px 9px; }
   .cabin-style input { font-size: 16px; }
@@ -123,7 +131,8 @@
   .cabin-view, .cabin-step { height: 30px; font-size: 13px; }
   .decorating .dock-toast { top: 54px; }
   .cabin-tray { min-height: 48px; padding-block: 5px; bottom: calc(6px + env(safe-area-inset-bottom, 0px)); }
-  .cabin-drawer { height: 104px; }
+  .cabin-drawer, .cabin-drawer.tall { height: 104px; }
+  .cabin-drawer .sift { display: none; }
   .cabin-chips { padding-top: 6px; }
   .cabin-chips .chip { padding: .2em .8em .26em; font-size: 12px; }
   .cabin-shelf { height: 74px; padding-top: 3px; scrollbar-width: none; }
