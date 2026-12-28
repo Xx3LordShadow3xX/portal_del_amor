@@ -2,7 +2,7 @@
    CHESS / SHOWCASE
    "Vitrina": other pieces and other boards, for little crowns. What she touches lies on the
    real board at once, so that she sees it before she takes it. What she has goes with
-   everything else she has, and it can be changed in the middle of a game.
+   everything else she has. A game that has begun keeps its own: see `look` in chess.js.
 
    How they look: styles.js. What they cost: ECONOMY.chess.styles. A price that is a text is
    not for sale: it is a page name of the notebook, and is earned there (book.js).
@@ -10,16 +10,16 @@
 
 (function () {
   const K = Chess.kit, Z = ChessSets, PRICE = K.E.styles, { make, button } = K, ALL = { pieces: Z.PIECES, boards: Z.BOARDS }, ON = { pieces: 'pieces', boards: 'board' }, TAKE = { pieces: 'Llevármelas', boards: 'Llevármelo' };
-  let tab = 'pieces', look = {}, game = false, tiles = {}, queue = [], foot = null, grid = null;
+  let tab = 'pieces', look = {}, tiles = {}, queue = [], foot = null, grid = null;
   const cost = (t, id) => PRICE[t][id] || 0, has = (t, id) => K.data().own[t].includes(id) || !cost(t, id), wears = (t, id) => K.data().set[ON[t]] === id;
   // A quiet position with every kind of piece in it
   const SHOW = 'r1bq1rk1/ppp2ppp/2np1n2/2b1p3/2B1P3/2NP1N2/PPP2PPP/R1BQ1RK1 w - - 0 1';
 
-  function open(inGame) {
-    game = !!(inGame && K.data().game); K.drop(); K.clear(); look = {}; if (game) K.show(K.P, {}); else { K.turnBoard(false); K.show(K.R.start(SHOW), {}); }
-    K.page('vitrina', 'Vitrina', () => { if (game && K.data().game) K.resume(); else K.menu(); }); const tabs = make('div', 'tabs chess-tabs', K.el.body); tabs.setAttribute('role', 'tablist');
+  function open() {
+    K.drop(); K.clear(); look = {}; K.turnBoard(false); K.show(K.R.start(SHOW), {});
+    K.page('vitrina', 'Vitrina', () => K.menu()); const tabs = make('div', 'tabs chess-tabs', K.el.body); tabs.setAttribute('role', 'tablist');
     const all = Object.entries({ pieces: 'Piezas', boards: 'Tableros' }).map(([t, text]) => { const b = button('chip', tabs, text, () => { tab = t; all.forEach(q => q.setAttribute('aria-selected', q === b)); K.sound('switch'); fill(); }); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', t === tab); return b; });
-    foot = make('div', 'chess-buy', K.el.body); foot.setAttribute('aria-live', 'polite'); grid = make('div', 'chess-shelf', K.el.body); fill(); K.say(K.one(['Toca una y la ves en la mesa.', 'Se pueden mezclar como quieras.', 'Escoge con qué jugamos.']));
+    foot = make('div', 'chess-buy', K.el.body); foot.setAttribute('aria-live', 'polite'); grid = make('div', 'chess-shelf', K.el.body); fill(); K.say(K.data().game ? 'La partida que dejaste sigue con sus piezas. Lo nuevo es para la próxima.' : K.one(['Toca una y la ves en la mesa.', 'Se pueden mezclar como quieras.', 'Escoge con qué jugamos.']));
   }
   function fill() {
     tiles = {}; queue = []; grid.replaceChildren(); grid.scrollTop = 0; for (const id in ALL[tab]) {
