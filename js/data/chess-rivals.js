@@ -45,16 +45,16 @@ const CHESS_RIVALS = {
 
   dog: {
     about: 'Lo ve todo antes que nadie. Y encima huele la cena.',
-    hello: ['Buenas tardes. Ya repasé las aperturas.', 'Traje mis apuntes y una croqueta.', 'Será un honor. Guau.'],
+    hello: ['Buenas tardes. Ya repasé las aperturas.', 'Traje mis apuntes y una galletita.', 'Será un honor. Guau.'],
     back: ['Aproveché para analizar la posición. Y la cocina.'], start: ['Adelante. Estudio con atención.', 'Empieza tú. Ya tengo una oreja lista.'], startDark: ['Con permiso, abro yo.'],
     think: ['Ya vi cómo termina esto. Tranquila, no te cuento el final.', 'Calculé doce jugadas. Once eran sobre la cena.'],
     move: ['Esto lo soñé el martes, corriendo con las patas.', 'Una jugada tranquila. Como un paseo largo.', 'Según mis cálculos, faltan veinte minutos para la cena.'],
     knight: ['El caballo es básicamente un perro grande.'],
     took: ['Estaba en el plan. Página tres.', 'Un cambio razonable.', 'La entierro en el jardín y te digo dónde.'], lost: ['Interesante. Muy interesante.', 'Qué buena jugada. La voy a apuntar.', 'Eso no venía en mi libro. Bueno, me comí el libro.'],
-    lostQueen: ['Mi reina. Necesito un minuto y una croqueta.'],
+    lostQueen: ['Mi reina. Necesito un minuto y una galletita.'],
     check: ['Jaque. Con todo respeto.', 'Jaque, y te doy la pata.'], checked: ['Jaque. Lo apunto con admiración.', 'Muy fino. Muevo la cola y el rey.'],
     castle: ['Enroque. Así se hace.'], idle: ['Tómate tu tiempo. Las ideas buenas se huelen despacio.', 'Yo aquí, repasando mis apuntes.'],
-    win: ['Brillante. Voy a estudiar esta partida toda la noche.', 'Me ganaste. Ya sospechaba que eras la más lista de la casa.'], loss: ['Gran partida. De las que uno apunta.', 'Gané por una croqueta de diferencia.'], later: ['La dejo apuntada con todo y fecha.']
+    win: ['Brillante. Voy a estudiar esta partida toda la noche.', 'Me ganaste. Ya sospechaba que eras la más lista de la casa.'], loss: ['Gran partida. De las que uno apunta.', 'Gané por una galletita de diferencia.'], later: ['La dejo apuntada con todo y fecha.']
   },
 
   saga: {
@@ -78,7 +78,7 @@ const CHESS_RIVALS = {
     think: ['Estoy pensando. Ya. Ya pensé.', 'Mmm... ¡una ardilla! Perdón.'],
     move: ['¡ATAQUE! Espera, ¿cuál era el plan?', '¡Corre, peoncito, corre!', '¡Adelante! ¿Adelante es para allá?', '¡Todos al mismo tiempo! ¿No se puede? Ay.'],
     knight: ['¡Salta! ¡Yo también salto! ¿Viste?'],
-    took: ['¡La atrapé! ¿Me la avientas otra vez?', '¡Mira mira mira lo que traje!'], lost: ['¡Oye! Bueno. ¡Ataque otra vez!', '¿A dónde fue? ¿Va a volver?', '¡Era la que iba ganando la carrera!'],
+    took: ['¡La atrapé! ¿Me la tiras otra vez?', '¡Mira mira mira lo que traje!'], lost: ['¡Oye! Bueno. ¡Ataque otra vez!', '¿A dónde fue? ¿Va a volver?', '¡Era la que iba ganando la carrera!'],
     lostQueen: ['¡Mi reina! Iba muy rápido, no pudo frenar.'],
     check: ['¡JAQUE! Siempre quise decir eso.', '¡Jaque jaque jaque!'], checked: ['¡Ay! ¿Los reyes también corren?', '¡Rey, muévete! ¡No, para allá!'],
     castle: ['¡Los dos corrieron a la vez! ¡Otra vez, otra vez!'], idle: ['¿Ya? ¿Ya? Perdón. Espero. ¿Ya?', 'Doy una vuelta a la mesa y vuelvo.'],

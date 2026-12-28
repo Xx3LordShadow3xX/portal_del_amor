@@ -2920,7 +2920,7 @@
   // Whoever was just sent walks a little faster
   const brisk = (S, q) => q.told > S.t + TOLD - 24 ? 1.35 : 1;
   // They have heard it
-  const YES = ['¡Voy!', '¡Sí!', 'Ahí voy', '¡Claro!', '¡Va!'], STOPS = ['¿Mande?', 'Bueno, ya', '¿Qué pasó?', 'Ya, ya'];
+  const YES = ['¡Voy!', '¡Sí!', 'Ahí voy', '¡Claro!', '¡Dale!'], STOPS = ['¿Qué cosa?', 'Bueno, ya', '¿Qué pasó?', 'Ya, ya'];
   function hears(S, u, words) {
     const q = recordOf(S, u) || S.two, pet = PETS.includes(u), A = q === S.two ? S.couple : q.A, text = pet ? isCat(u) ? '¡Miau!' : '¡Guau!' : u === 'two' && words === YES ? '¡Vamos!' : words[S.rand() * words.length | 0];
     S.says = (S.says || []).filter(s => s.unit !== u); S.says.push({ unit: u, text, left: 1.3 }); q.nod = S.t + NOD; if (pet) { A.perk = 1; return; }

@@ -106,7 +106,7 @@
       const m = u.m, watching = m && !m.over && (u.act === 'tv' || u.act === 'cinema'); if (watching) { m.looked = null; voice = voice || u; if (what === 'put' && m.sleep && u.act === 'tv') { m.wake(); K.say(S, 'he', '¡La estaba viendo!', 2.4); return; } if (what === 'put') stay(u, q); }
       else if (!m || !m.d.calm && !m.cast) { const A = u.who ? u.A : S.couple; if (!A.busy) { A.look({ x: p.x, y: p.y }); u.glance = 3.4; } if (S.rand() < 0.4) voice = voice || u; }
     }
-    if (!voice) return; const who = voice.who || (s.taste && (s.taste.he || 0) > (s.taste.she || 0) ? 'he' : S.rand() < 0.5 ? 'he' : 'she'), any = l => l[S.rand() * l.length | 0]; if (what === 'off') { K.say(S, who, any(['Oye…', 'Bueno, a otra cosa', '¿Ya no?']), 2); return; } if (what === 'pause') { K.say(S, who, any(['Voy por agua', '¿Más palomitas?']), 2); return; } if (what !== 'put') return;
+    if (!voice) return; const who = voice.who || (s.taste && (s.taste.he || 0) > (s.taste.she || 0) ? 'he' : S.rand() < 0.5 ? 'he' : 'she'), any = l => l[S.rand() * l.length | 0]; if (what === 'off') { K.say(S, who, any(['Oye…', 'Bueno, a otra cosa', '¿Ya no?']), 2); return; } if (what === 'pause') { K.say(S, who, any(['Voy por agua', '¿Más crispetas?']), 2); return; } if (what !== 'put') return;
     K.say(S, who, LIKES[s.id] ? any(LIKES[s.id]) : s.taste && s.taste[who] > 1.15 ? any(PLEASED) : any(FILM), 2.4); const A = voice.m && voice.m.cast ? voice.m.cast[0].A : voice.who ? voice.A : S.couple; if (s.taste && s.taste[who] > 1.15) { const h = A.anchor('heads'); K.love(S, h.x, h.y - 2, 4); }
   }
 

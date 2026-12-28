@@ -5,7 +5,7 @@
    ======================================== */
 
 const CHESS_WORDS = {
-  hello: ['¿Una partidita?', 'Acomodé las piezas. Bueno, casi todas.', 'Te hice chocolate para que pienses calientita.', 'Hoy juego en serio. Un poquito.', 'Pásale, mi vida, ya está puesto el tablero.'],
+  hello: ['¿Una partidita?', 'Acomodé las piezas. Bueno, casi todas.', 'Te hice chocolate para que pienses calientita.', 'Hoy juego en serio. Un poquito.', 'Ven, mi vida, ya está puesto el tablero.'],
   back: ['Aquí dejamos la nuestra.', 'No moví nada, lo juro.', 'La cuidé mientras no estabas.'],
   start: ['Tú primero, preciosa.', 'Las claras salen primero. Tú tienes las claras.', 'Sin prisa, tenemos toda la tarde.'],
   startDark: ['Me tocó empezar. A ver…', 'Voy primero. Y luego tú, con calma.'],
@@ -14,7 +14,7 @@ const CHESS_WORDS = {
   lost: ['¡Oye, esa era mía!', 'Ay. La quería mucho.', 'Me distraje viéndote.', 'Bien jugado, eh.', 'Tenía nombre, ¿sabes?'],
   lostQueen: ['¡Mi reina no! Bueno, la otra sigue enfrente de mí.', 'Se llevaron a mi reina. Mi reina se la llevó.'],
   check: ['Jaque, mi amor.', 'Jaque. Con cariño, pero jaque.', 'Ojito con tu rey: jaque.'],
-  checked: ['Uy, jaque a mí.', 'Ya me estás correteando.', 'Mi rey dice que hola y que adiós.'],
+  checked: ['Uy, jaque a mí.', 'Me tienes corriendo.', 'Mi rey dice que hola y que adiós.'],
   castle: ['Bien guardadito tu rey.', 'Ya se fue a su casita.'],
   idle: ['Tómate tu tiempo.', 'Aquí te espero, sin prisa.', '¿Más chocolate?', 'Te ves linda cuando piensas.'],
   win: ['¡Jaque mate! Me ganaste, y qué bonito.', '¡Jaque mate! Quiero la revancha y un beso.', 'Mate. Perdí la partida y estoy feliz, qué raro.'],
@@ -23,13 +23,35 @@ const CHESS_WORDS = {
   later: ['Aquí se queda, tal cual.', 'La seguimos cuando quieras.'],
 
   // Practising together. {mine} is a piece of his, {yours} one of hers
-  wait: ['Espera, ¿viste {mine}?', 'Un segundito: mira {mine}.', 'Antes de seguir, checa {mine}.'],
+  wait: ['Espera, ¿viste {mine}?', 'Un segundito: mira {mine}.', 'Antes de seguir, mira {mine}.'],
   waitMate: 'Espera, ahí tengo un mate. Mira a tu rey.',
   help: { nudge: ['Fíjate en {yours}.', 'Yo miraría {yours}.'], mate: 'Hay un mate escondido por ahí.', square: 'Desde aquí sale algo bueno.', arrow: 'Mira, así.' },
   undone: ['Va de nuevo.', 'Aquí no pasó nada.'],
 
+  // What he tells her while they play together (js/game/chess/coach.js)
+  coach: {
+    hello: ['Antes de empezar, lo importante: ganas si atrapas a mi rey, y pierdes si yo atrapo al tuyo. Lo demás ayuda a eso.', 'Mueves una, muevo una. Toca una pieza tuya y los puntitos te dicen a dónde puede ir.', 'Yo te voy contando qué hago y por qué. Si te enredas, «Pista». Si te arrepientes, «Regresar jugada». Aquí nadie tiene afán.'],
+    go: 'Dale. Los peones de en medio son un buen comienzo.',
+    // About her move
+    check: ['¡Eso es jaque! Mi rey está en la mira, y tengo que salvarlo antes que cualquier otra cosa.', '¡Jaque otra vez! Vas buscando que no tenga salida.'],
+    castle: 'Enroque. Tu rey quedó guardado y tu torre ya puede salir a trabajar.', promo: '¡Tu peón llegó hasta el fondo! Tremendo refuerzo.',
+    took: { 1: 'Te llevaste un peón. Vale 1, pero todos cuentan.', 2: 'Te llevaste mi caballo. Vale 3, buen botín.', 3: 'Te llevaste mi alfil. Vale 3, y me duele.', 4: '¡Mi torre! Esa vale 5.', 5: '¡Mi reina! Vale 9. Ahora mandas tú en el tablero.' },
+    centre: 'Muy bien: un peón al centro. Desde ahí estorba, y deja salir a los de atrás.', out: 'Eso, una pieza más en el juego. Las que se quedan en su casa no ayudan.', outToo: 'Ya salió también {yours}. Así se arma un buen equipo.', queen: 'Salió tu reina. Vale mucho, así que échale un ojo: todos la van a querer perseguir.',
+    // His move gives check. {ways}: what can be done about it
+    checked: 'Estás en jaque: {mine} mira a tu rey.', checkedAgain: 'Jaque con {mine}.', ways: ['quitar a tu rey', 'tapar con otra pieza', 'llevarte a quien lo ataca'], can: 'Aquí puedes {ways}.', only: 'Aquí la salida es {way}.',
+    // Something of hers can be taken
+    bare: ['Ojo: {mine} está mirando a {yours}, y ahí nadie cuida. Puedes quitarte, o poner a alguien que proteja.', 'Fíjate en la flecha: {mine} se podría llevar a {yours} gratis.'], worth: ['Mira la flecha: {mine} ataca a {yours}, que vale más. Ahí conviene quitarse.', 'Cuidado con {yours}: está en la mira de {mine}, y a mí me saldría muy barato.'],
+    gift: ['Antes de mover, date una vuelta por el tablero: hay algo mío que nadie está cuidando.', 'Psst. Una pieza mía quedó solita. ¿La encuentras?', 'Pregúntate siempre: ¿puedo llevarme algo gratis? Hoy la respuesta te va a gustar.'],
+    // At the beginning
+    tipCentre: 'Un consejo: mueve uno de estos dos peones. Les abre la puerta a tu alfil y a tu reina.', tipOut: 'Ahora toca despertar a los demás. Estos caballos y alfiles siguen en su casa.', tipOut2: 'Todavía hay alguien dormido por aquí. Sácalo a pasear.', tipCastle: 'Ya puedes enrocar: mueve a tu rey dos casillas hacia la torre, y queda guardadito.',
+    end: 'Ya casi no me queda nadie. Ahora se trata de encerrar a mi rey: jaque, y que no tenga a dónde ir.',
+    // Why he went there: by piece
+    why: { 1: 'Moví ese peón para hacerles espacio a los de atrás.', 2: 'Saqué mi caballo: desde ahí alcanza el centro del tablero.', 3: 'Puse mi alfil en una diagonal larga, para que mire lejos.', 4: 'Mi torre busca una columna vacía. Ahí es donde sirve.', castle: 'Yo también guardé a mi rey. Se llama enroque, y tú puedes hacer lo mismo.' },
+    look: ['Truco para cada turno: primero mira qué ataca mi última jugada. Luego piensa la tuya.', 'Antes de soltar una pieza, pregúntate si alguien mío llega a esa casilla.', 'Busca tres cosas, en orden: jaques, piezas gratis, y luego lo demás.']
+  },
+
   // At the lessons
-  yes: ['Eso.', 'Exacto.', 'Así mero.', 'Muy bien.', 'Perfecto, mi vida.', 'Eso es.'],
+  yes: ['Eso.', 'Exacto.', 'Así es.', 'Muy bien.', 'Perfecto, mi vida.', 'Eso es.'],
   almost: ['Esa también se puede. Ahora busca la otra.', 'No está mal, pero hay algo mejor.'],
   punish: ['Mira lo que puede hacer {mine}.', 'Ojo con {mine}.'],
   stale: 'Así mi rey queda ahogado y es empate. Busca otra.',
