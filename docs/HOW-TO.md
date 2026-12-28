@@ -41,7 +41,8 @@ Testing: open `index.html?scene=love-snow` (any weather, or `cabin`). More switc
 - **What he says**: `js/data/chess-words.js`. `{mine}` and `{yours}` become the name of a piece.
 - **What it pays**: `chess` in `js/data/economy.js`. A game that is given up pays nothing.
 - **How strong he is**: `LEVELS` at the top of `js/game/chess/engine.js`. `miss` is how often he overlooks something, `depth` how far he thinks.
-- **New pieces or boards**: `PIECES` and `BOARDS` in `js/game/chess/sets.js`.
+- **What the animals say across the board**: `js/data/chess-rivals.js`. How each of them plays: `RIVALS` in `engine.js`.
+- **New pieces or boards**: `js/game/chess/styles.js`, a line each; the price goes in `chess.styles` in `js/data/economy.js`. Look at every new one on every board: the pieces must stay clear.
 - **Another chess set for the house**: any thing with `use: 'chess'` in its line opens it. With `does: 'chess', around: 44` the two of them also sit down there on their own.
 
 ## What they do in the house

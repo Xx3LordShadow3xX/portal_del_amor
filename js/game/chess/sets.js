@@ -53,12 +53,13 @@ const ChessSets = (function () {
 
   /* ---------- Points in space ---------- */
 
-  function shape(kind, square) {
+  function shape(kind, square, form) {
     const px = square * SS, W = Math.ceil(Z.WIDE * px), H = Math.ceil(Z.TALL * px), n = W * H, cx = W / 2, cy = Z.FOOT * px;
-    const B = { W, H, px, z: new Float32Array(n).fill(-9), nx: new Float32Array(n), ny: new Float32Array(n), nz: new Float32Array(n), ox: new Float32Array(n), oy: new Float32Array(n), oz: new Float32Array(n) }, step = 0.62 / px;
+    const B = { W, H, px, z: new Float32Array(n).fill(-9), nx: new Float32Array(n), ny: new Float32Array(n), nz: new Float32Array(n), ox: new Float32Array(n), oy: new Float32Array(n), oz: new Float32Array(n), id: new Uint8Array(n) }, step = 0.62 / px;
     // x to the right, y up, z towards her; seen from a little above
-    const put = (x, y, z, a, b, c) => { const X = cx + x * px | 0, Y = cy - (y * ct - z * st) * px | 0; if (X < 0 || Y < 0 || X >= W || Y >= H) return; const i = Y * W + X, d = z * ct + y * st; if (d <= B.z[i]) return; B.z[i] = d; B.nx[i] = a; B.ny[i] = b * ct - c * st; B.nz[i] = c * ct + b * st; B.ox[i] = x; B.oy[i] = y; B.oz[i] = z; };
+    const put = (x, y, z, a, b, c) => { const X = cx + x * px | 0, Y = cy - (y * ct - z * st) * px | 0; if (X < 0 || Y < 0 || X >= W || Y >= H) return; const i = Y * W + X, d = z * ct + y * st; if (d <= B.z[i]) return; B.z[i] = d; B.id[i] = put.id; B.nx[i] = a; B.ny[i] = b * ct - c * st; B.nz[i] = c * ct + b * st; B.ox[i] = x; B.oy[i] = y; B.oz[i] = z; };
     const spin = (line, o) => { o = o || {}; for (const [r, y, a, b] of turned(line, step)) { const m = Math.max(6, Math.ceil(Math.PI * 2 * r / step)); for (let i = 0; i < m; i++) { const f = i / m * Math.PI * 2, c = Math.cos(f), s = Math.sin(f); if (o.skip && o.skip(f, y, r)) continue; const e = o.bend ? o.bend(f, y, r) : null; const R = e ? r + e[0] : r, q = e ? y + (e[1] || 0) : y; let nx = c * a, ny = b, nz = s * a; if (e && e[2]) { nx -= s * e[2]; nz += c * e[2]; const l = Math.hypot(nx, ny, nz); nx /= l; ny /= l; nz /= l; } put(R * c, q, R * s, nx, ny, nz); } } };
+    put.id = 0; if (form) { if (form(put, kind, step, { spin, foot, LATHE })) { finish(); return B; } }
     // A box with round edges, for the cross and the walls of the tower's teeth
     const block = (x, y, z, w, h, d, r) => { const f = (u, v, k, sx, sy, sz) => { const q = [Math.max(Math.abs(u) - 1 + r / sx, 0) * sx * Math.sign(u), Math.max(Math.abs(v) - 1 + r / sy, 0) * sy * Math.sign(v)], e = Math.hypot(q[0], q[1]) / r; return [q[0], q[1], e]; };
       for (let a = -w; a <= w; a += step) for (let b = -h; b <= h; b += step) { const [p, q, e] = f(a / w, b / h, 0, w, h); if (e > 1) continue; const c = Math.sqrt(1 - e * e), Zz = d - r + r * c; put(x + a, y + b, z + Zz, p / r, q / r, c); put(x + a, y + b, z - Zz, p / r, q / r, -c); }
@@ -73,10 +74,12 @@ const ChessSets = (function () {
       spin(LATHE[3], { bend: (f, y, r) => { if (y < 0.68 || y > 0.93) return null; const x = r * Math.cos(f), z = r * Math.sin(f), d = (x * 0.78 + (y - 0.83) * 0.62); if (z < -0.05 || x < -0.02) return null; const k = Math.exp(-d * d / 0.00016); return k > 0.02 ? [-0.05 * k, 0, 0] : null; } });
     } else if (kind === 6) { spin(LATHE[6]); block(0, 1.185, 0, 0.026, 0.082, 0.024, 0.012); block(0, 1.2, 0, 0.068, 0.025, 0.024, 0.012);
     } else { spin(LATHE[kind]); if (kind === 2) horse(put, step); }
+    finish(); return B;
+    function finish() {
     // Points leave pin holes: what lies in one is taken from beside it
     const holes = []; for (let y = 1; y < H - 1; y++) for (let x = 1; x < W - 1; x++) { const i = y * W + x, t = B.z[i] + 0.07; for (const d of [1, W]) if (B.z[i - d] > t && B.z[i + d] > t && Math.abs(B.z[i - d] - B.z[i + d]) < 0.05) { holes.push(i, i - d); break; } }
-    for (const q of ['z', 'nx', 'ny', 'nz', 'ox', 'oy', 'oz']) { const from = B[q].slice(); for (let k = 0; k < holes.length; k += 2) B[q][holes[k]] = from[holes[k + 1]]; }
-    shade(B); return B;
+    for (const q of ['z', 'nx', 'ny', 'nz', 'ox', 'oy', 'oz', 'id']) { const from = B[q].slice(); for (let k = 0; k < holes.length; k += 2) B[q][holes[k]] = from[holes[k + 1]]; }
+    shade(B); }
   }
 
   /* The knight: a drawn outline, blown up like dough, then cut with a knife. 100 = its height above the foot */
@@ -121,20 +124,20 @@ const ChessSets = (function () {
     wood: { name: 'Madera', light: wood('#f1d3a0', '#d6a566', { edge: '#5b3216', edgeK: 0.75 }), dark: wood('#6d3522', '#34120b', { edge: '#f2bf92', edgeK: 0.46, lift: 0.1 }) }
   };
 
-  function coat(B, m, square) {
-    const { W, H } = B, w = Math.round(W / SS), h = Math.round(H / SS), out = new Float32Array(w * h * 4), q = { c: [0, 0, 0], x: 0, y: 0, z: 0 }, E = hex(m.edge);
+  function coat(B, m, square, kind) {
+    const { W, H } = B, w = Math.round(W / SS), h = Math.round(H / SS), out = new Float32Array(w * h * 4), q = { c: [0, 0, 0], x: 0, y: 0, z: 0, kind }, E = hex(m.edge);
     for (let y = 0; y < H; y++) for (let x = 0; x < W; x++) {
-      const i = y * W + x; if (B.z[i] < -8) continue; const X = x / SS | 0, Y = y / SS | 0; if (X >= w || Y >= h) continue; const nx = B.nx[i], ny = B.ny[i], nz = B.nz[i], d = 1 - B.dark[i] * 0.72;
-      q.x = B.ox[i]; q.y = B.oy[i]; q.z = B.oz[i]; q.nx = nx; q.ny = ny; q.nz = nz; m.paint(q);
-      const key = Math.max(0, nx * KEY[0] + ny * KEY[1] + nz * KEY[2]), fill = Math.max(0, nx * FILL[0] + ny * FILL[1] + nz * FILL[2]), sky = 0.5 + 0.5 * ny, lit = (0.2 + 0.18 * sky + 0.86 * key + 0.2 * fill) * d, back = Math.pow(1 - clamp(nz, 0, 1), 3);
+      const i = y * W + x; if (B.z[i] < -8) continue; const X = x / SS | 0, Y = y / SS | 0; if (X >= w || Y >= h) continue; let nx = B.nx[i], ny = B.ny[i], nz = B.nz[i]; const d = 1 - B.dark[i] * (m.deep || 0.72); q.glow = 0;
+      q.x = B.ox[i]; q.y = B.oy[i]; q.z = B.oz[i]; q.nx = nx; q.ny = ny; q.nz = nz; q.id = B.id[i]; m.paint(q); if (m.fold) { [nx, ny, nz] = m.fold(q); }
+      const key = Math.max(0, nx * KEY[0] + ny * KEY[1] + nz * KEY[2]), fill = Math.max(0, nx * FILL[0] + ny * FILL[1] + nz * FILL[2]), sky = 0.5 + 0.5 * ny, lit = ((0.2 + 0.18 * sky + 0.86 * key + 0.2 * fill) * d) * (1 - q.glow) + q.glow, back = Math.pow(1 - clamp(nz, 0, 1), 3);
       // What the lacquer mirrors: a window up to the left, and the room
       const rx = 2 * nz * nx, ry = 2 * nz * ny, rz = 2 * nz * nz - 1, s = Math.pow(Math.max(0, rx * KEY[0] + ry * KEY[1] + rz * KEY[2]), m.sharp) * m.gloss, a = rx / (rz + 1.4), b = ry / (rz + 1.4), pane = soft(-0.62, -0.56, a) * (1 - soft(-0.24, -0.18, a)) * soft(0.16, 0.22, b) * (1 - soft(0.62, 0.68, b)) * (1 - 0.75 * (1 - soft(0.008, 0.02, Math.abs(a + 0.4)))) * (1 - 0.75 * (1 - soft(0.008, 0.02, Math.abs(b - 0.42)))), shine = (s * 0.5 + pane * m.coat) * d, rim = back * (m.lift || 0.05) * (0.4 + sky);
-      const j = (Y * w + X) * 4, k = m.edgeK * soft(0.42, 0.1, nz) * 0.6; for (let c = 0; c < 3; c++) out[j + c] += mix(q.c[c] * lit * [1.04, 1, 0.94][c], E[c], k) + shine * [1, 0.97, 0.9][c] + rim * [1, 0.86, 0.72][c]; out[j + 3]++;
+      const j = (Y * w + X) * 4, k = m.edgeK * soft(0.42, 0.1, nz) * 0.6; for (let c = 0; c < 3; c++) out[j + c] += mix(q.c[c] * lit * [1.04, 1, 0.94][c], E[c], k) + shine * (m.tint ? m.tint[c] : [1, 0.97, 0.9][c]) + rim * (m.halo ? m.halo[c] : [1, 0.86, 0.72][c]); out[j + 3]++;
     }
     const can = document.createElement('canvas'); can.width = w; can.height = h; const g = can.getContext('2d'), img = g.createImageData(w, h), full = SS * SS;
     // A thin line around it, so that it stands out on either colour
     for (let i = 0; i < w * h; i++) { const n = out[i * 4 + 3]; let a = n / full, r = n ? out[i * 4] / n : 0, G = n ? out[i * 4 + 1] / n : 0, b = n ? out[i * 4 + 2] / n : 0; if (a < 1) { let near = 0; const x = i % w; for (const [dx, k] of [[-1, 1], [1, 1], [-w, 1], [w, 1], [-w - 1, 0.7], [-w + 1, 0.7], [w - 1, 0.7], [w + 1, 0.7]]) { const j = i + dx; if (j < 0 || j >= w * h || Math.abs(j % w - x) > 1) continue; near = Math.max(near, out[j * 4 + 3] / full * k); } const e = near * (1 - a) * m.edgeK, t = a + e; if (t > 0) { r = (r * a + E[0] * e) / t; G = (G * a + E[1] * e) / t; b = (b * a + E[2] * e) / t; } a = t; } img.data[i * 4] = clamp(r, 0, 1) * 255; img.data[i * 4 + 1] = clamp(G, 0, 1) * 255; img.data[i * 4 + 2] = clamp(b, 0, 1) * 255; img.data[i * 4 + 3] = a * 255; }
-    Z.typed(img, Z.cell(square), m.typed || MEN); g.putImageData(img, 0, 0); return can;
+    const fine = m.fine && m.fine[kind]; Z.typed(img, fine ? Math.max(4, Math.round(square / 22)) : Z.cell(square), fine ? FACES : m.typed || MEN); g.putImageData(img, 0, 0); return can;
   }
 
   /* ---------- Characters ----------
@@ -142,7 +145,7 @@ const ChessSets = (function () {
      screen of characters, thick ones where there is light. Between them it is darker. The
      outline of the shape stays sharp, so that a piece is known at a glance */
 
-  const MEN = { between: 0.68, ink: 1.32, own: 0.45 }, WOOD = { between: 0.88, ink: 1.06, own: 0.6 }, atlases = {}, cloths = {};
+  const FACES = { between: 0.9, ink: 1.1, own: 0.86 }, MEN = { between: 0.68, ink: 1.32, own: 0.45 }, WOOD = { between: 0.88, ink: 1.06, own: 0.6 }, atlases = {}, cloths = {};
   Z.cell = square => Math.max(4, Math.round(square / 13));
   const atlasOf = cw => atlases[cw] || (atlases[cw] = (() => { const a = new WOL.GlyphAtlas(cw, cw * 2), w = cw * 16, px = a.canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, cw * 32).data; a.mask = new Float32Array(w * cw * 32); for (let i = 0; i < a.mask.length; i++) a.mask[i] = px[i * 4 + 3] / 255; return a; })());
   Z.typed = function (img, cw, o) {
@@ -168,8 +171,8 @@ const ChessSets = (function () {
   };
   Z.work = function (ms) {
     const end = performance.now() + (ms || 0); while (todo.length) {
-      const t = todo[0], sk = t.kind + '/' + t.square; let B = shapes.get(sk); if (!B) { shapes.set(sk, B = shape(t.kind, t.square)); if (shapes.size > 14) shapes.delete(shapes.keys().next().value); if (performance.now() > end) return false; }
-      done.set(t.key, coat(B, (Z.PIECES[t.style] || Z.PIECES.wood)[t.side ? 'dark' : 'light'], t.square)); if (done.size > 90) done.delete(done.keys().next().value); todo.shift(); if (performance.now() > end) return !todo.length;
+      const t = todo[0], look = Z.PIECES[t.style] || Z.PIECES.wood, sk = (look.form ? t.style : '') + t.kind + '/' + t.square; let B = shapes.get(sk); if (!B) { shapes.set(sk, B = shape(t.kind, t.square, look.form)); if (shapes.size > 14) shapes.delete(shapes.keys().next().value); if (performance.now() > end) return false; }
+      done.set(t.key, coat(B, look[t.side ? 'dark' : 'light'], t.square, t.kind)); if (done.size > 90) done.delete(done.keys().next().value); todo.shift(); if (performance.now() > end) return !todo.length;
     } return true;
   };
 
@@ -177,6 +180,6 @@ const ChessSets = (function () {
   const veneer = (q, c, u, v, way, seed, power) => { const a = way ? u : v, b = way ? v : u, w = noise(a * 0.7 + seed, b * 1.6, seed) * 2.6, r = Math.sin((b * 9 + w * 3.2) * 2.4), f = noise(a * 3 + seed, b * 62, 3) - 0.5, k = 1 + power * (r * 0.07 + f * 0.2 + (hash(seed, 3, 5) - 0.5) * 0.16); q[0] = c[0] * k; q[1] = c[1] * k; q[2] = c[2] * (k * 1.06 - 0.06); };
   const timber = (name, light, dark, rim, o) => { const l = hex(light), d = hex(dark), r = hex(rim); return Object.assign({ name, gloss: 0.1, line: '#d9a964', words: '#efcf9c', square(q, u, v, k) { veneer(q, k ? d : l, u, v, k, (Math.floor(u) + Math.floor(v) * 8) * 7.3 + 1, 1); }, frame(q, u, v, side) { veneer(q, r, u, v, side, 40 + side, 1.3); } }, o); };
   Z.BOARDS = { walnut: timber('Nogal', '#e9c99c', '#a56b40', '#5a2f1c') };
-  Z.noise = noise; Z.hex = hex;
+  Object.assign(Z, { noise, hex, hash, mix, soft, clamp, timber, shapes: () => shapes.size });
   return Z;
 })();

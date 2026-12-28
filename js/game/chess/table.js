@@ -1,19 +1,23 @@
 /* ========================================
    CHESS / TABLE
-   Where they play: a wooden table by candle light, and whoever sits on the other side of it.
+   Where they play: a wooden table by candle light, and whoever sits on the other side of it:
+   he, or one of the animals.
 
      ChessTable.set({ x, edge, size, foot })   in pixels of the page: the middle of the board, the far edge of
                                          the table, how tall he would stand, and where the board ends
      ChessTable.draw(fb, S, dt)          over the soft room
      ChessTable.mood(name, seconds)      'think' 'talk' 'laugh' 'cheer' 'shy' 'wait' 'look' 'clap'
-     ChessTable.head()                   { x, y } of his head in pixels, for what he says
+     ChessTable.seat(who, now)           'him' or one of the animals. now: without the changing of places
+     ChessTable.hide(seconds)            ducks behind the table for a moment: only the ears are left
+     ChessTable.head()                   { x, y } of the head in pixels, for what is said
    ======================================== */
 
 const ChessTable = (function () {
   const { clamp, lerp, smooth, glyph, Noise, Color } = WOL, { noise2, hash2 } = Noise, T = {}, G = Array.from(' .-~=≈').map(glyph), STEAM = Array.from("~∙°'").map(glyph);
-  let q = null, desk = null, key = '', him = null, forS = null, t = 0, mood = 'wait', left = 0, next = 3, puffs = [];
+  let q = null, desk = null, key = '', him = null, forS = null, t = 0, mood = 'wait', left = 0, next = 3, puffs = [], who = 'him', wish = 'him', up = 1, low = 0, rest = null;
   T.set = o => { q = o; key = ''; };
-  T.reset = () => { him = null; desk = null; mood = 'wait'; left = 0; next = 2; };
+  T.seat = (w, now) => { wish = w; if (now && who !== w) { who = w; him = null; up = 1; } }; T.hide = s => { low = s; };
+  T.reset = () => { him = null; up = 1; low = 0; desk = null; mood = 'wait'; left = 0; next = 2; };
   const flame = () => 0.9 + 0.07 * Math.sin(t * 7.1) + 0.06 * noise2(t * 3.3, 4);
 
   function plank(fb, S) {
@@ -30,8 +34,11 @@ const ChessTable = (function () {
   T.draw = function (fb, S, dt) {
     if (!q) return; t += dt; const R = Weather.renderer, { cols, rows } = fb, sig = cols + 'x' + rows + JSON.stringify(q); if (sig !== key || !desk || desk.n !== fb.n) { key = sig; plank(fb, S); } if (forS !== S) { forS = S; him = null; }
     const [hx, ey] = R.toCells(q.x, q.edge), scale = R.toCells(q.size, 0)[0];
-    if (!him) him = WOL.placeCouple(S, { only: 'he', x: hx, y: 0, scale, pose: 'standing', facing: 'front', lighting: { rimSide: -1, rimPower: 0.5, show: 0.9, warm: 0.5 } });
-    him.at.x = hx; him.at.scale = scale; him.at.y = ey + scale * 0.60 / S.aspect; act(dt); him.update(dt); him.draw(fb);
+    // Changing places: one goes down behind the table, the other comes up
+    if (who !== wish) { up -= dt / 0.28; if (up <= 0) { up = 0; who = wish; him = null; mood = 'wait'; next = 0.6; } } else { low = Math.max(0, low - dt); up += ((low > 0 ? 0.42 : 1) - up) * Math.min(1, dt * 7); } const down = (1 - up) * scale * 0.62 / S.aspect, light = { rimSide: -1, rimPower: 0.5, show: 0.9, warm: 0.5 };
+    if (!him && who === 'him') him = WOL.placeCouple(S, { only: 'he', x: hx, y: 0, scale, pose: 'standing', facing: 'front', lighting: light });
+    if (!him) { him = WOL.placePet(S, { kind: who, x: hx, y: 0, scale: scale * BIG[who], pose: 'sitting', facing: 'front', shy: true, lighting: light }); him.update(0.01); const h = him.anchor('head'); rest = { x: h.x - hx, y: h.y, s: scale }; }
+    if (who === 'him') { him.at.x = hx; him.at.scale = scale; him.at.y = ey + scale * 0.60 / S.aspect + down; } else { const k = scale / rest.s; him.at.x = hx - rest.x * k; him.at.scale = scale * BIG[who]; him.at.y = ey - scale * HEAD[who] / S.aspect - rest.y * k + down; } act(dt); him.update(dt); him.draw(fb);
     // The table hides the rest of him
     const fl = flame(), list = things(), can = list[0], [lx, ly] = can ? R.toCells(can.x, can.y - 60 * can.k / 1.2) : [cols * 0.2, ey]; for (let r = Math.max(0, Math.floor(ey)); r < rows; r++) for (let c = 0; c < cols; c++) {
       const i = r * cols + c; fb.copyCell(i, desk, i); const dx = (c - lx) / (cols * 0.42), dy = (r - ly) * S.aspect / (cols * 0.42), far = Math.sqrt(dx * dx + dy * dy), sh = 0.34 + 0.76 * fl * Math.exp(-far * far * 0.85); const m = Math.abs(c + 0.5 - hx) < scale * 0.2 && r < ey + 5 ? 0.62 + 0.076 * (r - ey) : 1;
@@ -45,6 +52,9 @@ const ChessTable = (function () {
     puffs = puffs.filter(p => { p.t += dt; const c = Math.round(p.x + Math.sin(p.t * 2 + p.x) * 1.2), r = Math.round(p.y - p.t * 2.6); if (fb.inside(c, r)) fb.ink(r * cols + c, p.g, 1, 0.94, 0.88, 0.4 * Math.sin(Math.min(1, p.t / 1.8) * Math.PI)); return p.t < 1.8; });
   };
 
+  // The animals: how large, and how far above the edge their head is
+  const BIG = { cat: 1.12, luna: 1.12, dog: 0.98, saga: 0.98, pup: 1.36 }, HEAD = { cat: 0.2, luna: 0.2, dog: 0.24, saga: 0.24, pup: 0.17 };
+
   /* ---------- What he does meanwhile ---------- */
 
   const DO = {
@@ -54,11 +64,18 @@ const ChessTable = (function () {
     look: [[{ hands: ['side', 'side'], look: 'down', fwd: 0.06 }, 3]], shy: [[{ hands: ['nape', 'side'], look: 'out', head: 0.2 }, 3]], clap: [[{ hands: ['work', 'work'], look: 'out' }, 2]]
   };
   T.mood = function (name, seconds) {
-    if (!him) return; left = seconds || 0; mood = name; next = 0; if (name === 'laugh') { him.laugh(seconds || 1.6); mood = 'wait'; next = seconds || 1.6; } else if (name === 'cheer') { him.pose('cheering', { seconds: 0.5 }); next = seconds || 1.8; mood = 'wait'; }
+    if (!him) return; left = seconds || 0; mood = name; next = 0; if (who !== 'him') { petMood(name); return; } if (name === 'laugh') { him.laugh(seconds || 1.6); mood = 'wait'; next = seconds || 1.6; } else if (name === 'cheer') { him.pose('cheering', { seconds: 0.5 }); next = seconds || 1.8; mood = 'wait'; }
   };
+  // An animal at the board: looks at the pieces, tilts its head, is glad, or lets itself fall
+  const board = () => { const [x, y] = Weather.renderer.toCells(q.x, q.edge + 120); return { x, y }; };
+  function petMood(name) {
+    const calm = who === 'luna' || who === 'saga'; next = 2.4 + Math.random() * 2; if (name === 'think' || name === 'look') { him.look(board()); if (name === 'think' && Math.random() < 0.6) him.habit(calm ? 'slow' : 'tilt'); next = left || 3; return; } him.look(null);
+    if (name === 'cheer' || name === 'laugh') { him.habit('ears'); him.habit('thump'); if (!calm) him.hop(who === 'pup' ? 0.8 : 0.45); } else if (name === 'shy') { if (who === 'saga') T.hide(1.5); else him.habit(who === 'cat' ? 'look' : who === 'luna' ? 'slow' : 'ears'); } else if (name === 'clap') him.habit('thump'); else if (name === 'talk') him.habit(calm ? 'slow' : 'tilt');
+  }
   function act(dt) {
+    if (who !== 'him') { if (left > 0 && (left -= dt) <= 0) { mood = 'wait'; him.look(null); } if ((next -= dt) > 0) return; next = 2.5 + Math.random() * 4; if (mood === 'wait') { if (Math.random() < 0.4) him.look(board()); else { him.look(null); const h = ['tilt', 'ears', 'look', 'lick', 'slow', 'yawn']; him.habit(h[Math.random() * h.length | 0]); } } return; }
     if (left > 0 && (left -= dt) <= 0) { mood = 'wait'; next = 0; } if ((next -= dt) > 0) return; const l = DO[mood] || DO.wait, p = l[Math.random() * l.length | 0]; next = p[1] * (0.8 + Math.random() * 0.7); him.pose('standing', Object.assign({ seconds: 0.55 }, p[0]));
   }
-  T.head = () => { const R = Weather.renderer; if (!him) return null; const h = him.anchor('his-head'); return { x: h.x * R.cw / R.dpr, y: h.y * R.ch / R.dpr, s: q.size }; };
+  T.head = () => { const R = Weather.renderer; if (!him) return null; const h = him.anchor(who === 'him' ? 'his-head' : 'head'); return { x: h.x * R.cw / R.dpr, y: h.y * R.ch / R.dpr, s: q.size }; };
   return T;
 })();

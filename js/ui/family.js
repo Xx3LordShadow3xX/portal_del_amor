@@ -63,12 +63,14 @@ const Family = (function () {
 
   /* ---------- Portraits, in the same characters as the house ---------- */
 
-  function portrait(u) {
-    const q = portraits.get(u), m = q.mini = new WOL.Mini(q.c, { cols: 20, rows: 9, size: 0.86 }), S = m.S, light = isPet(u) ? { body: '#8d6a6c', shade: '#4c3148', rim: '#ffd9c0', rimPower: 0.35, show: 0.86 } : { body: '#6d5152', shade: '#3c2840', rim: '#e8b8a4', rimPower: 0.2, show: 0.8 }; if (away(u)) Object.assign(light, { body: '#1c0d22', shade: '#120817', rim: '#8a5d86', rimPower: 0.5, show: 0.02 }); m.clear();
+  // Family.portrait(canvas, u, gone): for other pages too. gone: only a dark shape
+  F.portrait = (canvas, u, gone) => {
+    const m = new WOL.Mini(canvas, { cols: 20, rows: 9, size: 0.86 }), S = m.S, light = isPet(u) ? { body: '#8d6a6c', shade: '#4c3148', rim: '#ffd9c0', rimPower: 0.35, show: 0.86 } : { body: '#6d5152', shade: '#3c2840', rim: '#e8b8a4', rimPower: 0.2, show: 0.8 }; if (gone) Object.assign(light, { body: '#1c0d22', shade: '#120817', rim: '#8a5d86', rimPower: 0.5, show: 0.02 }); m.clear();
     if (isPet(u)) { const p = WOL.placePet(S, { kind: u, x: 9.7, y: 9, scale: 88 * (u === 'pup' ? 1.2 : u === 'dog' || u === 'saga' ? 0.8 : 1), pose: 'sitting', facing: 'front', context: 'default', lighting: light, shy: true }); p.update(0.01); const h = p.anchor('head'); p.at.x += 9.7 - h.x; p.at.y += 5.1 - h.y; p.update(0.01); p.draw(m.fb); }
     else { const c = WOL.placeCouple(S, { x: 9.7, y: 30, scale: u === 'two' ? 54 : 76, only: u === 'two' ? undefined : u, pose: u === 'two' ? 'leaning-together' : 'standing', facing: 'front', context: 'default', lighting: light }); c.glance = [0, 0]; c.update(0); const h = c.anchor('heads'); c.at.x += 9.7 - h.x; c.at.y += (u === 'two' ? 4.4 : 4.9) - h.y; c.repaint(); c.update(0); c.draw(m.fb); }
-    m.show();
-  }
+    m.show(); return m;
+  };
+  const portrait = u => { const q = portraits.get(u); q.mini = F.portrait(q.c, u, away(u)); };
   // A room of the house she is in goes by its name; one of the other house says which house
   function placeName(at, R) { const [h, r] = at.split('/'), H = HOUSES[h]; return R && R.room.split('/')[0] !== h ? (r === H.start ? H.name : H.rooms[r].name + ', ' + H.name) : H.rooms[r].name; }
   function whereIs(u, brief) {
