@@ -12,6 +12,8 @@
 .book-edge[hidden] { display: none; }
 .open-book.held, .open-book.held * { cursor: grabbing; }
 .stage:not([inert]) .book-leaf, .stage:not([inert]) .book-corner, .stage:not([inert]) .book-edge { pointer-events: auto; }
+/* The spare pair waits, empty, on top of the one she reads */
+.stage:not([inert]) .book-leaf:empty { pointer-events: none; }
 .book-leaf.right { align-items: center; }
 .book-leaf h3 { margin: 0 0 4px; font: 400 clamp(24px, 2.2vw, 32px)/1.2 var(--hand); color: #8a1f46; text-wrap: balance; }
 .book-leaf p { margin: 0 0 10px; font: 400 clamp(16px, 1.3vw, 20px)/1.45 var(--hand); text-wrap: pretty; }
