@@ -69,7 +69,7 @@ const Paint = (function () {
   function menu() {
     page('menu', 'Pintura'); const list = P.list.slice().reverse(), open_ = list.find(p => !p.ok); still = list[0] || null; const big = (name, about, fn, main) => { const b = button('chess-big' + (main ? ' main' : ''), el.body, '', fn); make('b', '', b, name); if (about) make('span', '', b, about); return b; };
     if (open_) big('Seguir con ' + (open_.n ? '«' + open_.n + '»' : 'el que empezaste'), 'Está donde lo dejaste', () => paint(open_), true); const b = big('Pintar algo nuevo', 'Un lienzo en blanco o un dibujo para colorear', () => fresh(), !open_);
-    const who = make('div', 'paint-who', el.body); make('span', '', who, 'O que pinten ellos'); for (const k of ['he', 'she']) button('pill', who, k === 'he' ? 'Él' : 'Ella', () => { WOL.Easel.ask(k); Stage.close(); });
+    const who = make('div', 'paint-who', el.body); make('span', '', who, 'O que pinte'); for (const k of ['he', 'she']) button('pill', who, k === 'he' ? 'Él' : 'Ella', () => { WOL.Easel.ask(k); Stage.close(); });
     if (list.length) { make('h3', '', el.body, 'Tus cuadros'); const grid = make('div', 'paint-shelf', el.body); for (const p of list) { const q = tile(grid, P.title(p), p.ok ? '' : 'Sin terminar', c => picture(c, p, 118), () => p.ok ? look(p) : paint(p)); void q; } }
     whole(); (open_ ? el.body.firstChild : b).focus({ preventScroll: true }); say(list.length ? one(W.open) : W.first);
   }

@@ -72,6 +72,13 @@ Testing: open `index.html?scene=love-snow` (any weather, or `cabin`). More switc
 - **Her pictures** are kept in her progress, up to 40, and are things of the house without a price: `js/game/paint/gallery.js`. The export code takes them along.
 - **Another easel**: any thing with `does: 'easel'` and `use: 'paint'` in its line.
 
+## The books
+
+- **What he says, and the inks**: `js/data/book-words.js`.
+- **A new cover drawing or colour**: `COVERS` and `COLORS` in `js/game/books/shelf.js`; the drawing itself goes under `motif`.
+- **Her books** are kept in her progress, up to 40 of 80 pages each, and are things of the house without a price. The export code takes them along.
+- **Another desk or bookcase**: `use: 'write'` or `use: 'library'` in its line.
+
 ## What they do in the house
 
 Three small files work together:

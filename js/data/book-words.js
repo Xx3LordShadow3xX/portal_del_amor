@@ -1,0 +1,11 @@
+/* ========================================
+   DATA / BOOK WORDS
+   What he says while she writes, and the names on the card. The page: js/game/books/books.js.
+   ======================================== */
+
+const BOOK_WORDS = {
+  first: '¿Vas a escribir un libro? Quiero ser el primero en leerlo. Cuando tú digas.', open: ['La escritora ya llegó.', 'Le saqué punta al lápiz, por si acaso.', '¿Uno nuevo o seguimos con el de ayer?', 'Silencio, que aquí se escribe.'], cover: ['La portada primero. Así ya se siente libro.', 'Escoge con calma. Un libro sí se juzga por la portada, un poquito.'], blank: ['La primera línea es la más difícil. Empieza por la segunda.', 'Puede ser un cuento, un diario o la lista del mercado. Todo cuenta.', 'Yo no miro. Bueno, solo un poquito.'], back: ['Quedaste justo aquí.', 'Te guardé la página.', 'Sigue. Yo estaba esperando qué pasaba.'],
+  watch: ['Qué lindo se oye el lápiz.', '¿Salgo yo en ese libro?', 'Tú escribe. Yo cuido que Misi no se siente encima.', 'Te estás sonriendo sola. Va bueno.', 'No me cuentes el final.', 'Escribes y se te olvida el mundo. Me encanta.', 'Sin afán. Los libros buenos se demoran.'], idle: ['Si no sabes qué sigue, descríbeme lo que ves por la ventana.', '¿Y si alguien toca la puerta en ese momento?', 'Descansa un ratico. La historia no se va.'],
+  many: { 40: 'Eso ya es una página de verdad.', 200: 'Doscientas palabras. Vas volando.', 600: 'Seiscientas palabras. Esto ya es un cuento.', 1500: 'Mil quinientas palabras. Voy a tener que hacerte una biblioteca.' }, saved: ['Guardado. Cuando quieras seguimos.', 'Queda en tu biblioteca, con tu nombre de autora.', 'Listo. Lo dejo donde lo encuentres.'],
+  full: 'El libro se llenó. Ahora toca el segundo tomo.', most: 'Ya tienes {n} libros. Para empezar otro, primero borra uno.', sure: '¿Seguro que borramos este libro? No se puede recuperar.', gone: 'Listo. Hacemos otro.', stands: 'Está en tu casa. Tócalo ahí y se abre.', lost: 'Aquí iba un cuadro que ya no está.', glue: ['¿Cuál pegamos?', 'Un libro con cuadros. Qué lujo.'], glued: 'Quedó de lujo ahí.', inks: [['#4a2334', 'Tinta café'], ['#27418a', 'Tinta azul'], ['#a8245c', 'Tinta fucsia'], ['#2c6640', 'Tinta verde']]
+};

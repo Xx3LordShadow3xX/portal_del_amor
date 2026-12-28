@@ -13,10 +13,11 @@
        cover: '#7c2440', ribbon: '#d8486f'
      })
      book.open(p)  book.flip(p)  book.step(1)  book.close()  book.size()  book.fill() writes it again
+     book.cover('#7c2440')  another colour     book.ends()  there are more or fewer pages now
      book.tick(dt)  book.draw(fb, S)  book.key(e) -> was it for the book?      every frame, every key
      book.now  book.rect  book.el
 
-   Used by the chess notebook (js/game/chess/book.js) and the cookbook (js/game/kitchen/).
+   Used by the chess notebook (js/game/chess/book.js), the cookbook (js/game/kitchen/) and her own books (js/game/books/).
    ======================================== */
 
 const makeOpenBook = function (root, o) {
@@ -40,10 +41,10 @@ const makeOpenBook = function (root, o) {
   // Where the free edge of the leaf is, seen from the middle: 1 at its own side, -1 at the other
   const reach = q => Math.cos(q.e * Math.PI);
   function pose() {
-    const r = reach(turn), d = turn.d, half = rect.w / 2, cut = v => Math.max(0, v * half - 30) + 'px', side = d > 0 ? 1 : 0, was = turn.old.pair, is = [el.left, el.right], fold = (n, k) => { n.style.visibility = k > 0.02 ? '' : 'hidden'; n.style.transform = 'scaleX(' + Math.max(0, k).toFixed(4) + ')'; n.style.zIndex = 2; }, hide = (n, k) => { n.style.clipPath = k > 0 ? n.classList.contains('left') ? 'inset(0 ' + cut(k) + ' 0 0)' : 'inset(0 0 0 ' + cut(k) + ')' : ''; };
+    const r = reach(turn), d = turn.d, half = rect.w / 2, cut = v => Math.max(0, v * half - 30) + 'px', side = d > 0 ? 1 : 0, was = turn.old.pair, is = [el.left, el.right], fold = (n, k) => { n.style.opacity = k > 0.02 ? '' : 0; n.style.transform = 'scaleX(' + Math.max(0, k).toFixed(4) + ')'; n.style.zIndex = 2; }, hide = (n, k) => { n.style.clipPath = k > 0 ? n.classList.contains('left') ? 'inset(0 ' + cut(k) + ' 0 0)' : 'inset(0 0 0 ' + cut(k) + ')' : ''; };
     fold(was[side], r); fold(is[1 - side], -r); hide(is[side], r); hide(was[1 - side], -r);
   }
-  const plain = n => { n.style.visibility = n.style.transform = n.style.zIndex = n.style.clipPath = ''; };
+  const plain = n => { n.style.opacity = n.style.transform = n.style.zIndex = n.style.clipPath = ''; };
   // The leaf has come down: on the new side, or back where it was
   function settle(yes) {
     const q = turn; if (!q) return; turn = null; press = null; el.classList.remove('held'); if (!yes) { now = q.old.now; [el.left, el.right] = q.old.pair; ends(); if (o.back) o.back(q.old.own, now); } for (const n of el.pairs.flat()) { plain(n); if (n !== el.left && n !== el.right) n.replaceChildren(); } if (yes) o.done(q.p);
@@ -54,7 +55,7 @@ const makeOpenBook = function (root, o) {
   function grabs() {
     const middle = () => rect.x + rect.w / 2;
     el.addEventListener('pointerdown', e => {
-      if (e.button || press || !now || e.target.closest('button') || !e.target.closest('.book-leaf, .book-edge')) return; if (turn) settle(turn.go ? turn.go.to > 0 : false); const x = e.clientX - middle(), d = x > 0 ? 1 : -1, edge = e.target.classList.contains('book-edge'); if (!beside(d)) return;
+      if (e.button || press || !now || e.target.closest('button, textarea') || !e.target.closest('.book-leaf, .book-edge')) return; if (turn) settle(turn.go ? turn.go.to > 0 : false); const x = e.clientX - middle(), d = x > 0 ? 1 : -1, edge = e.target.classList.contains('book-edge'); if (!beside(d)) return;
       press = { id: e.pointerId, x: e.clientX, y: e.clientY, d, s: clamp(Math.abs(x) / (rect.w / 2), 0.3, 1), edge, path: [[e.timeStamp, 1]] }; if (edge) { e.preventDefault(); hold(e); }
     });
     const hold = e => { try { el.setPointerCapture(e.pointerId); } catch (x) { void x; } el.classList.add('held'); };
@@ -77,7 +78,8 @@ const makeOpenBook = function (root, o) {
 
   /* ---------- Paper, in characters ---------- */
 
-  const PAPER = WOL.Color.hex('#f7e8d3'), COVER = WOL.Color.hex(o.cover || '#7c2440'), GOLD = WOL.Color.hex('#e8b86a'), PINK = WOL.Color.hex(o.ribbon || '#d8486f'), MARKS = Array.from('·∙:-~').map(WOL.glyph);
+  let COVER = WOL.Color.hex(o.cover || '#7c2440'); N.cover = c => { COVER = WOL.Color.hex(c); };
+  const PAPER = WOL.Color.hex('#f7e8d3'), GOLD = WOL.Color.hex('#e8b86a'), PINK = WOL.Color.hex(o.ribbon || '#d8486f'), MARKS = Array.from('·∙:-~').map(WOL.glyph);
   N.draw = function (fb, S) {
     if (!rect || !el || el.hidden) return; const Rr = Weather.renderer, [x0, y0] = Rr.toCells(rect.x, rect.y), [x1, y1] = Rr.toCells(rect.x + rect.w, rect.y + rect.h), { cols, rows: n } = fb, cx = (x0 + x1) / 2, half = (x1 - x0) / 2, tall = y1 - y0, light = 0.95 + 0.02 * Math.sin(S.t * 6.3);
     // Its shadow, the cover, the leaves. In half cells, so that the edges are fine
@@ -100,6 +102,6 @@ const makeOpenBook = function (root, o) {
   };
   N.key = e => { if (e.key !== 'ArrowLeft' && e.key !== 'ArrowRight') return false; if (!turn) step(e.key === 'ArrowRight' ? 1 : -1); return true; };
   N.open = p => { el.hidden = false; drop(); now = null; size(); fill(p); }; N.close = () => { drop(); el.hidden = true; now = null; for (const n of el.pairs.flat()) n.replaceChildren(); };
-  N.flip = flip; N.step = step; N.size = size; N.fill = () => { if (now) { if (turn) settle(true); fill(now); } }; N.el = el; for (const k of ['now', 'rect', 'turn']) Object.defineProperty(N, k, { get: () => ({ now, rect, turn })[k] });
+  N.ends = () => { if (now) ends(); }; N.flip = flip; N.step = step; N.size = size; N.fill = () => { if (now) { if (turn) settle(true); fill(now); } }; N.el = el; for (const k of ['now', 'rect', 'turn']) Object.defineProperty(N, k, { get: () => ({ now, rect, turn })[k] });
   grabs(); return N;
 };

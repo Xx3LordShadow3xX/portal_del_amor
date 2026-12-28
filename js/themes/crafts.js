@@ -82,7 +82,8 @@
     cast: true, calm: true,
     begin(K, S, u, m) { const T = m.T = K.thing(S, u), p = m.cast[0], x = T.x + (T.flip ? -14 : 14); K.seatOf(S, m, T, 'chair', x, T.z + 4, T.z + 30); K.takeSeat(S, m, p, R() < 0.5 ? 1 : -1, { pose: 'working', look: 'down' }, () => { m.sat = 1; p.free = true; S.sound('page', { x: K.across(S, T.x, T.z) }); }); },
     tick(K, S, u, m, dt) {
-      if (m.over || !m.sat) return; const T = m.T, p = m.cast[0], A = p.A, he = p.who === 'he', x = K.across(S, T.x, T.z), write = () => sit(m, p, { hands: ['work', 'work'], look: 'down', fwd: 0.13 });
+      if (m.over || !m.sat) return; const T = m.T, p = m.cast[0], A = p.A, he = p.who === 'he', x = K.across(S, T.x, T.z); if (u.place.play && !S.tiny) { m.wait = (m.wait || 0) + dt; u.left = Math.max(u.left, 24); if (m.wait > 0.5 && typeof Books !== 'undefined' && Books.seated() || m.wait > 12) u.place.play = false; return; }
+      const write = () => sit(m, p, { hands: ['work', 'work'], look: 'down', fwd: 0.13 });
       if (m.writes) K.every(m, 'pen', dt, 1.1, 2.2, () => S.sound('pen', { x }));
       busy(K, S, u, m, p, {
         write: [5, next => { write(); K.wait(m, p, 0.4, () => { m.writes = 1; A.busyness = 0.5 + R() * 0.3; K.wait(m, p, 2.6 + R() * 2.6, () => { m.writes = 0; A.busyness = 0; next(); }); }); }],
@@ -104,16 +105,16 @@
   /* ---------- The easel ---------- */
 
   // The picture stays where it is until the next one is begun
-  // mine: one of hers stands on it (js/game/paint/). ask('he' | 'she'): go and paint something, whatever it is
-  WOL.Easel = { n: Math.random() * 3 | 0, v: 1, mine: '', ask: who => { want = { who, t: 0, next: 0 }; } }; let want = null;
+  // mine: one of hers stands on it (js/game/paint/). ask('he' | 'she', act): go and paint something, or write: 'study'
+  WOL.Easel = { n: Math.random() * 3 | 0, v: 1, mine: '', ask: (who, act) => { want = { who, act: act || 'paint', t: 0, next: 0 }; } }; let want = null;
   const onEasel = () => { WOL.Easel.mine = WOL.Paintings ? WOL.Paintings.bag().easel || '' : ''; }; onEasel(); GameState.on('games', q => { if (q.all) onEasel(); });
   const anew = fast => { const E = WOL.Easel; if (E.mine) { E.mine = ''; WOL.Paintings.bag().easel = ''; GameState.keepBag('art', { easel: true }); } E.n++; E.v = fast ? 0.4 : 0; };
   function asked(S) {
     const q = want; if (!q || typeof Stage !== 'undefined' && Stage.on || (q.next -= S.dt || 0) > 0) return; q.next = 1; if ((q.t += 1) > 90 || !S.cabin) { want = null; return; }
-    const u = [S.two].concat(S.solo).find(u => u && !u.gone && u.mode === 'stay' && u.act === 'paint' && u.m && !u.m.over && u.who === q.who); if (u) { want = null; if (u.place) u.place.play = false; for (const p of u.m.cast) p.way = p.slide = null; u.m.done = 0; u.m.on = 0; u.left = 40; anew(); u.m.cast[0].free = true; return; }
+    const u = [S.two].concat(S.solo).find(u => u && !u.gone && u.mode === 'stay' && u.act === q.act && u.m && !u.m.over && u.who === q.who); if (u) { want = null; if (u.place) u.place.play = false; u.left = Math.max(u.left, 40); if (q.act !== 'paint') return; for (const p of u.m.cast) p.way = p.slide = null; u.m.done = 0; u.m.on = 0; anew(); u.m.cast[0].free = true; return; }
     const here = S.cabin.people(); if (!here.includes(q.who) && !here.includes('two')) { if (!q.called) { q.called = true; S.cabin.summon(q.who); } return; }
-    const m = S.cabin.targets(q.who).find(m => m.acts.includes('paint')); if (m && S.cabin.send(q.who, { place: m.place, act: 'paint', own: true }) === 'ok') want = null;
-    if (m) return; const other = [S.two].concat(S.solo).find(u => u && !u.gone && u.mode === 'stay' && u.act === 'paint' && u.who !== q.who);
+    const m = S.cabin.targets(q.who).find(m => m.acts.includes(q.act)); if (m && S.cabin.send(q.who, { place: m.place, act: q.act, own: true }) === 'ok') want = null;
+    if (m) return; const other = [S.two].concat(S.solo).find(u => u && !u.gone && u.mode === 'stay' && u.act === q.act && u.who !== q.who);
     // The other one is at it: lets them have it
     if (other && !q.asked) { q.asked = true; S.cabin.halt(other.who || 'two'); }
   }

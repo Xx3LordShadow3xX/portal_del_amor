@@ -32,6 +32,7 @@ const ECONOMY = {
     'cabin':       { hearts: 12, once: true, say: 'Bienvenida a casa', how: 'Por entrar a la cabaña' },
     'party':       { hearts: 100, once: true, say: 'Un día para guardar' },
     'paint':       { hearts: 12, perDay: 3, say: 'Un cuadro tuyo', how: 'Por terminar un cuadro' },
+    'write':       { hearts: 15, once: true, say: 'Una escritora en casa', how: 'Por cada libro que empieces a escribir' },
     'photo':       { hearts: 2,  perDay: 3, how: 'Por tomar una foto' },
 
     // Small achievements, see ACHIEVEMENTS below
