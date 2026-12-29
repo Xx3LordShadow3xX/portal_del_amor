@@ -9,7 +9,8 @@
      WOL.Garden.sow(i, id, food)  water(i)  clear(i)
      WOL.Garden.take(i, piece) -> { all, first, rare, hearts, leaves, open: [plants], pots, size, was, ribbon }
      WOL.Garden.wants(q) -> [0, 2] the steps in which nobody has looked after it yet          care(i, step) -> true
-     WOL.Garden.leaves  owns(id)  buy(id) -> 'ok' | 'poor'     hojitas, and the pots and foods they open
+     WOL.Garden.leaves  owns(id)  buy(id) -> 'ok' | 'poor'     hojitas, and all they buy
+     WOL.Garden.can  hold(id)     out(id, on)     the can she waters with; what stands on the table
      WOL.Garden.look(i, id)            which pot stands there, or another one
      WOL.Garden.ask  answer()          what somebody would like; she has it and gives it -> hojitas
      WOL.Garden.best(id)  top(id)  size(plant, v)   the largest so far, how many had a ribbon; '1,2 kg'
@@ -18,7 +19,7 @@
      WOL.Garden.vases  bunch(v, list)  unbunch(id)
 
    Kept in GameState.bag('garden'): { pots, all, n, d, dry, has, next, vases: [{ id, v, f }], day: { d, h },
-     leaf: hojitas, got: { id: 1 }, looks: [8 pots], best: { id: size }, top: { id: n }, ask: how many were answered }.
+     leaf: hojitas, got: { id: 1 }, looks: [8 pots], can: id, out: { id: 1 } what is on the table, best: { id: size }, top: { id: n }, ask: how many were answered }.
    A name with ! is the rare one.
    ======================================== */
 
@@ -36,7 +37,7 @@
     d.pots = (Array.isArray(d.pots) ? d.pots : []).slice(0, 8).map(q => q && typeof q === 'object' && plant(q.k) && Number.isFinite(q.t) ? { k: q.k, t: q.t, w: whole(q.w, 15), r: q.r ? 1 : 0, m: whole(q.m, 31), c: whole(q.c, 15), f: food(q.f) ? q.f : 'composta' } : null); while (d.pots.length < 8) d.pots.push(null);
     d.vases = (Array.isArray(d.vases) ? d.vases : []).filter(v => v && ID.test(v.id) && Array.isArray(v.f)).map(v => ({ id: v.id, v: GardenPlants.VASES.includes(v.v) ? v.v : 'barro', f: v.f.filter(real).slice(0, 5) })).filter(v => v.f.length); d.next = Math.max(1, whole(d.next, 1e6), ...d.vases.map(v => +v.id.slice(5) + 1)); if (!d.day || typeof d.day !== 'object') d.day = {};
     // What she had harvested before there were hojitas counts too
-    d.leaf = Number.isFinite(d.leaf) && d.leaf >= 0 ? whole(d.leaf, 1e6) : Math.min(40, d.all + 3 * GARDEN.plants.filter(p => d.n[p.id]).length); const got = d.got && typeof d.got === 'object' ? d.got : {}; d.got = {}; for (const k of [...Object.keys(GARDEN.foods), ...GARDEN.looks.map(l => l.id)]) if (own(got, k) && got[k]) d.got[k] = 1; const looks = Array.isArray(d.looks) ? d.looks : []; d.looks = FIRST.map((k, i) => looks[i] && look1(looks[i]) && (!look1(looks[i]).leaves || d.got[looks[i]]) ? looks[i] : k);
+    d.leaf = Number.isFinite(d.leaf) && d.leaf >= 0 ? whole(d.leaf, 1e6) : Math.min(40, d.all + 3 * GARDEN.plants.filter(p => d.n[p.id]).length); const got = d.got && typeof d.got === 'object' ? d.got : {}; d.got = {}; for (const k of [...Object.keys(GARDEN.foods), ...[...GARDEN.looks, ...GARDEN.cans, ...GARDEN.things].map(l => l.id)]) if (own(got, k) && got[k]) d.got[k] = 1; const can = GARDEN.cans.find(q => q.id === d.can); if (!can || can.leaves && !d.got[d.can]) d.can = 'can-azul'; const out = d.out && typeof d.out === 'object' ? d.out : {}; d.out = {}; for (const q of GARDEN.things) if (d.got[q.id] && own(out, q.id) && out[q.id]) d.out[q.id] = 1; const looks = Array.isArray(d.looks) ? d.looks : []; d.looks = FIRST.map((k, i) => looks[i] && look1(looks[i]) && (!look1(looks[i]).leaves || d.got[looks[i]]) ? looks[i] : k);
     const best = d.best && typeof d.best === 'object' ? d.best : {}; d.best = {}; for (const p of GARDEN.plants) if (own(best, p.id) && Number.isFinite(best[p.id]) && best[p.id] > 0) d.best[p.id] = Math.min(p.size[1] * 1.2, best[p.id]); d.top = counts(d.top); d.ask = whole(d.ask, 1e6); return d;
   }
   const keep = o => GameState.keepBag('garden', o);
@@ -65,7 +66,7 @@
   N.take = function (i, piece) {
     const d = bag(), q = d.pots[i], n = q && GardenPlants.pieces(q.k); if (!q || N.step(q) < 4 || piece >= n || q.m >> piece & 1) return null; const key = q.k + (q.r ? '!' : ''), p = plant(q.k), E = ECONOMY.garden, out = { all: false, first: !d.n[q.k], rare: q.r && !d.n[key], hearts: 0, leaves: 0, open: [], pots: 0, size: 0, was: d.best[q.k] || 0, ribbon: false }, L = E.leaves; q.m |= 1 << piece; d.has[key] = (d.has[key] || 0) + 1; d.n[key] = (d.n[key] || 0) + 1; if (q.r) d.n[q.k] = (d.n[q.k] || 0) + 1; for (const k of [q.k, key]) if (!d.d[k]) d.d[k] = today();
     if (out.first) out.hearts += E.first; if (out.rare) out.hearts += E.rare;
-    if (q.m === (1 << n) - 1) { out.all = true; const was = GARDEN.plants.filter(N.open), room = N.room; d.all++; d.pots[i] = null; out.open = GARDEN.plants.filter(x => N.open(x) && !was.includes(x)); out.pots = N.room - room; out.ribbon = q.c === 15; if (out.ribbon) d.top[q.k] = (d.top[q.k] || 0) + 1; out.size = measure(p, q); d.best[q.k] = Math.max(out.was, out.size); out.leaves = L.harvest + (d.n[q.k] <= n ? L.first : 0) + (out.ribbon ? L.ribbon : 0); d.leaf += out.leaves; if (!out.hearts && !q.paid) { if (d.day.d !== today()) d.day = { d: today(), h: 0 }; const h = Math.min(p.min < 60 ? E.again[0] : p.min < 480 ? E.again[1] : E.again[2], Math.max(0, E.most - whole(d.day.h, 1e4))); d.day.h = whole(d.day.h, 1e4) + h; out.hearts = h; } } else if (out.hearts) q.paid = 1;
+    if (q.m === (1 << n) - 1) { out.all = true; const was = GARDEN.plants.filter(N.open), room = N.room; d.all++; d.pots[i] = null; out.open = GARDEN.plants.filter(x => N.open(x) && !was.includes(x)); out.pots = N.room - room; out.ribbon = q.c === 15; if (out.ribbon) d.top[q.k] = (d.top[q.k] || 0) + 1; out.size = measure(p, q); d.best[q.k] = Math.max(out.was, out.size); out.leaves = L.harvest + (d.n[q.k] <= n ? L.first : 0) + (out.ribbon ? L.ribbon : 0) + (food(q.f).more || 0); d.leaf += out.leaves; if (!out.hearts && !q.paid) { if (d.day.d !== today()) d.day = { d: today(), h: 0 }; const h = Math.min(p.min < 60 ? E.again[0] : p.min < 480 ? E.again[1] : E.again[2], Math.max(1, E.most - whole(d.day.h, 1e4))); d.day.h = whole(d.day.h, 1e4) + h; out.hearts = h; } } else if (out.hearts) q.paid = 1;
     keep({ pot: i }); if (out.hearts) GameState.earn(out.hearts, { why: 'garden', say: q.r ? p.rare.name : p.name }); return out;
   };
   // Luck, and how well it was looked after
@@ -74,13 +75,15 @@
 
   /* ---------- Hojitas, pots and what goes into the earth ---------- */
 
-  const sold = id => food(id) || look1(id); Object.defineProperty(N, 'leaves', { get: () => bag().leaf }); N.owns = id => { const x = typeof id === 'string' && sold(id); return !!x && (!x.leaves || !!bag().got[id]); };
+  const extra = id => GARDEN.cans.find(q => q.id === id) || GARDEN.things.find(q => q.id === id), sold = id => food(id) || look1(id) || extra(id); Object.defineProperty(N, 'leaves', { get: () => bag().leaf }); N.owns = id => { const x = typeof id === 'string' && sold(id); return !!x && (!x.leaves || !!bag().got[id]); };
   N.buy = id => { const d = bag(), x = sold(id); if (!x || N.owns(id)) return 'ok'; if (d.leaf < x.leaves) return 'poor'; d.leaf -= x.leaves; d.got[id] = 1; keep({ got: id }); return 'ok'; };
   N.look = (i, id) => { const d = bag(); if (id && look1(id) && N.owns(id) && i >= 0 && i < 8) { d.looks[i] = id; keep({ pot: i }); } return d.looks[i]; };
+  // The can she waters with, and what is out on the table
+  Object.defineProperty(N, 'can', { get: () => bag().can }); N.hold = id => { if (GARDEN.cans.some(q => q.id === id) && N.owns(id)) { bag().can = id; keep({}); } }; N.out = (id, on) => { const d = bag(); if (on !== undefined && GARDEN.things.some(q => q.id === id) && N.owns(id)) { if (on) d.out[id] = 1; else delete d.out[id]; keep({}); } return !!d.out[id]; };
   // The next one she can grow everything for. When all are done they begin again
   Object.defineProperty(N, 'ask', { get: () => { const l = GARDEN.asks, n = bag().ask; for (let k = 0; k < l.length; k++) { const a = l[(n + k) % l.length]; if (Object.keys(a.want).every(id => N.open(plant(id)))) return a; } return null; } });
   const held = id => (bag().has[id] || 0) + (bag().has[id + '!'] || 0); N.ready4 = a => Object.keys(a.want).every(id => held(id) >= a.want[id]); N.held = held;
-  N.answer = function () { const d = bag(), a = N.ask; if (!a || !N.ready4(a)) return 0; for (const id in a.want) for (let k = a.want[id]; k--;) { const key = d.has[id] ? id : id + '!'; if (!--d.has[key]) delete d.has[key]; } const l = GARDEN.asks, at = l.indexOf(a), n = d.ask % l.length; d.ask += ((at - n + l.length) % l.length) + 1; const n2 = ECONOMY.garden.leaves.ask; d.leaf += n2; keep({}); return n2; };
+  N.answer = function () { const d = bag(), a = N.ask; if (!a || !N.ready4(a)) return 0; for (const id in a.want) for (let k = a.want[id]; k--;) { const key = d.has[id] ? id : id + '!'; if (!--d.has[key]) delete d.has[key]; } const l = GARDEN.asks, at = l.indexOf(a), n = d.ask % l.length; d.ask += ((at - n + l.length) % l.length) + 1; const n2 = ECONOMY.garden.leaves.ask; d.leaf += n2; keep({}); GameState.earn(ECONOMY.garden.ask, { why: 'garden', say: 'Encargo cumplido' }); return n2; };
 
   // Out of the basket, as a present for him
   N.give = key => { const d = bag(); if (!d.has[key]) return false; if (!--d.has[key]) delete d.has[key]; keep(); return true; };

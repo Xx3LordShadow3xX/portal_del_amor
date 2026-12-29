@@ -84,7 +84,7 @@ Testing: open `index.html?scene=love-snow` (any weather, or `cabin`). More switc
 - **What can be sown, how long it takes, when it opens, and what he says**: `js/data/garden.js`. Hearts: `ECONOMY.garden`.
 - **A new plant**: a line there with its `size`, what it likes in `care`, and its drawing in `js/game/garden/plants.js`, explained at the top of the file. How it is sown: `HOW` in `js/game/garden/work.js`.
 - **What her hands do** (sowing, a visit while it grows, the harvest): `js/game/garden/work.js`, one small game for each step, with the rules of the kitchen's. The words of each step: `steps` in the data. The tools and the pots from close by: `js/game/garden/tools.js`.
-- **Hojitas** are the garden's own money. What gives them: `ECONOMY.garden.leaves`. What they buy: `looks` (pots, painted in `DECO` in tools.js) and `foods`. Who asks for something: `asks`.
+- **Hojitas** are the garden's own money. What gives them: `ECONOMY.garden.leaves`. What they buy: `looks` (pots, painted in `DECO` in tools.js), `foods`, `cans` (painted in `CANS` in plants.js) and `things` for her table: how they look, where they stand and what they do is in `js/game/garden/yard.js`. Who asks for something: `asks`.
 - **Another table to sow at**: `does: 'water'`, `use: 'garden'` and `gives: 'can'` in its line.
 
 ## The pond
