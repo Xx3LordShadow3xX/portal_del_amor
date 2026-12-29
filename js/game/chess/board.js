@@ -8,6 +8,7 @@
        ask.go(from, to)    she wants this. drop: the piece was carried there
        ask.tap(sq)         any other touch; true: that was all
        ask.say(text)       for a screen reader
+       ask.landed(sq, last)   a piece stands; last: nothing else is on its way      ask.key(e)   first look at a key; true: that was for me
      B.fit(width, height)  the size in the page. The board takes what it needs in there (B.box)
      B.place(cells)        an array of 128, as in rules.js. Without a movement
      B.play(m, cells, { slow, carried })   a move, with the position after it. Returns the seconds
@@ -72,8 +73,15 @@ const ChessBoard = (function () {
 
     /* ---------- Her hand ---------- */
 
-    drop() { this.sel = -1; this.moves = []; if (this.carry) { this.carry.hold = null; this.carry = null; } this.touch(); }
+    drop() { this.sel = -1; this.moves = []; this.over = -1; if (this.carry) { this.carry.hold = null; this.carry = null; } this.touch(); }
     pick(sq) { const l = this.ask.moves(sq); if (!l) return false; this.sel = sq; this.moves = l; this.touch(); return true; }
+    /* Whoever is carried stands with its foot where the pointer is, and that is the field it will go to: it lights up.
+       It is not taken by the foot, so in the first moment it slides there */
+    hold(x, y, d) { const c = this.carry, s = this.spot(c.sq); if (!c.hold) c.off = { x: s.x - d.x * this.dpr, y: s.y - d.y * this.dpr, k: 1 }; c.hold = { x: x * this.dpr, y: y * this.dpr }; this.over = this.under(x, y); this.touch(); }
+    // Tall pieces hide what stands behind them. A touch on the head of one, where nothing else could be meant, is a touch on it
+    head(x, y, sq) {
+      if (this.sel >= 0 || sq >= 0 && (this.man(sq) || (this.marks.hearts || []).includes(sq))) return sq; const X = x * this.dpr, Y = y * this.dpr; let best = sq, near = 1e9; for (const m of this.men) { const p = this.spot(m.sq), tall = (Z.TALL - 0.42) * p.s; if (Math.abs(X - p.x) < p.s * 0.24 && Y < p.y && Y > p.y - tall * 0.86 && p.y - Y < near && (this.ask.moves(m.sq) || this.ask.hot && this.ask.hot(m.sq))) { near = p.y - Y; best = m.sq; } } return best;
+    }
     // A touch on a field: choose, move, or let go
     press(sq) {
       if (this.sel >= 0 && this.moves.some(m => m.to === sq)) { const a = this.sel; this.drop(); this.ask.go(a, sq); return 'go'; }
@@ -82,21 +90,21 @@ const ChessBoard = (function () {
     listen() {
       const c = this.canvas, spot = e => { const q = c.getBoundingClientRect(); return [(e.clientX - q.left) * this.w / q.width, (e.clientY - q.top) * this.h / q.height]; }; c.tabIndex = 0; c.style.touchAction = 'none'; let down = null;
       c.addEventListener('pointerdown', e => {
-        if (e.button) { this.drop(); return; } const [x, y] = spot(e), sq = this.under(x, y); this.cursor = -1; if (sq < 0 && this.sel < 0) return; e.preventDefault(); c.focus({ preventScroll: true }); const r = this.press(sq); down = r === 'pick' || r === 'same' ? { x, y, sq, again: r === 'same', id: e.pointerId } : null; if (down) try { c.setPointerCapture(e.pointerId); } catch (x) { /* it has let go already */ }
+        if (e.button) { this.drop(); return; } const [x, y] = spot(e), sq = this.head(x, y, this.under(x, y)); this.cursor = -1; if (sq < 0 && this.sel < 0) return; e.preventDefault(); c.focus({ preventScroll: true }); const r = this.press(sq); down = r === 'pick' || r === 'same' ? { x, y, sq, again: r === 'same', id: e.pointerId } : null; if (down) try { c.setPointerCapture(e.pointerId); } catch (x) { /* it has let go already */ }
       });
       c.addEventListener('pointermove', e => {
-        const [x, y] = spot(e), sq = this.under(x, y); if (down && e.pointerId === down.id) { const m = this.man(down.sq); if (!this.carry && Math.hypot(x - down.x, y - down.y) > 5 && m && this.sel === down.sq) this.carry = m; if (this.carry) { this.carry.hold = { x: x * this.dpr, y: y * this.dpr }; this.touch(); } }
+        const [x, y] = spot(e), sq = this.carry ? this.under(x, y) : this.head(x, y, this.under(x, y)); if (down && e.pointerId === down.id) { const m = this.man(down.sq); if (!this.carry && Math.hypot(x - down.x, y - down.y) > 5 && m && this.sel === down.sq) this.carry = m; if (this.carry) { this.hold(x, y, down); } }
         const hot = this.carry ? 'grabbing' : sq >= 0 && (this.moves.some(m => m.to === sq) || this.ask.moves(sq)) ? 'grab' : this.ask.hot && this.ask.hot(sq) ? 'pointer' : ''; if (c.style.cursor !== hot) c.style.cursor = hot; if (sq !== this.hover) { this.hover = sq; if (this.sel >= 0) this.touch(); }
       });
       const up = e => {
-        if (!down || e.pointerId !== down.id) return; const d = down, m = this.carry; down = null; if (!m) { if (d.again) this.drop(); return; } this.carry = null; const [x, y] = spot(e), sq = this.under(x, y);
+        if (!down || e.pointerId !== down.id) return; const d = down, m = this.carry; down = null; if (!m) { if (d.again) this.drop(); return; } this.carry = null; this.over = -1; const [x, y] = spot(e), sq = this.under(x, y);
         if (e.type === 'pointerup' && this.moves.some(q => q.to === sq)) { this.sel = -1; this.moves = []; if (this.ask.go(d.sq, sq, true) === false) m.hold = null; } else { const h = m.hold; m.hold = null; m.go = { a: d.sq, b: d.sq, t: 0, long: 0.16, hop: 0, start: h }; } this.touch();
       };
       c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up); c.addEventListener('pointerleave', () => { this.hover = -1; }); c.addEventListener('contextmenu', e => e.preventDefault());
       c.addEventListener('blur', () => { this.cursor = -1; this.touch(); }); c.addEventListener('keydown', e => this.key(e));
     }
     key(e) {
-      const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (e.ctrlKey || e.metaKey || e.altKey) return;
+      const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (e.ctrlKey || e.metaKey || e.altKey) return; if (this.ask.key && this.ask.key(e)) return;
       if (step) { e.preventDefault(); e.stopPropagation(); if (this.cursor < 0) this.cursor = this.sel >= 0 ? this.sel : this.flip ? 0x63 : 0x14; else { let [u, v] = this.uv(this.cursor); u = clamp(u + step[0], 0, 7); v = clamp(v + step[1], 0, 7); this.cursor = this.flip ? v * 16 + 7 - u : (7 - v) * 16 + u; } this.tell(); this.touch(); }
       else if ((e.key === 'Enter' || e.key === ' ') && this.cursor >= 0) { e.preventDefault(); e.stopPropagation(); const r = this.press(this.cursor); if (r === 'same') this.drop(); else if (r === 'pick' && this.ask.say) this.ask.say(this.moves.length ? 'Puede ir a ' + this.moves.map(m => square(m.to)).join(', ') : 'No puede moverse'); }
       else if (e.key === 'Escape' && this.sel >= 0) { e.preventDefault(); e.stopPropagation(); this.drop(); }
@@ -132,7 +140,7 @@ const ChessBoard = (function () {
 
     tick(dt) {
       if (!this.w) return false; this.t += dt; let live = false;
-      for (const m of this.men) { if (m.show < 1) { m.show = Math.min(1, m.show + dt / 0.22); live = true; } if (m.go) { live = true; m.go.t += dt; if (m.go.t >= m.go.long) { if (m.go.then) m.p = m.go.then; const mine = m.go.a !== m.go.b; m.go = null; if (mine && this.ask.landed) this.ask.landed(m.sq); if (!this.busy && this.after) { const c = this.after; this.after = null; if (this.men.some(x => c[x.sq] !== x.p)) this.place(c); } } } const want = m.sq === this.sel || m.hold ? 1 : 0; if (Math.abs(m.up - want) > 0.004) { m.up += (want - m.up) * Math.min(1, dt * 16); live = true; } else m.up = want; }
+      for (const m of this.men) { if (m.show < 1) { m.show = Math.min(1, m.show + dt / 0.22); live = true; } if (m.hold && m.off && m.off.k > 0) { m.off.k = Math.max(0, m.off.k - dt / 0.11); live = true; } if (m.go) { live = true; m.go.t += dt; if (m.go.t >= m.go.long) { if (m.go.then) m.p = m.go.then; const mine = m.go.a !== m.go.b; m.go = null; if (mine && this.ask.landed) this.ask.landed(m.sq, !this.busy); if (!this.busy && this.after) { const c = this.after; this.after = null; if (this.men.some(x => c[x.sq] !== x.p)) this.place(c); } } } const want = m.sq === this.sel || m.hold ? 1 : 0; if (Math.abs(m.up - want) > 0.004) { m.up += (want - m.up) * Math.min(1, dt * 16); live = true; } else m.up = want; }
       if (this.gone.length) { live = true; this.gone = this.gone.filter(m => (m.away += dt) < 0.36); }
       const mk = this.marks; if (mk.arrows && mk.arrows.length || mk.hearts && mk.hearts.length || mk.glow && mk.glow.length || mk.check !== undefined && mk.check >= 0) if ((this.pulse = (this.pulse || 0) + dt) > 0.045) { this.pulse = 0; live = true; }
       if (this.waiting && Z.work(9)) { this.waiting = false; live = true; } if (!live && !this.dirty) return false; this.dirty = false; this.paint(); return true;
@@ -145,7 +153,7 @@ const ChessBoard = (function () {
       if (this.sel >= 0) { field(this.sel, 0.012); g.fillStyle = 'rgba(255,150,178,.62)'; g.fill(); }
       if (on(K.check)) { const p = this.spot(K.check), r = p.s * (0.62 + 0.03 * Math.sin(t * 4)), f = g.createRadialGradient(p.x, p.y, p.s * 0.12, p.x, p.y, r); f.addColorStop(0, 'rgba(255,48,64,.95)'); f.addColorStop(0.55, 'rgba(240,40,60,.6)'); f.addColorStop(1, 'rgba(220,30,50,0)'); g.save(); field(K.check, 0.01); g.clip(); g.fillStyle = f; g.fillRect(p.x - r, p.y - r, r * 2, r * 2); g.restore(); }
       for (const m of this.moves) {
-        const p = this.spot(m.to), h = this.hover === m.to || this.cursor === m.to; if (h) { field(m.to, 0.012); g.fillStyle = 'rgba(255,150,178,.4)'; g.fill(); }
+        const p = this.spot(m.to), h = this.carry ? this.over === m.to : this.hover === m.to || this.cursor === m.to; if (h) { field(m.to, 0.012); g.fillStyle = this.carry ? 'rgba(255,132,168,.66)' : 'rgba(255,150,178,.4)'; g.fill(); if (this.carry) { field(m.to, 0.045); g.lineWidth = Math.max(2, S * 0.06); g.strokeStyle = '#fff3ea'; g.stroke(); } }
         g.beginPath(); if (m.take) { g.ellipse(p.x, p.y, p.s * 0.425, p.s * 0.425 * this.high, 0, 0, 7); g.lineWidth = p.s * 0.085; g.strokeStyle = 'rgba(214,38,84,.86)'; g.stroke(); } else { const r = p.s * (h ? 0.19 : 0.148); g.ellipse(p.x, p.y, r, r * this.high, 0, 0, 7); g.fillStyle = 'rgba(120,20,58,.66)'; g.fill(); }
       }
       if (K.hearts) for (const s of K.hearts) if (!this.man(s)) { const p = this.spot(s), z = p.s * (0.62 + 0.05 * Math.sin(t * 3 + s)); g.save(); g.translate(p.x, p.y - p.s * 0.03); g.scale(z, z * 0.95); g.shadowColor = 'rgba(70,6,30,.6)'; g.shadowBlur = p.s * 0.1; g.shadowOffsetY = p.s * 0.04; g.fillStyle = '#ff5c8a'; g.fill(HEART); g.shadowColor = 'transparent'; g.fillStyle = 'rgba(255,222,232,.75)'; g.beginPath(); g.ellipse(-0.17, -0.17, 0.075, 0.045, -0.6, 0, 7); g.fill(); g.restore(); }
@@ -156,8 +164,8 @@ const ChessBoard = (function () {
       this.waiting = this.waiting || !ready; if (K.arrows) for (const a of K.arrows) this.arrow(g, a);
     }
     pose(m) {
-      if (m.hold) return { m, x: m.hold.x, y: m.hold.y + S0(this) * 0.34, s: S0(this) * 1.06, up: 0.1, top: 2, a: 1 }; const e = this.spot(m.sq); let { x, y, s } = e, up = m.up * 0.12, top = m.up > 0.3 ? 1 : 0;
-      if (m.go) { const q = m.go, k = ease(clamp(q.t / q.long, 0, 1)), a = q.start ? { x: q.start.x, y: q.start.y + this.S * 0.34, s: this.S * 1.06 } : this.spot(q.a); x = mix(a.x, e.x, k); y = mix(a.y, e.y, k); s = mix(a.s, e.s, k); up = Math.sin(k * Math.PI) * q.hop; top = q.hop > 0.3 || q.start ? 1 : 0; }
+      if (m.hold) { const o = m.off || { x: 0, y: 0, k: 0 }; return { m, x: m.hold.x + o.x * o.k, y: m.hold.y + o.y * o.k, s: S0(this) * 1.06, up: 0.1, top: 2, a: 1 }; } const e = this.spot(m.sq); let { x, y, s } = e, up = m.up * 0.12, top = m.up > 0.3 ? 1 : 0;
+      if (m.go) { const q = m.go, k = ease(clamp(q.t / q.long, 0, 1)), a = q.start ? { x: q.start.x, y: q.start.y, s: this.S * 1.06 } : this.spot(q.a); x = mix(a.x, e.x, k); y = mix(a.y, e.y, k); s = mix(a.s, e.s, k); up = Math.sin(k * Math.PI) * q.hop; top = q.hop > 0.3 || q.start ? 1 : 0; }
       return { m, x, y, s, up, top, a: m.show };
     }
     shadow(g, q) { const { x, y, s, up, a } = q, f = 1 - Math.min(0.55, up), dx = s * (0.12 + up * 0.5), put = (cx, cy, rx, ry, k) => { const r = g.createRadialGradient(0, 0, 0, 0, 0, 1); r.addColorStop(0, 'rgba(24,5,10,' + k + ')'); r.addColorStop(0.55, 'rgba(24,5,10,' + k * 0.7 + ')'); r.addColorStop(1, 'rgba(24,5,10,0)'); g.save(); g.translate(cx, cy); g.rotate(0.12); g.scale(rx, ry); g.fillStyle = r; g.fillRect(-1, -1, 2, 2); g.restore(); }; put(x + dx, y + s * (0.2 + up * 0.2), s * 0.52, s * 0.25, 0.5 * f * a); put(x + s * 0.02, y + s * 0.2, s * 0.37 * f, s * 0.19 * f, 0.62 * f * a); return true; }
