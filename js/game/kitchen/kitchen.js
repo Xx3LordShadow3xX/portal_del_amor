@@ -101,7 +101,7 @@ const Kitchen = (function () {
   /* ---------- Cooking ---------- */
 
   const E = N.kit = {
-    c: null, Z: {}, t: 0, beat: 0, recipe: null, state: at => E.Z[at] || (E.Z[at] = {}), sound, say: x => tour.on ? tour.aside(x, null, 'look') : say(x, null, 'look'),
+    c: null, k: () => place.k * dpr, Z: {}, t: 0, beat: 0, recipe: null, state: at => E.Z[at] || (E.Z[at] = {}), sound, say: x => tour.on ? tour.aside(x, null, 'look') : say(x, null, 'look'),
     pic(name, x, y, w, o, how) {
       const c = E.c, k = place.k * dpr, s = A.get(name, w * k, o || undefined); if (!s) return; how = how || {}; const ph = how.h ? how.h * k : s.height, turn = how.turn || 0, q = how.squash === undefined ? 1 : how.squash; c.save(); if (how.alpha !== undefined) c.globalAlpha = Math.max(0, Math.min(1, how.alpha)); c.setTransform(1, 0, 0, 1, 0, 0); let X = (E.ox + x * k), Y = (E.oy + y * k); if (!turn && q === 1) { X = Math.round(X - s.width / 2) + s.width / 2; Y = Math.round(Y - ph / 2) + ph / 2; } c.translate(X, Y); if (turn) c.rotate(turn); if (q !== 1) c.scale(1, q);
       let img = s; if (how.mask) { const m = E.wipe || (E.wipe = document.createElement('canvas')); m.width = s.width; m.height = s.height; const g = m.getContext('2d'); g.drawImage(s, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(how.mask, 0, 0, s.width, s.height); img = m; }
