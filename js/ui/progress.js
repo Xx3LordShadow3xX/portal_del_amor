@@ -25,9 +25,22 @@
   /* ---------- Hearts ---------- */
 
   function ways() {
-    const list = Object.values(ECONOMY.rewards).filter(r => r.how && r.hearts).map(r => [r.hearts, r.how.replace(/\{(\w+)\}/g, (_, who) => pet(who))]);
+    const list = Object.entries(ECONOMY.rewards).filter(([id, r]) => r.how && r.hearts && id !== 'paint' && id !== 'write').map(([, r]) => [r.hearts, r.how.replace(/\{(\w+)\}/g, (_, who) => pet(who))]);
     if (ECONOMY.runner && ECONOMY.runner.heart) list.push(['', 'Corriendo un ratito: los que recojas en el camino']);
     return list.map(([n, how]) => '<li><b>' + (n ? '+' + n + ' ' + HEART : HEART) + '</b><span>' + esc(how) + '</span></li>').join('');
+  }
+
+  // What there is to do with her own hands, where, and what it pays. Every number comes from js/data/economy.js
+  function games() {
+    const E = ECONOMY, C = E.chess, K = E.kitchen, J = E.garden, P = E.fishing, R = E.rewards, or = l => l.length > 1 ? l.slice(0, -1).map(n => '+' + n).join(', ') + ' o +' + l[l.length - 1] : '+' + l[0], to = l => '+' + Math.min(...l) + ' a +' + Math.max(...l);
+    return [
+      ['chess', 'Jugar ajedrez', 'Toca un tablero de la casa.', [[or(C.win.hearts), 'por ganar, según el nivel'], [or(C.draw.hearts), 'por quedar en tablas'], [or(C.loss.hearts), 'aunque no ganes'], ['+' + C.together[0], 'por ganar jugando juntos'], ['+' + C.lesson.hearts, 'por cada lección'], ['+' + C.page.hearts, 'por cada página del cuaderno']]],
+      ['cook', 'Cocinar', 'Toca la estufa.', [['+' + K.first, 'por cada receta nueva'], ['+' + K.again, 'cada vez que la repitas'], ['+' + K.grand, 'por la última del recetario']]],
+      ['garden', 'Cuidar el jardín', 'Toca la mesa de las macetas.', [['+' + J.first, 'por la primera cosecha de cada planta'], ['+' + J.rare, 'si sale la rara'], [to(J.again), 'por las demás cosechas'], ['+' + J.ask, 'por cada encargo']]],
+      ['fish', 'Pescar', 'Toca la caña, en Cerezos en Flor.', [[to(P.first), 'por cada pez nuevo, según lo raro que sea'], [to(P.again), 'por los demás'], ['+' + P.ask, 'por cada encargo']]],
+      ['paint', 'Pintar', 'Toca un caballete.', [['+' + R.paint.hearts, 'por cada cuadro, hasta ' + R.paint.perDay + ' al día']]],
+      ['write', 'Escribir un libro', 'Toca un escritorio.', [['+' + R.write.hearts, 'por cada libro que empieces']]]
+    ].map(([use, name, where, l]) => '<li>' + Signs.picture(use) + '<div><b>' + name + '</b><small>' + where + '</small><ul>' + l.map(([n, how]) => '<li><b>' + n + ' ' + HEART + '</b> ' + how + '</li>').join('') + '</ul></div></li>').join('');
   }
 
   /* ---------- What she has found ---------- */
@@ -217,6 +230,7 @@
     body.innerHTML =
       '<section><p class="purse"><i aria-hidden="true">' + HEART + '</i><b></b><span>corazones</span></p><h3 data-at="how">Cómo se juntan</h3><ul class="ways">' + ways() + '</ul></section>' +
       '<section><h3>Lo que has encontrado</h3><ul class="finds found"></ul><h3 style="margin-top:20px">Corriendo</h3><ul class="finds records"></ul></section>' +
+      '<section class="wholly"><h3 data-at="games">También se juntan jugando y creando</h3><ul class="deeds">' + games() + '</ul></section>' +
       '<section class="wholly"><h3 data-at="letters">Notitas de la casa</h3><div class="letters"></div></section>' +
       '<section class="wholly"><h3 data-at="pack">' + PACK_WORDS.past + '</h3><div class="pack-past"></div></section>' +
       '<section class="wholly"><h3>Tus calcomanías</h3><ul class="stickers"></ul></section>' +

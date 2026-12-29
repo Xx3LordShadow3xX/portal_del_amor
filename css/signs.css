@@ -1,0 +1,22 @@
+/* ========================================
+   SIGNS (js/ui/signs.js)
+   The small round buttons that float over the stove, the chess set, the easel...
+   The same dark glass as the tag over somebody, the same paper for the words.
+   ======================================== */
+
+.sign { position: fixed; left: 0; top: 0; width: 40px; height: 40px; border-radius: 50%; display: grid; place-items: center; opacity: 0; visibility: hidden; background: rgba(46, 12, 36, .84); color: #fff3ea; box-shadow: 0 6px 18px rgba(16, 2, 18, .36), inset 0 0 0 1.5px rgba(255, 226, 206, .42); transition: background-color .16s ease-out, color .16s ease-out; }
+.sign.small { width: 32px; height: 32px; background: rgba(46, 12, 36, .72); }
+.sign svg { width: 24px; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round; }
+.sign.small svg { width: 19px; }
+.sign .solid { stroke-width: 2.6; }
+/* Never tried: it wants to be seen */
+.sign.fresh { background: #e4688a; color: #fff6f1; box-shadow: 0 6px 18px rgba(16, 2, 18, .36), 0 0 0 5px rgba(255, 143, 174, .26), inset 0 0 0 1.5px rgba(255, 240, 234, .7); }
+.sign:hover, .sign:focus-visible { z-index: 1; background: var(--paper); color: var(--ink); }
+.sign:focus-visible { outline: 2px solid #ffe29a; outline-offset: 3px; }
+.sign span { position: absolute; left: 50%; bottom: calc(100% + 8px); padding: .45em 1.1em .58em; border-radius: 99px; font: 600 15px/1.2 var(--ui, inherit); white-space: nowrap; background: #fff3ea; color: #4a1a30; text-shadow: none; box-shadow: 0 10px 24px -10px rgba(20, 4, 16, .8); opacity: 0; transform: translate(-50%, 6px) scale(.96); transition: opacity .18s ease-out, transform .18s ease-out; pointer-events: none; }
+.sign:hover span, .sign:focus-visible span { opacity: 1; transform: translate(-50%, 0); }
+/* At the edges of the window the words lean inwards */
+.sign.left span { left: auto; right: 0; transform: translateY(6px); }
+.sign.right span { left: 0; transform: translateY(6px); }
+.sign.left:hover span, .sign.left:focus-visible span, .sign.right:hover span, .sign.right:focus-visible span { transform: none; }
+@media (prefers-reduced-motion: reduce) { .sign, .sign span { transition: none; } }

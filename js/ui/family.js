@@ -8,6 +8,7 @@
      "Deja eso" (X) stops whatever they are at. Of the two together a touch chooses the
      one it hits; "Los dos" is beside it in the tag.
      "Llamar" (L) opens the row of portraits: "¡Ven aquí!", "Ve a…", "A lo suyo".
+     Any order closes it again, and a line above the keys says what they answer.
      Who has not arrived yet is a dark shape in that row, with a paw and what is missing
      (js/engine/pack.js). A touch on the next one leads to the bowl by the front door.
      With the keyboard: Tab and Shift+Tab from one to the next, the arrows from
@@ -94,9 +95,9 @@ const Family = (function () {
   const NO = { alone: 'Ahí solo cabe uno. Los animales esperan afuera.', full: 'Ahí no hay lugar.' };
   function act(what) {
     const R = room(), u = picked; if (!R || !u) return;
-    if (what === 'come') { const r = R.summon(u); line(r === 'busy' ? name(u) + ' está en el baño. Ya sale.' : r === 'here' ? '¡Aquí ' + (u === 'two' ? 'están!' : 'está!') : r === 'phone' ? 'Llamando por teléfono…' : r === 'line' ? 'El teléfono está ocupado. Espera un momentito.' : r === 'road' ? name(u) + (u === 'two' ? ' ya vienen en camino.' : ' ya viene en camino.') : r === 'below' ? name(u) + ' no sabe trepar. Espera abajo, en el jardín.' : name(u) + (u === 'two' ? ' vienen para acá.' : ' viene para acá.')); if (R.chosen) F.choose(null); if (r === 'phone') F.toggle(false); }
+    if (what === 'come') { const r = R.summon(u); const text = r === 'busy' ? name(u) + ' está en el baño. Ya sale.' : r === 'here' ? '¡Aquí ' + (u === 'two' ? 'están!' : 'está!') : r === 'phone' ? 'Llamando por teléfono…' : r === 'line' ? 'El teléfono está ocupado. Espera un momentito.' : r === 'road' ? name(u) + (u === 'two' ? ' ya vienen en camino.' : ' ya viene en camino.') : r === 'below' ? name(u) + ' no sabe trepar. Espera abajo, en el jardín.' : name(u) + (u === 'two' ? ' vienen para acá.' : ' viene para acá.'); if (R.chosen) F.choose(null); F.toggle(false); if (r !== 'phone') note(text); }
     else if (what === 'go') { F.toggle(false); Cabin.pickRoom(u === 'two' ? '¿A dónde van los dos?' : '¿A dónde va ' + (isPet(u) ? name(u) : name(u).toLowerCase()) + '?', to => { if (!to) return; const q = room(); if (!q) return; if (q.room === to && q.here(u)) { q.send(u, { x: 0, z: 200 }); return; } const r = q.away(u, to); note(NO[r] || (WOL.Household.climbs(u, to) ? (u === 'two' ? 'Van' : 'Va') + ' para allá: ' + placeName(to, q) + '.' : name(u) + ' no sabe trepar. Espera abajo, en el jardín.')); }); }
-    else { WOL.Household.free(u); if (R.chosen === u) F.choose(null); line((u === 'two' ? 'Los dos andan' : name(u) + ' anda') + ' a lo suyo.'); sound('switch'); }
+    else { WOL.Household.free(u); if (R.chosen === u) F.choose(null); F.toggle(false); note((u === 'two' ? 'Los dos andan' : name(u) + ' anda') + ' a lo suyo.'); sound('switch'); }
   }
   /* ---------- The telephone ----------
      Whoever is in the other house gets a call: a small screen beside whoever

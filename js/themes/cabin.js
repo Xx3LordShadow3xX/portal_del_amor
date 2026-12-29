@@ -2400,17 +2400,14 @@
     else for (const m of q.list) if (m.unit) { const h = headOf(S, m.unit); if (h) { m.x = h.x; m.y = h.y; } }
     const p = S.pointer; q.hover = p && p.active ? litAt(S, p.x, p.y) : null; q.foot = p && p.active && !q.hover && !under(S, p.x, p.y) ? ground(S, p.x, p.y) : null;
   }
-  /* As long as she has never played, never cooked, painted or written: a small sign over the chess set, the stove, the easel or the desk, and he asks once.
-     A touch on the sign is a touch on the set */
+  /* As long as she has never played, never cooked, painted or written, he asks once.
+     The small signs over the chess set, the stove and all the rest: js/ui/signs.js */
   let invited = false;
   function updateNudge(S) {
     const q = S.nudge || (S.nudge = { at: 0, t: 0, T: null, room: '' }); if ((q.at -= S.dt) <= 0) { q.at = 0.7; q.T = !S.tiny && (typeof Chess !== 'undefined' && Chess.fresh && S.things.find(T => T.it.use === 'chess' && T.box) || typeof Kitchen !== 'undefined' && Kitchen.fresh && S.things.find(T => T.it.use === 'cook' && T.box) || typeof Paint !== 'undefined' && Paint.fresh && S.things.find(T => T.it.use === 'paint' && T.box) || typeof Books !== 'undefined' && Books.fresh && S.things.find(T => T.it.use === 'write' && T.box) || typeof Garden !== 'undefined' && Garden.fresh && S.things.find(T => T.it.use === 'garden' && T.box)) || null; }
     if (S.sel || !q.T) return; q.t += S.dt; if (invited === q.T.it.use || typeof Cabin === 'undefined' || !Cabin.mine || Panels.current || S.says.length) { return; } if ((q.calm = (q.calm || 0) + S.dt) < 7) return;
     const o = recordOf(S, 'he') || recordOf(S, 'two'); if (!o || o.mode !== 'stay' || WOL.Moments.hidden(o) || o.act === 'sleep' || o.act === 'chess' || o.act === 'cook' || o.act === 'paint' || o.act === 'study' || o.act === 'water' || invited === q.T.it.use) return; invited = q.T.it.use; S.says.push({ unit: 'he', text: invited === 'garden' ? WOL.Garden.ready ? '¡Ya hay algo para cosechar!' : '¿Sembramos algo? Toca la mesa de las macetas.' : invited === 'write' ? '¿Escribes un libro? Toca el escritorio.' : invited === 'paint' ? '¿Pintas algo tú? Toca el caballete.' : invited === 'cook' ? '¿Cocinamos algo? Toca la estufa.' : '¿Jugamos ajedrez? Toca el tablero.', left: 5 });
   }
-  const nudged = S => S.nudge && S.nudge.T && S.nudge.T.box && !S.sel && S.things.includes(S.nudge.T) && !(/^(chess|cook|paint|study|water)$/.test(S.two.act) && !S.two.gone) ? S.nudge.T : null;
-  const onNudge = (S, x, y) => { const T = nudged(S), p = T && topOf(S, T); return !!p && Math.hypot((x - p.x) * 0.62, y - (p.y - 1.8)) < 2.6; };
-  function drawNudge(fb, S) { const T = nudged(S); if (!T) return; const p = topOf(S, T), b = 0.5 + 0.5 * Math.sin(S.nudge.t * 3.1); sign(fb, p.x, p.y, T.it.use === 'cook' ? '♥' : T.it.use === 'paint' ? '✿' : T.it.use === 'write' ? '≡' : T.it.use === 'garden' ? '♣' : '◆', S.pointer && S.pointer.active && onNudge(S, S.pointer.x, S.pointer.y), smooth(0, 0.8, S.nudge.t), b); }
   // A small round sign above something
   function sign(fb, X, Y, g, strong, e, beat) {
     const x = Math.round(X), y = Math.round(Y - 1.8 - 0.35 * beat), s = strong ? 3.4 : 2.7;
@@ -3182,6 +3179,9 @@
       play: (kind, key) => play(S, kind, key),
       get playing() { return S.show ? S.show.done ? 'done' : S.show.kind : ''; },
       stop() { if (S.show && S.show.o) WOL.Openings.end(S.show.o); if (S.show && S.show.door) { S.show.door.keep = false; S.show.door.reveal = 0; } S.show = null; },
+      // js/ui/signs.js: what one can do something with, where it is in the picture, and a touch on it
+      signs: () => S.film ? [] : S.things.filter(T => T.box && !S.lifted.has(T.key) && (T.it.use || T.it.screen)).map(T => { const p = topOf(S, T); return { key: T.key, use: T.it.screen ? 'screen' : T.it.use, id: T.it.id, x: p.x, y: p.y, w: p.w, on: !!S.tune && S.tune.on && S.tune.key === T.key }; }),
+      touch(key) { const T = S.byKey.get(key); if (T && T.box && !S.still && !S.map) useThing(S, T); },
       doors: () => DOORS, night: (what, o) => night(S, what, o),
       get call() { return S.call; }, get callAt() { const c = S.call, h = c && c.by && headOf(S, c.by); return h || null; },
       doorBox: key => { if (key === 'front' && FRONT) { const P = S.P, x = P.X(FRONT.at - DOOR.half, 0), y = P.Y(DOOR.high, 0) / P.a; return { x: x - S.cam, y, w: P.X(FRONT.at + DOOR.half, 0) - x, h: P.Y(0, 0) / P.a - y }; } const T = S.things.find(T => T.key === key), q = T && T.box; return q ? { x: q.left - S.cam, y: q.top, w: q.wide, h: q.tall } : null; },
@@ -3395,17 +3395,15 @@
       { name: 'fitting', draw(fb, t, S) { WOL.Fitting.over(fb, S); }, when: S => !!WOL.Fitting && !!WOL.Fitting.run && !S.map && S.view === 'room' },
       { name: 'arrival', draw(fb, t, S) { WOL.Arrivals.over(fb, S); }, when: S => !!WOL.Arrivals && !!WOL.Arrivals.run && !S.map },
       { name: 'chosen', draw(fb, t, S) { drawChosen(fb, S); }, when: S => !!S.sel && !S.map && S.view === 'room' && !S.still },
-      { name: 'nudge', draw(fb, t, S) { drawNudge(fb, S); }, when: S => !!S.nudge && !!S.nudge.T && !S.map && S.view === 'room' && !S.still && !S.film },
       { name: 'hand', draw(fb, t, S) { if (!S.last || S.last.n !== fb.n) S.last = new FrameBuffer(fb.cols, fb.rows, S.atlas); S.last.copyFrom(fb); drawPicked(fb, S); drawGhost(fb, S); }, when: S => S.still },
       { name: 'turn', draw(fb, t, S) { drawTurn(fb, S); }, when: S => !!S.film },
       { name: 'leaf', draw(fb, t, S) { if (!S.leaf || S.leaf.n !== fb.n) S.leaf = new FrameBuffer(fb.cols, fb.rows, S.atlas); S.leaf.copyFrom(fb); }, when: S => S.view === 'room' && !S.still && !S.film }
     ],
 
-    hot: (S, x, y) => !S.still && !S.map && (!!under(S, x, y) || onNudge(S, x, y) || !!S.sel && !!(litAt(S, x, y) || ground(S, x, y))),
+    hot: (S, x, y) => !S.still && !S.map && (!!under(S, x, y) || !!S.sel && !!(litAt(S, x, y) || ground(S, x, y))),
     click(S, x, y) {
       // Somebody is chosen: is this where they should go? js/ui/family.js asks for `asked`
       if (S.sel && !S.map) { const m = litAt(S, x, y), w = under(S, x, y), f = !m && !w && ground(S, x, y), v = w && (w.what === 'two' ? w.who : w.what === 'pet' || w.what === 'one' ? w.o.who || w.o.kind : ''); if (m) { S.asked = { mark: m }; return; } if (f) { S.asked = { floor: f }; return; } if (v && v === S.sel.unit) { S.asked = { same: v, x }; return; } if (!w) { S.asked = { none: true }; return; } }
-      if (!S.map && !S.still && onNudge(S, x, y)) { useThing(S, S.nudge.T); return; }
       const u = S.map ? null : under(S, x, y); if (!u) return;
       if (u.what === 'pet' || u.what === 'two' || u.what === 'one') S.touched = u.what === 'two' ? u.who : u.o.who || u.o.kind;
       if (u.what === 'pet') u.o.A.touch(x, y);
