@@ -85,6 +85,13 @@ Testing: open `index.html?scene=love-snow` (any weather, or `cabin`). More switc
 - **A new plant**: a line there, and its drawing in `js/game/garden/plants.js`, explained at the top of the file.
 - **Another table to sow at**: `does: 'water'`, `use: 'garden'` and `gives: 'can'` in its line.
 
+## The pond
+
+- **Who lives in it, at what hour, how big, how strong, and what he says**: `js/data/fish.js`. Hearts: `ECONOMY.fishing`.
+- **A new fish**: a line there, and its drawing in `js/game/fishing/art.js`. The notebook gets its page and its silhouette by itself.
+- **A new koi**: also its `coat` in `js/themes/cherry-blossoms.js`, so that it can swim there.
+- **The view from the bridge** is the scene `cherry-bridge`, at the end of `js/themes/cherry-blossoms.js`: the same pond with other eyes. It is not a weather, and the menu does not know it.
+
 ## What they do in the house
 
 Three small files work together:

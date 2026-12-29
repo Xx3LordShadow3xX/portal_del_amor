@@ -11,7 +11,7 @@ No framework, no build step, no server: open `index.html` in a browser.
 | Lluvia de Corazones (Heart Rain) | A giant heart beating behind storm clouds, lightning that draws hearts, two people under an umbrella | Click the two of them |
 | Cabaña Nevada (Love Snow) | A moonlit canyon with a lit cabin, northern lights, Santa, a couple on a bench by the ice | Click the two of them. Click the moon |
 | Pétalos de Rosa (Rose Petals) | A rose blooms under a flowered arch while the sunset turns to night and a heart-shaped balloon drifts by | Click the balloon. Click for petals |
-| Cerezos en Flor (Cherry Blossoms) | A red bridge over a koi pond, from pale morning to a night of floating lanterns | Click the two of them. Rest the cursor on the water |
+| Cerezos en Flor (Cherry Blossoms) | A red bridge over a koi pond, from pale morning to a night of floating lanterns | Click the two of them. Rest the cursor on the water. The rod at the edge of the pond: fishing from the bridge |
 | Noche Estrellada (Starry Romance) | Two glowing jellyfish over a quiet lake, a boat with a lantern | Click the boat. Connect the stars |
 | Día Soleado (Sunny Bliss) | A picnic among sunflowers and bees, in light that sinks to gold and comes back | Click the two of them. Click a dandelion |
 | Cielo Despejado (Clear Sky) | Ribbons of light that follow the real time of day. The calm one, and the first one you see | Click the two of them. By night, click the moon until it is full, and then once more |
@@ -53,7 +53,7 @@ js/
   themes/   one file per weather, the inside of the cabin, what they do there (moments.js, moments-more.js), light, steam and paw prints (wonders.js) and the first time a door opens (openings.js). The sunny house: sunny-house.js (light, walls, water), moments-sun.js, openings-sun.js, villa.js (from outside). party.js: a special day in the living room. How they sit, lie down, eat and work: rest.js, manners.js, crafts.js. The animals among themselves: pet-life.js, and how they arrive: arrivals.js. In front of a screen: moments-shows.js
   ui/       shell, loader, weather-menu, music-visualizer, song-pulse, heart-burst, ambient-sound, love-notes,
             music-panel, piano, stage (a whole window for one game), dock, panels, shop, wardrobe, progress, rewards, cabin, house-map, good-night, family, party, house-sounds, arrivals, remote, photo-mode
-  game/     the runner; chess/ (rules, the thinking, the pieces, the board, him at the table); kitchen/ (the food, the steps, the cookbook); paint/ (brushes, drawings, her pictures); books/ (the pages, the covers, her shelf); garden/ (the plants, the pots, the notebook)
+  game/     the runner; chess/ (rules, the thinking, the pieces, the board, him at the table); kitchen/ (the food, the steps, the cookbook); paint/ (brushes, drawings, her pictures); books/ (the pages, the covers, her shelf); garden/ (the plants, the pots, the notebook); fishing/ (the fish, the rods, the pond seen from the bridge)
   save/     storage (versions, export, import) and game-state (hearts, things, outfits, records), special-days (kept only in the browser)
   data/     love-notes, letters, characters, outfits, items, rooms, economy, gifts, special-words, pack, shows, films
   song-store.js downloads each song completely before it plays

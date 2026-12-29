@@ -56,11 +56,12 @@
   })();
   const GLOW = 0, STARS = 1, NIGHT = 2, LAMPS = 3;
 
+  let clock = 0; WOL.cherryClock = p => { clock = p; };              // from one view of the pond to the other the hour stays
   function dayLight(S) {
     const held = parseFloat(S.options.phase), light = { sky: SKY.lut.slice() }, from = KEYS[0][1];
     for (const k in from) if (k !== 'sky') light[k] = Float32Array.from(from[k]);
     S.light = light;
-    S.cycle = { p: held >= 0 ? held % 1 : 0, held: held >= 0, len: 420, last: -1 };
+    S.cycle = { p: held >= 0 ? held % 1 : clock, held: held >= 0, len: 420, last: -1 }; clock = 0;
     stepLight(S, 0);
   }
 
@@ -203,7 +204,16 @@
 
   /* ---------- Composition ---------- */
 
+  /* The same pond with her eyes: she stands on the bridge and looks out over the railing. No bridge to
+     be seen but the beam under her hands, no banks; what swims below her is large */
+  function fromBridge(S) {
+    const a = S.aspect, W = S.W, H = S.H, u = Math.min(W / 280, H / 158), row = Math.round(H * 0.4 / a), wl = row * a, X = f => f * W;
+    return { pov: true, x0: 0, x1: W, w: W, h: H, u, tall: false, X, row, wl, end: H * 0.9, near: 1.62, away: 0.42, peak: X(0.47), torii: X(0.72), bridge: X(0.5), half: 0, rail: H * 0.87,
+      lantern: W + 90 * u, root: W + 25 * u, rootY: wl + 27 * u, sunX: X(0.31), sunY: 17 * u, bank: () => W + 60 * u };
+  }
+
   function stage(S) {
+    if (S.pov) return fromBridge(S);
     const L = S.layout, c = L.card, a = S.aspect, tall = S.cols < S.rows * a;
     const x0 = c && L.wide ? c.x1 : c || tall ? 0 : S.W * 0.3, x1 = S.W, w = x1 - x0;
     const h = L.wide && !tall ? S.H : (c ? c.y0 * a : S.H * 0.5);     // height that is free of the card
@@ -277,10 +287,10 @@
     P.sub.resolve(shore, 0, 0, { ramp: 'foliage', fill: 0.92, ink: 1.14, grain: 0.1 });
 
     // The bridge reaches below the waterline, so it has its own sheet
-    P.paint(ctx => paintBridge(ctx, G));
+    P.paint(ctx => { if (!G.pov) paintBridge(ctx, G); });
     const bridge = new FrameBuffer(S.cols, S.rows, S.atlas);
     P.sub.resolve(bridge, 0, 0, { ramp: 'standard', fill: 0.88, ink: 1.2, grain: 0.05 });
-    P.paint(ctx => paintRail(ctx, G));
+    P.paint(ctx => { if (G.pov) paintBeam(ctx, S); else paintRail(ctx, G); });
     const rail = new FrameBuffer(S.cols, S.rows, S.atlas);
     P.sub.resolve(rail, 0, 0, { ramp: 'standard', fill: 0.88, ink: 1.2, grain: 0.05 });
     return { hills, shore, bridge, rail };
@@ -363,6 +373,17 @@
     curve(-5.4 * u, 1.4 * u, c(0.42), 0); curve(-5.7 * u, 0.6 * u, c(0.74), 0);
   }
 
+  // What she leans on when she looks from the bridge: the same railing, seen from behind and close by
+  function paintBeam(ctx, S) {
+    const { G, W, H } = S, { u, rail } = G, c = l => css(VERMILION.at(l)), y = x => rail + 5 * u * Math.pow((x - W / 2) / (W / 2), 2), R = Noise.rng(12);
+    const curve = (off, w, col) => { ctx.strokeStyle = col; ctx.lineWidth = w; ctx.beginPath(); for (let i = 0; i <= 40; i++) { const x = W * (i / 40 * 1.04 - 0.02); ctx[i ? 'lineTo' : 'moveTo'](x, y(x) + off); } ctx.stroke(); };
+    for (const k of [0.1, 0.42, 0.58, 0.9]) { const x = W * k; ctx.fillStyle = c(0.34); ctx.fillRect(x - 2 * u, y(x), 4 * u, H); ctx.fillStyle = c(0.62); ctx.fillRect(x - 2 * u, y(x), 1.4 * u, H); }
+    curve(17 * u, 4 * u, c(0.3)); curve(15.7 * u, 1.6 * u, c(0.6)); curve(4.6 * u, 8 * u, c(0.26)); curve(3 * u, 6.4 * u, c(0.5)); curve(0.7 * u, 3 * u, c(0.7)); curve(-0.6 * u, 1.2 * u, c(0.92));
+    for (let i = 0; i < 260; i++) { const x = W * R(), l = (3 + 9 * R()) * u; ctx.fillStyle = c(0.36 + 0.36 * R()); ctx.globalAlpha = 0.5; ctx.fillRect(x, y(x) + (1.6 + 4.6 * R()) * u, l, 0.6 * u); } ctx.globalAlpha = 1;
+    for (const k of [0.27, 0.955]) { const x = W * k, t = y(x) - 9 * u, w = 5 * u; ctx.fillStyle = c(0.36); ctx.fillRect(x - w, t, w * 2, H); ctx.fillStyle = c(0.56); ctx.fillRect(x - w, t, w * 1.3, H); ctx.fillStyle = c(0.86); ctx.fillRect(x - w, t, w * 0.4, H); ctx.fillStyle = '#5a3a2a'; ctx.fillRect(x - w * 1.12, t, w * 2.24, 2 * u);
+      for (const [dy, rx, ry] of [[-1, 5.4, 2], [-5.6, 4.8, 4.8], [-11, 1.7, 2.6]]) { const g = ctx.createRadialGradient(x - rx * 0.4 * u, t + (dy - ry * 0.4) * u, 0.2, x, t + dy * u, rx * 1.1 * u); g.addColorStop(0, '#fff2b8'); g.addColorStop(0.45, '#e9c46a'); g.addColorStop(1, '#9a6a2c'); ctx.fillStyle = g; ctx.beginPath(); ctx.ellipse(x, t + dy * u, rx * u, ry * u, 0, 0, TAU); ctx.fill(); } }
+  }
+
   /* ---------- Near scenery: bank, lantern, the sakura ---------- */
 
   function limb(ctx, pts, w0, w1, R) {
@@ -391,6 +412,7 @@
     const T = (x, y) => [root + x * u, rootY + y * u];          // the tree, in its own measure
 
     still.paint(ctx => {
+      if (G.pov) return;
       // Bank
       const edge = []; for (let y = wl + 2.4 * u; y <= H + 2; y += 1) edge.push([G.bank(y), y]);
       ctx.fillStyle = css(GREEN.at(0.2)); ctx.beginPath(); ctx.moveTo(W + 2, wl - 1 * u); ctx.lineTo(X(0.8), wl + 0.5 * u);
@@ -460,6 +482,7 @@
       ends.forEach(q => puff(ctx, R, q[0], q[1], (3.4 + R() * 2) * u, 48, u, 0.1, null, 0));
       S.crown = front.map(([x, y, r]) => [...T(x * far, y), r * u]);          // where petals come loose
       // Grasses on the bank and in the near corner
+      if (G.pov) return;
       const blades = (x, y, n, h, spread) => { for (let i = 0; i < n; i++) {
         const a = (R() - 0.5) * 1.5, l = h * (0.6 + 0.5 * R()), bx = x + (R() - 0.5) * spread;
         ctx.strokeStyle = css(GREEN.at(clamp(0.38 + 0.45 * R() - a * 0.12, 0, 1))); ctx.lineWidth = 0.85 * u;
@@ -510,8 +533,12 @@
     sanke: (s, v, q) => Noise.noise2(s * 7 + q * 2, v * 1.6 + q) > 0.42 && s > 0.16 ? BLACK : Noise.noise2(s * 3 + q, v * 0.7 + q) > 0.06 ? ORANGE : WHITE,
     showa: (s, v, q) => Noise.noise2(s * 4.4 + q, v * 1.1 + q) > 0.2 ? BLACK : Noise.noise2(s * 3 + q + 9, v * 0.8) > -0.15 ? ORANGE : WHITE,
     ogon: () => GOLD,
-    hi: (s, v, q) => Noise.noise2(s * 5 + q, v + q) > 0.55 ? BLACK : ORANGE
-  };
+    hi: (s, v, q) => Noise.noise2(s * 5 + q, v + q) > 0.55 ? BLACK : ORANGE,
+    // Visitors, only while the two of them are fishing (js/game/fishing/)
+    asagi: (s, v) => Math.abs(v) > 0.66 && s > 0.08 ? ORANGE : s < 0.16 ? WHITE : (Math.sin(s * 60) * Math.cos(v * 9) > 0.1 ? SLATE : BLUE),
+    tancho: (s, v) => Math.hypot((s - 0.13) * 5.2, v * 0.62) < 0.42 ? RED : WHITE,
+    corazon: (s, v) => { const x = v * 1.05, y = (0.36 - s) * 7.4; return Math.pow(x * x + y * y - 0.5, 3) - x * x * y * y * y * 1.6 < 0 ? ROSE : WHITE; }
+  }, BLUE = [0.5, 0.66, 0.86], SLATE = [0.3, 0.44, 0.66], RED = [0.95, 0.1, 0.12], ROSE = [1, 0.22, 0.42];
   const girth = s => (s < 0.3 ? 0.42 + 0.58 * Math.sqrt(Math.max(0, 1 - Math.pow((0.3 - s) / 0.3, 2))) : lerp(1, 0.2, smooth(0.32, 0.96, s))) * (s < 0.03 ? 0.72 : 1);
 
   function makeKoi(S, i, coat, len) {
@@ -523,7 +550,7 @@
       col[n * 3] = c[0] * l + 0.05 * dome; col[n * 3 + 1] = c[1] * l + 0.05 * dome; col[n * 3 + 2] = c[2] * l + 0.05 * dome;
     }
     const y = lerp(G.wl + 14 * G.u, G.end - 8 * G.u, R());
-    return { x: G.x0 + G.w * (0.05 + 0.65 * R()), y, dir: R() * TAU, speed: 8, want: 8, phase: R() * TAU, bend: 0, len, depth: 0.3 + 0.4 * R(), scare: 0, rise: 0, seed, sheet, col, turn: 0, kiss: 0, push: 0.5, notice: 1e9, away: 0, awayAt: 1e9, awayDir: 0, gulp: 0, eager: 0.85 + 0.35 * R(), crumb: null, seat: 0, lip: Color.mix(COATS[coat](0.06, 0.2, seed), [1, 0.8, 0.7], 0.45), ox: 0, oy: 0, sx: null, sy: null,
+    return { coat, x: G.x0 + G.w * (0.05 + 0.65 * R()), y, dir: R() * TAU, speed: 8, want: 8, phase: R() * TAU, bend: 0, len, depth: 0.3 + 0.4 * R(), scare: 0, rise: 0, seed, sheet, col, turn: 0, kiss: 0, push: 0.5, notice: 1e9, away: 0, awayAt: 1e9, awayDir: 0, gulp: 0, eager: 0.85 + 0.35 * R(), crumb: null, seat: 0, lip: Color.mix(COATS[coat](0.06, 0.2, seed), [1, 0.8, 0.7], 0.45), ox: 0, oy: 0, sx: null, sy: null,
       fin: coat === 'ogon' ? GOLD : coat === 'showa' ? [0.5, 0.42, 0.42] : [1, 0.82, 0.74], tri: Array.from({ length: 5 }, () => new Float32Array(6)), px: new Float32Array(21), py: new Float32Array(21), pa: new Float32Array(21) };
   }
 
@@ -534,8 +561,18 @@
   /* A koi is its head and the way the head has gone: every joint of the back
      follows the one before it, so the body flows through a turn and never slides
      sideways. How sharply it can turn depends on how fast it swims. */
+  /* On the line, or on its way to the float: somebody else says where to (k.led: x, y, speed, depth,
+     drag: how firmly it is pulled there) */
+  function ledKoi(k, S, dt) {
+    const G = S.G, q = k.led, dx = q.x - k.x, dy = (q.y - k.y) / FORE, d = Math.hypot(dx, dy), L = S.pond.size(k.y) * k.len;
+    if (d > 0.6) k.dir = wrap(k.dir + clamp(wrap(Math.atan2(dy, dx) - k.dir), -1, 1) * damp(q.drag ? 7 : 3.4, dt));
+    if (q.drag) { const e = damp(q.drag, dt); k.x += dx * e; k.y += dy * FORE * e; k.speed = 16; } else { k.speed += (Math.min(q.speed, d * 1.6) - k.speed) * damp(4, dt); k.x += Math.cos(k.dir) * k.speed * G.u * dt; k.y += Math.sin(k.dir) * k.speed * G.u * FORE * dt; }
+    k.push = 0.9; k.phase += (2 + k.speed * 0.5) * dt; k.depth += (q.depth - k.depth) * damp(2, dt); k.scale = L; k.turn = 0; k.rise = k.scare = 0; follow(k, L / 20);
+  }
+
   function stepKoi(k, S, dt) {
-    const G = S.G, u = G.u, P = S.pointer, py = P.y * S.aspect, t = S.t, scale = lerp(0.62, 1.12, (k.y - G.wl) / (G.end - G.wl)) * u, L = scale * k.len, F = S.food;
+    if (k.led) return ledKoi(k, S, dt);
+    const G = S.G, u = G.u, P = S.pointer, py = P.y * S.aspect, t = S.t, scale = S.pond.size(k.y), L = scale * k.len, F = S.food;
     const hx = Math.cos(k.dir), hy = Math.sin(k.dir), overWater = P.active && py > G.wl + 3 * u && P.x < G.bank(py), meal = F.on && t > k.notice;
     let goal = null, cruise = 7.5 + 4 * Noise.noise2(k.seed, t * 0.13), agile = 0.7, depth = 0.45 + 0.34 * Noise.noise2(k.seed + 50, t * 0.09), rush = 1.1, back = 0, bx = 0, by = 0;
     // Quick movements near them are frightening, unless there is food
@@ -676,7 +713,7 @@
   function drawShoal(fb, S) {
     const F = S.fish, { G } = S, a = S.aspect, cols = fb.cols, i0 = G.row * cols, n = fb.n, depth = S.H - G.wl, soft = 0.2 * clamp(G.u * 1.5 - 0.5, 0.3, 1), { cov, lov, br, bg, bb, lr, lg, lb } = F;
     F.gl.fill(0, i0); F.ia.fill(0, i0); F.glow.fill(0, i0); cov.fill(0, i0); lov.fill(0, i0);
-    for (const k of S.koi) drawKoi(F, k, S);
+    for (const k of S.koi) if (k.sx) drawKoi(F, k, S);      // one that has just come has not swum yet
     for (let i = i0; i < n; i++) {
       // Soft at the rim: a little of what is left and right of it
       const l = i - 1, r = i + 1 < n ? i + 1 : i, a1 = cov[i] * (1 - 2 * soft) + (cov[l] + cov[r]) * soft, a2 = lov[i] * (1 - 2 * soft) + (lov[l] + lov[r]) * soft;
@@ -983,11 +1020,11 @@
      drifts on until it is out of sight. Nothing appears or vanishes in view. */
   const PAPER = [[1, 0.55, 0.2], [1, 0.46, 0.26], [1, 0.66, 0.3], [1, 0.42, 0.38], [1, 0.6, 0.24]];
   const TALL = 12;                      // height of the paper on the nearest ones, in units
-  const nearness = (S, y) => lerp(0.56, 1.12, clamp((y - S.G.wl) / (S.G.end - S.G.wl), 0, 1.1)) * S.G.u;
+  const nearness = (S, y) => lerp(S.G.pov ? 0.4 : 0.56, S.G.pov ? 1.4 : 1.12, clamp((y - S.G.wl) / (S.G.end - S.G.wl), 0, 1.1)) * S.G.u;
 
   function makeLanterns(S) {
     S.lanterns = Array.from({ length: S.G.tall ? 6 : 12 }, () => ({ on: false }));
-    S.afloat = []; S.lane = S.rand(); S.nextLantern = 1; S.lampSub = new SubBuffer(26, 16, S.atlas);
+    S.afloat = []; S.lane = S.rand(); S.nextLantern = 1; S.lampSub = new SubBuffer(S.G.pov ? 36 : 26, S.G.pov ? 22 : 16, S.atlas);
     // Held or started in the middle of the evening: let them drift in first
     if (S.cycle.p > 0.3 && S.cycle.p < 0.86) { S.hushed = true; for (let i = 0; i < 700; i++) stepLanterns(S, 0.16); S.hushed = false; }
   }
@@ -1205,6 +1242,10 @@
      By day and while the sun goes down they look at the mountain; when the first
      lanterns come they turn round to the water, and in the morning back again. */
   function placeThem(S) {
+    if (S.G.pov) {                      // only he can be seen: he stands beside her
+      const { u } = S.G; S.couple = WOL.placeCouple(S, { only: 'he', x: S.W * 0.13, y: (S.H * 0.505 + 122 * u) / S.aspect, scale: 122 * u, pose: 'standing', facing: 'front', context: WOL.Looks.context('cherry-blossoms', S.hour()), lighting: { rimSide: 1, warmReach: 2.4, warmColor: '#ffae5e' } });
+      S.lampAt = { x: S.W, y: S.G.wl / S.aspect }; S.lampPower = 0; S.watching = false; S.nextPose = 9; S.pair = { src: null, x: 0, y: 0, blit() {} }; lightThem(S, 0); return;
+    }
     const G = S.G, K = G.knoll, x = K ? K.x : Math.min(G.bridge - 9.2 * G.u, S.layout.stage.x1 - 11 * G.u);          // a post of the railing between them, neither of them behind one
     S.toWater = !K && S.afloat.length > 2;
     S.couple = WOL.placeCouple(S, { x, y: K ? K.y / S.aspect + 1.2 : (deck(G, x) - 1.5 * G.u) / S.aspect, scale: K ? 26 : 24.5 * G.u, pose: K ? 'sitting' : 'holding-hands', facing: S.toWater ? 'front' : 'away', outfit: 'summer', lighting: { rimSide: -1, warmReach: 2.4, warmColor: '#ffae5e' } });
@@ -1234,6 +1275,7 @@
     const C = S.couple, B = S.birds, R = S.rand;
     lightThem(S, dt);
     if (S.show) { stepMeal(S, dt); C.update(dt); return; }
+    if (S.G.pov) { C.update(dt); return; }              // js/game/fishing/ says what he does
     // The cranes are worth a look
     const near = B.on && B.k > 0.16 && B.k < 0.8;
     if (near !== S.watching) { S.watching = near; C.look(near ? 'up' : 'out'); S.nextPose = Math.max(S.nextPose, 5); }
@@ -1280,6 +1322,7 @@
      next to them on the knoll, and the cat looks over the edge of the letter. */
   function pets(S) {
     const G = S.G, u = G.u, a = S.aspect, K = G.knoll, c = S.layout.card, at = S.couple.at;
+    if (G.pov) { const x = S.W * 0.36, y = (G.rail + 5 * u * Math.pow(0.28, 2)) / a; return [{ kind: 'cat', id: 'beam', layer: 'pets', there: true, at: () => ({ x, y, scale: 88 * u }), acts: ['sitting', 'loaf', 'sitting', 'grooming'], faces: ['away', 'right', 'away'], stay: [40, 80], watch: () => { const l = S.angler && S.angler.line; return l && l.st !== 'fly' ? { x: l.x, y: l.y / a } : null; } }]; }
     const fish = () => { let best = null, d = 1e9; for (const k of S.koi) { const e = Math.hypot(k.x - S.pets.pet.at.x, k.y - S.pets.pet.at.y * a); if (e < d) { d = e; best = k; } } return best && { x: best.x, y: best.y / a }; };
     if (K) return [
       { kind: 'dog', id: 'knoll', layer: 'pets', beside: [-0.9], pup: { acts: ['sitting', 'lying', 'loaf', 'begging'] }, there: true, at: () => ({ x: K.x + K.w * 0.66, y: (K.y + 3.3) / a + 0.9, scale: 24 }), shade: 0.4, acts: ['sitting', 'sitting', 'lying', 'loaf'], faces: ['right', 'right', 'left', 'front'] },
@@ -1329,7 +1372,9 @@
     const long = 44;
     S.fish = new FrameBuffer(S.cols, S.rows, S.atlas); S.food = { on: false, x: 0, y: 0, eaten: 0, crumbs: Array.from({ length: 60 }, () => ({ on: 0 })) }; S.show = null;
     S.finTint = [1, 1, 1]; S.splashed = -9; S.nextRise = 9 + 20 * S.rand();
-    S.fishSub = new SubBuffer(Math.ceil(long * 1.25 * 1.55 * u) + 6, Math.ceil(long * 1.25 * 1.3 * u / a) + 5, S.atlas);
+    const near_ = (G.near || 1.12) / 1.12; S.fishSub = new SubBuffer(Math.ceil(long * 1.25 * 1.55 * u * near_) + 6, Math.ceil(long * 1.25 * 1.3 * u * near_ / a) + 5, S.atlas);
+    S.pond = { ring: (x, y, power) => ring(S, x, y, power), koi: (coat, len) => makeKoi(S, 20 + S.rand() * 9, coat, len), fore: FORE };                     // js/game/fishing/
+    S.pond.size = y => lerp(G.away || 0.62, G.near || 1.12, (y - G.wl) / (G.end - G.wl)) * u;
     S.koi = [['kohaku', 44], ['ogon', 36], ['sanke', 41], ['hi', 33], ['showa', 38], ['kohaku', 31]].slice(0, G.tall ? 4 : 6).map((q, i) => makeKoi(S, i, q[0], q[1]));
 
     makeLanterns(S);
@@ -1573,7 +1618,7 @@
 
   const drawFalling = list => (fb, t, S) => { for (const p of S.petals.pool) if (p.on && p.float <= 0 && list.includes(p.depth)) drawPetal(fb, p, S); };
 
-  WOL.defineTheme('cherry-blossoms', {
+  const theme = {
     accent: '#ff9dbb',
     wind: { strength: [0.05, 0.32], hold: [3, 7], pause: [2.5, 7], lerp: 0.018, first: 3 },
     grade: { bloom: 0.55, vignette: 0.12, gain: 1.03, smooth: 0.6, grain: 0.012, glassTint: [0.075, 0.045, 0.075] },
@@ -1594,5 +1639,24 @@
       { name: 'pets', draw(fb, t, S) { S.pets.draw(fb, 'pets'); } },
       { name: 'veil', draw: drawVeil }
     ]
-  });
+  };
+  WOL.defineTheme('cherry-blossoms', theme);
+
+  /* Fishing (js/game/fishing/): the pond as she sees it from the bridge. Not one of the weathers she can
+     pick, only the way it looks from there; the hour goes on where it was. */
+  WOL.defineTheme('cherry-bridge', Object.assign({}, theme, {
+    setup(S) { S.pov = true; S.bed = 'cherry-blossoms'; setup(S); }, click() {}, hot: () => false,
+    layers: [
+      { name: 'world', draw: drawWorld },
+      { name: 'pond', draw: drawPond },
+      { name: 'shadows', draw(fb, t, S) { S.angler.under(fb, S); }, when: S => S.angler },
+      { name: 'cranes', draw: drawCranes, when: S => S.birds.on },
+      { name: 'far petals', draw: drawFalling([0]) },
+      { name: 'near', draw: drawNear },
+      { name: 'petals', draw: drawFalling([1, 2]) },
+      { name: 'rail', draw(fb, t, S) { const b = S.far.rail, [r, g, k] = S.light.bridge; for (let i = Math.floor((S.G.rail - 26 * S.G.u) / S.aspect) * fb.cols; i < fb.n; i++) over(fb, b, i, r, g, k); } },
+      { name: 'him', draw(fb, t, S) { S.couple.draw(fb); } },               // he leans on it and looks at her
+      { name: 'pets', draw(fb, t, S) { S.pets.draw(fb, 'pets'); } }
+    ]
+  }));
 })();

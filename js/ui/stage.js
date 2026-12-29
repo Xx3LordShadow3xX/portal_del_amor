@@ -10,6 +10,8 @@
        draw(fb, S, dt, soft),       the picture, every frame. fb already holds the soft room
        update(dt, S), size(w, h),   the clock; a new size, also right after opening
        key(e)                       every key while it is open; true: that was for me
+       live: true                   the world behind it goes on, sharp and awake, and the game is played in it.
+       click(S, x, y), hot(S, x, y)      then: a click in cells; is there something to click?
      })
      Stage.close()   Stage.name   Stage.on
 
@@ -25,7 +27,7 @@ const Stage = (function () {
     if (N.on || !Weather.scene) return false; if (!el) { el = document.createElement('div'); el.className = 'stage'; el.dataset.ui = ''; document.body.append(el); }
     if (Panels.current) Panels.close(); let page = all[name]; if (!page) { page = all[name] = { o, el: document.createElement('div') }; page.el.className = 'stage-page ' + name; el.append(page.el); try { o.build(page.el); } catch (e) { console.error('The stage "' + name + '" could not be built.', e); page.el.remove(); delete all[name]; return false; } }
     for (const n in all) all[n].el.hidden = n !== name; from = document.activeElement; now = page; N.name = name; N.on = true; k = calm.matches ? 1 : 0; was = null; size = ''; el.inert = false; el.style.visibility = 'visible';
-    document.body.classList.add('on-stage'); Shell.takeOver('stage', { sound: true, music: true }); Shell.fade('stage', 1, 620); Weather.cover = cover; if (o.open) o.open(page.el); fit(); return true;
+    document.body.classList.add('on-stage'); document.body.dataset.stage = name; Shell.takeOver('stage', { sound: true, music: true }); Shell.fade('stage', 1, 620); if (!o.live) Weather.cover = cover; if (o.open) o.open(page.el); fit(); return true;
   };
   N.close = function () {
     if (!N.on) return; const p = now; N.on = false; N.name = null; el.inert = true; Shell.fade('stage', 0, 300); if (p.o.close) try { p.o.close(); } catch (e) { console.error(e); }
@@ -64,6 +66,7 @@ const Stage = (function () {
   Weather.overlays.push({ update(S) {
     const a = Shell.value('stage'); if (a !== seen && el) { seen = a; el.style.opacity = a; if (a < 0.01 && !N.on) el.style.visibility = ''; } if (!N.on) return;
     fit(); if (now.o.update) now.o.update(S.dt, S);
-  }, click() { return !!Weather.cover; }, hot() { return false; } });
+  }, draw(fb, t, S) { if (N.on && now.o.live) try { now.o.draw(fb, S, S.dt); } catch (e) { console.error(e); } },
+  click(S, x, y) { if (N.on && now.o.live) { if (now.o.click) now.o.click(S, x, y); return true; } return !!Weather.cover; }, hot(S, x, y) { return !!(N.on && now.o.live && now.o.hot && now.o.hot(S, x, y)); } });
   return N;
 })();
