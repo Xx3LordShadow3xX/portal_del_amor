@@ -30,6 +30,7 @@
     him: [['Camisetas y camisas', ['top']], ['Pantalones', ['bottom']], ['Chaquetas', ['outer']], ['Zapatos', ['shoes']], ['Gorros', ['hat', 'hair']], ['Detalles', ['wrist', 'jewelry', 'ears', 'glasses', 'scarf', 'gloves', 'bag']], ['Pijama', ['dress']]],
     pets: [['Collares', ['collar']], ['Gorritos', ['hat']]]
   };
+  WOL.RAIL = RAIL;          // the shop has the same parts
   // Nobody is left without: this is put on when nothing else is
   const PLAIN = { him: { top: 'him-tee-white', bottom: 'him-jeans', shoes: 'him-sneakers-leather' }, her: { top: 'her-blouse-white', bottom: 'her-jeans', shoes: 'her-sneakers' } };
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');

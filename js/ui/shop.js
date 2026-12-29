@@ -1,11 +1,13 @@
 /* ========================================
    UI / SHOP
-   Not a web store: a few wooden shelves with things on them. What she picks
-   up is shown large beside them, and she can take it home for hearts.
+   Not a web store: a little street with three shops, and inside each a few wooden
+   shelves with things on them. What she picks up is shown large beside them, and
+   she can take it home for hearts. SHOPS says what is sold where.
 
-     Panels.open('shop')                        where she was last
-     Panels.open('shop', { tab: 'her' })        furniture | decor | plants | cozy | covers | pets | her | him | effects | gift
-     Panels.open('shop', { id: 'lamp-paper' })  with this thing in her hand
+     Panels.open('shop')                        the street: she picks a shop
+     Panels.open('shop', { shop: 'mascotas' })  casa | mascotas | ropa: straight into that one
+     Panels.open('shop', { tab: 'her' })        furniture | decor | plants | cozy | covers | effects | toys | gear | beds | pets | her | him | gift
+     Panels.open('shop', { id: 'lamp-paper' })  with this thing in her hand, wherever it is sold
      Panels.open('shop', { room: 'cocina' })    everything for one room, see js/data/item-tags.js
 
    Looking for something: a word (accents do not matter, it looks on every
@@ -19,21 +21,33 @@
 
 (function () {
   const { glyph, Color } = WOL;
-  const TABS = [['all', 'Todo'], ['furniture', 'Muebles'], ['decor', 'Adornos'], ['plants', 'Plantas'], ['cozy', 'Calorcito'], ['covers', 'Papeles y suelos'], ['pets', 'Mascotas'], ['her', 'Para ti'], ['him', 'Para él'], ['effects', 'Efectos'], ['gift', 'Regalo']];
+  const ALL = ['all', 'Todo'];
+  const SHOPS = {
+    casa: { name: 'Tiendita para la Casa', about: 'Muebles, adornos, plantas y todo lo que da calorcito.', tabs: [ALL, ['furniture', 'Muebles'], ['decor', 'Adornos'], ['plants', 'Plantas'], ['cozy', 'Calorcito'], ['covers', 'Papeles y suelos'], ['effects', 'Efectos']] },
+    mascotas: { name: 'Tiendita para Mascotas', about: 'Juguetes, camitas y cositas para los peludos.', tabs: [ALL, ['toys', 'Juguetes'], ['gear', 'Accesorios'], ['beds', 'Camitas']] },
+    ropa: { name: 'Tiendita de Ropa y Accesorios', about: 'Para estrenar cuando quieras, tú y yo.', tabs: [ALL, ['her', 'Para ti'], ['him', 'Para él']] }
+  };
   const HEART = '♥\uFE0E', KISS = glyph('♥'), LAST = glyph('♡');
   const calm = window.matchMedia('(prefers-reduced-motion: reduce)');
 
-  let el = null, tab = 'furniture', held = null, tabOfHeld = '', state = 'look', lit = true;
+  let el = null, shop = '', tab = 'all', part = '', held = null, tabOfHeld = '', state = 'look', lit = true;
   let tiles = [], waiting = [], eye = null, small = null, wide = null, big = null, t = 0, since = 0, dirty = false, joy = null;
   let gift = null;                                    // { open 0..1 | null, t, items } while the box is on the counter
 
   const isWear = it => !!it.slot;
   const forWhom = it => (it.who === 'pets' || PETS.includes(it.who)) ? 'pets' : it.who;
-  const inTab = (it, id) => id === 'all' ? true : isWear(it) ? forWhom(it) === id || it.who === 'both' && (id === 'her' || id === 'him') : it.category === id;
+  // Every thing is sold in one shop, and only there
+  const shopOf = it => isWear(it) ? forWhom(it) === 'pets' ? 'mascotas' : 'ropa' : it.category === 'pets' ? 'mascotas' : 'casa';
+  // On the shelves of the animals: where they sleep, what they wear and use, and everything to play and climb
+  const USED = ['pet-bowls', 'bowls-stand', 'cat-flap', 'shelf-leash', 'fish-tank'], petKind = it => isWear(it) || USED.includes(it.id) ? 'gear' : it.pet && (it.pet.pose === 'sleeping' || it.pet.pose === 'lying') ? 'beds' : 'toys';
+  // Parts of a wardrobe, the same as on its rail (js/ui/wardrobe.js)
+  const parts = id => id === 'her' || id === 'him' ? WOL.RAIL[id].filter(([, slots]) => goods(id, 'ropa', true).some(it => slots.includes(it.slot))) : [];
+  const inTab = (it, id) => id === 'all' ? true : isWear(it) && shopOf(it) === 'ropa' ? it.who === id || it.who === 'both' && (id === 'her' || id === 'him') : shopOf(it) === 'mascotas' ? petKind(it) === id : it.category === id;
   // Clothes for animals hang here as soon as one of them lives in the house
   const fitsSomebody = it => !isWear(it) || forWhom(it) !== 'pets' || (it.who === 'pets' ? WOL.Pack.list().length > 0 : WOL.Pack.has(it.who));
   // What everybody has from the start and cannot get twice is not on the shelves
-  const goods = id => Catalog.all(it => inTab(it, id) && Number.isFinite(it.price) && !it.gift && !(it.secret && !GameState.lock(it.secret).open) && !(isWear(it) && it.free) && fitsSomebody(it));
+  const goods = (id, where, whole) => Catalog.all(it => shopOf(it) === (where || shop) && inTab(it, id) && (whole || !part || id !== tab || onPart(it)) && Number.isFinite(it.price) && !it.gift && !(it.secret && !GameState.lock(it.secret).open) && !(isWear(it) && it.free) && fitsSomebody(it));
+  const onPart = it => { const p = WOL.RAIL[tab] && WOL.RAIL[tab].find(q => q[0] === part); return !p || p[1].includes(it.slot); };
   const price = n => n + ' ' + HEART;
 
   /* ---------- Looking for something ---------- */
@@ -49,7 +63,7 @@
     sieve = Sieve({
       label: 'Buscar en la tiendita', toggle: { name: 'Lo que me falta', test: it => !GameState.count_(it.id) },
       orders: [['new', 'Lo nuevo primero', (a, b) => fresh(b) - fresh(a) || since_(b) - since_(a)], ['low', 'Lo más barato primero', (a, b) => a.price - b.price], ['high', 'Lo más caro primero', (a, b) => b.price - a.price], ['name', 'De la A a la Z', (a, b) => a.name.localeCompare(b.name, 'es')]],
-      change(what) { if (tab !== 'all' && (what === 'word' && sieve.F.word || what === 'room' && sieve.F.room || what === 'kind' && sieve.F.kind)) show('all', { again: true, keep: true }); else sift(); },
+      change(what) { if ((tab !== 'all' || part) && (what === 'word' && sieve.F.word || what === 'room' && sieve.F.room || what === 'kind' && sieve.F.kind)) show('all', { again: true, keep: true }); else sift(); },
       enter() { if (tiles.length) { pick(tiles[0].it); tiles[0].el.focus({ preventScroll: true }); } }
     }); return sieve.el;
   }
@@ -60,7 +74,7 @@
   /* ---------- Pictures ---------- */
 
   /* Who shows it: him on his shelf, her on hers. On the shelf of the animals they take turns */
-  const model = it => it.who === 'both' ? tab === 'him' ? 'him' : 'her' : it.who === 'pets' ? WOL.Pack.list()[Math.max(0, goods('pets').filter(isWear).indexOf(it)) % WOL.Pack.list().length] || 'cat' : it.who;
+  const model = it => it.who === 'both' ? tab === 'him' ? 'him' : 'her' : it.who === 'pets' ? WOL.Pack.list()[Math.max(0, goods('all', 'mascotas').filter(isWear).indexOf(it)) % WOL.Pack.list().length] || 'cat' : it.who;
   function draw(mini, it, o) {
     if (isWear(it)) { if (WOL.wearThumb) WOL.wearThumb(mini, it.id, o.t, model(it)); else mini.clear().show(); }
     else WOL.ItemArt.thumb(mini, it.id, o);
@@ -144,7 +158,9 @@
       b.children[1].textContent = it.name;
       return { it, el: b, canvas: b.querySelector('canvas'), tag: b.children[2], done: false };
     });
-    const none = document.createElement('div'); none.className = 'shelves-none'; if (!tiles.length) none.append(say(sieve.F.word ? 'Con esas letras no hay nada en los estantes.' : sieve.F.on ? 'De aquí ya lo tienes todo.' : 'Aquí no hay nada así, todavía.'), button('Ver todo otra vez', true, clear), ...(sieve.F.word ? [button('Pedirlo en el buzón', false, () => Panels.open('wishes', { text: 'Me gustaría que hubiera ' + sieve.F.word.trim() }))] : []));
+    // The word may be known next door
+    const next = tiles.length || !sieve.F.word ? [] : Object.keys(SHOPS).filter(s => s !== shop && sieve.sieve(goods('all', s, true)).length);
+    const none = document.createElement('div'); none.className = 'shelves-none'; if (!tiles.length) none.append(say(next.length ? 'Aquí no hay, pero en la otra tiendita sí.' : sieve.F.word ? 'Con esas letras no hay nada en los estantes.' : sieve.F.on ? 'De aquí ya lo tienes todo.' : 'Aquí no hay nada así, todavía.'), ...next.map(s => button(SHOPS[s].name, true, () => show('all', { again: true, keep: true, shop: s }))), button('Ver todo otra vez', !next.length, clear), ...(sieve.F.word ? [button('Pedirlo en el buzón', false, () => Panels.open('wishes', { text: 'Me gustaría que hubiera ' + sieve.F.word.trim() }))] : []));
     el.shelves.replaceChildren(...tiles.length ? tiles.map(q => q.el) : [none]); sieve.many(sieve.idle ? null : tiles.length);
     el.shelves.scrollTop = 0;
     tags();
@@ -154,17 +170,37 @@
   function show(id, o) {
     o = o || {};
     if (tab === id && tiles.length && !o.again) return;
-    tab = id; if (!o.keep && !o.again) sieve.F.word = '';
-    for (const b of el.tabs.children) { const on = b.dataset.tab === id; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; if (on && o.reveal !== false) b.scrollIntoView({ block: 'nearest', inline: 'center' }); }
-    el.page.dataset.tab = id;
-    const box = id === 'gift';
-    el.gift.hidden = !box; el.shelves.hidden = el.shown.hidden = el.sift.hidden = box;
-    if (box) { eye.disconnect(); tiles.forEach(drop); tiles = []; wrap(); return; }
-    unwrap();
+    if (o.shop && o.shop !== shop || el.tabs.shop !== (o.shop || shop)) enter(o.shop || shop);
+    if (tab !== id || !o.again) part = ''; tab = id; if (!o.keep && !o.again) sieve.F.word = '';
+    for (const b of el.tabs.children) { if (!b.dataset.tab) continue; const on = b.dataset.tab === id; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; if (on && o.reveal !== false) b.scrollIntoView({ block: 'nearest', inline: 'center' }); }
+    el.page.dataset.tab = id; rail(); view('shelves');
     sieve.choices(goods(tab)); let it = o.id && Catalog.get(o.id); if (it && !found().includes(it)) { sieve.reset(); sieve.choices(goods(tab)); }
     shelves();
     pick(it && tiles.some(q => q.it === it) ? it : tiles.length ? tiles[0].it : null, { quiet: !o.id });
   }
+
+  /* ---------- Which shop ---------- */
+
+  // The street, the shelves of one shop, or the box with the gift
+  function view(what) {
+    el.page.dataset.view = what; el.front.hidden = what !== 'front'; el.gift.hidden = what !== 'gift'; el.shelves.hidden = el.sift.hidden = what !== 'shelves'; el.tabs.hidden = what === 'front'; if (what !== 'shelves') { el.shown.hidden = el.parts.hidden = true; eye.disconnect(); tiles.forEach(drop); tiles = []; waiting = []; }
+    if (what === 'gift') wrap(); else unwrap(); Panels.name(what === 'front' ? 'Tienditas' : what === 'gift' ? 'Un regalo' : SHOPS[shop].name);
+  }
+  const away = () => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip street'; b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5.5-7 6.5 7 6.5"/></svg><span>Tienditas</span>'; b.title = 'Volver a las tienditas'; b.addEventListener('click', () => street(shop)); return b; };
+  function enter(id) {
+    shop = id; el.tabs.shop = id; el.tabs.replaceChildren(away(), ...SHOPS[id].tabs.map(([k, name]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.tab = k; b.setAttribute('role', 'tab'); b.textContent = name; return b; })); part = ''; sieve.reset();
+  }
+  // The second row, for clothes: dresses, shoes...
+  function rail() {
+    const l = shop === 'ropa' ? parts(tab) : []; el.parts.hidden = !l.length; if (!l.length) { el.parts.replaceChildren(); return; }
+    el.parts.replaceChildren(...[['']].concat(l).map(([name]) => { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.textContent = name || 'Todo'; b.setAttribute('aria-pressed', part === name); b.addEventListener('click', () => { part = name; for (const c of el.parts.children) c.setAttribute('aria-pressed', c === b); sift(); el.shelves.scrollTop = 0; }); return b; }));
+  }
+  let fronts = null;
+  function street(from) {
+    el.page.classList.remove('close-up'); view('front'); shop = ''; el.tabs.shop = null; held = null; if (!fronts) fronts = Object.keys(SHOPS).map(id => ShopFronts(el.front.querySelector('[data-shop="' + id + '"] canvas'), id)); dirty = true; since = 9;
+    if (from) { const b = el.front.querySelector('[data-shop="' + from + '"]'); if (b) b.focus({ preventScroll: true }); }
+  }
+  function present() { shop = 'regalo'; el.tabs.shop = null; el.tabs.replaceChildren(away()); el.shown.hidden = true; tab = 'gift'; view('gift'); }
 
   // Take a thing from the shelf
   function pick(it, o) {
@@ -348,21 +384,21 @@
 
   function build(body) {
     body.innerHTML =
-      '<div class="tabs" role="tablist" aria-label="Estantes"></div>' +
+      '<div class="street-view">' + Object.keys(SHOPS).map(id => '<button class="front" type="button" data-shop="' + id + '"><canvas aria-hidden="true"></canvas><b>' + SHOPS[id].name + '</b><span class="hint">' + SHOPS[id].about + '</span></button>').join('') + '<button class="pill street-gift" type="button">Tengo una palabra secreta</button></div>' +
+      '<div class="shop-rows"><div class="tabs shop-tabs" role="tablist" aria-label="Estantes"></div><div class="tabs shop-parts" role="group" aria-label="Qué ropa ver"></div></div>' +
       '<div class="shelves" role="group" aria-label="Cosas"></div>' +
       '<section class="shown" aria-label="Lo que estás viendo"><button class="round shown-back" type="button" aria-label="Volver a los estantes"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="m14.5 5.5-7 6.5 7 6.5"/></svg></button>' +
         '<button class="shown-picture" type="button"><canvas aria-hidden="true"></canvas></button><button class="shown-home" type="button" aria-pressed="false">Verlo en el cuarto</button><h3 class="shown-name"></h3><p class="hint shown-about"></p><div class="shown-facts"></div><div class="deal" aria-live="polite"></div></section>' +
       '<section class="gift" hidden aria-label="Regalo"><canvas aria-hidden="true"></canvas><p class="hint gift-said" role="status"></p>' +
         '<form class="gift-form"><input class="field" type="text" maxlength="600" autocomplete="off" autocapitalize="characters" spellcheck="false" aria-label="Palabra secreta" placeholder="Tu palabra secreta"><button class="pill main" type="submit">Abrir</button></form><div class="gift-got"></div></section>';
     const $ = s => body.querySelector(s);
-    el = { page: body, tabs: $('.tabs'), shelves: $('.shelves'), shown: $('.shown'), picture: $('.shown-picture'), canvas: $('.shown-picture canvas'), name: $('.shown-name'), about: $('.shown-about'), deal: $('.deal'), gift: $('.gift'), said: $('.gift-said'), form: $('.gift-form'), code: $('.gift-form input'), got: $('.gift-got') };
-    Object.assign(el, { sift: look_for(), facts: $('.shown-facts'), home: $('.shown-home') }); el.tabs.after(el.sift);
+    el = { page: body, front: $('.street-view'), parts: $('.shop-parts'), tabs: $('.shop-tabs'), shelves: $('.shelves'), shown: $('.shown'), picture: $('.shown-picture'), canvas: $('.shown-picture canvas'), name: $('.shown-name'), about: $('.shown-about'), deal: $('.deal'), gift: $('.gift'), said: $('.gift-said'), form: $('.gift-form'), code: $('.gift-form input'), got: $('.gift-got') };
+    Object.assign(el, { sift: look_for(), facts: $('.shown-facts'), home: $('.shown-home') }); el.parts.parentNode.after(el.sift); el.front.addEventListener('click', e => { const b = e.target.closest('.front'); if (b) { if (Weather.scene) Weather.scene.S.sound('door', { x: 0.5, power: 0.5 }); held = null; show('all', { again: true, shop: b.dataset.shop }); const n = el.tabs.querySelector('[aria-selected="true"]'); if (n) n.focus({ preventScroll: true }); } else if (e.target.closest('.street-gift')) { present(); el.code.focus({ preventScroll: true }); } });
     el.home.addEventListener('click', () => { inside = !inside; el.home.setAttribute('aria-pressed', inside); dirty = true; });
-    for (const [id, name] of TABS) { const b = document.createElement('button'); b.type = 'button'; b.className = 'chip'; b.dataset.tab = id; b.setAttribute('role', 'tab'); b.textContent = name; el.tabs.append(b); }
     eye = new IntersectionObserver(look, { root: el.shelves, rootMargin: '220px 0px' });
 
-    el.tabs.addEventListener('click', e => { const b = e.target.closest('.chip'); if (b) show(b.dataset.tab); });
-    el.tabs.addEventListener('keydown', e => { const b = arrows(e, Array.from(el.tabs.children), document.activeElement, 1); if (b) { show(b.dataset.tab); b.focus({ preventScroll: true }); } });
+    el.tabs.addEventListener('click', e => { const b = e.target.closest('.chip[data-tab]'); if (b) show(b.dataset.tab); });
+    el.tabs.addEventListener('keydown', e => { const b = arrows(e, Array.from(el.tabs.querySelectorAll('[data-tab]')), document.activeElement, 1); if (b) { show(b.dataset.tab); b.focus({ preventScroll: true }); } });
     el.shelves.addEventListener('click', e => {
       const q = tiles.find(q => q.el === e.target.closest('.good'));
       if (!q) return;
@@ -381,19 +417,21 @@
     GameState.on('hearts', refresh); GameState.on('owned', refresh); GameState.on('settings', refresh);
     counter('plain');
   }
-  function refresh() { if (Panels.current !== 'shop' || !el) return; tags(); if (state === 'look') deal(el.deal.contains(document.activeElement)); }
+  function refresh() { if (Panels.current !== 'shop' || !el || !held) return; tags(); if (state === 'look') deal(el.deal.contains(document.activeElement)); }
 
   Panels.define('shop', {
-    title: 'Tiendita', size: 'large',
+    title: 'Tienditas', size: 'large',
     build,
     open(body, o) {
       o = o || {};
       const it = o.id && Catalog.get(o.id);
       body.classList.remove('close-up');
-      let where = TABS.some(q => q[0] === o.tab) ? o.tab : tab;
-      if (o.room && SHOP_ROOMS[o.room]) { sieve.reset(); sieve.F.room = o.room; where = 'all'; } else if (o.tab || it) sieve.F.word = '';
-      if (it && !inTab(it, where)) where = (TABS.slice(1).find(q => inTab(it, q[0])) || [tab])[0];
-      show(where, { again: true, id: it ? it.id : held && inTab(held, where) ? held.id : null });
+      if (o.tab === 'gift') { present(); return; }
+      const has = id => Object.keys(SHOPS).find(s => SHOPS[s].tabs.some(q => q[0] === id && id !== 'all')), to = it ? shopOf(it) : o.tab === 'pets' ? 'mascotas' : SHOPS[o.shop] ? o.shop : has(o.tab) || (o.room && SHOP_ROOMS[o.room] ? 'casa' : '');
+      if (!to) { street(); return; }
+      enter(to); let where = SHOPS[to].tabs.some(q => q[0] === o.tab) ? o.tab : 'all'; if (o.room && SHOP_ROOMS[o.room]) sieve.F.room = o.room;
+      if (it && (where === 'all' || !inTab(it, where))) where = (SHOPS[to].tabs.slice(1).find(q => inTab(it, q[0])) || ['all'])[0];
+      show(where, { again: true, id: it ? it.id : null });
       if (!it) body.classList.remove('close-up');
     },
     close() {
@@ -406,6 +444,7 @@
       // A few pictures per frame, so the shelves never stutter
       for (const end = performance.now() + 3; waiting.length && performance.now() < end;) { const q = waiting.shift(); if (q.near && !q.done) picture(q); }
       if (joy) { joy = joy.filter(p => { p.k -= dt * 0.75; p.x += p.vx * dt; p.y += p.vy * dt; p.vy *= 1 - 0.5 * dt; return p.k > 0; }); if (!joy.length) joy = null; dirty = dirty || !joy; }
+      if (!el.front.hidden) { if (since > 1 / 8) { since = 0; for (const f of fronts) f.tick(calm.matches ? 1 : t); } return; }
       if (gift) {
         gift.t += dt;
         if (gift.u !== null && gift.u < 1) gift.u = Math.min(1, gift.u + dt / 2.6);
@@ -417,5 +456,5 @@
     }
   });
 
-  Dock.add({ id: 'shop', order: 2, label: 'Tiendita', icon: '<path d="M4.5 10v8.2c0 .7.5 1.3 1.3 1.3h12.4c.8 0 1.3-.6 1.3-1.3V10"/><path d="M3.4 8.6 5.2 4.5h13.6l1.8 4.1c0 1.4-1 2.4-2.2 2.4s-2.1-1-2.1-2.2c0 1.2-1 2.2-2.2 2.2s-2.1-1-2.1-2.2c0 1.2-1 2.2-2.1 2.2S7.7 10 7.7 8.8c0 1.2-1 2.2-2.1 2.2s-2.2-1-2.2-2.4Z"/><path d="M12 17.6c-1.7-1.2-2.5-2-2.500-3 0-1.600 1.900-1.900 2.500-.6.6-1.300 2.500-1 2.500.6 0 1-.8 1.800-2.500 3Z"/>', click: () => Panels.open('shop') });
+  Dock.add({ id: 'shop', order: 2, label: 'Tienditas', icon: '<path d="M4.5 10v8.2c0 .7.5 1.3 1.3 1.3h12.4c.8 0 1.3-.6 1.3-1.3V10"/><path d="M3.4 8.6 5.2 4.5h13.6l1.8 4.1c0 1.4-1 2.4-2.2 2.4s-2.1-1-2.1-2.2c0 1.2-1 2.2-2.2 2.2s-2.1-1-2.1-2.2c0 1.2-1 2.2-2.1 2.2S7.7 10 7.7 8.8c0 1.2-1 2.2-2.1 2.2s-2.2-1-2.2-2.4Z"/><path d="M12 17.6c-1.7-1.2-2.5-2-2.500-3 0-1.600 1.900-1.900 2.500-.6.6-1.300 2.500-1 2.500.6 0 1-.8 1.800-2.500 3Z"/>', click: () => Panels.open('shop') });
 })();
