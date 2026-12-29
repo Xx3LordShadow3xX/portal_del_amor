@@ -72,7 +72,7 @@ const Signs = (function () {
   function taken(R, px, py) {
     const out = []; if (R) for (const u of R.people()) { const h = R.head(u), w = u === 'two' ? 62 : 36; if (h) out.push([h.x * px - w, h.y * py - 34, h.x * px + w, h.y * py + 112]); }
     if (R) { const d = R.doorBox('pack-bowl'); if (d) out.push([d.x * px - 4, d.y * py - 4, (d.x + d.w) * px + 4, (d.y + d.h) * py + 4]); }
-    for (const e of document.querySelectorAll('.family-bubble, .family-phone, .cabin-bar, .dock, .sound, .weather-button, .music-panel, .love-note')) { const r = e.getBoundingClientRect(); if (r.width && getComputedStyle(e).visibility !== 'hidden') out.push([r.left - 6, r.top - 6, r.right + 6, r.bottom + 6]); }
+    for (const e of document.querySelectorAll((Shell.cardOpacity() > 0.05 ? '#card, ' : '') + '.arrival-sign.on, .family-bubble, .family-phone, .cabin-bar, .dock, .sound, .weather-button, .music-panel, .love-note')) { const r = e.getBoundingClientRect(); if (r.width && getComputedStyle(e).visibility !== 'hidden') out.push([r.left - 6, r.top - 6, r.right + 6, r.bottom + 6]); }
     return out;
   }
   // The first free place around the upper edge of the thing, or null
@@ -88,7 +88,7 @@ const Signs = (function () {
   function tick(S) {
     const r = Weather.renderer, px = r.cw / r.dpr, py = r.ch / r.dpr, dt = S.dt, R = room(), list = wanted(px, py), one = new Set(); t += dt; since += dt;
     if (!list.length && !shown.size) return;
-    if (!box) { box = document.createElement('div'); box.className = 'signs'; document.body.append(box); }
+    if (!box) { box = document.createElement('div'); box.className = 'signs'; document.getElementById('dock').before(box); }          // with Tab: after the people, before the dock
     const now = new Map(); for (const q of list) { if (one.has(q.use)) continue; one.add(q.use); now.set(q.use + '|' + q.key, q); }
     for (const [k, q] of now) { let n = shown.get(k); if (!n) shown.set(k, n = make(q)); if (n.x !== null) { n.x += q.x - n.q.x; n.y += q.y - n.q.y; if (n.to) { n.to.X += q.x - n.q.x; n.to.Y += q.y - n.q.y; } } n.q = q; }
     // Twice a second they look for a free place. The one under the mouse stays where it is
