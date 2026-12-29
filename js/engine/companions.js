@@ -570,7 +570,7 @@
     }
 
     get busy() { return this.p < 1 || this.queue.length > 0 || this.wait > 0 || !!this.trip; }
-    get big() { return 1 + (this.pup ? 0.5 : this.dog ? 0.26 : 0.46) * smooth(42, 14, this.at.scale); }                                // small ones are drawn a little larger, or nobody would see who it is
+    get big() { return 1 + (this.pup ? 0.5 : this.dog ? 0.26 : 0.46) * smooth(42, 14, this.at.scale / (this.near || 1)); }                                // small ones are drawn a little larger, or nobody would see who it is
     get H() { return this.B.H * this.C.size * this.big; }                                       // shoulder height in heights of him
     get height() { return this.H * 1.5 * this.at.scale / this.S.aspect; }
     get width() { return this.H * 2.6 * this.at.scale; }
@@ -1553,9 +1553,10 @@
 
     // Outside the picture, for an animal of this size
     place(p, w) {
-      const S = this.S, q = this.spot, at = { x: w.x, y: w.y, scale: w.scale };
+      const S = this.S, q = this.spot, at = { x: w.x, y: w.y, scale: w.scale }, now = p.at.scale;
       if (w.x === 'left') at.x = -p.width * 0.8 - 1; else if (w.x === 'right') at.x = S.cols + p.width * 0.8 + 1;
       if (w.y === 'below') { at.y = S.rows + 1; for (let i = 0; i < 3; i++) { if (q.size) p.at.scale = q.size(at.y); at.y = S.rows + p.height * 1.4 + 1.5; } }
+      p.at.scale = now;                              // as large as out there only once it is out there
       return at;
     }
 
@@ -1714,6 +1715,7 @@
     choose(v, near) {
       const S = this.S, kind = v.kind, cat = CHARACTERS[kind].kind === 'cat', only = this.only, n = {}, all = [], both = only === 'both' || only === 'sisters';
       // Before a house (S.yard): whoever is in the other one seldom comes all the way over
+      if (S.yard && !only && WOL.Household && WOL.Household.staying(kind)) return null;          // still busy in the house
       if (S.yard && !only && WOL.Household && WOL.Household.known(S.yard) && WOL.Household.abroad(kind, S.yard) && this.met(kind) && this.rand() < 0.85) return null;
       for (const q of this.spots(S)) if (q) {
         const tag = q.kind + (n[q.kind] = (n[q.kind] || 0) + 1), own = q.kind === kind || LIKE[q.kind] === kind && q[kind] !== false;

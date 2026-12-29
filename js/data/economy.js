@@ -12,6 +12,7 @@
    and for two or three small things. A
    quiet day later on gives 30 to 60, so the dearest thing in the shop
    (js/data/items.js) is about a week away. A run in the game adds up to 60.
+   The second animal is a few quiet days away, the last one two weeks or so.
    ======================================== */
 
 const ECONOMY = {
@@ -116,7 +117,7 @@ const ECONOMY = {
      bowl by the front door, and this many hearts fill it for whoever is prowling outside.
      What she has put in stays in. 0: this one is there from the first day.
      Who they are: js/data/characters.js. What is said about them: js/data/pack.js */
-  pack: { cat: 60, luna: 140, dog: 220, saga: 320, pup: 500 },
+  pack: { cat: 60, luna: 220, dog: 380, saga: 560, pup: 800 },
 
   /* need: how many of `count` she has. Counters are kept by GameState.add(name).
      The number of notes is counted from js/data/love-notes.js when the page

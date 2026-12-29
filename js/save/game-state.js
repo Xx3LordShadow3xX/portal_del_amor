@@ -309,13 +309,28 @@ const GameState = (function () {
   G.receive = function (kind, need) {
     if (D.pack.has[kind]) return false;
     const over = Math.max(0, D.pack.bowl - need);
-    D.pack.has[kind] = today(); D.pack.bowl = 0; D.hearts = Math.min(RICH, D.hearts + over);
-    changed('pack', { came: kind }); if (over) tell('hearts', { change: over });
+    D.pack.has[kind] = today(); D.pack.bowl = 0; D.hearts = Math.min(RICH, D.hearts + over); const bed = bedOf(kind);
+    changed('pack', { came: kind }); if (bed) tell('owned', { id: bed, change: 1 }); if (over) tell('hearts', { change: over });
     return true;
   };
 
+  // Everybody brings a bed, once. granted: 'bed-cat' and so on
+  function bedOf(kind) {
+    const id = typeof PACK_BEDS === 'undefined' ? null : PACK_BEDS[kind]; if (!id || D.granted['bed-' + kind] || !Catalog.get(id)) return null;
+    D.granted['bed-' + kind] = today(); D.owned[id] = whole((D.owned[id] || 0) + 1, 0, MOST, 1); return id;
+  }
+  // In the first houses the beds of the first cat and the first dog stood there from the beginning: whoever had them keeps them
+  function beds() {
+    if (!D.granted.beds) {
+      if (D.granted.starter || Object.keys(D.owned).length) for (const [kind, id] of [['cat', 'cat-bed'], ['dog', 'dog-bed']]) if (!D.granted['bed-' + kind]) { D.owned[id] = whole((D.owned[id] || 0) + 1, 0, MOST, 1); D.granted['bed-' + kind] = today(); }
+      D.granted.beds = today(); save();
+    }
+    for (const kind in D.pack.has) if (D.pack.has[kind] && bedOf(kind)) save();
+  }
+
   // Presents of the house: each one is given a single time, whatever happens afterwards
   function grants() {
+    beds();
     const list = typeof STARTERS === 'undefined' ? {} : STARTERS;
     for (const k in list) {
       if (D.granted[k]) continue;

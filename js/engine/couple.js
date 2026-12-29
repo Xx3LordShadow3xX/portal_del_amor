@@ -1238,7 +1238,7 @@
       this.ox = (mid + at.x - this.ix) * 2; this.oy = (this.up + at.y - this.iy) * 4; this.mid = mid;
       this.kx = sc * 2; this.ky = sc * 4 / S.aspect; this.ct = Math.cos(this.tilt); this.st = Math.sin(this.tilt);
       this.thin = sc < 14 ? 0.5 : sc < 22 ? 0.62 : 0.7; this.fine = sc < 14 ? 2 : sc < 34 ? 3 : 4;
-      this.big = 1 + 0.42 * smooth(24, 9, sc);                 // small people get bigger heads
+      this.big = 1 + 0.42 * smooth(24, 9, sc / (this.near || 1));                 // small people get bigger heads
       ink.dot = sc; ink.foot = this.oy; ink.tall = this.ky; ink.clear();
       // Colour of the figures from head to foot
       const a = L.body, b = L.shade;

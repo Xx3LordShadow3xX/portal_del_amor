@@ -79,7 +79,8 @@ const HOUSES = {
         window: { x: 104, half: 75, y0: 74, y1: 224 },
         door: { x: -286, half: 48, high: 204 },
         beam: { z: 100, y0: 250, y1: 272 },
-        // Free starters, arranged so that the first visit already looks like a home
+        // Free starters, arranged so that the first visit already looks like a home. Nothing between us and
+        // the bowl beside the front door, and nothing that belongs to an animal: each brings its bed along
         home: [
           { id: 'curtains-cream', key: 'h1', surface: 'back', layer: 'window', x: 0, y: 0 },
           { id: 'rug-round', key: 'h2', surface: 'floor', layer: 'rug', x: -66, y: 158 },
@@ -89,11 +90,8 @@ const HOUSES = {
           { id: 'lamp-bedside', key: 'h6', surface: 'floor', layer: 'on', host: 'h5', x: 8, y: 0 },
           { id: 'shelf-wood', key: 'h7', surface: 'back', layer: 'wall', x: 288, y: 140 },
           { id: 'books', key: 'h8', surface: 'back', layer: 'on', host: 'h7', x: -22, y: 0 },
-          { id: 'plant-fern', key: 'h9', surface: 'floor', layer: 'floor', x: -312, y: 92 },
           { id: 'frame-hills', key: 'h10', surface: 'back', layer: 'wall', x: -112, y: 158 },
-          { id: 'fairy-lights', key: 'h11', surface: 'ceiling', layer: 'ceiling', x: -8, y: 0 },
-          { id: 'cat-bed', key: 'h12', surface: 'floor', layer: 'floor', x: 2, y: 66 },
-          { id: 'dog-bed', key: 'h13', surface: 'floor', layer: 'floor', x: -232, y: 196 }
+          { id: 'fairy-lights', key: 'h11', surface: 'ceiling', layer: 'ceiling', x: -8, y: 0 }
         ]
       },
       // The landings: every door of the house, seen from the front
@@ -212,7 +210,7 @@ const HOUSES = {
           { id: 'sofa-linen', key: 'h3', surface: 'floor', layer: 'floor', x: 52, y: 122 },
           { id: 'table-cane', key: 'h4', surface: 'floor', layer: 'floor', x: 214, y: 150 },
           { id: 'vase-lemon', key: 'h5', surface: 'floor', layer: 'on', x: -10, y: 0, host: 'h4' },
-          { id: 'palm-basket', key: 'h6', surface: 'floor', layer: 'floor', x: -196, y: 60 },
+          { id: 'palm-basket', key: 'h6', surface: 'floor', layer: 'floor', x: 322, y: 120 },
           { id: 'lamp-rattan', key: 'h7', surface: 'floor', layer: 'floor', x: -116, y: 104 },
           { id: 'frame-sea', key: 'h8', surface: 'left', layer: 'wall', x: 130, y: 120 }
         ] },

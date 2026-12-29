@@ -248,8 +248,8 @@ const ITEMS = [
   { id: 'cake', name: 'Torta', en: 'birthday cake with candles', about: 'Pide un deseo.', category: 'cozy', gift: true, tags: ['kitchen', 'light'], w: 52, h: 54, on: ['table'], light: { x: 26, y: 8, color: '#ffb45e', reach: 80, power: 0.5, flicker: 0.3 }, fps: 8, use: 'lamp' },
 
   /* ---------- For the pets ---------- */
-  { id: 'cat-bed', name: 'Camita de gato', en: 'cat bed', about: 'Redonda, del tamaño exacto de una siesta.', category: 'pets', free: 1, price: 22, tags: ['cat'], w: 70, h: 36, on: ['floor'], pet: { who: 'cat', x: 35, y: 25, pose: 'sleeping' } },
-  { id: 'dog-bed', name: 'Camita de perro', en: 'dog bed', about: 'Para soñar que corre.', category: 'pets', free: 1, price: 28, tags: ['dog'], w: 116, h: 38, on: ['floor'], pet: { who: 'dog', x: 58, y: 27, pose: 'sleeping' } },
+  { id: 'cat-bed', name: 'Camita de gato', en: 'cat bed', about: 'Redonda, del tamaño exacto de una siesta.', category: 'pets', price: 22, tags: ['cat'], w: 70, h: 36, on: ['floor'], pet: { who: 'cat', x: 35, y: 25, pose: 'sleeping' } },
+  { id: 'dog-bed', name: 'Camita de perro', en: 'dog bed', about: 'Para soñar que corre.', category: 'pets', price: 28, tags: ['dog'], w: 116, h: 38, on: ['floor'], pet: { who: 'dog', x: 58, y: 27, pose: 'sleeping' } },
   { id: 'pet-bowls', name: 'Platitos', en: 'two bowls', about: 'Uno de agua, otro de comidita.', category: 'pets', price: 12, tags: ['cat', 'dog'], w: 66, h: 18, on: ['floor'] },
   { id: 'cat-tree', name: 'Árbol para gato', en: 'cat tree', about: 'La torre desde donde todo se vigila.', category: 'pets', price: 105, tags: ['cat', 'big'], w: 96, h: 168, on: ['floor'], pet: { who: 'cat', x: 62, y: 22, pose: 'loaf' } },
   { id: 'cat-box', name: 'Caja de cartón', en: 'cardboard box', about: 'El mejor juguete que existe.', category: 'pets', price: 8, tags: ['cat'], w: 66, h: 46, on: ['floor'], pet: { who: 'cat', x: 33, y: 28, pose: 'loaf' } },

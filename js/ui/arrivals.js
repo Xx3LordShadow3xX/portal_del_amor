@@ -5,14 +5,14 @@
 
      Arrival.due(R, dt)     js/ui/cabin.js asks when nothing else is going on. true: it begins
      Arrival.tick()         it is over: the house goes on
-     Arrival.next()         a touch: first to where the name stands, then on
-     Arrival.stop()         Escape, or she went somewhere else
+     Arrival.next()         a touch: on, once the name stands there. Before that nothing cuts it short
+     Arrival.stop()         she is somewhere else, or it was only looked at again
      Arrival.again(kind)    "Cuando llegaron" in "Mis corazones"
      Arrival.on             true while it lasts
 
    What happens in the room: js/themes/arrivals.js. The words: js/data/pack.js.
-   The full bowl is saved before anything begins. The animal belongs to the house when
-   its scene ends, or is skipped: closed in the middle, it begins again the next time.
+   The full bowl is saved before anything begins. The animal belongs to the house when its
+   name has stood there: closed in the middle, it begins again from the first moment.
    ======================================== */
 
 const Arrival = (function () {
@@ -22,7 +22,7 @@ const Arrival = (function () {
   const el = make('div', 'good-night party-says arrival-says'), words = make('p'), hint = make('small'), sign = make('p', 'arrival-sign');
   el.setAttribute('role', 'status'); el.append(words, hint); sign.setAttribute('aria-hidden', 'true'); document.body.append(el, sign);
 
-  V.say = kind => { if (!kind) { el.classList.remove('on'); return; } words.textContent = PACK_WORDS.lines[kind]; hint.textContent = PACK_WORDS.home + '  ·  ' + PACK_WORDS.on; el.setAttribute('aria-label', CHARACTERS[kind].name); el.classList.add('on'); };
+  V.say = kind => { if (!kind) { el.classList.remove('on'); return; } words.textContent = PACK_WORDS.lines[kind]; hint.textContent = PACK_WORDS.home + (q && !q.again && PACK_BEDS[kind] ? ' ' + PACK_WORDS.bed : '') + '  ·  ' + PACK_WORDS.on; el.setAttribute('aria-label', CHARACTERS[kind].name); el.classList.add('on'); };
 
   let q = null, wish = null, until = 0, soon = 1, told = 0;
   function begin(R, kind, again) {
@@ -36,11 +36,12 @@ const Arrival = (function () {
     return begin(R, P.next(), false);
   };
   N.tick = function () { const R = room(); if (!q || !R || R.room !== q.room || R.playing !== 'arrival') N.stop(); };
-  N.next = function () { if (!V.jump()) N.stop(); };
+  N.next = function () { if (V.closing()) N.stop(); };
+  N.leave = function () { if (q && q.again || V.closing()) N.stop(); };         // Escape: what she only watches once more may end at any time
   N.stop = function () {
-    if (!N.on) return; const was = q, R = room(); N.on = false; q = null; soon = 1.5;
-    // The room was built again, or left, in the middle of it: whoever came has come
-    if (R && R.playing) R.stop(); V.run = null; V.say(null); if (!was.again && P.next() === was.kind && P.ready()) P.welcome(was.room);
+    if (!N.on) return; const was = q, R = room(), seen = V.closing(); N.on = false; q = null; soon = 1.5;
+    // The room was built again, or left, in the middle of it: it begins again. Once the name has stood there, whoever came has come
+    if (R && R.playing) R.stop(); V.run = null; V.say(null); if (seen && !was.again && P.next() === was.kind && P.ready()) P.welcome(was.room);
     Cabin.arrivalOver();
   };
   N.again = function (kind) {

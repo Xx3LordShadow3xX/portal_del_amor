@@ -12,7 +12,7 @@
      WOL.Arrivals.folk(S)        what stands in the depth of the room, for drawFolk
      WOL.Arrivals.over(fb, S)    light, camera, whatever flies, the name: over the whole picture
      WOL.Arrivals.view(x, y)     where a point of the room is on the screen while the camera moves
-     WOL.Arrivals.jump()         straight to the end of it, where the name stands
+     WOL.Arrivals.closing()      the name stands there: from now on a touch may end it
      WOL.Arrivals.pour(S, n)     hearts fall into the bowl
      WOL.Arrivals.beckon(S, key) warm light and a few hearts lead to that door for a while
 
@@ -81,7 +81,7 @@
     for (let r = y0; r < y1; r++) for (let c = x0; c < x1; c++) { const i = r * fb.cols + c, a = T.cov[i], b = T.lov[i]; if (a + b < 0.1 || !K.outside(S, c, r)) continue; fb.halves(i, 0.035, 0.03, 0.07, a * 0.86, 0.035, 0.03, 0.07, b * 0.86); if (a + b > 1.2) fb.gl[i] = 0; }
     if (q.k === 'luna' && q.t > 1 && q.t < 6.2 && (q.t % 2.3) > 0.16) { const h = p.anchor('head'); eyes(fb, h.x, h.y, 1, (c, r) => K.outside(S, c, r)); }
   }
-  function eyes(fb, x, y, k, see, wide) { const w = wide || 2; for (const s of [-1, 1]) { const c = Math.round(x + s * w), r = Math.floor(y); if (!fb.inside(c, r) || see && !see(c, r)) continue; const i = r * fb.cols + c; fb.halves(i, 1, 0.82, 0.3, k, 0.96, 0.7, 0.2, k); fb.gl[i] = 0; fb.glow[i] = Math.max(fb.glow[i], 1.1 * k); if (wide > 2) { const j = i + s; fb.halves(j, 0.9, 0.62, 0.16, 0.7 * k, 0.9, 0.62, 0.16, 0.5 * k); fb.gl[j] = 0; } } }
+  function eyes(fb, x, y, k, see, wide) { const w = (wide || 2) * zoom; for (const s of [-1, 1]) { const c = Math.round(x + s * w), r = Math.floor(y); if (!fb.inside(c, r) || see && !see(c, r)) continue; const i = r * fb.cols + c; fb.halves(i, 1, 0.82, 0.3, k, 0.96, 0.7, 0.2, k); fb.gl[i] = 0; fb.glow[i] = Math.max(fb.glow[i], 1.1 * k); if (wide > 2) { const j = i + s; fb.halves(j, 0.9, 0.62, 0.16, 0.7 * k, 0.9, 0.62, 0.16, 0.5 * k); fb.gl[j] = 0; } } }
 
   // Hearts out of her hand into the bowl
   V.pour = function (S, n) {
@@ -191,9 +191,9 @@
     q.home = spots.find(([x, z]) => K.free(S, x, z, 38, 'two')) || goal; K.onStage(S, { name: 'stand', kind: 'floor', x: q.home[0], z: q.home[1], facing: 'front' });
     const was = S.pets.findIndex(o => o.kind === q.kind); if (was >= 0) S.pets.splice(was, 1); q.A = K.newPet(S, q.kind); q.A.mode = 'film'; q.A.spot = null; put(q, q.A, D.x, -26, 0); q.A.A.veil = 0; others(q, around(q));
     if (q.calm) { const C = couple(q); q.low = true; C.seat = 0; C.pose('sitting', { sit: true, seconds: 0, look: 'down' }); q.A.A.veil = 1; cuddle(q); return; }
-    q.t0 = q.t; q.f = FILMS[q.kind]; look(q, D.x + 20, 60, 40, 1.32, 99); q.cut = true; q.f.start(q);
+    q.fine = K.finer(S, FINE); q.t0 = q.t; q.f = FILMS[q.kind]; look(q, D.x + 20, 60, 40, 1.32, 99); q.cut = true; q.f.start(q);
   }
-  const IRIS = 0.85;
+  const IRIS = 0.85, FINE = 1.75;                                         // FINE: how much finer the room is painted for the camera
   function tick(q, once) {
     const S = q.S, dt = q.dt; q.t += 0;
     if (q.calm) { q.dark = 0.34 * over(q.t, 0, 1); once('purr', 1, () => { S.sound(dogs(q.kind) ? 'twinkle' : 'purr', { x: 0.5 }); love(q, q.A, 4); }); once('name', 1.6, () => name(q)); once('love', 3.4, () => love(q, q.A, 4)); once('card', 2.6, () => card(q)); }
@@ -206,14 +206,9 @@
   }
   // The name stands there, and what there is to say about whoever it is
   function card(q) { if (!q.closed) { q.closed = 0.01; if (V.say) V.say(q.kind); } }
-  // Where it all leads to, at once
-  V.jump = function () {
-    const q = V.run; if (!q || q.closed) return false; if (!q.ready) stage(q); const S = q.S; q.iris = 0; q.props = []; for (const k of q.unlit || []) delete S.off[k]; q.unlit = null; q.K.refresh(S); q.dark = q.dark > 0.4 ? 0.3 : q.dark; q.blue = 0; q.night = 0; q.eyes = null; q.beam = 0; q.wind = null; if (S.dusk) S.dusk.end = true; q.A.A.veil = 1; q.lid = q.flower = null; WOL.Doors.setSwing('front', 0); q.hold = false; q.f = { tick() {} }; q.dim = 0.26;
-    q.low = false; kneel(q, 0.35); cuddle(q); name(q); lick(q, 8); glad(q); card(q); return true;
-  };
   V.closing = () => !!V.run && !!V.run.closed;
   function finish(q) {
-    const S = q.S, K = q.K; V.run = null; for (const k of q.unlit || []) delete S.off[k]; if (S.dusk) S.dusk.end = true; if (V.say) V.say(null);
+    const S = q.S, K = q.K; V.run = null; S.shine = q.fine = null; for (const k of q.unlit || []) delete S.off[k]; if (S.dusk) S.dusk.end = true; if (V.say) V.say(null);
     if (!q.ready) stage(q); const [x, z] = q.home, o = q.A, C = couple(q); o.A.fly = null; o.A.veil = 1; o.mv = o.fl = null; o.air = null; o.shine = 0; o.A.pose('sitting', { seconds: 0.5 });
     if (!q.again && Pack.next() === q.kind) Pack.welcome(K.room);
     const seat = (p, X, Z, f) => { p.mode = 'stay'; p.clock = 0; p.spot = { key: 'watch', x: clamp(X, -K.HALF + 44, K.HALF - 44), z: Math.min(K.DEEP - 8, Z), h: 0, pose: 'sitting', base: Z, order: null, look: null, long: 14 }; p.left = 7 + S.rand() * 14; p.h = 0; if (f !== undefined) p.A.face(f, 0.4); };
@@ -230,15 +225,26 @@
   }
   // On a narrow screen the room is wider than the picture: the picture goes along, and what flies about goes with it
   function follow(q, e, k) { const S = q.S, was = S.cam; S.pan.hold = 1; S.pan.v = 0; q.K.panTo(S, S.pan.x + (S.P.X(e.x, e.z) - S.cols / 2 - S.pan.x) * k); const d = S.cam - was; for (const A of [couple(q), q.A && q.A.A, ...(q.rest || []).map(o => o.A)]) if (A && A.at && A.Z !== undefined) A.at.x = S.P.X(A.X, A.Z) - S.cam; if (!d) return; q.cam.x -= d; for (const b of q.bits) b.x -= d; if (q.sign) q.sign.x -= d; }
+  // From here on the room is painted finer, and whoever is in it is drawn as large as they are seen (js/themes/cabin.js, "Nearer")
+  V.near = S => { const q = V.run; return !!q && q.S === S && !q.calm && q.ready && q.cam.z > 1.004; };
   const seen = q => { const S = q.S, c = q.cam, z = c.z; return { z, x: clamp(c.x, S.W / 2 / z, S.W - S.W / 2 / z), y: clamp(c.y, S.H / 2 / z, S.H - S.H / 2 / z) }; };
   V.view = function (x, y) { const q = V.run; if (!q || q.calm || q.cam.z < 1.004) return null; const S = q.S, v = seen(q); return { x: (x - v.x) * v.z + S.W / 2, y: ((y * S.aspect - v.y) * v.z + S.H / 2) / S.aspect }; };
-  V.seen = seen; let copy = null;
+  V.seen = seen; let copy = null, zoom = 1;
   V.over = function (fb, S) {
-    const q = V.run; if (!q) return; const K = q.K, { cols, rows } = fb, a = S.aspect;
+    const q = V.run; if (!q) return;
+    if (V.near(S)) { const v = seen(q), j = q.shock > 0 ? Math.sin(S.t * 60) * q.shock * 1.6 : 0; v.x += j / v.z; q.K.enlarge(fb, S, v, q.fine); zoom = v.z; try { q.K.nearer(fb, S, v, q.fine, lens => { q.K.folk(fb, S); shades(fb, S, q, lens); }); } finally { zoom = 1; } }
+    else shades(fb, S, q, null);
+    if (q.iris > 0.002) iris(fb, S, q);
+    if (q.white > 0.01) for (let i = 0; i < fb.n; i++) { fb.back(i, 1, 0.96, 0.88, q.white); fb.ia[i] *= 1 - q.white; }
+    if (q.sign) sign(fb, S, q);
+  };
+  // The light, and whatever flies. lens: where a cell of the room is in the picture now
+  function shades(fb, S, q, lens) {
+    const K = q.K, { cols, rows } = fb, a = S.aspect, X = lens ? lens.X : x => x, Y = lens ? lens.Y : y => y;
     // The light of the room, and a circle that stays bright round whoever it is about
-    const dark = clamp(q.dark, 0, 0.94), warm = q.glow, sp = q.spot && at(q, q.spot[0], q.spot[1], q.spot[2]), rad = q.spot ? q.spot[3] : 0;
+    const dark = clamp(q.dark, 0, 0.94), warm = q.glow, sp = q.spot && at(q, q.spot[0], q.spot[1], q.spot[2]), rad = q.spot ? q.spot[3] * zoom : 0, fx = q.flash ? X(q.flash.x) : 0;
     if (dark > 0.01 || warm > 0.01 || q.flash) for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) {
-      let d = dark; if (sp) { const n = Math.hypot(c - sp.x, (r - sp.y) * a) / rad; d *= smooth(0.35, 1.15, n); } const k = 1 - d, b = q.blue * d, f = q.flash ? q.flash.k * 0.34 * Math.exp(-Math.pow((c - q.flash.x) / (cols * 0.32), 2)) : 0, l = warm * (0.55 + 0.45 * smooth(rows * 0.2, rows, r)), F = q.flash ? q.flash.c : [0, 0, 0];
+      let d = dark; if (sp) { const n = Math.hypot(c - sp.x, (r - sp.y) * a) / rad; d *= smooth(0.35, 1.15, n); } const k = 1 - d, b = q.blue * d, f = q.flash ? q.flash.k * 0.34 * Math.exp(-Math.pow((c - fx) / (cols * 0.32 * zoom), 2)) : 0, l = warm * (0.55 + 0.45 * smooth(rows * 0.2, rows, r)), F = q.flash ? q.flash.c : [0, 0, 0];
       const mr = k * (1 + 0.24 * l) + f * F[0], mg = k * (1 + 0.08 * l) + f * F[1], mb = k * (1 - 0.1 * l) + f * F[2], pr = b * 0.035 + l * 0.05, pg = b * 0.055 + l * 0.016, pb = b * 0.14 + l * 0.018;
       fb.br[i] = fb.br[i] * mr + pr; fb.bg[i] = fb.bg[i] * mg + pg; fb.bb[i] = fb.bb[i] * mb + pb; fb.lr[i] = fb.lr[i] * mr + pr; fb.lg[i] = fb.lg[i] * mg + pg; fb.lb[i] = fb.lb[i] * mb + pb; fb.ir[i] = fb.ir[i] * mr + pr; fb.ig[i] = fb.ig[i] * mg + pg; fb.ib[i] = fb.ib[i] * mb + pb; fb.glow[i] *= k;
     }
@@ -248,13 +254,9 @@
     if (q.eyes) { const e = q.eyes, p = at(q, e.x, e.h, e.z); if (e.k > 0.02 && !e.shut) eyes(fb, p.x, p.y, e.k, null, 3); }
     if (q.lid) { const h = q.A.A.anchor('top'), s = S.P.s(q.A.A.Z); K.put(fb, S, 'box-lid', LID, 82, 15, h.x, h.y - 1, s * 0.8, K.light(S, q.A.A.X, 40, q.A.A.Z, 0.7)); }
     if (q.flower && q.A.A.veil > 0.6) { const p = q.flower === 'mouth' ? q.A.A.anchor('mouth') : at(q, q.flower[0], 4, q.flower[1]), s = S.P.s(q.flower === 'mouth' ? q.A.A.Z : q.flower[1]); K.put(fb, S, 'arrival-flower', FLOWER, 26, 20, p.x + (q.flower === 'mouth' ? q.A.A.dir * 4 * s : 0), p.y, s, [1.05, 1, 1]); }
-    for (const b of q.bits) if (b.wait <= 0) { const x = Math.round(b.x), y = Math.floor(b.y); if (!fb.inside(x, y) || b.sky && !K.outside(S, x, y)) continue; const k = Math.min(1, (b.life - b.t) * 2.4), i = y * cols + x, c = b.c; if (b.g) fb.ink(i, b.g, c[0], c[1], c[2], k, b.glow * k); else { const n = 0.4 + 0.6 * Math.abs(Math.sin(S.t * b.turn + b.s)), low = b.y - y > 0.5; fb.halves(i, c[0] * n, c[1] * n, c[2] * n, low ? 0 : k, c[0] * n, c[1] * n, c[2] * n, low ? k : 0); if (n > 0.6 && x + 1 < cols) fb.halves(i + 1, c[0] * n, c[1] * n, c[2] * n, low ? 0 : k, c[0] * n, c[1] * n, c[2] * n, low ? k : 0); } }
-    if (!q.calm && q.cam.z > 1.004) closer(fb, S, q);
-    if (q.iris > 0.002) iris(fb, S, q);
-    if (q.white > 0.01) for (let i = 0; i < fb.n; i++) { fb.back(i, 1, 0.96, 0.88, q.white); fb.ia[i] *= 1 - q.white; }
-    if (q.sign) sign(fb, S, q);
-  };
-  // The finished picture, larger, with its characters
+    for (const b of q.bits) if (b.wait <= 0) { const by = Y(b.y), x = Math.round(X(b.x)), y = Math.floor(by); if (!fb.inside(x, y) || b.sky && !K.outside(S, x, y)) continue; const k = Math.min(1, (b.life - b.t) * 2.4), i = y * cols + x, c = b.c; if (b.g) fb.ink(i, b.g, c[0], c[1], c[2], k, b.glow * k); else { const n = 0.4 + 0.6 * Math.abs(Math.sin(S.t * b.turn + b.s)), low = by - y > 0.5; fb.halves(i, c[0] * n, c[1] * n, c[2] * n, low ? 0 : k, c[0] * n, c[1] * n, c[2] * n, low ? k : 0); if (n > 0.6 && x + 1 < cols) fb.halves(i + 1, c[0] * n, c[1] * n, c[2] * n, low ? 0 : k, c[0] * n, c[1] * n, c[2] * n, low ? k : 0); } }
+  }
+  // The finished picture, larger, with its characters: for js/themes/fitting.js
   function closer(fb, S, q) {
     const { cols, rows } = fb, a = S.aspect, { x: cx, y: cy, z } = seen(q); if (!copy || copy.n !== fb.n) copy = new FrameBuffer(cols, rows, fb.atlas); const A = copy; A.copyFrom(fb); const j = q.shock > 0 ? Math.sin(S.t * 60) * q.shock * 1.6 : 0; let was = -1, k2 = 1;
     for (let r = 0, i = 0; r < rows; r++) for (let c = 0; c < cols; c++, i++) {
@@ -267,7 +269,7 @@
       const n = clamp(Math.floor((((r + 0.5) * a - S.H / 2) / z + cy) / a), 0, rows - 1) * cols + clamp(Math.floor(x), 0, cols - 1); fb.gl[i] = A.gl[n]; if (n === was) k2 = 0.25; else k2 = 1; was = n; fb.ir[i] = A.ir[n]; fb.ig[i] = A.ig[n]; fb.ib[i] = A.ib[n]; fb.ia[i] = A.ia[n] * k2; fb.glow[i] = A.glow[n]; fb.cov[i] = fb.lov[i] = 1;
     }
   }
-  V.closer = closer;                                                     // also for js/themes/fitting.js
+  V.closer = closer;
   // The picture closes to a heart, and opens again out of it
   function iris(fb, S, q) {
     const a = S.aspect, D = WOL.CabinRoom.DOOR, p = q.ready ? { x: fb.cols / 2, y: fb.rows * 0.52 } : at(q, D.x + 40, 40, 34), e = 1 - ease(q.iris), big = Math.hypot(fb.cols, fb.rows * a) * 0.95 * Math.pow(e, 1.5) + 0.01;
@@ -352,7 +354,7 @@
     start(q) { const S = q.S, K = q.K, W = K.WINDOW; evening(q, 22.4); q.foot = [clamp(q.home[0] - 190, -K.HALF + 90, K.HALF - 80), K.DEEP * 0.74]; const [hx, hz] = q.home; others(q, [[hx + 112, hz + 8, 'left'], [q.foot[0] - 92, q.foot[1] + 14, 'right'], [hx + 84, hz + 38, 'left'], [q.foot[0] - 60, q.foot[1] + 48, 'right']]); q.lamps = S.things.filter(T => T.it.light && !S.off[T.key] && !/^pack-/.test(T.it.id)).sort((a, b) => a.x - b.x); q.unlit = []; q.beam = 0; q.blue = 1; q.dim = 0; q.cut = true; wide(q, 99); const n = 9, x0 = W.x + 4, h0 = W.y0 + 26; q.steps = Array.from({ length: n }, (_, i) => { const u = (i + 1) / n; return { x: lerp(x0, q.foot[0], u), h: Math.max(0, h0 * (1 - u)), z: lerp(10, q.foot[1], u) }; }); q.sill = [x0, h0, 10]; couple(q).pose('arm-around', { seconds: 0 }); },
     tick(q, t, once) {
       const S = q.S, K = q.K, o = q.A, a = o.A, C = couple(q), W = K.WINDOW, L = q.lamps, gap = Math.min(0.5, 2.4 / Math.max(1, L.length));
-      L.forEach((T, i) => once('off' + i, 1 + i * gap, () => { S.off[T.key] = 1; q.unlit.push(T.key); K.refresh(S); sound(q, 'switch', T.x); })); const dark = 1 + L.length * gap; q.dim = t < dark + 0.4 ? 0.62 * over(t, 0.8, dark + 0.4) : q.end ? 0.3 : 0.66;
+      L.forEach((T, i) => once('off' + i, 1 + i * gap, () => { S.off[T.key] = 1; q.unlit.push(T.key); K.refresh(S); K.retouch(S, q.fine); sound(q, 'switch', T.x); })); const dark = 1 + L.length * gap; q.dim = t < dark + 0.4 ? 0.62 * over(t, 0.8, dark + 0.4) : q.end ? 0.3 : 0.66;
       once('huh', 2, () => say(q, 'she', '¿Se fue la luz?', 1.8)); once('close', 3.4, () => { say(q, 'he', 'Shhh… mira.', 1.8); gaze(q, at(q, W.x, 110, 4)); look(q, W.x, 110, 40, 1.4, 1); });
       // Two eyes. They blink
       const e = q.eyes = q.eyes || { x: W.x + 4, h: W.y0 + 42, z: 6, k: 0 }; if (!q.walks) { e.k = over(t, 3.9, 4.5); e.shut = t > 5.1 && t < 5.24 || t > 5.9 && t < 6.02; } once('eyes', 3.9, () => S.sound('secret', { x: ear(q, W.x), power: 0.6 })); once('mrr', 5.4, () => { S.sound('purr', { x: ear(q, W.x) }); });
@@ -367,7 +369,7 @@
       }
       if (q.down) { const d = q.down; once('kneel', d + 0.1, () => kneel(q)); once('look', d + 0.5, () => { a.habit('slow'); look(q, q.home[0] - 30, 50, q.home[1], 1.3, 1.6); say(q, 'luna', 'mrrr…', 1.8); S.sound('purr', { x: 0.5 }); });
         once('no', d + 1.5, () => say(q, 'he', 'Hola, preciosa.', 1.7)); once('go', d + 2, () => go(q, o, [[q.home[0] - 34, q.home[1] + 12]], { v: 52, gait: 'walking', straight: true, then: () => { q.end = t; cuddle(q, 'loaf'); lick(q, 10); } })); }
-      if (q.end) { L.slice().reverse().forEach((T, i) => once('on' + i, q.end + 0.5 + i * 0.22, () => { delete S.off[T.key]; q.unlit = q.unlit.filter(k => k !== T.key); K.refresh(S); S.sound('piano', { x: ear(q, T.x), n: 72 + [0, 4, 7, 12, 16, 19][i % 6], power: 0.3 }); }));
+      if (q.end) { L.slice().reverse().forEach((T, i) => once('on' + i, q.end + 0.5 + i * 0.22, () => { delete S.off[T.key]; q.unlit = q.unlit.filter(k => k !== T.key); K.refresh(S); K.retouch(S, q.fine); S.sound('piano', { x: ear(q, T.x), n: 72 + [0, 4, 7, 12, 16, 19][i % 6], power: 0.3 }); }));
         once('name', q.end + 1, () => { name(q); glad(q); for (let i = 0; i < 40; i++) bit(q, { x: S.rand() * S.cols, y: S.rand() * S.rows * 0.7, life: 3 + S.rand() * 3, wait: S.rand() * 2, vy: 0.3, g: G['✦✧·'[S.rand() * 3 | 0]], c: [0.86, 0.9, 1], glow: 0.9 }); }); once('card', q.end + 2.6, () => card(q)); once('purr', q.end + 3, () => lick(q, 6)); }
     }
   });
