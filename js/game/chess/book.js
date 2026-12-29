@@ -19,7 +19,7 @@
 const ChessBook = (function () {
   const K = Chess.kit, Q = ChessReview, R = K.R, Z = ChessSets, { make, button } = K, X = {}, T = CHESS_WORDS.book, WORTH = [0, 1, 3, 3, 5, 9, 99];
   const byId = id => CHESS_PAGES.find(p => p.id === id), nameOf = p => p.who ? p.who === 'him' ? 'Yo' : K.nameOf(p.who) : p.name;
-  const book = () => { const d = K.data(); if (!d.book || typeof d.book !== 'object') { d.book = {}; for (const g of d.games.slice().reverse()) take(g); K.keep(); } return d.book; };
+  const book = () => { const d = K.data(); if (!d.book || typeof d.book !== 'object') { d.book = {}; d.scan = 0; } if (!d.scan) { d.scan = 1; for (const g of d.games.slice().reverse()) take(g); K.keep(); } return d.book; };
   X.state = p => { if (p.theme) { const [a, n] = ChessPuzzles.count(p.theme); return !a ? -1 : a < n ? 1 : 2; } const d = K.data(), b = book()[p.id]; return b && b.s ? b.s : p.need && d.lessons[p.need] ? p.sec === 'piezas' ? 1 : 0 : -1; };
   // The puzzles have a part of their own, and a full notebook does not wait for it
   X.full = sec => sec === 'acertijos' ? CHESS_PAGES.every(p => !p.theme || X.state(p) > 1) : sec === 'tema' ? CHESS_PAGES.some(p => p.theme && X.state(p) > 1) : CHESS_PAGES.every(p => p.extra || p.theme || sec !== 'todo' && p.sec !== sec || X.state(p) > 0);
@@ -47,17 +47,32 @@ const ChessBook = (function () {
       if (k === 5 && near) put('beso', n); if (k === 5 && c === (his ? 0x65 : 0x15) && n < 14 && RAYS[3].some(d => { let s = c + d; while (on(s)) { if (P.b[s]) return P.b[s] === (3 | side); s += d; } return false; })) put('pastor', n); if (k === 2 && shut.length === own.length) put('coz', n);
       const end = id => { const a = Math.max(0, n - 4); out.push({ id, f: a ? fens[a] : '', l: l.slice(a).join(' ') }); }; if (!g.help) { end('primera'); if (queen) end('intacta'); if (worst > 1) end('remontada'); if (g.level === 'hard') end('dificil'); end(g.who || 'him'); }
     }
-    const S = R.start(); for (let i = 0; i < Math.min(12, l.length); i++) { R.make(S, R.read(S, l[i])); const o = Q.opening(l.slice(0, i + 1)); if (o && /^(aperturas|defensas)$/.test((byId(o.id) || {}).sec) && !out.some(q => q.id === o.id)) out.push({ id: o.id, f: '', l: l.slice(0, i + 1).join(' ') }); } return out;
+    return out.concat(starts(l));
   };
+  // Every opening with a page that comes by in the first moves, and how it got there
+  function starts(l) { const out = []; for (let i = 0; i < Math.min(12, l.length); i++) { const o = Q.opening(l.slice(0, i + 1)); if (o && /^(aperturas|defensas)$/.test((byId(o.id) || {}).sec) && !out.some(q => q.id === o.id)) out.push({ id: o.id, f: '', l: l.slice(0, i + 1).join(' ') }); } return out; }
   // An opening that was played against her: her own one takes its place as soon as there is one
   const foreign = (p, b) => /^(aperturas|defensas)$/.test(p.sec) && !!b.k !== !!p.dark;
   // Into the notebook. Returns the pages that are new
-  function take(g) { const B = K.data().book, news = []; for (const o of X.scan(g)) { const b = B[o.id] || (B[o.id] = {}); const p = byId(o.id), was = b.s === 2; if (was && !(foreign(p, b) && g.side === (p.dark ? 8 : 0))) continue; Object.assign(b, { s: 2, d: g.day, w: g.who || 'him', k: g.side, f: o.f, l: o.l }); if (!was) news.push(p); } return news; }
+  function take(g, list) { const B = K.data().book, news = []; for (const o of list || X.scan(g)) { const b = B[o.id] || (B[o.id] = {}); const p = byId(o.id), was = b.s === 2; if (was && !(foreign(p, b) && g.side === (p.dark ? 8 : 0))) continue; Object.assign(b, { s: 2, d: g.day, w: g.who || 'him', k: g.side, f: o.f, l: o.l }); if (!was) news.push(p); } return news; }
+  /* An opening gets its page while it is being played, and not only when the game is over: it also stays when she leaves the game.
+     { name, page: the page when it is new, fresh: not looked at yet } or null */
+  Chess.begins = g => {
+    const l = g.moves.slice(0, 12), o = l.length && Q.opening(l); if (!o) return null; let page = null; if (g.moves.length <= 12) { book(); const now = new Date(), all = take({ side: g.side, who: g.who || 'him', day: [now.getFullYear(), now.getMonth() + 1, now.getDate()].join('-') }, starts(l)); if (all.length) { page = all[all.length - 1]; K.keep(); prizes(); } } const p = byId(o.id); return { name: o.name, page, fresh: !!p && fresh(p) };
+  };
+  /* He and the animals know how the openings go: otherwise hers would hardly ever come up, however well she plays them. What still
+     waits in her notebook comes first. With a plan (from a page, "Jugarla de verdad") he follows it as long as she does */
+  let ways = null; const spot = P => R.fen(P).split(' ').slice(0, 2).join(' ');
+  Chess.reply = g => {
+    if (g.moves.length > 9) return ''; const at = R.start(); for (const u of g.moves) R.make(at, R.read(at, u)); const plan = g.plan && byId(g.plan); if (plan) { const l = plan.show[0].line; if (l[g.moves.length] && g.moves.every((u, i) => u === l[i])) return l[g.moves.length]; }
+    if (!ways) { ways = new Map(); for (const [id, line] of CHESS_OPENINGS.flatMap(o => o.lines.map(l => [o.id, l.split(' ')])).concat(CHESS_PAGES.filter(p => p.says && p.show).map(p => [p.id, p.show[0].line]))) { const P = R.start(); for (const u of line) { const k = spot(P), l = ways.get(k) || []; if (!l.some(q => q[0] === u && q[1] === id)) l.push([u, id]); ways.set(k, l); R.make(P, R.read(P, u)); } } }
+    const l = ways.get(spot(at)); if (!l || Math.random() > (g.help ? 0.9 : (g.who || 'him') === 'him' ? 0.75 : 0.65)) return ''; const sec = g.side ? 'defensas' : 'aperturas', much = l.map(([, id]) => { const p = byId(id); return p && p.sec === sec ? X.state(p) < 2 || foreign(p, book()[id] || {}) ? 10 : 2 : 0.4; }); let k = Math.random() * much.reduce((a, b) => a + b, 0); for (let i = 0; i < l.length; i++) if ((k -= much[i]) <= 0) return R.read(at, l[i][0]) ? l[i][0] : ''; return '';
+  };
   // A part is full: what one gets for it
   function prizes() {
     const d = K.data(), got = []; for (const t of ['pieces', 'boards']) for (const id in K.E.styles[t]) { const sec = K.E.styles[t][id]; if (typeof sec === 'string' && !d.own[t].includes(id) && X.full(sec)) { d.own[t].push(id); got.push(sec); } } if (got.length) K.keep(); return got.map(s => T.prize[s]);
   }
-  Chess.after.push((g, box) => { const had = K.data().book; book(); const news = had ? take(g) : X.scan(g).map(o => byId(o.id)); K.keep(); const w = prizes(); if (news.length) { const b = button('pill', box, news.length > 1 ? news.length + ' páginas nuevas' : 'Página nueva: ' + nameOf(news[0]).toLowerCase(), () => open(false, news[0].id)); b.classList.add('chess-new-page'); } if (w.length) K.later(3.4, () => K.say(w[0], null, 'clap')); });
+  Chess.after.push((g, box) => { const had = K.data().book; book(); const found = X.scan(g).map(o => byId(o.id)), first = had ? take(g) : found, news = found.filter(p => first.includes(p) || fresh(p)); K.keep(); const w = prizes(); if (news.length) { const b = button('pill', box, news.length > 1 ? news.length + ' páginas nuevas' : 'Página nueva: ' + nameOf(news[0]).toLowerCase(), () => open(false, news[0].id)); b.classList.add('chess-new-page'); } if (w.length) K.later(3.4, () => K.say(w[0], null, 'clap')); });
 
   /* ---------- The page ---------- */
 
@@ -93,7 +108,7 @@ const ChessBook = (function () {
     const whose = () => (b.w === 'him' ? T.mine : T.yours.replace('{x}', K.nameOf(b.w))) + (Q.when(b.d) ? T.on.replace('{x}', Q.when(b.d)) : ''), firsts = () => foreign(p, b) ? T.other : (T.first[p.id] || T.first[p.sec] || '').replace('{x}', nameOf(p));
     if (!large) { if (own) { const box = make('figure', 'chess-own', L), size = Math.round(Math.min(W * 0.46, H * 0.34)); left = { B: board(box, size, size * 0.98), show: [{ fen: b.f, line: b.l.split(' ') }], flip: !!b.k, once: true }; const t = make('figcaption', '', box); make('b', '', t, firsts()); make('span', '', t, whose()); button('book-ink', t, 'Otra vez', () => begin(left)); begin(left); } else { const box = make('figure', 'chess-own empty', L); make('i', '', box); make('figcaption', '', box, T.waits); } }
     const wide = Math.round(Math.min(W - 26, (H - 128) * 1.02)); right = { B: board(F, wide, wide * 0.98), show: p.show || own && [{ fen: b.f, line: b.l.split(' ') }], flip: p.show ? !!p.dark : !!b.k, dots: p.sec === 'piezas' || p.sec === 'jugadas', rest: p.show ? 2.4 : 3.4 }; right.says = make('p', 'chess-says', F); if (!p.show && own) { right.says.textContent = ''; make('b', '', right.says, firsts()); make('span', '', right.says, whose()); }
-    if (p.show) { const steps = lines(p); if (steps) button('book-ink main', F, p.sec === 'piezas' ? 'Pruébala' : 'Practicar', () => practise(p, steps)); } begin(right); mark();
+    if (p.show) { const steps = lines(p); if (steps) { const row = make('div', 'chess-try', F); button('book-ink main', row, p.sec === 'piezas' ? 'Pruébala' : 'Practicar', () => practise(p, steps)); if (/^(aperturas|defensas)$/.test(p.sec) && !K.path() && !K.data().game) button('book-ink', row, T.play, () => K.start(false, p)); } } begin(right); mark();
   }
   // One theme of puzzles: what it is, how far she is, and one she solved, again and again
   function theme(p, L, F, W, H) {
