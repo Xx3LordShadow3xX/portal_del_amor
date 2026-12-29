@@ -110,9 +110,10 @@ const GardenPlants = (function () {
 
   /* ---------- What the others ask for ---------- */
 
-  const GROWN = [0, 0.2, 0.52, 0.86, 1];
+  // These come from the nursery as little plants, so there is something to be seen from the first day
+  const GROWN = [0, 0.2, 0.52, 0.86, 1], YOUNG = ['rosa', 'hortensia', 'fresas', 'orquidea'];
   A.define('g-plant', 200, 260, (c, o, b) => {
-    const p = P[o.id], s = o.s | 0; if (!p) return; if (!s) { b.oval(100, 251, 30, 7, '#5a3422'); b.oval(97, 248, 20, 4, '#7a4c30'); return; }
+    const p = P[o.id], s = o.s | 0; if (!p) return; if (YOUNG.includes(o.id) && s < 2) { p.grow({ b, s: 1, g: s ? 0.36 : 0.24, r: 0, m: 0, w: o.w || 0 }); return; } if (!s) { b.oval(100, 251, 30, 7, '#5a3422'); b.oval(97, 248, 20, 4, '#7a4c30'); return; }
     if (s === 1) { const y = 226, w = (o.w || 0) * 3; b.oval(100, 251, 26, 6, '#5a3422'); stalk(b, 100, 251, 100 + w, y, 4, Y); leaf(b, 100 + w, y + 2, 25, 9, -0.95, Y); leaf(b, 100 + w, y + 2, 25, 9, 0.95, Y); return; }
     p.grow({ b, s, g: GROWN[s], r: s > 2 && o.r ? 1 : 0, m: o.m | 0, w: o.w || 0 });
   });
@@ -121,11 +122,11 @@ const GardenPlants = (function () {
 
   /* ---------- What stands on the table with them ---------- */
 
-  const POT = { clay: ['#8a4024', '#c8703e', '#f0a878'], blue: ['#2c4a80', '#5a86c4', '#a8c8ec'], cream: ['#b09878', '#ecdcc0', '#fff8e8'], rose: ['#a04a60', '#e08c9c', '#ffc8cc'] }; N.POTS = Object.keys(POT);
+  const POT = GardenTools.POT; N.POTS = Object.keys(POT);
   // 150 x 120, the earth at y = 22
   A.define('g-pot', 150, 120, (c, o, b) => {
     const t = POT[o.c] || POT.clay; b.shade(80, 108, 66, 12, 0.6); b.path([[20, 34], [130, 34], [114, 110], [75, 118, 36, 110]], b.linear(16, 0, 134, 0, t[2], t[1], t[0])); b.box(10, 12, 130, 30, 7, [t[0], t[1], t[2]]); b.oval(75, 20, 60, 11, mix(t[0], '#1c0a10', 0.4)); b.oval(75, 23, 55, 9, o.wet ? '#3c2018' : '#6a4028'); b.dots(16, 5, (i, p, q) => b.oval(28 + p * 94, 18 + q * 9, 3, 1.6, o.wet ? '#54301f' : '#8a5a38'));
-    if (o.c === 'blue') for (let i = 0; i < 6; i++) b.oval(36 + i * 16, 74, 3.6, 3.6, '#f4f8ff'); if (o.c === 'rose') heart(b, 75, 74, 13, '#fff0ee'); if (o.c === 'cream') b.line([[29, 66], [52, 78, 75, 66], [98, 54, 121, 66]], 3.4, '#c88a5a');
+GardenTools.deco(b, o.c || 'clay', 75, 74, 1);
   });
   A.define('g-can', 190, 150, (c, o, b) => { const t = ['#2c4a80', '#5a86c4', '#b4d4f0']; if (!o.up) b.shade(100, 136, 74, 12, 0.6); b.line([[112, 40], [186, 20, 176, 84], [170, 112, 146, 112]], 9, t[0]); b.line([[112, 38], [180, 22, 172, 84]], 3.4, t[2]); b.path([[62, 86], [18, 40], [10, 48], [58, 116]], b.linear(10, 40, 60, 110, t[2], t[1], t[0])); b.path([[2, 44], [26, 24], [32, 34], [10, 56]], t[1]); for (const [x, y] of [[8, 44], [15, 38], [22, 32]]) b.oval(x, y, 1.9, 1.9, '#1c2c54'); b.path([[58, 50], [152, 50], [146, 132], [105, 142, 62, 132]], b.linear(56, 0, 156, 0, t[2], t[1], t[0])); b.oval(105, 50, 47, 12, t[2]); b.oval(105, 52, 40, 9, '#1f3664'); b.oval(105, 54, 34, 6, '#8ac8e8'); heart(b, 104, 92, 14, '#fff0ee'); });
   A.define('g-basket', 220, 170, (c, o, b) => {

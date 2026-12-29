@@ -21,7 +21,10 @@
 .grow-seeds .chess-tile b { font-size: 12px; letter-spacing: -.02em; }
 .chess-tile.shut { opacity: .75; }
 .chess-tile:disabled { opacity: .45; }
-.grow-look { display: grid; place-items: center; margin: 0 0 6px; }
+.grow-look { display: grid; place-items: center; margin: 0 0 6px; overflow: hidden; }
+/* What is still small does not need the room of a tall one */
+.grow-look.s0 canvas, .grow-look.s1 canvas { margin-top: -118px; }
+.grow-look.s2 canvas { margin-top: -62px; }
 .grow-left { margin: 0 4px 6px; font: 300 24px/1.3 var(--hand); text-align: center; }
 .grow-hint { margin: 12px 4px 8px; }
 .grow-vases { display: flex; flex-wrap: wrap; gap: 6px; margin-bottom: 12px; }
@@ -34,3 +37,27 @@
 .jardin .chess-tabs .chip { padding: .42em .9em .5em; font-size: 13.5px; }
 .jardin .chess-index .hint { margin: 0 4px 12px; font-size: 13px; line-height: 1.5; }
 .jardin.narrow .chess-card { top: auto; bottom: 10px; max-height: 36vh; padding: 10px 12px 12px; }
+
+/* Hojitas, what somebody would like, and the visits a plant had */
+.grow-pot i { display: none; margin-right: -3px; }
+.grow-pot.wants i { display: inline-flex; }
+.grow-pot i .crown { display: block; width: 13px; height: 13px; margin: 0; fill: #a8dc7c; }
+.grow-pot.ready i .crown, .grow-pot.on i .crown { fill: #4f8f48; }
+.jardin .crown { width: 17px; height: 17px; fill: #b4e08a; stroke: none; vertical-align: -3px; }
+.grow-pot svg.crown { display: block; }
+.grow-ask { margin: 10px 0 14px; padding: 11px 14px 12px; border-radius: 15px; background: rgba(255, 246, 241, .12); }
+.grow-ask > b { font-size: 14px; }
+.grow-ask p { margin: 3px 0 8px; font: 300 17px/1.38 var(--hand); text-wrap: pretty; }
+.grow-want { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 12px; }
+.grow-want span { display: flex; align-items: center; gap: 4px; font-size: 13.5px; }
+.grow-want i { font-style: normal; font-variant-numeric: tabular-nums; }
+.grow-want .has i { color: #d0f0a8; font-weight: 700; }
+.grow-want .pays { margin-left: auto; font-weight: 700; }
+.grow-want .pill { margin-left: auto; padding: .4em 1em .48em; font-size: 14px; }
+.grow-care { display: flex; align-items: center; justify-content: center; gap: 3px; margin: 0 0 8px; font-size: 14px; }
+.grow-care i .crown { opacity: .28; fill: #fff6f1; }
+.grow-care i.on .crown { opacity: 1; fill: #b4e08a; }
+.grow-care span { margin-left: 7px; }
+.grow-news { margin: 0 4px 12px; color: #ffd27a; font-weight: 600; font-size: 14.5px; line-height: 1.5; }
+.grow-foods { display: grid; gap: 7px; }
+.jardin .chess-body.home .grow-ways .pill { padding-left: .5em; padding-right: .5em; font-size: 13.5px; }

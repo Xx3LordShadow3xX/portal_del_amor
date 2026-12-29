@@ -89,7 +89,10 @@ const ECONOMY = {
   /* The garden (js/game/garden/), in hearts: the first time she harvests a plant, its rare one for the first
      time, and every other time by how long it took (under an hour, under eight, more), at most so many a day.
      What there is to sow, and when it opens: js/data/garden.js */
-  garden: { first: 10, rare: 15, again: [1, 2, 4], most: 16 },
+  garden: { first: 10, rare: 15, again: [1, 2, 4], most: 16,
+    // Hojitas, the garden's own money: for looking after a plant, for a harvest, the first of its kind, one that was
+    // looked after in every step, and for what somebody asked for. What they buy: foods and looks in js/data/garden.js
+    leaves: { care: 1, harvest: 1, first: 3, ribbon: 2, ask: 4 } },
 
   /* Fishing in Cerezos (js/game/fishing/), in hearts, by how rare a kind is (1..4): the first of its kind, any
      other one, and a little more when it is a big one or beats her own record. What is not the first of its

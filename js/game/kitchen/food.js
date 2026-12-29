@@ -18,7 +18,7 @@
    ======================================== */
 
 const KitchenArt = (function () {
-  const N = {}, arts = {}, store = new Map(), TAU = Math.PI * 2, rnd = (a, b) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
+  let held = 0; const N = {}, arts = {}, store = new Map(), MOST = 4e7,  TAU = Math.PI * 2, rnd = (a, b) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
   const mixHex = (a, b, t) => { const p = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); }; N.mix = mixHex;
   function brushes(c) {
     const B = { c, mix: mixHex, rnd };
@@ -36,10 +36,10 @@ const KitchenArt = (function () {
   }
   N.define = (name, w, h, fn) => { arts[name] = { w, h, fn }; }; N.has = n => !!arts[n]; N.size = n => [arts[n].w, arts[n].h]; N.names = () => Object.keys(arts);
   N.draw = (c, name, o) => arts[name].fn(c, o || {}, brushes(c));
-  // Kept by what it looks like. What has not been asked for lately goes first
+  // Kept by what it looks like. What has not been asked for lately goes first, and there is an end to the room they take (MOST, in pixels)
   N.get = function (name, width, o) {
     const a = arts[name], w = Math.max(8, Math.round(width)), key = name + '|' + w + '|' + (o ? JSON.stringify(o) : ''); let s = store.get(key); if (s) { store.delete(key); store.set(key, s); return s; } if (!a) return null;
-    const h = Math.max(8, Math.round(w * a.h / a.w)); s = document.createElement('canvas'); s.width = w; s.height = h; const c = s.getContext('2d', { willReadFrequently: true }); c.scale(w / a.w, h / a.h); a.fn(c, o || {}, brushes(c)); const img = c.getImageData(0, 0, w, h); const fine = w < N.cell * 26 ? 0.8 : 1, cell = Math.max(3, Math.round(N.cell * fine)); step(img, cell / 2); ChessSets.typed(img, cell, N.look); c.putImageData(img, 0, 0); store.set(key, s); if (store.size > 420) store.delete(store.keys().next().value); return s;
+    const h = Math.max(8, Math.round(w * a.h / a.w)); s = document.createElement('canvas'); s.width = w; s.height = h; const c = s.getContext('2d', { willReadFrequently: true }); c.scale(w / a.w, h / a.h); a.fn(c, o || {}, brushes(c)); const img = c.getImageData(0, 0, w, h); const fine = w < N.cell * 26 ? 0.8 : 1, cell = Math.max(3, Math.round(N.cell * fine)); step(img, cell / 2); ChessSets.typed(img, cell, N.look); c.putImageData(img, 0, 0); store.set(key, s); held += w * h; while (store.size > 420 || held > MOST && store.size > 40) { const k = store.keys().next().value, old = store.get(k); held -= old.width * old.height; store.delete(k); } return s;
   };
   // The same hand as everything else in the house: letters as large as those of the room, edges in steps
   // of half a letter, and the light of the candles on it
@@ -50,6 +50,6 @@ const KitchenArt = (function () {
       const m = a / n, o = m > 150 ? 255 : m < 70 && m < 60 ? Math.round(m) : m; r = r / a * lr; g = g / a * lg; b = b / a * lb; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const k = (y * W + x) * 4; D[k] = r; D[k + 1] = g; D[k + 2] = b; D[k + 3] = o; }
     }
   }
-  N.forget = () => store.clear();
+  N.forget = () => { store.clear(); held = 0; };
   return N;
 })();

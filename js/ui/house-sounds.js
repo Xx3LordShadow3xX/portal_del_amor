@@ -97,6 +97,8 @@
     static(bed, at, x) { air(bed, at, x, 0.022, 2600, 3400, 0.4, 0.3, 0.05); },
     tock(bed, at, x) { tap(bed, at, x, 0.05, 1.05, 2400); },
     tap(bed, at, x) { tap(bed, at, x, 0.034, 0.75, 1500); },
+    thud(bed, at, x) { tap(bed, at, x, 0.06, 0.42, 620); air(bed, at, x, 0.012, 420, 180, 0.12, 0.7, 0.2); },
+    snip(bed, at, x) { air(bed, at, x, 0.016, 3400, 6200, 0.07, 1.4, 0.15); tap(bed, at + 0.07, x, 0.03, 2.1, 5200); },
     step(bed, at, x) { tap(bed, at, x, 0.026, 0.62, 900); },
     pop(bed, at, x) { glide(bed, at, x, 0.034, [[0, 330], [0.05, 720], [0.11, 640]]); },
     plop(bed, at, x) { glide(bed, at, x, 0.034, [[0, 520], [0.06, 230], [0.14, 380]]); },
@@ -120,5 +122,5 @@
     waves(bed, at, x) { air(bed, at, x, 0.034, 420, 1300, 1.8, 0.4, 0.4); air(bed, at + 1.5, x, 0.022, 1700, 700, 2.2, 0.4, 0.4); },
     fire(bed, at, x) { for (let i = 0; i < 5; i++) bed.sample('crack', at + R() * 1.4, { x, g: 0.004 + 0.012 * R(), speed: between(0.8, 1.5), wet: 0.2, cut: 3800 }); }
   });
-  for (const k of ['static', 'tock', 'tap', 'step', 'pop', 'plop', 'sip', 'stir', 'fizz', 'whimper', 'hiccup', 'sneeze', 'mumble', 'cricket', 'gull', 'whale', 'foghorn', 'toot', 'chuff', 'rocket', 'snow', 'wind', 'slide', 'waves', 'fire']) A.LOUD[k] = 2.2;
+  for (const k of ['static', 'tock', 'tap', 'step', 'pop', 'plop', 'sip', 'stir', 'fizz', 'whimper', 'hiccup', 'sneeze', 'mumble', 'cricket', 'gull', 'whale', 'foghorn', 'toot', 'chuff', 'rocket', 'snow', 'wind', 'slide', 'waves', 'fire', 'thud', 'snip']) A.LOUD[k] = 2.2;
 })();

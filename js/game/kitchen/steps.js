@@ -307,6 +307,6 @@ const KitchenSteps = (function () {
   };
   V.serve = function (s, E) { const g = { p: 0 }; let t = 0; return Object.assign(g, { down() {}, move() {}, up() {}, nudge() {}, hint: () => null, hot: () => false, tick(dt) { const had = t; t += dt; if (had < 0.45 && t >= 0.45) { E.sound('win'); E.puff(500, 300, { g: '♥*·+', c: '#ffd9a0', n: 46, up: 190, wide: 300 }); } if (R() < dt * 5) E.puff(380 + R() * 240, 210, { g: "~'", c: '#fff4e4', n: 1, up: 90, soft: 1 }); g.p = Math.min(1, t / 1.5); if (t > 1.5) g.over = true; }, draw() { const k = Math.min(1, t / 0.45), y = lerp(-160, 316, k * k) + (t > 0.45 && t < 0.8 ? -Math.sin((t - 0.45) / 0.35 * Math.PI) * 16 : 0); E.pic(E.recipe.art, 500, y, 680); } }); };
 
-  N.make = (s, E) => { const g = V[s.v](s, E); g.up = g.up || (() => {}); g.move = g.move || (() => {}); return g; }; N.verbs = V; N.base = base;
+  N.make = (s, E) => { const g = V[s.v](s, E); g.up = g.up || (() => {}); g.move = g.move || (() => {}); return g; }; N.verbs = V; N.base = base; N.parts = { ring, grab, ease, stream, fit, tall, over, soft };
   return N;
 })();
