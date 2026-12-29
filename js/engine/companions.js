@@ -570,7 +570,7 @@
     }
 
     get busy() { return this.p < 1 || this.queue.length > 0 || this.wait > 0 || !!this.trip; }
-    get big() { return 1 + (this.pup ? 0.5 : this.dog ? 0.26 : 0.46) * smooth(42, 14, this.at.scale); }                                // small ones are drawn a little larger, or nobody would see who it is
+    get big() { return 1 + (this.pup ? 0.5 : this.dog ? 0.26 : 0.46) * smooth(42, 14, this.at.scale / (this.near || 1)); }                                // small ones are drawn a little larger, or nobody would see who it is
     get H() { return this.B.H * this.C.size * this.big; }                                       // shoulder height in heights of him
     get height() { return this.H * 1.5 * this.at.scale / this.S.aspect; }
     get width() { return this.H * 2.6 * this.at.scale; }

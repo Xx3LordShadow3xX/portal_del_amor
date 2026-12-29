@@ -559,6 +559,7 @@
   const doorLook = T => T.door ? { door: T.door, state: WOL.Doors.state(T.door), reveal: T.door.reveal || 0, sig: doorSig(T.door) } : null;
   // The name on the plate, in real characters; on a side wall it follows the wall
   function plate(S, T, n) {
+    if (S.flat) return;                                     // on the finer grid of a film the camera writes them: names()
     const q = WOL.Doors.state(T.door), D = WOL.Doors; if (q.busy && q.open < 0.05) letters(S, T, n, 'OCUPADO', D.SIGN);
     if (!q.covered || T.door.reveal) letters(S, T, n, T.door.name.toUpperCase(), D.PLATE);
   }
@@ -824,6 +825,7 @@
   /* now: at once (a new scene). Otherwise a few rows per frame into a second
      set of maps, which then takes over: the picture never stumbles */
   function light(S, now) {
+    if (S.flat) return;
     const lamps = S.lamps = lampsOf(S), walls = S.things.filter(T => T.layer === 'floor' && T.it.h > 16).map(T => ({ x0: T.x - T.it.w * 0.46, x1: T.x + T.it.w * 0.46, z: T.z, h: T.it.h * 0.92, T })), feet = S.things.filter(T => T.layer === 'floor');
     // On a wall seen straight on, what stands before it is only hinted at, and so it throws no shadow
     const all = S.view === 'room' || S.view === 'floor';
@@ -980,6 +982,7 @@
       let g = em[i];
       if (c1_) { const v = L.t1[i]; if (v) { x += v * c1_[0]; y += v * c1_[1]; z += v * c1_[2]; } if (c2_) { const v = L.t2[i]; if (v) { x += v * c2_[0]; y += v * c2_[1]; z += v * c2_[2]; } } }
       if (g > 1) { x = 0.93; y = 0.91; z = 0.9; g = 0.4; } else if (g > 0) { g *= 0.25 + 0.75 * dm; x += (1.02 - x) * g; y += (0.93 - y) * g; z += (0.82 - z) * g; }
+      if (S.shine) { S.shine[0][i] = x; S.shine[1][i] = y; S.shine[2][i] = z; }
       B.br[i] = A.br[i] * x; B.bg[i] = A.bg[i] * y; B.bb[i] = A.bb[i] * z; B.cov[i] = A.cov[i];
       B.lr[i] = A.lr[i] * x; B.lg[i] = A.lg[i] * y; B.lb[i] = A.lb[i] * z; B.lov[i] = A.lov[i];
       if (trial && !own[i] && trial.on[i]) {
@@ -1166,6 +1169,7 @@
 
   // Puts back whatever is nearer than z inside a box of screen cells
   function cover(fb, S, x0, y0, x1, y1, z, key) {
+    if (S.lens) return coverNear(fb, S, x0, y0, x1, y1, z, key);
     const { P, lit: B, cam, M, own } = S;
     x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(fb.cols - 1, x1); y1 = Math.min(fb.rows - 1, y1);
     for (let r = y0; r <= y1; r++) for (let c = x0; c <= x1; c++) {
@@ -1183,8 +1187,8 @@
     if (OPEN || GLASS) { const f = (46 + 70 * (S.now.gold || 0)) * (1 - S.now.dark) + 4; ex = f * SUNX * s; ey = f * 0.42 * s; k *= 0.55 + 0.45 * (1 - S.now.dark); }
     for (let r = Math.floor((Y - 3 * s * 10) / P.a); r <= (Y + ey + 12 * s) / P.a; r++) for (let c = Math.floor(X - w * s - Math.abs(ex)); c <= X + w * s + Math.abs(ex); c++) {
       if (!fb.inside(c, r)) continue;
-      const j = r * P.cols + c + S.cam, kind = S.M.kind[j];
-      if (kind !== FLOOR && kind !== SLAB && !(kind === THING && S.M.ny[j] === 1)) continue;
+      const N = S.lens, M = N ? N.M : S.M, j = N ? N.cell(c, r) : r * P.cols + c + S.cam, kind = M.kind[j];
+      if (kind !== FLOOR && kind !== SLAB && !(kind === THING && M.ny[j] === 1)) continue;
       const px = c + 0.5 - X, py = (r + 0.5) * P.a - Y, t = clamp((px * ex + py * ey * 4) / (ex * ex + ey * ey * 4 + 0.01), 0, 1), qx = (px - ex * t) / (w * s * (1 + 0.3 * t)), qy = (py - ey * t) / (w * 0.3 * s), d = qx * qx + qy * qy;
       if (d > 1.6) continue;
       const m = 1 - k * smooth(1.6, 0.2, d) * (1 - 0.8 * t), i = r * fb.cols + c;
@@ -1289,6 +1293,7 @@
   const seenAgain = A => { A.narrow = false; A.veil = 1; A.beyond = A.low = false; };
   // Behind the wall one is only seen through the opening
   function behindWall(fb, S, A, w, h) {
+    if (S.lens) { const N = S.lens; for (let r = Math.max(0, Math.floor(A.at.y - h)); r <= Math.min(fb.rows - 1, A.at.y + 2); r++) for (let c = Math.max(0, Math.floor(A.at.x - w)); c <= Math.min(fb.cols - 1, A.at.x + w); c++) if (N.gate[N.cell(c, r)] < (A.low ? 2 : 1)) fb.copyCell(r * fb.cols + c, N.back, r * fb.cols + c); return; }
     const { P, lit: B, cam } = S, x0 = Math.max(0, Math.floor(A.at.x - w)), x1 = Math.min(fb.cols - 1, Math.ceil(A.at.x + w)), y0 = Math.max(0, Math.floor(A.at.y - h)), y1 = Math.min(fb.rows - 1, Math.ceil(A.at.y + 2));
     for (let r = y0; r <= y1; r++) for (let c = x0; c <= x1; c++) { const j = r * P.cols + c + cam, i = r * fb.cols + c; if (S.gate[j] >= (A.low ? 2 : 1)) continue;
       if (S.M.kind[j] >= ROOM) { fb.copyCell(i, B, j); continue; }
@@ -2247,6 +2252,7 @@
 
   // From the farthest to the nearest
   function drawFolk(fb, t, S) {
+    if (S.lensed && !S.lens) { S.lensed = false; for (const A of figures(S)) { A.dirty = true; A.nearWas = 1; } }
     const list = S.cast; list.length = 0;
     if (!S.two.gone) list.push({ z: S.couple.beyond ? -99 : S.two.mode === 'stay' && S.two.place.seat ? S.couple.Z + 2 : S.couple.Z, two: true }); for (const o of S.solo) if (!WOL.Moments.cast(o)) list.push({ z: o.A.beyond ? -99 : o.A.Z + (o.A.sits ? S.beds && S.beds.has(o.place.key) ? 18 : 2 : 0), solo: o });     // on the edge of a bed where somebody sleeps: before the quilt
     for (const u of [S.two].concat(S.solo)) if (!u.gone && WOL.Moments.cast(u)) for (const p of u.m.cast) list.push({ z: (p.order || p.Z) + (p.A.sits ? 2 : 0), puppet: p, u }); for (const u of [S.two].concat(S.solo)) if (!u.gone && u.m && u.m.d.layers) list.push(...u.m.d.layers(WOL.RoomKit, S, u, u.m)); for (const o of S.pets) list.push({ z: o.A.beyond ? -99 : depthOf(o), o });     // whoever is behind the wall comes first: what covers them would cover others too
@@ -2255,6 +2261,99 @@
     const door = WOL.Arrivals ? WOL.Arrivals.folk(S) : []; if (door.length) { list.push(...door); list.sort((a, b) => a.z - b.z); }
     for (const n of list) if (n.draw) n.draw(fb); else if (n.puppet) drawPuppet(fb, S, n.u, n.puppet); else if (n.two) drawTwo(fb, S); else if (n.solo) drawSolo(fb, S, n.solo); else drawPet(fb, S, n.o);
     for (const h of S.two.hearts) { const c = Math.round(h.x), r = Math.round(h.y); if (fb.inside(c, r)) fb.ink(r * fb.cols + c, h.g, h.c[0], h.c[1] + 0.12, h.c[2] + 0.1, Math.min(1, h.k * 1.6), 0.7 * Math.min(1, h.k)); }
+  }
+
+  /* ---------- Nearer ----------
+     When the camera of an arrival (js/themes/arrivals.js) goes close, the finished picture is
+     not simply made larger: that would make every character of it larger as well. The room is
+     painted once more on a finer grid while the picture is closed (finer), and the camera looks at
+     that one, in the light of this moment (enlarge). Whoever is in the room is drawn after that,
+     as large as they are now, with as many characters as fit (nearer). */
+  const figures = S => [S.couple].concat(S.solo.map(o => o.A), S.pets.map(o => o.A)).filter(A => A && A.at);
+  function finer(S, f) {
+    const cols = Math.round(S.cols * f), rows = Math.round(S.rows * f), F = Object.assign(Object.create(S), {
+      cols, rows, W: cols, H: rows * S.aspect, sub: new SubBuffer(cols, rows, S.atlas), flat: true, tiny: true, still: false, map: false, lens: null, shine: null, plans: {}, shells: {}, alb: null, tmp: null, pit: null,
+      itemSprites: new Map(), props: null, itemPlates: null, bent: null, things: [], moving: [], trial: null, paste: null
+    });
+    enter(F, 'room'); furnish(F, true); F.on = new Map(F.things.map(T => [T.key, lit(F, T)])); const n = S.alb.n; S.shine = [F32(n), F32(n), F32(n)]; S.relit = -1; return F;
+  }
+  // A lamp was switched: its other picture
+  function retouch(S, F) { F.things.forEach((T, n) => { if (T.show && !T.door && F.on.get(T.key) !== lit(S, T)) { F.on.set(T.key, lit(S, T)); if (!F.moving.includes(T)) stampThing(F, T, n + 1, true); } }); }
+
+  let far_ = null;
+  // v: { x, y, z }, the middle of what is seen, in the measure of S.W and S.H, and how much nearer
+  function enlarge(fb, S, v, F) {
+    const { cols, rows } = fb, P = S.P, a = S.aspect, z = v.z, cam = S.cam, A = far_ && far_.n === fb.n ? far_ : far_ = new FrameBuffer(cols, rows, fb.atlas), B = S.alb, D = F && F.alb, W = P.cols, k = F ? F.P.k / P.k : 1, sharp = F && S.shine ? smooth(1.004, 1.1, z) : 0, M = S.M; A.copyFrom(fb);
+    // What moves by itself, or stands open, is only in the picture of this moment
+    const alive = new Uint8Array(S.things.length + 1); for (const T of S.moving) alive[T.n || 0] = T.door ? +(WOL.Doors.swing(T.door.key) > 0.004) : +!!(T.jump || T.it.fps || WOL.Stage[T.it.id] !== undefined); alive[0] = 0;
+    const open = FRONT && WOL.Doors.swing('front') > 0.004, d0 = open ? P.X(FRONT.at - DOOR.half, 0) - cam - 1 : 1e9, d1 = open ? P.X(FRONT.at + DOOR.half, 0) - cam + 1 : -1e9, d2 = open ? P.Y(DOOR.high, 0) / a - 1 : 0, lit_ = S.lit, [s0, s1, s2] = S.shine || [];
+    // Columns are the same in every row
+    const C = enlarge.C && enlarge.C.n === cols ? enlarge.C : enlarge.C = { n: cols, x: new Int32Array(cols), f: F32(cols), c: new Int32Array(cols), X: new Int32Array(cols), F: F32(cols), N: new Int32Array(cols) };
+    for (let c = 0; c < cols; c++) { const x = (c + 0.5 - S.W / 2) / z + v.x, q = clamp(x, 0.5, cols - 0.5) - 0.5; C.x[c] = Math.min(cols - 2, Math.floor(q)); C.f[c] = q - C.x[c]; C.c[c] = clamp(Math.floor(x), 0, cols - 1); if (F) { const X = clamp((x + cam - P.cx) * k + F.P.cx, 0.5, F.P.cols - 0.5), e = X - 0.5; C.X[c] = Math.min(F.P.cols - 2, Math.floor(e)); C.F[c] = e - C.X[c]; C.N[c] = Math.min(F.P.cols - 1, Math.floor(X)); } }
+    let was = -1;
+    for (let r = 0, i = 0; r < rows; r++) {
+      const mid = ((r + 0.5) * a - S.H / 2) / z + v.y, r0 = clamp(Math.floor(mid / a), 0, rows - 1), R0 = F ? clamp(Math.floor(((mid - P.hor) * k + F.P.hor) / a), 0, F.P.rows - 1) * F.P.cols : 0;
+      const E = [0, 1].map(e => { const y = ((r + 0.25 + e * 0.5) * a - S.H / 2) / z + v.y, h = clamp(y / a * 2 - 0.5, 0, rows * 2 - 1.001), n = Math.floor(h), o = { u: n & 1, v: (n + 1) & 1, a: (n >> 1), b: (n + 1) >> 1, f: h - n }; if (F) { const g = clamp(((y - P.hor) * k + F.P.hor) / a * 2 - 0.5, 0, F.P.rows * 2 - 1.001), m = Math.floor(g); Object.assign(o, { U: m & 1, V: (m + 1) & 1, A: (m >> 1) * F.P.cols, B: ((m + 1) >> 1) * F.P.cols, F: g - m }); } return o; });
+      for (let c = 0; c < cols; c++, i++) {
+        const x0 = C.x[c], fx = C.f[c], c0 = C.c[c], b0 = r0 * W + c0 + cam, own = S.own[b0], g0 = r0 * cols + c0; let clear = sharp > 0 && M.kind[b0] >= ROOM && M.kind[b0] !== BOX && !alive[own] && !(c0 > d0 && c0 < d1 && r0 > d2 && !own);
+        if (clear) { const n = R0 + C.N[c]; if (F.M.kind[n] < ROOM || D.cov[n] < 0.98 || D.lov[n] < 0.98 || F.M.kind[n] === BOX) clear = false; }
+        const lx = clear ? s0[b0] * sharp : 0, ly = clear ? s1[b0] * sharp : 0, lz = clear ? s2[b0] * sharp : 0;
+        for (let e = 0; e < 2; e++) {
+          const q = E[e], f = q.f, k00 = (1 - fx) * (1 - f), k10 = fx * (1 - f), k01 = (1 - fx) * f, k11 = fx * f, i0 = q.a * cols + x0, i1 = q.b * cols + x0, ar = q.u ? A.lr : A.br, ag = q.u ? A.lg : A.bg, ab = q.u ? A.lb : A.bb, br = q.v ? A.lr : A.br, bg = q.v ? A.lg : A.bg, bb = q.v ? A.lb : A.bb;
+          let R = ar[i0] * k00 + ar[i0 + 1] * k10 + br[i1] * k01 + br[i1 + 1] * k11, Gn = ag[i0] * k00 + ag[i0 + 1] * k10 + bg[i1] * k01 + bg[i1 + 1] * k11, Bl = ab[i0] * k00 + ab[i0 + 1] * k10 + bb[i1] * k01 + bb[i1 + 1] * k11;
+          if (clear) {
+            // What the finer grid knows about this spot and the coarse one does not
+            const j0 = q.a * W + x0 + cam, j1 = q.b * W + x0 + cam, p0 = q.A + C.X[c], p1 = q.B + C.X[c], F0 = C.F[c], F1 = q.F, h00 = (1 - F0) * (1 - F1), h10 = F0 * (1 - F1), h01 = (1 - F0) * F1, h11 = F0 * F1;
+            const cr = q.u ? B.lr : B.br, cg = q.u ? B.lg : B.bg, cb = q.u ? B.lb : B.bb, dr = q.v ? B.lr : B.br, dg = q.v ? B.lg : B.bg, db = q.v ? B.lb : B.bb, er = q.U ? D.lr : D.br, eg = q.U ? D.lg : D.bg, eb = q.U ? D.lb : D.bb, gr = q.V ? D.lr : D.br, gg = q.V ? D.lg : D.bg, gb = q.V ? D.lb : D.bb;
+            R = Math.max(0, R + lx * (er[p0] * h00 + er[p0 + 1] * h10 + gr[p1] * h01 + gr[p1 + 1] * h11 - cr[j0] * k00 - cr[j0 + 1] * k10 - dr[j1] * k01 - dr[j1 + 1] * k11));
+            Gn = Math.max(0, Gn + ly * (eg[p0] * h00 + eg[p0 + 1] * h10 + gg[p1] * h01 + gg[p1 + 1] * h11 - cg[j0] * k00 - cg[j0 + 1] * k10 - dg[j1] * k01 - dg[j1 + 1] * k11));
+            Bl = Math.max(0, Bl + lz * (eb[p0] * h00 + eb[p0 + 1] * h10 + gb[p1] * h01 + gb[p1 + 1] * h11 - cb[j0] * k00 - cb[j0 + 1] * k10 - db[j1] * k01 - db[j1 + 1] * k11));
+          }
+          if (e) { fb.lr[i] = R; fb.lg[i] = Gn; fb.lb[i] = Bl; } else { fb.br[i] = R; fb.bg[i] = Gn; fb.bb[i] = Bl; }
+        }
+        fb.cov[i] = fb.lov[i] = 1;
+        if (clear && A.gl[g0] === lit_.gl[b0]) { const n = R0 + C.N[c]; fb.gl[i] = D.gl[n]; fb.ir[i] = D.ir[n] * s0[b0]; fb.ig[i] = D.ig[n] * s1[b0]; fb.ib[i] = D.ib[n] * s2[b0]; fb.ia[i] = D.ia[n]; fb.glow[i] = A.glow[g0]; was = -1; }
+        else { fb.gl[i] = A.gl[g0]; fb.ir[i] = A.ir[g0]; fb.ig[i] = A.ig[g0]; fb.ib[i] = A.ib[g0]; fb.ia[i] = A.ia[g0] * (g0 === was ? 0.25 : 1); fb.glow[i] = A.glow[g0]; was = g0; }
+      }
+    }
+  }
+  // fn draws in the enlarged room: P, the figures and whatever flies are where the camera sees them
+  let back_ = null;
+  function nearer(fb, S, v, F, fn) {
+    const P = S.P, cam = S.cam, z = v.z, a = S.aspect, mx = S.W / 2, my = S.H / 2, X = c => (c - v.x) * z + mx, Y = r => ((r * a - v.y) * z + my) / a, unX = c => (c - mx) / z + v.x, unY = r => (r * a - my) / z + v.y, k = F ? F.P.k / P.k : 1;
+    if (!back_ || back_.n !== fb.n) back_ = new FrameBuffer(fb.cols, fb.rows, fb.atlas);
+    const Q = Object.assign(Object.create(P), { X: (x, d) => (P.X(x, d) - cam - v.x) * z + mx, Y: (h, d) => (P.Y(h, d) - v.y) * z + my, s: d => P.s(d) * z, at: (x, h, d) => { const p = P.at(x, h, d); return { X: (p.X - cam - v.x) * z + mx, Y: (p.Y - v.y) * z + my, s: p.s * z }; }, k: P.k * z });
+    const cell = F ? (c, r) => clamp(Math.floor(((unY(r + 0.5) - P.hor) * k + F.P.hor) / a), 0, F.P.rows - 1) * F.P.cols + clamp(Math.floor((unX(c + 0.5) + cam - P.cx) * k + F.P.cx), 0, F.P.cols - 1) : (c, r) => clamp(Math.floor(unY(r + 0.5) / a), 0, P.rows - 1) * P.cols + clamp(Math.floor(unX(c + 0.5) + cam), 0, P.cols - 1), T = F || S;
+    const all = figures(S), kept = all.map(A => [A, A.at.x, A.at.y, A.at.scale, A.seat]), warm = new Set(all.map(A => A.warmth).filter(Boolean)), dots = [].concat(S.motes, S.two.hearts, ...all.map(A => A.motes || [])), move = l => { for (const q of l) { q.x = X(q.x); q.y = Y(q.y); } }, home = l => { for (const q of l) { q.x = unX(q.x); q.y = unY(q.y) / a; } };
+    for (const A of all) { A.at.x = X(A.at.x); A.at.y = Y(A.at.y); A.at.scale *= z; if (A.seat) A.seat *= z; A.near = z; if (Math.abs((A.nearWas || 1) - z) > 0.02) { A.nearWas = z; A.dirty = true; } }
+    move(warm); move(dots); S.P = Q; S.cam = 0; S.lensed = true; S.lens = { z, X, Y, cell, back: back_, M: T.M, own: T.own, gate: T.gate, things: T.things };
+    if (F && S.shine && z > 1.004) names(fb, S, F, v, cam, P.cols, P.rows);
+    back_.copyFrom(fb);
+    try { fn(S.lens); } finally { S.P = P; S.cam = cam; S.lens = null; home(warm); home(dots); for (const [A, x, y, s, seat] of kept) { A.at.x = x; A.at.y = y; A.at.scale = s; A.seat = seat; A.near = 1; } }
+  }
+  // The names on the plates, one character a cell however near they are
+  function names(fb, S, F, v, cam, cols, rows) {
+    const D = WOL.Doors, a = S.aspect;
+    F.things.forEach((T, n) => {
+      if (!T.door || !T.door.name) return; const q = D.state(T.door), busy = q.busy && q.open < 0.05; if (!busy && q.covered && !T.door.reveal) return;
+      const L = busy ? D.SIGN : D.PLATE, p = S.P.at(T.x, D.H - L.y - L.h * 0.5, T.z), r = Math.floor(p.Y / a), on = c => fb.inside(c, r) && S.lens.own[S.lens.cell(c, r)] === n + 1; let words = busy ? 'OCUPADO' : T.door.name.toUpperCase(), wide = 0;
+      for (let c = Math.round(p.X) - 40; c < p.X + 40; c++) if (on(c)) wide++;
+      if (words.length > wide && words.includes(' ')) words = words.split(' ')[0];
+      const x0 = Math.round(p.X - Array.from(words).length / 2), at = clamp(Math.floor((p.Y - S.H / 2) / v.z / a + v.y / a), 0, rows - 1) * cols + clamp(Math.floor((p.X - S.W / 2) / v.z + v.x), 0, S.cols - 1) + cam, [s0, s1, s2] = S.shine;
+      Array.from(words).forEach((ch, i) => {
+        if (ch === ' ' || !on(x0 + i)) return; const j = r * fb.cols + x0 + i, up = j - fb.cols, bare = ch.normalize('NFD'), over = bare.length > 1 && r > 0;
+        if (over) fb.ink(up, glyph(bare[1] === '\u0303' ? '~' : ','), 0.2 * s0[at], 0.09 * s1[at], 0.08 * s2[at], 1, 0);
+        fb.ink(j, glyph(over ? bare[0] : ch), 0.2 * s0[at], 0.09 * s1[at], 0.08 * s2[at], 1, 0);
+      });
+    });
+  }
+  function coverNear(fb, S, x0, y0, x1, y1, z, key) {
+    const { M, own, things, cell, back } = S.lens; x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(fb.cols - 1, x1); y1 = Math.min(fb.rows - 1, y1);
+    for (let r = y0; r <= y1; r++) for (let c = x0; c <= x1; c++) {
+      const j = cell(c, r), n = own[j], q = M.kind[j]; if (q < ROOM || q === CEIL) continue;
+      const front = n ? order(things[n - 1]) > z : M.z[j] > z + 2 && q !== FLOOR && q !== SLAB && q !== WATER && q !== SIDE;
+      if (front && !(key && n && things[n - 1].key === key)) fb.copyCell(r * fb.cols + c, back, r * fb.cols + c);
+    }
   }
 
   // Things moved or went away: whoever used them finds something else
@@ -2836,7 +2935,7 @@
     if (!S.alb || S.alb.cols !== P.cols) {
       S.alb = new FrameBuffer(P.cols, P.rows, S.atlas); S.lit = new FrameBuffer(P.cols, P.rows, S.atlas);
       S.M = { kind: new Uint8Array(n), x: F32(n), h: F32(n), z: F32(n), nx: F32(n), ny: F32(n), nz: F32(n) };
-      const maps = () => ({ sr: F32(n), sg: F32(n), sb: F32(n), cr: F32(n), cg: F32(n), cb: F32(n), f1: F32(n), f2: F32(n), w: F32(n), a: F32(n), t1: F32(n), t2: F32(n) }); S.L = maps(); S.L2 = maps();
+      const maps = () => S.flat ? null : ({ sr: F32(n), sg: F32(n), sb: F32(n), cr: F32(n), cg: F32(n), cb: F32(n), f1: F32(n), f2: F32(n), w: F32(n), a: F32(n), t1: F32(n), t2: F32(n) }); S.L = maps(); S.L2 = maps();
       S.own = new Uint16Array(n); S.em = F32(n); S.gate = new Uint8Array(n);
     }
     S.motes = []; S.pan = { x: S.cam, v: 0, hold: 0, speed: 0 }; S.skyNext = 0; S.trial = S.paste = null; S.job = null;
@@ -3254,7 +3353,7 @@
   WOL.RoomKit = {
     // (somebody who is just doing what she asked for does not run after a ball)
     wakePet(S, o, to) { if (to && o.told > S.t + TOLD - 26) return; wakePet(S, o, to); },
-    stand, prop, blitLit, rowLit, mote, cloud, hearts, lightAt, shineOn, footShadow, cover, free, shoo, useThing, newPet, onStage, panTo: look, settleDown, wayTo, outside: (S, c, r) => { const j = r * S.P.cols + c + S.cam; return c >= 0 && r >= 0 && c < S.cols && r < S.P.rows && !S.own[j] && S.M.kind[j] <= LAND; }, topOf, across, order, remember, refresh: S => furnish(S), seat(S, o, p) { o.spot = p; o.to = null; o.mode = 'stay'; o.clock = 0; o.left = p.long || 20; put(S, o, p.x, p.z, p.h); o.A.pose(p.pose, { seconds: 0 }); if (p.look) o.A.face(p.look, 0); }, PINKS, STEAM, NOTES,
+    stand, prop, blitLit, rowLit, mote, cloud, hearts, lightAt, shineOn, footShadow, cover, free, shoo, useThing, newPet, onStage, panTo: look, settleDown, wayTo, finer, retouch, enlarge, nearer, folk(fb, S) { drawFolk(fb, S.t, S); drawMotes(fb, S); }, outside: (S, c, r) => { if (S.lens) { const j = S.lens.cell(c, r); return !S.lens.own[j] && S.lens.M.kind[j] <= LAND; } const j = r * S.P.cols + c + S.cam; return c >= 0 && r >= 0 && c < S.cols && r < S.P.rows && !S.own[j] && S.M.kind[j] <= LAND; }, topOf, across, order, remember, refresh: S => furnish(S), seat(S, o, p) { o.spot = p; o.to = null; o.mode = 'stay'; o.clock = 0; o.left = p.long || 20; put(S, o, p.x, p.z, p.h); o.A.pose(p.pose, { seconds: 0 }); if (p.look) o.A.face(p.look, 0); }, PINKS, STEAM, NOTES,
     get FIRE() { return FIRE; }, get WINDOW() { return WINDOW; }, get HALF() { return HALF; }, get DEEP() { return DEEP; }, get EAVE() { return EAVE; }, get room() { return FACE; }, get DOORS() { return DOORS; }, get FRONT() { return FRONT; }, get POOL() { return POOL; }, get SUN() { return SUN; }, get OPEN() { return OPEN; },
     glow(fb, x, y, r, c, a) {
       const A = fb.rows && WOL.RoomKit.aspect || 1.9, y0 = Math.max(0, Math.floor(y - r / A)), y1 = Math.min(fb.rows - 1, Math.ceil(y + r / A)), x0 = Math.max(0, Math.floor(x - r)), x1 = Math.min(fb.cols - 1, Math.ceil(x + r));
@@ -3416,6 +3515,8 @@
     }
   }
 
+  const near = S => !!WOL.Arrivals && !!WOL.Arrivals.near && WOL.Arrivals.near(S);
+
   WOL.defineTheme('cabin', {
     accent: '#ffb676',
     wind: 'snow',
@@ -3427,8 +3528,8 @@
       { name: 'halo', draw(fb, t, S) { haloChosen(fb, S); }, when: S => !!S.sel && !S.map && S.view === 'room' && !S.still },
       { name: 'wonders', draw(fb, t, S) { WOL.Wonders.back(fb, S); }, when: S => !S.map && S.view === 'room' },
       { name: 'front', draw(fb, t, S) { drawFront(fb, S); }, when: S => !S.map && S.view === 'room' && !!FRONT },
-      { name: 'folk', draw: drawFolk, when: S => !S.map && S.view === 'room' },
-      { name: 'air', when: S => !S.map, draw(fb, t, S) { const flat = S.view === 'room' || S.view === 'back'; if (flat) drawSparks(fb, S); drawHalos(fb, S); if (S.view === 'room') WOL.Wonders.front(fb, S); if (S.glow && flat) drawGlow(fb, S); if (S.fogged && flat) drawMist(fb, S); if (S.show && S.view === 'room') drawShow(fb, S); drawMotes(fb, S); } },
+      { name: 'folk', draw: drawFolk, when: S => !S.map && S.view === 'room' && !near(S) },
+      { name: 'air', when: S => !S.map, draw(fb, t, S) { const flat = S.view === 'room' || S.view === 'back'; if (flat) drawSparks(fb, S); drawHalos(fb, S); if (S.view === 'room') WOL.Wonders.front(fb, S); if (S.glow && flat) drawGlow(fb, S); if (S.fogged && flat) drawMist(fb, S); if (S.show && S.view === 'room') drawShow(fb, S); if (!near(S)) drawMotes(fb, S); } },
       { name: 'lids', draw(fb, t, S) { WOL.Party.lids(fb, S); }, when: S => WOL.Party.shut > 0.004 && !S.map },
       { name: 'fitting', draw(fb, t, S) { WOL.Fitting.over(fb, S); }, when: S => !!WOL.Fitting && !!WOL.Fitting.run && !S.map && S.view === 'room' },
       { name: 'arrival', draw(fb, t, S) { WOL.Arrivals.over(fb, S); }, when: S => !!WOL.Arrivals && !!WOL.Arrivals.run && !S.map },

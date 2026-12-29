@@ -210,7 +210,7 @@ const HOUSES = {
           { id: 'sofa-linen', key: 'h3', surface: 'floor', layer: 'floor', x: 52, y: 122 },
           { id: 'table-cane', key: 'h4', surface: 'floor', layer: 'floor', x: 214, y: 150 },
           { id: 'vase-lemon', key: 'h5', surface: 'floor', layer: 'on', x: -10, y: 0, host: 'h4' },
-          { id: 'palm-basket', key: 'h6', surface: 'floor', layer: 'floor', x: -140, y: 48 },
+          { id: 'palm-basket', key: 'h6', surface: 'floor', layer: 'floor', x: 322, y: 120 },
           { id: 'lamp-rattan', key: 'h7', surface: 'floor', layer: 'floor', x: -116, y: 104 },
           { id: 'frame-sea', key: 'h8', surface: 'left', layer: 'wall', x: 130, y: 120 }
         ] },

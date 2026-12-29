@@ -450,7 +450,7 @@ const Cabin = (function () {
   }
 
   function show(dt) {
-    const mine = C.mine = C.inside && !film && Shell.holder() === 'cabin' && Weather.current === 'cabin', panel = 1 - Shell.value('panel');
+    const mine = C.mine = C.inside && !film && Shell.holder() === 'cabin' && Weather.current === 'cabin' && !SCENE[tour.step], panel = 1 - Shell.value('panel');
     want.bar = mine && !C.decorating && !tour.step ? 1 : 0; want.tray = want.views = mine && C.decorating ? 1 : 0; want.shelf = want.tray && open && !carry && !asking ? 1 : 0;
     want.lock = mine && asks.door && !C.decorating ? 1 : 0; want.map = mine && mapOn ? 1 : 0; if (!mine) want.follow = 0;
     for (const k in seen) {
