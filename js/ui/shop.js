@@ -170,7 +170,7 @@
   function show(id, o) {
     o = o || {};
     if (tab === id && tiles.length && !o.again) return;
-    if (o.shop && o.shop !== shop || el.tabs.shop !== (o.shop || shop)) enter(o.shop || shop);
+    if (o.shop && o.shop !== shop || el.tabs.shop !== (o.shop || shop)) { const word = o.keep ? sieve.F.word : ''; enter(o.shop || shop); sieve.F.word = word; }
     if (tab !== id || !o.again) part = ''; tab = id; if (!o.keep && !o.again) sieve.F.word = '';
     for (const b of el.tabs.children) { if (!b.dataset.tab) continue; const on = b.dataset.tab === id; b.setAttribute('aria-selected', on); b.tabIndex = on ? 0 : -1; if (on && o.reveal !== false) b.scrollIntoView({ block: 'nearest', inline: 'center' }); }
     el.page.dataset.tab = id; rail(); view('shelves');

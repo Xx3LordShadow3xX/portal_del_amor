@@ -23,10 +23,12 @@
 | show a new room **from outside** | `js/themes/love-snow.js` | one entry in `WINGS` and its walls in `paintWings` |
 | the same for the **sunny house** | `js/themes/villa.js` | it grows with the open rooms of `sol` |
 | give a room **open sky, a pool or glass walls** | `js/data/rooms.js` | `open`, `pool`, `glass`, explained at the top of the file |
+| say **in which shop** something is sold | `js/ui/shop.js` | it follows from its `category` (`pets` goes to the animals, clothes to the clothes, all the rest to the house). The shelves of each shop are in `SHOPS` |
+| give a thing a floating **sign** ("Cocinar", "Pintar") | `js/ui/signs.js` | one line in `KIND` for its `use`, and its drawing in `PICTURE` |
 | change **prices, rewards, achievements** | `js/data/economy.js`, prices next to each thing | plain numbers |
 | send her a **gift code** | `js/data/gifts.js` | one line per code; it works once |
 | say that a **wish** from the "Buzón de deseos" is here | `js/data/wishes.js` | one line in `granted` with the code that came in the message. She sees her own words again, which never leave her browser except when she sends them |
-| tell the house about a **special day** | Mis corazones, "Fechas especiales" | by hand, or with a code in Tiendita > Regalo that begins with DIAS. No day is written in this folder, please keep it like that: the site is public |
+| tell the house about a **special day** | Mis corazones, "Fechas especiales" | by hand, or with a code in Tienditas > "Tengo una palabra secreta" that begins with DIAS. No day is written in this folder, please keep it like that: the site is public |
 | change **what is said** on such a day | `js/data/special-words.js` | plain lines |
 | add **reference photos** | `reference-photos/` | private, ignored by git, see the README there |
 | change the shape of the **saved progress** | `js/save/storage.js` | raise `VERSION`, add a step to `MIGRATIONS`, never remove one |

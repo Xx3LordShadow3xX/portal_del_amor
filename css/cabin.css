@@ -23,6 +23,8 @@
 .decorating .dock-toast { top: 74px; bottom: auto; }
 
 .cabin-key[hidden] { display: none; }
+/* Outside, one little house leads in; the shops and the wardrobe wait inside */
+body:not(.in-cabin) #dock-shop, body:not(.in-cabin) #dock-wardrobe, .in-cabin #dock-house { display: none; }
 /* Somebody to go after: over the keys */
 .cabin-follow { position: fixed; left: var(--edge); bottom: calc(clamp(14px, 4.4vh, 40px) + 60px + env(safe-area-inset-bottom, 0px)); display: flex; align-items: center; gap: 7px; opacity: 0; visibility: hidden; background: rgba(42, 11, 34, .66); font-size: 14px; }
 .cabin-follow:hover, .cabin-follow:focus-visible { background: rgba(74, 24, 58, .82); }
