@@ -2268,7 +2268,7 @@
     for (const u of ['two', 'she', 'he']) {
       const q = recordOf(S, u); if (!q) continue; const to = q.order || q.mode !== 'stay' && q.to || q.place;
       if (to && to.key === T.key && to.act === act) { to.play = false; return open(); }
-      const m = targets(S, u).find(m => m.T === T && m.acts.includes(act)); if (m && send(S, u, { place: m.place, act }) === 'ok') return;
+      const m = targets(S, u).find(m => m.T === T && m.acts.includes(act)); if (m && send(S, u, { place: m.place, act, play: true }) === 'ok') return;
     }
     open();
   }
@@ -2289,6 +2289,7 @@
     } else if (use === 'cook') { S.sound('cup', { x }); toPlay(S, T, 'cook', () => { if (typeof Kitchen !== 'undefined') Kitchen.open(); });
     } else if (use === 'paint') { S.sound('brush', { x }); toPlay(S, T, 'paint', () => { if (typeof Paint !== 'undefined') Paint.open(); });
     } else if (use === 'write') { S.sound('page', { x }); toPlay(S, T, 'study', () => { if (typeof Books !== 'undefined') Books.open(); });
+    } else if (use === 'garden') { S.sound('leaves', { x }); toPlay(S, T, 'water', () => { if (typeof Garden !== 'undefined') Garden.open(); });
     } else if (use === 'library' || use === 'book') { S.sound('page', { x }); if (typeof Books !== 'undefined') Books.open(use === 'book' ? T.it.id : null);
     } else if (use === 'piano') { if (typeof Piano !== 'undefined') Piano.show(T); S.sound('switch', { x });
     } else if (use === 'closet-her' || use === 'closet-him') { S.sound('cloth', { x }); if (typeof Panels !== 'undefined') Panels.open('wardrobe', { who: use.slice(7) });
@@ -2403,13 +2404,13 @@
      A touch on the sign is a touch on the set */
   let invited = false;
   function updateNudge(S) {
-    const q = S.nudge || (S.nudge = { at: 0, t: 0, T: null, room: '' }); if ((q.at -= S.dt) <= 0) { q.at = 0.7; q.T = !S.tiny && (typeof Chess !== 'undefined' && Chess.fresh && S.things.find(T => T.it.use === 'chess' && T.box) || typeof Kitchen !== 'undefined' && Kitchen.fresh && S.things.find(T => T.it.use === 'cook' && T.box) || typeof Paint !== 'undefined' && Paint.fresh && S.things.find(T => T.it.use === 'paint' && T.box) || typeof Books !== 'undefined' && Books.fresh && S.things.find(T => T.it.use === 'write' && T.box)) || null; }
+    const q = S.nudge || (S.nudge = { at: 0, t: 0, T: null, room: '' }); if ((q.at -= S.dt) <= 0) { q.at = 0.7; q.T = !S.tiny && (typeof Chess !== 'undefined' && Chess.fresh && S.things.find(T => T.it.use === 'chess' && T.box) || typeof Kitchen !== 'undefined' && Kitchen.fresh && S.things.find(T => T.it.use === 'cook' && T.box) || typeof Paint !== 'undefined' && Paint.fresh && S.things.find(T => T.it.use === 'paint' && T.box) || typeof Books !== 'undefined' && Books.fresh && S.things.find(T => T.it.use === 'write' && T.box) || typeof Garden !== 'undefined' && Garden.fresh && S.things.find(T => T.it.use === 'garden' && T.box)) || null; }
     if (S.sel || !q.T) return; q.t += S.dt; if (invited === q.T.it.use || typeof Cabin === 'undefined' || !Cabin.mine || Panels.current || S.says.length) { return; } if ((q.calm = (q.calm || 0) + S.dt) < 7) return;
-    const o = recordOf(S, 'he') || recordOf(S, 'two'); if (!o || o.mode !== 'stay' || WOL.Moments.hidden(o) || o.act === 'sleep' || o.act === 'chess' || o.act === 'cook' || o.act === 'paint' || o.act === 'study' || invited === q.T.it.use) return; invited = q.T.it.use; S.says.push({ unit: 'he', text: invited === 'write' ? '¿Escribes un libro? Toca el escritorio.' : invited === 'paint' ? '¿Pintas algo tú? Toca el caballete.' : invited === 'cook' ? '¿Cocinamos algo? Toca la estufa.' : '¿Jugamos ajedrez? Toca el tablero.', left: 5 });
+    const o = recordOf(S, 'he') || recordOf(S, 'two'); if (!o || o.mode !== 'stay' || WOL.Moments.hidden(o) || o.act === 'sleep' || o.act === 'chess' || o.act === 'cook' || o.act === 'paint' || o.act === 'study' || o.act === 'water' || invited === q.T.it.use) return; invited = q.T.it.use; S.says.push({ unit: 'he', text: invited === 'garden' ? WOL.Garden.ready ? '¡Ya hay algo para cosechar!' : '¿Sembramos algo? Toca la mesa de las macetas.' : invited === 'write' ? '¿Escribes un libro? Toca el escritorio.' : invited === 'paint' ? '¿Pintas algo tú? Toca el caballete.' : invited === 'cook' ? '¿Cocinamos algo? Toca la estufa.' : '¿Jugamos ajedrez? Toca el tablero.', left: 5 });
   }
-  const nudged = S => S.nudge && S.nudge.T && S.nudge.T.box && !S.sel && S.things.includes(S.nudge.T) && !(/^(chess|cook|paint|study)$/.test(S.two.act) && !S.two.gone) ? S.nudge.T : null;
+  const nudged = S => S.nudge && S.nudge.T && S.nudge.T.box && !S.sel && S.things.includes(S.nudge.T) && !(/^(chess|cook|paint|study|water)$/.test(S.two.act) && !S.two.gone) ? S.nudge.T : null;
   const onNudge = (S, x, y) => { const T = nudged(S), p = T && topOf(S, T); return !!p && Math.hypot((x - p.x) * 0.62, y - (p.y - 1.8)) < 2.6; };
-  function drawNudge(fb, S) { const T = nudged(S); if (!T) return; const p = topOf(S, T), b = 0.5 + 0.5 * Math.sin(S.nudge.t * 3.1); sign(fb, p.x, p.y, T.it.use === 'cook' ? '♥' : T.it.use === 'paint' ? '✿' : T.it.use === 'write' ? '≡' : '◆', S.pointer && S.pointer.active && onNudge(S, S.pointer.x, S.pointer.y), smooth(0, 0.8, S.nudge.t), b); }
+  function drawNudge(fb, S) { const T = nudged(S); if (!T) return; const p = topOf(S, T), b = 0.5 + 0.5 * Math.sin(S.nudge.t * 3.1); sign(fb, p.x, p.y, T.it.use === 'cook' ? '♥' : T.it.use === 'paint' ? '✿' : T.it.use === 'write' ? '≡' : T.it.use === 'garden' ? '♣' : '◆', S.pointer && S.pointer.active && onNudge(S, S.pointer.x, S.pointer.y), smooth(0, 0.8, S.nudge.t), b); }
   // A small round sign above something
   function sign(fb, X, Y, g, strong, e, beat) {
     const x = Math.round(X), y = Math.round(Y - 1.8 - 0.35 * beat), s = strong ? 3.4 : 2.7;
@@ -2979,7 +2980,7 @@
       else p = floor(A.X, A.Z + 20);
       if (v.kind && v.mode === 'stay') v.left = Math.max(v.left, 16);
     } else if (to.place) {
-      p = Object.assign({}, to.place, to.act && to.act !== 'pet' ? { act: to.act, play: !to.dish && !to.own && (to.act === 'chess' || to.act === 'cook' || to.act === 'paint' || to.act === 'study'), dish: to.dish } : {}, pet ? { long: 45 } : {});
+      p = Object.assign({}, to.place, to.act && to.act !== 'pet' ? { act: to.act, play: !to.dish && !to.own && (to.act === 'chess' || to.act === 'cook' || to.act === 'paint' || to.act === 'study' || to.act === 'water' && !!to.play), dish: to.dish } : {}, pet ? { long: 45 } : {});
       // Is there a way to it? Things stand in front of it: as close as they get
       if (!pet && !p.door) { const f = p.front || [p.x, p.z], r = reachNear(S, me, f[0], f[1], 0); if (r && r[2] > 62) p = floor(f[0], f[1]); }
     } else p = floor(to.x, to.z, to.look);
@@ -3166,7 +3167,7 @@
       },
       // js/ui/family.js: who is here, what they are at, what they could do, and off they go
       people: () => (S.two.gone ? S.solo.map(o => o.who) : ['two']).concat(S.pets.map(o => o.kind)), here: u => here(S, u), head: u => headOf(S, u), doing: u => doingOf(S, u),
-      targets: u => targets(S, u), send: (u, to) => send(S, u, to), away: (u, room) => sendAway(S, u, room), halt: u => halt(S, u), busy: u => occupied(S, u), summon: u => summon(S, u),
+      targets: u => targets(S, u), send: (u, to) => send(S, u, to), away: (u, room) => sendAway(S, u, room), halt: u => halt(S, u), busy: u => occupied(S, u), summon: u => summon(S, u), repaint: id => { if (!Weather.cover && S.things.some(T => T.it.id === id)) furnish(S); },
       get chosen() { return S.sel ? S.sel.unit : null; }, choose(u) { S.sel = u ? { unit: u, t: 0, list: [], at: 0, hover: null, aim: -1 } : null; },
       get lit() { return S.sel ? S.sel.list : []; }, get aim() { return S.sel && S.sel.list[S.sel.aim] || null; }, set aim(m) { if (S.sel) S.sel.aim = m ? S.sel.list.indexOf(m) : -1; }, get says() { return S.says || []; },
       get asked() { const q = S.asked; S.asked = null; return q || null; }, ground: (x, y) => ground(S, x, y), love: () => sweet(S),

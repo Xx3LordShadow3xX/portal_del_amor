@@ -221,7 +221,8 @@ const HOUSES = {
           { id: 'pot-geranium', key: 'h2', surface: 'floor', layer: 'floor', x: -160, y: 34 },
           { id: 'pot-geranium', key: 'h3', surface: 'floor', layer: 'floor', x: 96, y: 34 },
           { id: 'olive-pot', key: 'h4', surface: 'floor', layer: 'floor', x: -250, y: 40 },
-          { id: 'string-bulbs', key: 'h5', surface: 'ceiling', layer: 'ceiling', x: 0, y: 0 }
+          { id: 'string-bulbs', key: 'h5', surface: 'ceiling', layer: 'ceiling', x: 0, y: 0 },
+          { id: 'grow-table', key: 'h6', surface: 'floor', layer: 'floor', x: -176, y: 168 }
         ] },
       cocina: { name: 'Cocina', carving: 'spoon', w: 520, d: 340, eave: 260, ridge: 260, window: { x: 44, half: 92, y0: 116, y1: 222 }, own: { trim: 'trim-white' }, lamps: [-70, 150], home: [
           { id: 'counter-sun', key: 'h1', surface: 'floor', layer: 'floor', x: 44, y: 44 },

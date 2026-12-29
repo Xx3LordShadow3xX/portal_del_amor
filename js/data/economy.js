@@ -86,6 +86,11 @@ const ECONOMY = {
     plates: { talavera: 5, cerezo: 5, gatitos: 6, girasol: 5, amor: 5, hojas: 4, estrellas: 5, oro: 'todo' }
   },
 
+  /* The garden (js/game/garden/), in hearts: the first time she harvests a plant, its rare one for the first
+     time, and every other time by how long it took (under an hour, under eight, more), at most so many a day.
+     What there is to sow, and when it opens: js/data/garden.js */
+  garden: { first: 10, rare: 15, again: [1, 2, 4], most: 16 },
+
   /* How many hearts fill the lock of each door. 0: never locked. What she has put
      in stays in. A room that is not named here has no lock */
   rooms: {

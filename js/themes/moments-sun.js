@@ -14,7 +14,7 @@
   const pet = (S, kinds) => S.pets.find(q => kinds.includes(q.kind) && q.mode === 'stay' && !q.A.busy && !WOL.Household.goal(q.kind)), there = (q, key) => q.mode === 'stay' && q.spot && q.spot.key === key;
 
   // Something is in their hands now: the room draws it no longer
-  function take(K, S, m, T) { if (!T || S.tiny || m.took && m.took.includes(T.key)) return; (m.took || (m.took = [])).push(T.key); (S.away || (S.away = {}))[T.key] = 1; K.refresh(S); }
+  function take(K, S, m, T) { if (!T || S.tiny || T.it.use === 'garden' || m.took && m.took.includes(T.key)) return; (m.took || (m.took = [])).push(T.key); (S.away || (S.away = {}))[T.key] = 1; K.refresh(S); }
   function give(K, S, m, T) { if (!m.took || T && !m.took.includes(T.key)) return; for (const k of T ? [T.key] : m.took) if (S.away) delete S.away[k]; m.took = T ? m.took.filter(k => k !== T.key) : null; K.refresh(S); }
   // Through the air in a bow
   function leap(m, p, to, sec, top, then) { if (m.fast) { p.X = to.x; p.Z = to.z; p.h = to.h || 0; if (to.lie !== undefined) p.lieAt = to.lie; if (then) then(p); return; } p.way = p.slide = null; p.leap = { x0: p.X, z0: p.Z, h0: p.h, l0: p.lieAt, to, sec, top, t: 0, then }; }
@@ -230,13 +230,15 @@
   M.define('water', {
     cast: true, calm: true,
     begin(K, S, u, m) {
-      const p = m.cast[0]; m.can = gives(S, 'can'); m.T = K.thing(S, u); if (!m.T || !m.can) { m.over = true; u.left = 0; m.list = []; return; } m.list = [m.T].concat(S.things.filter(T => T.it.does === 'water' && T !== m.T && Math.abs(T.x - m.T.x) < 420 && T.it.stand)).slice(0, 3); m.n = 0; m.home = [clamp(m.can.x + 30, -K.HALF + 50, K.HALF - 50), clamp((m.can.host ? m.can.host.z : m.can.z) + 16, 66, K.DEEP - 12)];
+      const p = m.cast[0]; m.T = K.thing(S, u); m.can = S.things.find(T => T.it.gives === 'can' && T.it.use !== 'garden') || (m.T && m.T.it.gives === 'can' ? m.T : gives(S, 'can')); if (!m.T || !m.can) { m.over = true; u.left = 0; m.list = []; return; } m.list = [m.T].concat(S.things.filter(T => T.it.does === 'water' && T !== m.T && Math.abs(T.x - m.T.x) < 420 && T.it.stand)).slice(0, 3); m.n = 0; m.home = [clamp(m.can.x + 30, -K.HALF + 50, K.HALF - 50), clamp((m.can.host ? m.can.host.z : m.can.z) + 16, 66, K.DEEP - 12)];
       m.next = () => { while (m.n < m.list.length && !S.byKey.has(m.list[m.n].key)) m.n++; if (m.n >= m.list.length) { m.pour = 0; m.n = 9; return; } const T = m.list[m.n], z = Math.max(60, T.z + (T.it.stand.z || 26)), away = (T.it.stand.facing || 'away') === 'away', x = T.x + (T.it.stand.x - T.it.w / 2); m.pour = 0; K.go(m, p, x, z, () => { m.away = away; m.x = x; m.z = z; K.turn(m, p, away ? Math.PI - 0.75 : Math.PI / 2, 0.6); K.pose(m, p, 'standing', { hands: ['side', 'out'], look: 'down', fwd: 0.12 }); K.wait(m, p, 0.5, () => { m.pour = 0.01; m.at = T; p.free = true; }); }); };
       if (m.fast) { m.held = 1; take(K, S, m, m.can); m.next(); return; }
       K.go(m, p, m.home[0], m.home[1], () => { K.face(m, p, 'left'); p.A.pose('picking-up', { seconds: 0.6 }); K.slide(m, p, {}, 1, () => { take(K, S, m, m.can); m.held = 1; S.sound('cup', { x: K.across(S, p.X, p.Z) }); m.next(); }); });
     },
     tick(K, S, u, m, dt) {
       const p = m.cast[0], R = S.rand; if (m.over) return;
+      // She sent them to the potting table to do it herself: as soon as they stand there, it opens (js/game/garden/garden.js)
+      if (u.place.play && !S.tiny && m.pour) { m.wait = (m.wait || 0) + dt; u.left = Math.max(u.left, 20); if (m.wait > 0.5 && typeof Garden !== 'undefined' && Garden.seated() || m.wait > 12) u.place.play = false; }
       // The can hangs from her hand, and tips over the flowers
       if (!m.held) p.hold = null; else { const back = Math.sin(p.A.base) < -0.2, tip = m.pour > 0.2; p.hold = { name: 'can' + (tip ? 1 : 0) + (back ? 'l' : ''), w: 60, h: 58, up: tip ? 2 : -9, side: tip ? 20 : 0, hand: tip ? 1 : undefined, draw: (c, w, H) => { c.translate(w / 2, H / 2); if (back) c.scale(-1, 1); c.rotate(tip ? 0.55 : 0); c.translate(-25, -21); art('watering-can')(c, 50, 42, {}); } }; }
       if (m.pour) {

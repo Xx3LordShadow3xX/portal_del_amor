@@ -79,6 +79,12 @@ Testing: open `index.html?scene=love-snow` (any weather, or `cabin`). More switc
 - **Her books** are kept in her progress, up to 40 of 80 pages each, and are things of the house without a price. The export code takes them along.
 - **Another desk or bookcase**: `use: 'write'` or `use: 'library'` in its line.
 
+## The garden
+
+- **What can be sown, how long it takes, when it opens, and what he says**: `js/data/garden.js`. Hearts: `ECONOMY.garden`.
+- **A new plant**: a line there, and its drawing in `js/game/garden/plants.js`, explained at the top of the file.
+- **Another table to sow at**: `does: 'water'`, `use: 'garden'` and `gives: 'can'` in its line.
+
 ## What they do in the house
 
 Three small files work together:
