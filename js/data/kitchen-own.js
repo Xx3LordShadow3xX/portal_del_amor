@@ -4,7 +4,7 @@
    has made the one of the book. Every mixture is drawn (js/game/kitchen/food-own.js) and can be cooked.
 
      recipe    the recipe that opens it              art       its picture; it is given what she chose
-     parts     [{ id, name, most: how many at a time, free: may be none, of: [...] }]
+     parts     [{ id, name, most: how many at a time, free: may be none, say: what goes before its name, of: [...] }]
                one of them: [id, name, look]         look      a colour, or [picture, width, {look}]
      first     what lies there when she begins       steps     how it is cooked: (c, F) => steps of recipes.js,
                c what she chose, F(part) the looks of it
@@ -28,7 +28,7 @@ const OWN_FOOD = {
         { v: 'knead', color: '#f3dcae', n: 6, t: 'Amasa', say: 'Dóblala y empújala.' }, { v: 'roll', color: '#f3dcae', t: 'Estírala', say: 'Redonda, o como salga. Es tuya.' },
         { v: 'spread', at: 'sheet', color: base[2], tool: 'spoon', name: base[1], t: base[1], say: base[1] + ', hasta donde tú digas.' },
         ...cheese.map((q, i) => ({ v: 'grate', at: 'sheet', keep: i > 0, color: q[2], color2: KitchenArt.mix(q[2], '#ffffff', 0.3), much: cheese.length > 1 ? 0.7 : 1.1, melt: i ? undefined : KitchenArt.mix(q[2], base[2], 0.35), t: q[1], say: 'Ahora ' + q[1].toLowerCase() + '. Con generosidad.' })),
-        ...(n ? [{ v: 'place', at: 'sheet', keep: true, n: n < 3 ? 8 : n * 3, what: tops.map(q => q[2]), t: tops.map(q => q[1]).join(', '), say: 'Ponlos donde quieras. Esta pizza es solo tuya.' }] : []),
+        ...(n ? [{ v: 'place', at: 'sheet', keep: true, n: n < 3 ? 8 : n * 3, what: tops.map(q => q[2]), t: tops.map((q, i) => i ? q[1].toLowerCase() : q[1]).join(', '), say: 'Ponlos donde quieras. Esta pizza es solo tuya.' }] : []),
         { v: 'bake', art: 'pizza', own: true, done: {}, time: '15 minutos', t: 'Al horno', say: 'Y al horno.' }];
     }
   },
@@ -36,8 +36,8 @@ const OWN_FOOD = {
   cupcakes: {
     recipe: 'cupcakes', art: 'own-cupcakes', name: 'Tus cupcakes', many: 'Tus cupcakes', hint: 'Mis cupcakes de…', first: { masa: ['vainilla'], crema: ['fresa'], encima: ['fresa'], lluvia: ['chispitas'] },
     parts: [
-      { id: 'masa', name: 'La masa', most: 1, of: [['vainilla', 'Vainilla', '#f7dc9c'], ['chocolate', 'Chocolate', '#7a4022'], ['zanahoria', 'Zanahoria', '#e8a04c'], ['terciopelo', 'Terciopelo rojo', '#b8283a'], ['limon', 'Limón', '#e4ec94'], ['cafe', 'Café', '#a8744a'], ['arandano', 'Arándanos', '#b8a4d8']] },
-      { id: 'crema', name: 'La crema', most: 1, of: [['fresa', 'Fresa', '#ff9fb8'], ['vainilla', 'Vainilla', '#fff4dc'], ['chocolate', 'Chocolate', '#6a3820'], ['menta', 'Menta', '#a5dcc4'], ['arequipe', 'Arequipe', '#cf8a4a'], ['mora', 'Mora', '#a84a8c'], ['limon', 'Limón', '#e6f09a'], ['lavanda', 'Lavanda', '#c8a8ec'], ['cielo', 'Azul cielo', '#9fd0f4'], ['maracuya', 'Maracuyá', '#ffc84a']] },
+      { id: 'masa', name: 'La masa', most: 1, say: 'Masa de ', of: [['vainilla', 'Vainilla', '#f7dc9c'], ['chocolate', 'Chocolate', '#7a4022'], ['zanahoria', 'Zanahoria', '#e8a04c'], ['terciopelo', 'Terciopelo rojo', '#b8283a'], ['limon', 'Limón', '#e4ec94'], ['cafe', 'Café', '#a8744a'], ['arandano', 'Arándanos', '#b8a4d8']] },
+      { id: 'crema', name: 'La crema', most: 1, say: 'Crema de ', of: [['fresa', 'Fresa', '#ff9fb8'], ['vainilla', 'Vainilla', '#fff4dc'], ['chocolate', 'Chocolate', '#6a3820'], ['menta', 'Menta', '#a5dcc4'], ['arequipe', 'Arequipe', '#cf8a4a'], ['mora', 'Mora', '#a84a8c'], ['limon', 'Limón', '#e6f09a'], ['lavanda', 'Lavanda', '#c8a8ec'], ['cielo', 'Azul cielo', '#9fd0f4'], ['maracuya', 'Maracuyá', '#ffc84a']] },
       { id: 'encima', name: 'De corona', most: 1, free: true, of: [['fresa', 'Una fresa', ['strawberry', 44]], ['cereza', 'Una cereza', ['cherry', 44]], ['galleta', 'Una galleta', ['cookie-bit', 54]], ['masmelo', 'Un masmelo', ['mallow-bit', 46]], ['corazon', 'Un corazón', ['heart-bit', 48]], ['banano', 'Banano', ['banana-bit', 50]], ['pepa', 'Chocolate', ['chip', 40]], ['oblea', 'Una oblea', ['oblea', 62]], ['donita', 'Una dona', ['donut', 66, { done: 1, glaze: 1, color: '#ff9fb8' }]]] },
       { id: 'lluvia', name: 'Por encima', most: 1, free: true, of: [['chispitas', 'Chispitas', '#d8486f'], ['coco', 'Coco rallado', '#ffffff'], ['mani', 'Maní', '#d9a05c'], ['cacao', 'Cacao', '#5a2c18'], ['estrellitas', 'Estrellitas', '#ffd84a'], ['sirope', 'Sirope de chocolate', '#4a1e10']] }
     ],
@@ -60,7 +60,7 @@ const OWN_FOOD = {
       { id: 'carne', name: 'La carne', most: 2, of: [['res', 'Carne de res', ['patty', { done: 1 }]], ['pollo', 'Pollo crocante', ['crispy', { done: 1 }]], ['frijol', 'De frijol', ['patty', { done: 1, tone: 'frijol' }]], ['chorizo', 'Chorizo', ['patty', { done: 1, tone: 'chorizo' }]], ['portobello', 'Portobello', ['patty', { done: 1, tone: 'hongo' }]]] },
       { id: 'queso', name: 'El queso', most: 2, free: true, of: [['cheddar', 'Cheddar', '#ffcf4a'], ['mozzarella', 'Mozzarella', '#fff6dc'], ['azul', 'Queso azul', '#dfe8ee'], ['pepper', 'Queso con ají', '#ffb06a']] },
       { id: 'dentro', name: 'Adentro', most: 5, free: true, of: [['lechuga', 'Lechuga', ['lettuce', 250, 12]], ['tomate', 'Tomate', ['tomato-slice', 190, 12]], ['cebolla', 'Cebolla', ['onion-ring', 190, 10]], ['caramel', 'Cebolla caramelizada', ['onion-ring', 200, 11, { done: 1 }]], ['pepinillo', 'Pepinillos', ['pickles', 196, 9]], ['tocineta', 'Tocineta', ['bacon-row', 226, 10]], ['huevo', 'Huevo', ['yolk', 210, 13]], ['aguacate', 'Aguacate', ['avocado-row', 210, 12]], ['pina', 'Piña', ['pineapple-ring', 186, 13]], ['champi', 'Champiñones', ['mushroom-row', 200, 13]], ['papitas', 'Papita', ['papita-row', 210, 13]], ['maduro', 'Maduro', ['maduro-row', 210, 12]]] },
-      { id: 'salsa', name: 'Las salsas', most: 3, free: true, of: [['tomate', 'De tomate', '#d5232c'], ['mostaza', 'Mostaza', '#ffc81c'], ['mayonesa', 'Mayonesa', '#fff0c4'], ['rosada', 'Rosada', '#ff9a9c'], ['bbq', 'BBQ', '#6a2414'], ['aji', 'Ají', '#6fae3c'], ['pina', 'De piña', '#ffd84a']] }
+      { id: 'salsa', name: 'Las salsas', most: 3, free: true, of: [['tomate', 'Salsa de tomate', '#d5232c'], ['mostaza', 'Mostaza', '#ffc81c'], ['mayonesa', 'Mayonesa', '#fff0c4'], ['rosada', 'Salsa rosada', '#ff9a9c'], ['bbq', 'BBQ', '#6a2414'], ['aji', 'Ají', '#6fae3c'], ['pina', 'Salsa de piña', '#ffd84a']] }
     ],
     says: { patacon: 'De patacón. Se me hizo agua la boca.', papitas: 'Papita ADENTRO. Así se hace.', huevo: 'Con huevo. La yema, para mí.', rosado: 'Pan rosado. Es tu hamburguesa, manda el rosado.', pina: 'Con piña, como en la costa.', aji: 'Pica. Avisada estás.' },
     steps: (c, F) => {
@@ -70,8 +70,8 @@ const OWN_FOOD = {
         ...(chop.length ? [{ v: 'chop', what: chop, t: 'Corta lo tuyo', say: 'Primero, lo que va adentro.' }] : []),
         ...meats.map(m => ({ v: 'dress', at: 'board', n: 1, art: m[2][0], w: 270, from: Object.assign({}, m[2][1], { ball: 1, done: 0 }), to: Object.assign({}, m[2][1], { ball: 0, done: 0 }), tool: 'press', how: 'press', sound: 'pat', t: m[1] + ', a aplastar', say: '¡Plas!' })),
         ...meats.map(m => ({ v: 'fry', at: 'pan', n: 1, art: m[2][0], w: 180, look: m[2][1].tone ? { tone: m[2][1].tone } : {}, flip: true, oil: 1, t: m[1] + ' al sartén', say: 'Al sartén, vuelta y vuelta.' })),
-        { v: 'stack', at: 'plate', what: pile.slice(0, 1).concat(pile.slice(1)), t: 'Ármala', say: 'De abajo hacia arriba, como tú la pensaste.' },
-        ...(sauces.length ? [{ v: 'squirt', at: 'crown', shape: 'zig', turns: 5, sauces: sauces.map(q => [q[2], q[1]]), t: 'Las salsas', say: 'Las salsas, en zigzag.' }] : [])];
+        ...(sauces.length ? [{ v: 'squirt', at: 'bread', on: [bread[2][0], half('low')], shape: 'zig', turns: 4, sauces: sauces.map(q => [q[2], q[1]]), t: 'Las salsas', say: 'Las salsas en el pan de abajo, en zigzag.' }] : []),
+        { v: 'stack', at: 'plate', laid: sauces.length ? 2 : 0, what: sauces.length ? pile.slice(0, 1).concat([['smear', 'Salsa', 190, 3, { color: sauces[0][2] }]], pile.slice(1)) : pile, t: 'Ármala', say: 'De abajo hacia arriba, como tú la pensaste.' }];
     }
   }
 };

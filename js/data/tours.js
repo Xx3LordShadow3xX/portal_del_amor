@@ -40,11 +40,11 @@ const TOURS = (function () {
     ], [
       { go: () => { if (K.view !== 'book') K.book(); }, say: 'Este es el índice. Tocas una receta y el libro se abre en esa página.', look: '.chess-pages' },
       { when: () => K.shut(), say: 'Las que dicen ??? se abren solas a medida que cocinas las otras.', look: () => K.shut() },
-      { say: 'Arriba hay más capítulos. Toca Sushi.', look: () => K.tab('sushi'), until: () => K.part === 'sushi' },
+      { say: 'Arriba hay más capítulos. Toca Antojos.', look: () => K.tab('antojos'), until: () => K.part === 'antojos' },
       { say: 'Estas las abres tú con cucharitas, en el orden que quieras. Al lado dice cuántas cuesta cada una.', look: '.chess-pages', mood: 'look' },
       { say: 'Ahora vuelve a Casa.', look: () => K.tab('casa'), until: () => K.part === 'casa' },
       { say: 'Las cucharitas también sirven para otra cosa. Toca Vajilla.', look: '.cook-more .chess-big', until: () => K.view === 'vajilla' },
-      { say: 'Son platos para servir más bonito. Tocas uno y lo ves en la mesa, sin gastar nada.', look: '.chess-shelf' },
+      { say: 'Aquí hay platos, tablas y cuchillos más bonitos. Tocas uno y lo ves en la mesa, sin gastar nada.', look: '.chess-shelf' },
       { say: 'Solo se compra con el botón que dice Llevármelo, que sale aquí arriba.', look: '.chess-buy' },
       { say: 'Con esta flecha siempre vuelves a donde estabas.', look: back, until: () => K.view === 'book' }
     ]]

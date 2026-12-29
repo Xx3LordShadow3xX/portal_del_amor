@@ -74,7 +74,7 @@ const ECONOMY = {
   /* Cooking (js/game/kitchen/kitchen.js), in hearts: a recipe for the first time, the last one of the
      book, and every other time. `spoons`: the same three in cucharitas, a currency of the cookbook
      only, and how many she finds there the first time. With them she opens the recipes of the other
-     chapters (js/data/recipes-more.js) and takes other plates. A plate that costs a text is not for
+     chapters (js/data/recipes-more.js) and takes other plates, boards and knives. One that costs a text is not for
      sale: 'todo' comes with all the recipes made */
   kitchen: {
     first: 20, grand: 100, again: 3, spoons: { start: 3, first: 3, grand: 10, again: 1 },
@@ -83,7 +83,8 @@ const ECONOMY = {
       patacones: 3, bunuelos: 3, pandebono: 3, ajiaco: 5, perro: 3, espagueti: 4, lasana: 5, ceviche: 4,
       brownies: 3, cheesecake: 5, donas: 4, 'arroz-leche': 3, obleas: 3, fresas: 2, malteada: 3, limonada: 3, chocolate: 3
     },
-    plates: { talavera: 5, cerezo: 5, gatitos: 6, girasol: 5, amor: 5, hojas: 4, estrellas: 5, oro: 'todo' }
+    plates: { talavera: 5, cerezo: 5, gatitos: 6, girasol: 5, amor: 5, hojas: 4, estrellas: 5, oro: 'todo' },
+    boards: { nogal: 4, marmol: 6, pizarra: 5, gatito: 6, cerezo: 6, girasol: 5, corazon: 5, oro: 'todo' }, knives: { cerezo: 4, noche: 5, girasol: 4, menta: 4, oro: 'todo' }
   },
 
   /* The garden (js/game/garden/), in hearts: the first time she harvests a plant, its rare one for the first

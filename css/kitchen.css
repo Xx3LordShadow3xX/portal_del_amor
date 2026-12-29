@@ -50,3 +50,49 @@
 .book-leaf .cook-lack { align-self: flex-start; margin: 0 0 10px; }
 .cocina.narrow .cook-more .chess-big { padding: 7px 14px 8px; }
 .cocina .chess-page { display: grid; align-content: start; }
+
+/* His letter once more, beside the way back to the tutorial */
+.cook-more { text-align: center; }
+.cook-more .tour-again { display: inline-block; }
+.cook-real { align-self: flex-start; margin-top: 8px; font-size: 16px; }
+
+/* Her own pizza, cupcakes and burger (own.js) */
+.own-link { align-self: flex-start; display: flex; flex-wrap: wrap; gap: 7px; margin: 6px 0 0; }
+.chess-body.propia { display: flex; flex-direction: column; overflow: hidden; }
+.own-parts { flex: 1; min-height: 0; overflow: auto; padding: 3px; margin: -3px; scrollbar-width: thin; scrollbar-color: rgba(255, 246, 241, .3) transparent; }
+.own-parts h3 { margin: 10px 2px 6px; }
+.own-parts h3:first-child { margin-top: 0; }
+.own-parts h3 small { margin-left: 8px; font: 400 12.5px/1 var(--sans, inherit); opacity: .75; }
+.own-row { display: flex; flex-wrap: wrap; gap: 6px; }
+.own-row .chip { display: inline-flex; align-items: center; gap: 6px; padding: .4em .8em .48em; font-size: 13.5px; }
+.own-row .chip i { flex: none; width: 13px; height: 13px; border-radius: 50%; box-shadow: 0 0 0 1px rgba(60, 20, 30, .35); }
+.own-line { margin: 10px 4px 4px; font-size: 13.5px; line-height: 1.5; }
+.propia .chess-acts { flex: none; }
+.own-one { flex: none; margin-bottom: 10px; }
+.own-one .fish-name { margin: 0 2px 6px; }
+.propia .chess-tile canvas { min-height: 0; }
+.propia .chess-tile b.long { font-weight: 500; font-size: 12.5px; }
+.vitrina .chess-shelf.knives { grid-template-columns: 1fr 1fr 1fr; }
+
+/* The recipes for a real kitchen (real.js) */
+.real-scroll { align-self: stretch; display: flex; flex-direction: column; align-items: flex-start; min-height: 0; padding-bottom: 14px; overflow: auto; scrollbar-width: thin; scrollbar-color: rgba(138, 31, 70, .35) transparent; -webkit-mask: linear-gradient(#000 calc(100% - 22px), transparent); mask: linear-gradient(#000 calc(100% - 22px), transparent); }
+.real-time { margin: 0 4px 2px; font-size: 13.5px; line-height: 1.5; }
+.chess-pages.real-steps { grid-template-columns: 1fr; margin-top: 10px; }
+.real-clocks p { display: flex; align-items: center; gap: 10px; margin: 8px 0 0; padding: 7px 8px 8px 14px; border-radius: 14px; font-size: 13.5px; background: rgba(255, 246, 241, .13); }
+.real-clocks b { min-width: 3.4em; font: 300 24px/1.2 var(--hand); font-variant-numeric: tabular-nums; color: #ffd27a; }
+.real-clocks span { flex: 1; }
+.real-clocks .chip { padding: .36em .8em .44em; font-size: 13px; }
+.book-leaf h5 { align-self: flex-start; margin: 10px 0 4px; font: 400 clamp(17px, 1.35vw, 20px)/1.3 var(--hand); color: #8a1f46; }
+.book-leaf .real-for { align-self: flex-start; margin: 0 0 6px; font: 400 clamp(16px, 1.2vw, 18.5px)/1.4 var(--hand); }
+.real-list, .real-notes { align-self: stretch; margin: 0 0 6px; padding: 0; list-style: none; }
+.real-list button { position: relative; display: block; width: 100%; padding: 4px 6px 5px 28px; border-radius: 9px; font: 400 clamp(16px, 1.25vw, 19px)/1.35 var(--hand); text-align: left; color: inherit; }
+.real-list button:hover, .real-list button:focus-visible { background: rgba(150, 40, 80, .08); }
+.real-list button::before { content: "♡\FE0E"; position: absolute; left: 6px; top: 4px; color: #b03a5c; }
+.real-list button[aria-checked="true"]::before { content: "♥\FE0E"; }
+.real-list button[aria-checked="true"] { opacity: .6; }
+.real-list b { font-weight: 400; color: #8a1f46; }
+.real-list i { display: block; font-style: normal; font-size: .88em; opacity: .85; }
+.real-notes li { position: relative; padding: 2px 0 4px 18px; font: 400 clamp(16px, 1.2vw, 18.5px)/1.4 var(--hand); }
+.real-notes li::before { content: "·"; position: absolute; left: 6px; font-weight: 700; color: #b03a5c; }
+.book-leaf .real-do { align-self: flex-start; margin: 4px 0 14px; font: 400 clamp(19px, 1.55vw, 24px)/1.45 var(--hand); }
+.book-leaf .real-sign { align-self: stretch; margin: 0 0 12px; padding: 9px 13px 10px; border-radius: 12px; font: 400 clamp(16.5px, 1.3vw, 20px)/1.4 var(--hand); background: rgba(150, 40, 80, .08); }
