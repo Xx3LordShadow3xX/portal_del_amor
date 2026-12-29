@@ -105,7 +105,8 @@ const ChessBoard = (function () {
     }
     key(e) {
       const step = { ArrowLeft: [-1, 0], ArrowRight: [1, 0], ArrowUp: [0, -1], ArrowDown: [0, 1] }[e.key]; if (e.ctrlKey || e.metaKey || e.altKey) return; if (this.ask.key && this.ask.key(e)) return;
-      if (step) { e.preventDefault(); e.stopPropagation(); if (this.cursor < 0) this.cursor = this.sel >= 0 ? this.sel : this.flip ? 0x63 : 0x14; else { let [u, v] = this.uv(this.cursor); u = clamp(u + step[0], 0, 7); v = clamp(v + step[1], 0, 7); this.cursor = this.flip ? v * 16 + 7 - u : (7 - v) * 16 + u; } this.tell(); this.touch(); }
+      if (this.cursor < 0 && (step || e.key === 'Enter' || e.key === ' ')) { e.preventDefault(); e.stopPropagation(); this.cursor = this.sel >= 0 ? this.sel : this.flip ? 0x63 : 0x14; this.tell(); this.touch(); }
+      else if (step) { e.preventDefault(); e.stopPropagation(); let [u, v] = this.uv(this.cursor); u = clamp(u + step[0], 0, 7); v = clamp(v + step[1], 0, 7); this.cursor = this.flip ? v * 16 + 7 - u : (7 - v) * 16 + u; this.tell(); this.touch(); }
       else if ((e.key === 'Enter' || e.key === ' ') && this.cursor >= 0) { e.preventDefault(); e.stopPropagation(); const r = this.press(this.cursor); if (r === 'same') this.drop(); else if (r === 'pick' && this.ask.say) this.ask.say(this.moves.length ? 'Puede ir a ' + this.moves.map(m => square(m.to)).join(', ') : 'No puede moverse'); }
       else if (e.key === 'Escape' && this.sel >= 0) { e.preventDefault(); e.stopPropagation(); this.drop(); }
     }
