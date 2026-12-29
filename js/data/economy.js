@@ -96,9 +96,12 @@ const ECONOMY = {
 
   /* Fishing in Cerezos (js/game/fishing/), in hearts, by how rare a kind is (1..4): the first of its kind, any
      other one, and a little more when it is a big one or beats her own record. What is not the first of its
-     kind pays `most` a day at the most. `find`: a thing from the bottom, for the first time and again.
-     Who lives there, and what a rod costs: js/data/fish.js */
-  fishing: { first: [8, 12, 20, 40], again: [1, 2, 3, 6], big: 1, record: 2, most: 18, find: [5, 1] },
+     kind pays `most` a day at the most, and after that one heart each. `find`: a thing from the bottom, for the first time and again.
+     `lure`: one made by hand, the first time. `ask`: a request.
+     Who lives there, and what things cost: js/data/fish.js */
+  fishing: { first: [8, 12, 20, 40], again: [1, 2, 3, 6], big: 1, record: 2, most: 18, find: [5, 1], lure: 5, ask: 3,
+    // Perlitas, for what is in her box: a card filled in, a kind for the first time, a record, a request, a steady hand
+    pearls: { card: 2, first: 2, record: 1, ask: 5, find: 2, clean: 1 } },
 
   /* How many hearts fill the lock of each door. 0: never locked. What she has put
      in stays in. A room that is not named here has no lock */

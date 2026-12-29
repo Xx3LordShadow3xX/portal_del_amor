@@ -90,7 +90,10 @@ Testing: open `index.html?scene=love-snow` (any weather, or `cabin`). More switc
 ## The pond
 
 - **Who lives in it, at what hour, how big, how strong, and what he says**: `js/data/fish.js`. Hearts: `ECONOMY.fishing`.
-- **A new fish**: a line there, and its drawing in `js/game/fishing/art.js`. The notebook gets its page and its silhouette by itself.
+- **A new fish**: a line there, and its drawing in `js/game/fishing/art.js`. The fishing book gets its page and its silhouette by itself. `eats`, `place`, `deep` and `play` say what it likes; `fight`, what it does while she pulls (`corre salta hunde cabecea enreda`).
+- **Perlitas** are the pond's own money. What gives them: `ECONOMY.fishing.pearls`. What they buy, all in `js/data/fish.js`: `rods`, `lures`, `nets`, `lines`, `cloths`, `toys`, and the `floats` with a price. Every catch also gives hearts.
+- **What her hands do at the tray** (baits, lures, the card of a fish, cleaning a treasure): `js/game/fishing/bench.js`, one small game for each step; `steps` of a lure is the list of them. Its pictures: `js/game/fishing/gear.js`. The words of each step: `steps` in the data.
+- **The bar while she pulls**: how fast the heart moves, how wide the zone is and how long it takes are in `N.press` and `pull` in `js/game/fishing/pond.js`; how it looks, `.fish-bar` in `css/fishing.css`.
 - **A new koi**: also its `coat` in `js/themes/cherry-blossoms.js`, so that it can swim there.
 - **The view from the bridge** is the scene `cherry-bridge`, at the end of `js/themes/cherry-blossoms.js`: the same pond with other eyes. It is not a weather, and the menu does not know it.
 

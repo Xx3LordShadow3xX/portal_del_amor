@@ -8,6 +8,7 @@
      n.open(body, id)     body: the card, where the list of pages goes       n.close()
      n.size()  n.tick(dt)  n.draw(fb, S)  n.key(e)  n.now
 
+     o.sections, o.cover, o.ribbon: another book, with its own chapters, like the one of the fishing
      FieldBook.sections = { flores: { name, about, pages: [..], state(p), fill(p, left, right, kit), title(p) } }
         state: -1 closed, 0 open, 1 known, 2 known with its rarity. Others add their own section.
    ======================================== */
@@ -15,7 +16,7 @@
 const FieldBook = { sections: {} };
 
 const makeFieldBook = function (root, o) {
-  const N = {}, A = KitchenArt, X = FieldBook.sections, make = (tag, cls, parent, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; if (parent) parent.append(n); return n; }, button = (cls, parent, text, fn) => { const b = make('button', cls, parent, text); b.type = 'button'; b.addEventListener('click', fn); return b; };
+  const N = {}, A = KitchenArt, X = o.sections || FieldBook.sections, make = (tag, cls, parent, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; if (parent) parent.append(n); return n; }, button = (cls, parent, text, fn) => { const b = make('button', cls, parent, text); b.type = 'button'; b.addEventListener('click', fn); return b; };
   let tabs = {}, tiles = new Map(), rows = null, part = '', loops = []; const dpr = () => Math.min(2, Weather.renderer.dpr || 1), all = () => Object.keys(X).flatMap(k => X[k].pages), of = p => Object.keys(X).find(k => X[k].pages.includes(p));
   const kit = {
     make, button, A, dpr, day: d => { const [, m, n] = String(d).split('-').map(Number); return n + ' de ' + ['enero', 'febrero', 'marzo', 'abril', 'mayo', 'junio', 'julio', 'agosto', 'septiembre', 'octubre', 'noviembre', 'diciembre'][m - 1]; },
@@ -24,7 +25,7 @@ const makeFieldBook = function (root, o) {
     // One that moves: draw(context, seconds, width, height), only while its page is there
     loop(parent, w, h, draw) { const c = make('canvas', 'cook-art', parent), k = dpr(); c.width = Math.round(w * k); c.height = Math.round(h * k); c.style.width = w + 'px'; c.setAttribute('aria-hidden', 'true'); loops.push({ c, draw, t: 0 }); return c; }
   };
-  const book = makeOpenBook(root, { pages: all, place: o.place, fill(p, L, R, rect) { loops = loops.filter(l => l.c.isConnected); const s = X[of(p)]; s.fill(p, L, R, Object.assign({ leaf: rect.leaf, tall: rect.tall, state: s.state(p) }, kit)); mark(); }, turn(again) { o.sound('page'); if (!again) o.say(''); }, done() {}, cover: '#4a7048', ribbon: '#e8a83a' });
+  const book = makeOpenBook(root, { pages: all, place: o.place, fill(p, L, R, rect) { loops = loops.filter(l => l.c.isConnected); const s = X[of(p)]; s.fill(p, L, R, Object.assign({ leaf: rect.leaf, tall: rect.tall, state: s.state(p) }, kit)); mark(); }, turn(again) { o.sound('page'); if (!again) o.say(''); }, done() {}, cover: o.cover || '#4a7048', ribbon: o.ribbon || '#e8a83a' });
 
   function chapter(k) {
     if (part === k) return; part = k; tiles = new Map(); rows.replaceChildren(); rows.scrollTop = 0; for (const t in tabs) tabs[t].setAttribute('aria-selected', t === k); const s = X[k], n = s.pages.filter(p => s.state(p) > 0).length; make('p', 'hint', rows, n + ' de ' + s.pages.length + '. ' + s.about); const box = make('div', 'chess-pages', rows); for (const p of s.pages) tiles.set(p, make('span', '', button('chess-page', box, '', () => { if (book.now !== p) book.flip(p); })).parentNode);

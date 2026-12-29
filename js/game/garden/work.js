@@ -8,6 +8,7 @@
      GardenWork.task(plant, s)       what it likes in that step of its life: 'weeds', 'stake' ...
      GardenWork.caring(q, s)         the steps of one visit      GardenWork.harvest(q)   those to bring it home
      GardenWork.make(step, E)        -> { p, over, draw, down, move, up, tick, nudge, hint, hot }, as in the kitchen
+     GardenWork.tool(E, g, look)     something she takes and works with; the fishing has its own zones for it (bench.js)
      GardenWork.bed(E)               the pot with everything that is in it        GardenWork.trail(E, hint, a)
 
    E, from garden.js: c t beat pic letters sound puff say, and
@@ -327,7 +328,7 @@ const GardenWork = (function () {
   N.task = (p, s) => D.care[p.id].split(' ')[s];
   N.caring = function (p, s, step, dry) { let v = N.task(p, s); if (step === 4 && v === 'pollen') v = 'wipe'; if (step === 0 && ['wipe', 'prune', 'stake', 'sun', 'pollen'].includes(v)) v = 'talk'; const one = v === 'loosen' ? st('rub', 'loosen', { fx: 'loosen', tool: 'fork', need: 1300 }) : st(v, v); return (dry ? [st('water', 'water')] : []).concat(one); };
   N.harvest = function (p) { const id = p.id; if (id === 'calabaza' || id === 'sandia') return [st('knock', 'knock'), st('cut', 'stem', { keep: 1 }), st('lift', 'lift')]; if (id === 'lechuga') return [st('cut', 'base'), st('wash', 'wash')]; if (id === 'maiz') return [st('twist', 'corn'), st('husk', 'husk')]; if (X.pull(id)) return [st('rub', 'dig', { fx: 'loosen', tool: 'fork', need: 1200 }), st('haul', 'haul'), st('wash', 'wash')]; if (p.sec === 'flores' || id === 'hierbabuena') return [st('cut', 'cut'), st('tie', 'tie')]; return [st('twist', 'twist'), st('wash', 'wash')]; };
-  N.make = (s, E) => V[s.v](s, E); N.verbs = V; N.far = FAR; N.STRAW = STRAW;
+  N.make = (s, E) => V[s.v](s, E); N.verbs = V; N.tool = tool; N.far = FAR; N.STRAW = STRAW;
   // Where to touch, when she waits for a while: a trail of small lights
   N.trail = function (E, h, a) {
     const f = E.t * 0.7 % 1; if (h.turn) { const [x, y, rx, ry] = h.turn; for (let i = 0; i < 12; i++) { const g = E.t * 3 - i * 0.19; E.letters(i ? '·' : '*', x + cos(g) * rx, y + sin(g) * ry, i ? 28 : 34, '#ffe29a', a * (1 - i / 12)); } }
