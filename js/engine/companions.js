@@ -1715,6 +1715,7 @@
     choose(v, near) {
       const S = this.S, kind = v.kind, cat = CHARACTERS[kind].kind === 'cat', only = this.only, n = {}, all = [], both = only === 'both' || only === 'sisters';
       // Before a house (S.yard): whoever is in the other one seldom comes all the way over
+      if (S.yard && !only && WOL.Household && WOL.Household.staying(kind)) return null;          // still busy in the house
       if (S.yard && !only && WOL.Household && WOL.Household.known(S.yard) && WOL.Household.abroad(kind, S.yard) && this.met(kind) && this.rand() < 0.85) return null;
       for (const q of this.spots(S)) if (q) {
         const tag = q.kind + (n[q.kind] = (n[q.kind] || 0) + 1), own = q.kind === kind || LIKE[q.kind] === kind && q[kind] !== false;

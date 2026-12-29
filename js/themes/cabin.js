@@ -1458,20 +1458,56 @@
   const has = (S, what) => !what || (what === 'dog' ? WOL.Pack.list().some(k => CHARACTERS[k].kind === 'dog') : S.things.some(T => T.it.gives === what));
   const intime = (a, h) => !a.only || (a.only.from <= a.only.to ? h >= a.only.from && h < a.only.to : h >= a.only.from || h < a.only.to);
   const atIt = (S, unit, a) => S.solo.some(o => o.who !== unit && (o.mode === 'stay' || o.mode === 'sit' || o.mode === 'turn' ? o.act === a || o.place && o.place.act === a : o.to && o.to.act === a));
-  const actsAt = (S, p, unit, hers) => Object.keys(ACTIVITIES).filter(a => !ACTIVITIES[a][hers ? 'alone' : 'told'] && !(a === 'tryon' && S.fitted && S.fitted[unit] > S.t) && !(ACTIVITIES[a].once && atIt(S, unit, a)) && intime(ACTIVITIES[a], S.hour()) && ACTIVITIES[a].at.includes(p.kind) && has(S, ACTIVITIES[a].needs) && WOL.Director.fits(a, unit) && (a === 'dance') === (p.name === 'dance'));
+  const actsAt = (S, p, unit, hers) => Object.keys(ACTIVITIES).filter(a => !ACTIVITIES[a][hers ? 'alone' : 'told'] && !(a === 'tryon' && S.fitted && S.fitted[unit] > S.t) && !(ACTIVITIES[a].once && atIt(S, unit, a)) && intime(ACTIVITIES[a], S.hour()) && ACTIVITIES[a].at.includes(p.kind) && has(S, ACTIVITIES[a].needs) && WOL.Director.fits(a, unit) && (a === 'dance') === (p.name === 'dance') && (a !== 'dance' || hers || musical(S)));
+  // On their own they dance only to something that plays in here: it is on already, or it stands here and they put it on
+  const musical = S => !!(S.tune && S.tune.on) || S.things.some(T => T.it.id === 'gramophone' || T.it.waltz);
   const offers = (S, places, unit) => [].concat(...places.map(p => actsAt(S, p, unit).map(act => ({ act, place: p }))));
   function decide(S, unit, places) {
     const o = WOL.Director.pick(unit, offers(S, places, unit), nowOf(S), S.rand); return o ? Object.assign({}, o.place, { act: o.act }) : places[0];
   }
+  /* ---------- Still at it ----------
+     She goes to another room, or out of the house, or opens a game, and comes back: whoever
+     was at something is still at it, for as long as it would have lasted. AT keeps, for
+     each of them, the room, the place, what they do there and how much of it is left. It is
+     noted twice a second and never saved. Time that really went by counts, also with
+     the door of the house closed. */
+  const AT = new Map(); let sung = null;
+  const since = q => Math.max(WOL.Household.clock - q.clock, (Date.now() - q.at) / 1000);
+  function jot(S) {
+    if (S.tiny || S.view !== 'room' || S.show || S.hush || S.bedtime || S.map) return; const H = WOL.Household, here = new Set();
+    const note = (u, left, q) => { here.add(u); AT.set(u, Object.assign(q, { room: FACE, left: Math.min(left, 240), clock: H.clock, at: Date.now() })); H.stays(u, Math.min(left, 240)); };
+    const deed = (u, q) => {
+      if (q.gone) return; const to = q.mode === 'stay' || q.mode === 'unwind' && !q.to ? q.place : q.mode === 'sit' || q.mode === 'turn' ? q.place : q.to; if (!to || to.door || to.key === 'queue' || to.name === 'meet') return;
+      const p = Object.assign({}, to, { act: q.mode === 'stay' ? q.act : to.act, again: true }); delete p.play; if (q.mode === 'stay' && q.left <= 0) return; note(u, q.mode === 'stay' ? q.left : 20, { p, deeds: q.deeds });
+    };
+    deed('two', S.two); for (const o of S.solo) deed(o.who, o);
+    for (const o of S.pets) { const s = o.mode === 'stay' ? o.spot : o.to; if (o.gone || !s || s.door || o.mode === 'stay' && o.left <= 0) continue; note(o.kind, o.mode === 'stay' ? o.left : 14, { p: Object.assign({}, s), base: (S.byKey.get(s.key) || {}).x, pose: o.mode === 'stay' && (o.A.P.rest || o.A.name === 'sitting') ? o.A.name : s.pose, yaw: o.mode === 'stay' ? o.A.yaw : null }); }
+    for (const [u, q] of AT) if (q.room === FACE && !here.has(u)) AT.delete(u);
+    const t = S.tune; if (t && t.on) sung = { room: FACE, key: t.key, id: t.id, left: t.left, clock: H.clock, at: Date.now() }; else if (sung && sung.room === FACE) sung = null;
+  }
+  // What this one was at in here, if there is something left of it
+  function still(u) { const q = AT.get(u); if (!q || q.room !== FACE) return null; const t = since(q), left = Math.max(q.left - t, t < 6 ? 3 : 0); return left > 0 ? Object.assign({}, q, { left }) : null; }
+  function resume(S, u, places) {
+    const q = still(u); if (!q) return null; const p = q.p, now = p.key ? places.find(n => n.key === p.key && n.name === p.name) : p.seat !== undefined || p.name === 'window' ? places.find(n => n.name === p.name) : free(S, p.x, p.z, 0) ? p : null;
+    if (!now || p.name === 'dance' && p.act === 'dance' && !musical(S)) return null; q.p = Object.assign({}, now, { act: p.act, dish: p.dish, own: p.own, again: true }); return q;
+  }
+  function resting(S, o) {
+    const q = still(o.kind); if (!q) return null; const s = q.p, on = s.key && s.key.includes('-') ? S.byKey.has(s.key.slice(0, s.key.lastIndexOf('-'))) : false;
+    // The very same end of the sofa, as long as the sofa has not been moved
+    const T = S.byKey.get(s.key), now = T && (T.x === q.base && s.pose ? s : placesForPets(S, o).find(n => n.key === s.key)); if (!now && (s.leap || T || (s.swim ? !POOL : s.h > 6 ? !on : !free(S, s.x, s.z, 0)))) return null;
+    q.p = Object.assign({}, now || s, { pose: q.pose || s.pose }); return q;
+  }
+
   // How long it takes, and that it was done
   function begun(S, unit, act) { const l = ACTIVITIES[act] ? ACTIVITIES[act].last : [16, 34]; if (!S.tiny) WOL.Director.done(unit, act, nowOf(S)); return l[0] + S.rand() * (l[1] - l[0]); }
   // So many are on their feet at the moment. When there are enough of them, the others stay a little longer
   const astir = S => (!S.two.gone && S.two.mode !== 'stay' ? 1 : 0) + S.solo.filter(o => o.mode !== 'stay').length + S.pets.filter(o => o.mode !== 'stay' && o.mode !== 'wait').length;
 
   function setupTwo(S) {
-    const places = placesOfTwo(S), first = S.found ? decide(S, 'two', places) : places[0], q = S.two = { place: first, mode: 'stay', clock: 0, act: '', left: 0, way: null, book: 0, mug: 0, cover: 0, want: {}, hearts: [], notes: [], wait: 0 };
+    if (sung && sung.room === FACE && !S.tiny) { const left = sung.left - since(sung); if (left > 2 && S.byKey.has(sung.key)) S.tune = { key: sung.key, id: sung.id, on: true, left, next: 0.5 }; }
+    const places = placesOfTwo(S), was = WOL.Household.apart ? null : resume(S, 'two', places), first = was ? was.p : S.found ? decide(S, 'two', places) : places[0], q = S.two = { place: first, mode: 'stay', clock: 0, act: '', left: 0, way: null, book: 0, mug: 0, cover: 0, want: {}, hearts: [], notes: [], wait: 0 };
     const C = S.couple = WOL.placeCouple(S, { x: 0, y: 0, scale: 175 * S.P.s(first.z), pose: first.seat === undefined ? 'standing' : 'sitting', facing: first.facing, seat: (first.seat || 0) * S.P.s(first.z), context: 'default', lighting: { rimSide: -1, rimPower: 0.5, show: 0.86 } });
-    stand(S, C, first.x, first.z); settleDown(S, true); q.gone = WOL.Household.where('two') !== FACE || WOL.Household.out('two');
+    stand(S, C, first.x, first.z); settleDown(S, true); if (was) { q.deeds = was.deeds; if (q.left < 1e8) q.left = was.left; } q.gone = WOL.Household.where('two') !== FACE || WOL.Household.out('two');
     q.cover = q.want.cover || 0; q.book = q.want.book || 0; q.mug = q.want.mug || 0;
     setupSolo(S);
   }
@@ -1481,7 +1517,7 @@
   // Arrived: what do they do here?
   function settleDown(S, first) {
     const q = S.two, C = S.couple, p = q.place, R = S.rand, sit = p.seat !== undefined, slow = first ? { seconds: 0 } : {};
-    q.deeds = (q.deeds || 0) + 1; q.mode = 'stay'; q.clock = 0; q.act = first && p.kind === 'sofa' ? 'cuddle' : p.act || decide(S, 'two', [p]).act || 'stand'; q.left = begun(S, 'two', q.act); q.next = 7 + R() * 9; q.want = {};
+    q.deeds = (q.deeds || 0) + 1; q.mode = 'stay'; q.clock = 0; q.act = first && p.kind === 'sofa' && !(p.again && p.act) ? 'cuddle' : p.act || decide(S, 'two', [p]).act || 'stand'; q.left = begun(S, 'two', q.act); q.next = 7 + R() * 9; q.want = {};
     if (p.name !== 'dance' && WOL.Household.goal('two')) q.left = 2.5 + R() * 2;
     if (S.tune && S.tune.on && p.name === 'dance') q.left = 1e9;
     if (sit) C.seat = p.seat * S.P.s(p.z);
@@ -1579,7 +1615,7 @@
         if (part) { leavePlace(S, p); q.part = R() < 0.5 ? 'he' : 'she'; }
         else if (out) leavePlace(S, out);
         else if (tune && dance) leavePlace(S, dance);
-        else if (places.length) leavePlace(S, song && dance && R() < 0.3 ? dance : decide(S, 'two', places));
+        else if (places.length) leavePlace(S, song && dance && musical(S) && R() < 0.3 ? dance : decide(S, 'two', places));
         else q.left = 20;
       }
     } else if (q.mode === 'unwind') {
@@ -1670,7 +1706,7 @@
   }
   function setupSolo(S) {
     S.solo = []; S.meet = 1e9; S.bring = false; if (!WOL.Household.apart) return;
-    for (const who of ['he', 'she']) if (WOL.Household.where(who) === FACE && !WOL.Household.out(who)) { const p = decide(S, who, placesOfSolo(S, { who })), o = newSolo(S, who, p.x, p.z); o.place = p; stand(S, o.A, p.x, p.z); o.A.face(p.facing, 0); soloAct(S, o, true); }
+    for (const who of ['he', 'she']) if (WOL.Household.where(who) === FACE && !WOL.Household.out(who)) { const list = placesOfSolo(S, { who }), was = resume(S, who, list), p = was ? was.p : decide(S, who, list), o = newSolo(S, who, p.x, p.z); o.place = p; stand(S, o.A, p.x, p.z); o.A.face(p.facing, 0); soloAct(S, o, true); if (was) o.left = was.left; }
   }
   // Two figures where the pair stood
   function partTwo(S, who) {
@@ -1799,11 +1835,12 @@
   const GLOW = { cocina: [1, 0.78, 0.36], bano: [0.62, 0.86, 0.9], dormitorio: [1, 0.68, 0.36], vestidor: [1, 0.72, 0.7], musica: [1, 0.66, 0.3], estudio: [0.86, 0.95, 0.6], cine: [0.66, 0.74, 1], spa: [0.6, 0.9, 1], sauna: [1, 0.5, 0.24] };
   // For a special day everybody is called, and stands where the scene wants them. She has her eyes closed
   function assemble(S) {
-    S.solo = []; S.pets = []; S.says = []; S.after = []; S.coming = {}; S.call = null; S.sel = S.asked = null; WOL.Household.gather(FACE); furnish(S, true); const at = WOL.Party.place(); if (!at) return false;
+    AT.clear(); S.solo = []; S.pets = []; S.says = []; S.after = []; S.coming = {}; S.call = null; S.sel = S.asked = null; WOL.Household.gather(FACE); furnish(S, true); const at = WOL.Party.place(); if (!at) return false;
     setupTwo(S); setupPets(S); const q = S.two, C = S.couple; q.m = null; q.gone = false; q.place = at; q.cover = q.book = q.mug = 0; q.way = null; C.pose('standing', { seconds: 0 }); C.face('front', 0); stand(S, C, at.x, at.z); settleDown(S, true); return true;
   }
   // For an arrival the room is theirs alone. Everybody is here, and stands where the film wants them
   function onStage(S, at) {
+    AT.clear(); sung = null;
     if (S.call) hangUp(S.call); S.solo = []; S.says = []; S.after = []; S.coming = {}; S.call = null; S.sel = S.asked = null; S.away = null; S.tune = null; WOL.CabinRoom.tune = null; WOL.Household.gather(FACE); furnish(S, true); setupTwo(S); setupPets(S);
     const q = S.two, C = S.couple; q.m = null; q.gone = false; q.place = at; q.cover = q.book = q.mug = 0; q.want = {}; q.way = null; q.mode = 'film'; C.seat = 0; C.narrow = false; C.pose('standing', { seconds: 0 }); C.face('front', 0); stand(S, C, at.x, at.z);
   }
@@ -1991,8 +2028,8 @@
     if (!WOL.placePet) return;
     for (const kind of WOL.Household.inside(FACE).filter(u => PETS.includes(u))) {
       const o = newPet(S, kind);
-      const list = placesOfPets(S, o), p = list.sort((a, b) => b.like - a.like)[0] || stroll(S, o);
-      o.spot = p; o.A.X = p.x; o.A.Z = p.z; put(S, o, p.x, p.z, p.h); o.A.pose(p.pose, { seconds: 0 }); if (p.look) o.A.face(p.look, 0); if (WOL.Household.goal(kind)) o.left = 0.5 + S.rand() * 3;
+      const was = resting(S, o), list = was ? [] : placesOfPets(S, o), p = was ? was.p : list.sort((a, b) => b.like - a.like)[0] || stroll(S, o);
+      o.spot = p; o.A.X = p.x; o.A.Z = p.z; put(S, o, p.x, p.z, p.h); o.A.pose(p.pose, { seconds: 0 }); if (p.swim) o.next = 1e9; if (p.look) o.A.face(p.look, 0); if (was) { o.left = was.left; if (was.yaw !== null) o.A.face(was.yaw, 0); } if (WOL.Household.goal(kind)) o.left = 0.5 + S.rand() * 3;
     }
   }
   function newPet(S, kind) {
@@ -2812,7 +2849,7 @@
   function visit(S, name, guest) {
     const old = S.leaf || S.film && S.film.from;
     if (!old || name === FACE) return false;
-    const H = WOL.Household, late = [];
+    const H = WOL.Household, late = []; jot(S);
     for (const [u, q, t] of [['two', S.two, S.two.place]].concat(S.solo.map(o => [o.who, o, o.place]), S.pets.map(o => [o.kind, o, o.to]))) if (q.mode === 'through' && !q.gone) { late.push([u, FACE, t.door.to]); H.move(u, t.door.to); }
     if (guest && WOL.Household.where(guest) === name && !late.some(l => l[0] === guest)) late.push([guest, FACE, name]);
     WOL.Stage = {}; S.hush = false; useRoom(name); WOL.CabinRoom.where = name; S.bed = SUN ? 'casa-sol' : null;
@@ -3326,6 +3363,7 @@
     if (S.job) lightOn(S, 3.5);
     updateView(S); updateTune(S);
     if (S.paste) { S.paste.u += dt / 0.7; S.relit = -1; if (S.paste.u > 1.15) S.paste = null; }
+    if ((S.jotted = (S.jotted || 0) - dt) <= 0) { S.jotted = 0.5; jot(S); }
     // While she looks at a wall the others have a rest: nobody would see them
     if (S.view === 'room' && !S.bedtime) { updateShow(S); updateTwo(S); updateSolo(S); if (!S.show) WOL.Moments.tools.beds(S); updatePets(S); updateDoors(S); updateChosen(S); updateNudge(S); updateCall(S, dt); tend(S, dt); WOL.Wonders.tick(S, dt); WOL.Party.tick(S); WOL.Party.rest(S); if (WOL.Arrivals) WOL.Arrivals.tick(S); }
     // "Buenas noches": first everybody walks, wherever she was looking, then nobody gets up any more

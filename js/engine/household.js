@@ -39,6 +39,7 @@
      WOL.Household.abroad(unit, house)    it is in another house, so it cannot be seen here
      WOL.Household.here(unit, room)       it is standing in this room, whatever was noted down
      WOL.Household.climbs(unit, room)           false for whoever cannot get up there; ground(room): where they wait
+     WOL.Household.stays(unit, seconds)    it is busy for so long: it stays where it is until then
      WOL.Household.wake()           she comes back after a while: some have moved on meanwhile
      WOL.Household.hour             the hour in there, if it is not the one of the clock
    No timers in here: the scene brings the time along.
@@ -132,6 +133,10 @@
   H.restless = u => { const q = all[u], n = q.room ? crowd(q.room, u) : 0; return H.sent(u) === q.room ? 0 : min(0.7, (isPet(u) ? 0.24 : 0.2) / OWN[u].pace + (n > 2 ? 0.16 * (n - 1) : 0.05 * n)); };
   const stay = q => { const r = kindOf(q.room), k = OWN[q.u].pace * (night() ? 1.7 : 1); q.left = LANDING.includes(r) && !isPet(q.u) ? 6 + R() * 10 : (60 + R() * 130) * k * min(1.3, max(0.6, (LIKE[r] || 1) / 2)); };
 
+  // It is in the middle of something that lasts so much longer (js/themes/cabin.js): until then nothing else calls
+  H.stays = (u, sec) => { const q = all[u]; if (!q || q.goal || H.sent(u)) return; q.till = Date.now() + sec * 1000; q.left = max(q.left, sec); };
+  const held = q => q.till > Date.now(); H.staying = u => held(all[u]);
+
   /* ---------- The two ---------- */
 
   H.split = function () { if (apart) return; apart = true; units = ['he', 'she'].concat(WOL.Pack.list()); for (const u of ['he', 'she']) { all[u].out = all.two.out; all[u].from = all.two.from; all[u].room = all.two.room; all[u].goal = null; stay(all[u]); } if (H.sent('two')) for (const u of ['he', 'she']) sent[u] = Object.assign({}, sent.two); delete sent.two; all.two.room = ''; all.two.goal = null; all.two.out = 0; H.parted = H.clock; dirty = true; };
@@ -214,9 +219,9 @@
   const settle = (u, room) => { all[u].room = room; all[u].goal = null; all[u].out = 0; stay(all[u]); all[u].left *= R(); };
   // So many seconds nobody looked. Whoever is in the room in sight stays there
   function pass(sec, seen) {
-    const k = 1 - exp(-sec / 2400); if (!apart && all.two.room !== seen && R() < k) H.split();
+    const k = 1 - exp(-sec / 2400); if (!apart && all.two.room !== seen && !held(all.two) && R() < k) H.split();
     for (const u of units.slice().sort(() => R() - 0.5)) {
-      const q = all[u]; if (!q.room || q.room === seen || H.sent(u) || R() > k) continue; let h = houseOf(q.room); const away = others(h).filter(H.known); if (away.length && R() < (sec > 6 * 3600 ? 0.3 : 0.04)) h = away[0];
+      const q = all[u]; if (!q.room || q.room === seen || H.sent(u) || held(q) || R() > k) continue; let h = houseOf(q.room); const away = others(h).filter(H.known); if (away.length && R() < (sec > 6 * 3600 ? 0.3 : 0.04)) h = away[0];
       q.goal = null; const to = taste(u, h, null); if (to && to !== seen) settle(u, to);
     }
     dirty = true;

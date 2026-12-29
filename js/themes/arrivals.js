@@ -12,7 +12,7 @@
      WOL.Arrivals.folk(S)        what stands in the depth of the room, for drawFolk
      WOL.Arrivals.over(fb, S)    light, camera, whatever flies, the name: over the whole picture
      WOL.Arrivals.view(x, y)     where a point of the room is on the screen while the camera moves
-     WOL.Arrivals.jump()         straight to the end of it, where the name stands
+     WOL.Arrivals.closing()      the name stands there: from now on a touch may end it
      WOL.Arrivals.pour(S, n)     hearts fall into the bowl
      WOL.Arrivals.beckon(S, key) warm light and a few hearts lead to that door for a while
 
@@ -206,11 +206,6 @@
   }
   // The name stands there, and what there is to say about whoever it is
   function card(q) { if (!q.closed) { q.closed = 0.01; if (V.say) V.say(q.kind); } }
-  // Where it all leads to, at once
-  V.jump = function () {
-    const q = V.run; if (!q || q.closed) return false; if (!q.ready) stage(q); const S = q.S; q.iris = 0; q.props = []; for (const k of q.unlit || []) delete S.off[k]; q.unlit = null; q.K.refresh(S); q.dark = q.dark > 0.4 ? 0.3 : q.dark; q.blue = 0; q.night = 0; q.eyes = null; q.beam = 0; q.wind = null; if (S.dusk) S.dusk.end = true; q.A.A.veil = 1; q.lid = q.flower = null; WOL.Doors.setSwing('front', 0); q.hold = false; q.f = { tick() {} }; q.dim = 0.26;
-    q.low = false; kneel(q, 0.35); cuddle(q); name(q); lick(q, 8); glad(q); card(q); return true;
-  };
   V.closing = () => !!V.run && !!V.run.closed;
   function finish(q) {
     const S = q.S, K = q.K; V.run = null; for (const k of q.unlit || []) delete S.off[k]; if (S.dusk) S.dusk.end = true; if (V.say) V.say(null);
