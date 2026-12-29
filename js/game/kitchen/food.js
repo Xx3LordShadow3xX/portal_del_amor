@@ -50,6 +50,8 @@ const KitchenArt = (function () {
       const m = a / n, o = m > 150 ? 255 : m < 70 && m < 60 ? Math.round(m) : m; r = r / a * lr; g = g / a * lg; b = b / a * lb; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const k = (y * W + x) * 4; D[k] = r; D[k + 1] = g; D[k + 2] = b; D[k + 3] = o; }
     }
   }
+  // The same, for something a step has drawn by itself: x, y, w, h in real pixels
+  N.type = (c, x, y, w, h) => { x = Math.max(0, Math.floor(x)); y = Math.max(0, Math.floor(y)); w = Math.min(c.canvas.width - x, Math.ceil(w)); h = Math.min(c.canvas.height - y, Math.ceil(h)); if (w < 8 || h < 8) return; const img = c.getImageData(x, y, w, h); step(img, N.cell / 2); ChessSets.typed(img, N.cell, N.look); c.putImageData(img, x, y); };
   N.forget = () => { store.clear(); held = 0; };
   return N;
 })();
