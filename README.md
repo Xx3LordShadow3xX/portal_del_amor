@@ -32,6 +32,7 @@ No framework, no build step, no server: open `index.html` in a browser.
 - **Pintura.** A touch on the easel and she paints herself: brush, watercolour, pencil, sponge, a finger to smudge, a bucket and stamps, on a blank canvas or on one of twelve drawings to colour in. Every picture is kept, gets a name and a frame, and hangs on any wall. He or she can still paint one of their own.
 - **Libros.** At the desk she writes a book: a cover, a name, and pages that turn by hand and go on by themselves when one is full. Her pictures can be glued in. Every book is kept, stands on any shelf or table, and opens again with a touch. He or she can still write in theirs.
 - **Jardín.** A potting table with up to eight pots and twenty-four things to sow, each with its own clock, from three minutes to two days. It all grows while the page is closed and nothing ever withers. She does it with her hands, close to the pot: five ways of sowing, visits while a plant grows (water, weeds, a stick and a ribbon, a snail to carry home), and a harvest of its own for flowers, fruits, roots and pumpkins. A plant that was looked after in every step wins a ribbon, hojitas buy pots, the pets have requests, and there is a notebook with the rare ones and vases for the house.
+- **The first time.** The first dish, the first plant, the first fish and the first one under the ice come with a tutorial: he shows her where everything is, says what it is for, and she does it with her own hands. It waits where she left it, and can be seen again from the card of each game.
 - **Notitas de la casa.** Each house and each room has a small note the first time. They can be read again in "Mis corazones".
 - **Buenas noches** in "Llamar" sends everybody to bed on the map, and the lights go out behind them.
 - **The music comes along.** In the house and in the runner a small button with a bit of water in it opens the same player, only smaller.
@@ -51,11 +52,11 @@ js/
             companions, rainbow, mini, item-art, covers, doors, household, pack (which animals are here), shows (what is on the screens)
   weather.js    the stage: one canvas, one loop, one scene at a time
   themes/   one file per weather, the inside of the cabin, what they do there (moments.js, moments-more.js), light, steam and paw prints (wonders.js) and the first time a door opens (openings.js). The sunny house: sunny-house.js (light, walls, water), moments-sun.js, openings-sun.js, villa.js (from outside). party.js: a special day in the living room. How they sit, lie down, eat and work: rest.js, manners.js, crafts.js. The animals among themselves: pet-life.js, and how they arrive: arrivals.js. In front of a screen: moments-shows.js
-  ui/       shell, loader, weather-menu, music-visualizer, song-pulse, heart-burst, ambient-sound, love-notes,
+  ui/       tour (the tutorials), shell, loader, weather-menu, music-visualizer, song-pulse, heart-burst, ambient-sound, love-notes,
             music-panel, piano, stage (a whole window for one game), dock, panels, shop, wardrobe, progress, rewards, cabin, house-map, good-night, family, party, house-sounds, arrivals, remote, photo-mode
   game/     the runner; chess/ (rules, the thinking, the pieces, the board, him at the table); kitchen/ (the food, the steps, the cookbook); paint/ (brushes, drawings, her pictures); books/ (the pages, the covers, her shelf); garden/ (the plants, the pots, the notebook); fishing/ (the fish, the rods, the pond seen from the bridge, the lake in winter with its hole in the ice and the water below, the tray where baits and lures are made)
   save/     storage (versions, export, import) and game-state (hearts, things, outfits, records), special-days (kept only in the browser)
-  data/     love-notes, letters, characters, outfits, items, rooms, economy, gifts, special-words, pack, shows, films
+  data/     love-notes, letters, characters, outfits, items, rooms, economy, tours, gifts, special-words, pack, shows, films
   song-store.js downloads each song completely before it plays
   music.js      the player
   main.js       puts it all together

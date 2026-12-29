@@ -19,7 +19,7 @@
      WOL.Garden.vases  bunch(v, list)  unbunch(id)
 
    Kept in GameState.bag('garden'): { pots, all, n, d, dry, has, next, vases: [{ id, v, f }], day: { d, h },
-     leaf: hojitas, got: { id: 1 }, looks: [8 pots], can: id, out: { id: 1 } what is on the table, best: { id: size }, top: { id: n }, ask: how many were answered }.
+     leaf: hojitas, got: { id: 1 }, looks: [8 pots], can: id, out: { id: 1 } what is on the table, best: { id: size }, top: { id: n }, ask: how many were answered, tour: { at, done } }.
    A name with ! is the rare one.
    ======================================== */
 
@@ -40,7 +40,7 @@
     d.leaf = Number.isFinite(d.leaf) && d.leaf >= 0 ? whole(d.leaf, 1e6) : Math.min(40, d.all + 3 * GARDEN.plants.filter(p => d.n[p.id]).length); const got = d.got && typeof d.got === 'object' ? d.got : {}; d.got = {}; for (const k of [...Object.keys(GARDEN.foods), ...[...GARDEN.looks, ...GARDEN.cans, ...GARDEN.things].map(l => l.id)]) if (own(got, k) && got[k]) d.got[k] = 1; const can = GARDEN.cans.find(q => q.id === d.can); if (!can || can.leaves && !d.got[d.can]) d.can = 'can-azul'; const out = d.out && typeof d.out === 'object' ? d.out : {}; d.out = {}; for (const q of GARDEN.things) if (d.got[q.id] && own(out, q.id) && out[q.id]) d.out[q.id] = 1; const looks = Array.isArray(d.looks) ? d.looks : []; d.looks = FIRST.map((k, i) => looks[i] && look1(looks[i]) && (!look1(looks[i]).leaves || d.got[looks[i]]) ? looks[i] : k);
     const best = d.best && typeof d.best === 'object' ? d.best : {}; d.best = {}; for (const p of GARDEN.plants) if (own(best, p.id) && Number.isFinite(best[p.id]) && best[p.id] > 0) d.best[p.id] = Math.min(p.size[1] * 1.2, best[p.id]); d.top = counts(d.top); d.ask = whole(d.ask, 1e6); return d;
   }
-  const keep = o => GameState.keepBag('garden', o);
+  const keep = o => GameState.keepBag('garden', o); N.bag = bag; N.keep = () => keep({});
   for (const k of ['pots', 'all', 'has', 'vases']) Object.defineProperty(N, k, { get: () => bag()[k] }); N.count = (id, r) => bag().n[id + (r ? '!' : '')] || 0; N.first = (id, r) => bag().d[id + (r ? '!' : '')] || '';
   Object.defineProperty(N, 'room', { get: () => { const a = bag().all; let n = 4; for (const [at, k] of GARDEN.pots) if (a >= at) n = k; for (let i = 7; i >= n; i--) if (bag().pots[i]) return i + 1; return n; } });
   N.open = p => bag().all >= p.at || !!bag().n[p.id]; N.need = p => Math.max(0, p.at - bag().all);
@@ -61,6 +61,8 @@
   // Whatever nobody has done yet goes on waiting, also when it is ready
   N.wants = q => { const l = []; for (let s = 0; s <= Math.min(3, N.step(q)); s++) if (!(q.c >> s & 1)) l.push(s); return l; };
   N.care = function (i, s) { const d = bag(), q = d.pots[i]; if (!q || !N.wants(q).includes(s)) return false; q.c |= 1 << s; if (N.step(q) < 4) q.t -= plant(q.k).min * GARDEN.love * MIN; d.leaf += ECONOMY.garden.leaves.care; keep({ pot: i }); return true; };
+  // The very first one does not take long: he hurries it. m: minutes, less than nothing lets it wait
+  N.hurry = (i, m, end) => { const q = bag().pots[i]; if (!q) return; q.t = Math.min(Date.now(), q.t - m * MIN); if (end) keep({ pot: i }); };
   N.clear = i => { bag().pots[i] = null; keep({ pot: i }); };
   // One piece of a ready plant. With the last one the pot is free again
   N.take = function (i, piece) {

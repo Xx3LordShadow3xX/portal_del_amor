@@ -16,12 +16,14 @@
    other plates: crockery.js. What all costs: ECONOMY.kitchen.
 
    Kept in GameState.bag('kitchen'): { made: { id: { n: how often, d: the first day } }, last: id, seen: { id: 1 },
-     spoons: 3, open: { id: 1 }, plate: id, plates: [id] }
+     spoons: 3, open: { id: 1 }, plate: id, plates: [id], tour: { at, done } }
+
+   Before anything else there is the tutorial: js/ui/tour.js, and what he says in js/data/tours.js.
    ======================================== */
 
 const Kitchen = (function () {
   const N = { done: [] }, W = KITCHEN_WORDS, S0 = KitchenSteps, A = KitchenArt, one = l => l[Math.random() * l.length | 0], calm = matchMedia('(prefers-reduced-motion: reduce)');
-  let el = null, book = null, view = '', G = null, tiles = {}, tabs = {}, part = '', rows = null, jobs = [], puffs = [], t = 0, beat = 0, place = null, dpr = 1, hand = null, held = false, first = true, waiting = null;
+  let el = null, book = null, view = '', G = null, tiles = {}, tabs = {}, part = '', rows = null, jobs = [], puffs = [], t = 0, beat = 0, place = null, dpr = 1, hand = null, held = false, first = true, waiting = null, tour = null, leaves = [];
 
   /* ---------- What she has made ---------- */
 
@@ -46,6 +48,7 @@ const Kitchen = (function () {
     el.card = make('aside', 'chess-card', root); const top = make('header', 'chess-top', el.card); el.back = button('round chess-back', top, '', () => goBack()); el.back.setAttribute('aria-label', 'Volver al recetario'); el.back.title = 'Volver'; el.back.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14.5 5.5 8 12l6.5 6.5"/></svg>'; el.title = make('h2', '', top); el.spoons = make('span', 'chess-crowns', top); el.spoons.title = 'Cucharitas'; el.spoons.innerHTML = SPOON + '<b></b>'; spoons(); const x = button('round', top, '', () => Stage.close()); x.setAttribute('aria-label', 'Cerrar la cocina'); x.title = 'Cerrar'; x.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></svg>';
     el.body = make('div', 'chess-body', el.card); Shell.pane({ el: el.card, name: 'cocina', radius: 26, alpha: () => Shell.value('stage') }, [-0.07, -0.09, -0.04], 0.2); hands();
     book = makeOpenBook(root, { pages: () => RECIPES, place: () => { const s = place, y = s.edge + 14, h = s.foot - y - 10, w = Math.min(s.room - 24, h * 1.75); return { x: s.room / 2 - w / 2, y, w, h }; }, fill, turn(again) { sound('page'); if (!again) say(''); }, done: greet, cover: '#8a4a24', ribbon: '#d8486f' });
+    tour = WOL.makeTour({ name: 'kitchen', root, card: el.card, K: T, say, surface: n => n === el.table, table: () => el.table, help: '.chess-acts .pill[title="Hago esta parte contigo"]', bag, keep, done: last });
   }
   function size(w, h) {
     dpr = Math.min(2, Weather.renderer.dpr || 1); const wide = el.wide = w >= 900, card = wide ? Math.max(292, Math.min(350, w * 0.235)) : w - 24, gap = Math.max(18, w * 0.022); el.root.classList.toggle('narrow', !wide); el.card.style.width = card + 'px'; el.cardX = w - card - gap; el.card.style.right = wide ? gap + 'px' : '12px';
@@ -54,7 +57,7 @@ const Kitchen = (function () {
     A.cell = Math.max(4, Math.round(innerWidth * dpr / Weather.renderer.cols || 5 * dpr)); A.forget(); const c = el.table; c.width = Math.round(room * dpr); c.height = Math.round((foot - edge + 60) * dpr); Object.assign(c.style, { left: 0, top: edge - 60 + 'px', width: room + 'px', height: foot - edge + 60 + 'px' }); if (view === 'book' && book) book.size(); bubble();
   }
   function say(text, buttons, mood) {
-    el.words.textContent = text; el.say.classList.toggle('on', !!text); el.asks.replaceChildren(); el.asks.hidden = !buttons; if (buttons) for (const [name, fn, main] of buttons) { const b = button('chess-ask' + (main ? ' main' : ''), el.asks, name, fn); void b; } el.say.classList.remove('fresh'); void el.say.offsetWidth; el.say.classList.add('fresh'); if (text && mood !== null) ChessTable.mood(mood || 'talk', Math.min(4, 1.4 + text.length / 30)); bubble();
+    if (tour && tour.on && !tour.mine) return; el.words.textContent = text; el.say.classList.toggle('on', !!text); el.asks.replaceChildren(); el.asks.hidden = !buttons; if (buttons) for (const [name, fn, main] of buttons) { const b = button('chess-ask' + (main ? ' main' : ''), el.asks, name, fn); void b; } el.say.classList.remove('fresh'); void el.say.offsetWidth; el.say.classList.add('fresh'); if (text && mood !== null) ChessTable.mood(mood || 'talk', Math.min(4, 1.4 + text.length / 30)); bubble();
   }
   function bubble() { if (!el) return; const h = ChessTable.head(); el.say.style.visibility = h ? '' : 'hidden'; el.lost = !h; if (!h) return; const left = h.x + h.s * 0.12, room = el.wide ? el.cardX - left - 14 : innerWidth - left - 10; el.say.style.maxWidth = Math.round(Math.max(150, Math.min(340, room))) + 'px'; el.say.style.left = Math.round(left) + 'px'; el.say.style.top = Math.round(Math.max(12, h.y - h.s * 0.045)) + 'px'; }
   let goBack = () => {};
@@ -68,7 +71,7 @@ const Kitchen = (function () {
   const greet = r => { if (state(r) === 0 && !bag().seen[r.id]) { bag().seen[r.id] = 1; keep(); mark(); } };
   function index() {
     tabs = {}; const bar = make('div', 'tabs chess-tabs', el.body); bar.setAttribute('role', 'tablist'); for (const c in W.chapters) { const b = tabs[c] = button('chip', bar, W.chapters[c], () => { if (part === c) return; sound('switch'); const l = RECIPES.filter(r => partOf(r) === c), r = l.find(fresh) || l[0]; chapter(c); if (book.now !== r) book.flip(r); }); b.setAttribute('role', 'tab'); }
-    rows = make('div', 'chess-index', el.body); const more = make('div', 'cook-more', el.body), b = button('chess-big', more, '', () => N.pages.vajilla.open()); make('b', '', b, W.crockery); make('span', '', b, W.crockeryAbout);
+    rows = make('div', 'chess-index', el.body); const more = make('div', 'cook-more', el.body), b = button('chess-big', more, '', () => N.pages.vajilla.open()); make('b', '', b, W.crockery); make('span', '', b, W.crockeryAbout); tour.link(more, () => tour.start(0, true));
   }
   const partOf = r => r.chapter || 'casa';
   function chapter(c) {
@@ -79,7 +82,7 @@ const Kitchen = (function () {
   // Its picture, in characters like everything. A closed one is only a dark shape
   function picture(parent, art, w, gone) { const s = A.get(art, w * dpr), c = make('canvas', 'cook-art', parent); c.width = s.width; c.height = s.height; c.style.width = w + 'px'; c.setAttribute('aria-hidden', 'true'); const g = c.getContext('2d'); g.drawImage(s, 0, 0); if (gone) { g.globalCompositeOperation = 'source-in'; g.fillStyle = 'rgba(94, 52, 60, .82)'; g.fillRect(0, 0, c.width, c.height); } return c; }
   function fill(r, L, F, { leaf: w, tall: h }) {
-    const s = state(r), m = bag().made[r.id], big = Math.round(Math.min(w - 8, h * 0.62)); sale = r.cost && !m && !enough(r); picture(L, r.art, big, s < 0 && !r.cost);
+    leaves = [L, F]; const s = state(r), m = bag().made[r.id], big = Math.round(Math.min(w - 8, h * 0.62)); sale = r.cost && !m && !enough(r); picture(L, r.art, big, s < 0 && !r.cost);
     if (sale) { sell(r, L, F); mark(); return; }
     if (s < 0) { const open = enough(r), item = r.needs && ITEMS_BY_ID(r.needs); make('h3', '', L, open ? r.name : '???'); make('p', '', L, open && item ? W.needs.replace('{x}', item.name) : r.grand ? W.grand.replace('{n}', left(r)) : W.closed.replace('{n}', r.after - count()).replace('(s)', r.after - count() > 1 ? 's' : '')); if (open && item) button('book-ink main', L, 'Ir a la tienda', () => shop(r.needs)); if (r.cost) lists(r, F); else make('p', 'chess-blank', F, '?'); mark(); return; }
     make('h3', '', L, r.name); make('p', '', L, r.about); if (r.note) make('p', 'book-tip', L, r.note);
@@ -98,7 +101,7 @@ const Kitchen = (function () {
   /* ---------- Cooking ---------- */
 
   const E = N.kit = {
-    c: null, Z: {}, t: 0, beat: 0, recipe: null, state: at => E.Z[at] || (E.Z[at] = {}), sound, say: x => say(x, null, 'look'),
+    c: null, Z: {}, t: 0, beat: 0, recipe: null, state: at => E.Z[at] || (E.Z[at] = {}), sound, say: x => tour.on ? tour.aside(x, null, 'look') : say(x, null, 'look'),
     pic(name, x, y, w, o, how) {
       const c = E.c, k = place.k * dpr, s = A.get(name, w * k, o || undefined); if (!s) return; how = how || {}; const ph = how.h ? how.h * k : s.height, turn = how.turn || 0, q = how.squash === undefined ? 1 : how.squash; c.save(); if (how.alpha !== undefined) c.globalAlpha = Math.max(0, Math.min(1, how.alpha)); c.setTransform(1, 0, 0, 1, 0, 0); let X = (E.ox + x * k), Y = (E.oy + y * k); if (!turn && q === 1) { X = Math.round(X - s.width / 2) + s.width / 2; Y = Math.round(Y - ph / 2) + ph / 2; } c.translate(X, Y); if (turn) c.rotate(turn); if (q !== 1) c.scale(1, q);
       let img = s; if (how.mask) { const m = E.wipe || (E.wipe = document.createElement('canvas')); m.width = s.width; m.height = s.height; const g = m.getContext('2d'); g.drawImage(s, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(how.mask, 0, 0, s.width, s.height); img = m; }
@@ -123,6 +126,16 @@ const Kitchen = (function () {
     const acts = make('div', 'chess-acts', box), b = button('pill main', acts, 'Al recetario', () => cookbook(news[0] ? news[0].id : r.id)); button('pill', acts, 'Otra vez', () => start(r)); b.focus({ preventScroll: true }); if (WOL.Cooking) WOL.Cooking.serve(r.id); ChessTable.mood('cheer', 2.4); say(one(W.taste), null, 'cheer'); later(2.6, () => say(r.end, null, 'laugh')); for (const fn of N.done) try { fn(r, firstTime); } catch (x) { console.error(x); }
   }
 
+  /* ---------- The first time ----------
+     What the tutorial sees and does here */
+
+  const T = { get view() { return view; }, get G() { return G; }, get part() { return part; }, leaf: i => leaves[i], tab: k => tabs[k], shut: () => el.body.querySelector('.chess-page.closed'), book: () => cookbook(), cook: () => start(RECIPES[0]), alone() { cookbook(RECIPES[0].id); el.title.textContent = 'Recetario'; tour.plan(el.body); }, table: () => { const b = el.table.getBoundingClientRect(), k = place.k; return { x: b.left + place.x + 60 * k, y: b.top + 66 + place.y - place.edge, w: 880 * k, h: 560 * k }; } };
+  function front() { G = null; puffs = []; page('front', TOURS.kitchen.name); el.table.hidden = false; tour.front(el.body, null, at => tour.start(at)); say(tour.begun ? TOURS.hello : TOURS.kitchen.hi, null, 'cheer'); }
+  function last() { G = null; puffs = []; page('front', TOURS.kitchen.end.title); el.table.hidden = false; tour.last(el.body, null, () => cookbook()); sound('win'); say(TOURS.kitchen.end.say, null, 'clap'); }
+  // What it is about lies on the table
+  function plate() { desk(); E.pic('board', 500, 336, 800); E.pic(RECIPES[0].art, 500, 316, 620); }
+  function offer() { say(TOURS.ask, [[TOURS.yes, () => tour.start(0, true), true], [TOURS.no, () => { tour.known(); say(TOURS.later); }]]); }
+
   /* ---------- Her hands ---------- */
 
   function hands() {
@@ -132,13 +145,13 @@ const Kitchen = (function () {
     const up = e => { if (!held) return; held = false; if (live()) G.step.up(at(e)); }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
   }
   function key(e) {
-    if (view === 'book') return book.key(e); if (e.key === 'Escape' && N.pages[view]) { goBack(); return true; } if (view !== 'cook') return false; if (e.key === 'Escape') { leave(); return true; } if ((e.key === 'Enter' || e.key === ' ') && document.activeElement === el.table && G && G.step && !G.over) { G.idle = 0; G.step.nudge(); return true; } return false;
+    if (tour.on && e.key === 'Escape') return false; if (view === 'book') return book.key(e); if (e.key === 'Escape' && N.pages[view]) { goBack(); return true; } if (view !== 'cook') return false; if (e.key === 'Escape') { leave(); return true; } if ((e.key === 'Enter' || e.key === ' ') && document.activeElement === el.table && G && G.step && !G.over) { G.idle = 0; G.step.nudge(); return true; } return false;
   }
 
   /* ---------- Every frame ---------- */
 
   function update(dt) {
-    t += dt; E.t = t; if ((beat += dt * 9) > 1e6) beat = 0; E.beat = beat | 0; for (const j of jobs.slice()) if ((j.t -= dt) <= 0) { jobs.splice(jobs.indexOf(j), 1); j.fn(); } if (view === 'book') { book.tick(dt); if (el.lost || Shell.value('stage') < 1) bubble(); return; } bubble(); if (N.pages[view]) { N.pages[view].tick(dt); return; } const q = G; if (!q || !q.step) return;
+    t += dt; E.t = t; if ((beat += dt * 9) > 1e6) beat = 0; E.beat = beat | 0; for (const j of jobs.slice()) if ((j.t -= dt) <= 0) { jobs.splice(jobs.indexOf(j), 1); j.fn(); } tour.tick(dt); if (view === 'book') { book.tick(dt); if (el.lost || Shell.value('stage') < 1) bubble(); return; } bubble(); if (view === 'front') { plate(); return; } if (N.pages[view]) { N.pages[view].tick(dt); return; } const q = G; if (!q || !q.step) return;
     q.fade = Math.min(1, q.fade + dt * 3.4); q.step.tick(dt); if (q.helping && !q.over && (q.wait -= dt) <= 0) { q.wait = 0.42; q.step.nudge(); }
     const li = q.rows[q.i]; if (li) li.lastChild.style.setProperty('--p', q.step.p.toFixed(3)); if (q.step.over && !q.over) { q.over = true; q.helping = false; held = false; if (q.list[q.i].v === 'serve') { finish(); } else { sound('twinkle'); if (li) li.classList.add('done'); if (Math.random() < 0.6) say(one(W.good), null, Math.random() < 0.4 ? 'clap' : 'cheer'); q.rest = 0.95; } }
     if (q.over && !q.end && (q.rest -= dt) <= 0) next(); if (q.end || q.over) { for (const p of puffs) move(p, dt); trim(); paint(); return; } q.idle += dt; if (q.idle > 14 && !q.told) { q.told = true; el.help.classList.add('main'); if (q.list[q.i].say) say(q.list[q.i].say); } for (const p of puffs) move(p, dt); trim(); paint();
@@ -158,12 +171,12 @@ const Kitchen = (function () {
 
   N.open = function (id) {
     if (Stage.on) return false; waiting = id || null; return Stage.open('cocina', {
-      build, open() { ChessTable.reset(); ChessTable.decor = null; ChessTable.seat('him', first); first = false; size(innerWidth, innerHeight); if (G && !G.end && !waiting) { ChessTable.bare = true; say(W.back); el.table.hidden = false; return; } ChessTable.bare = true; cookbook(waiting); }, close() { ChessTable.bare = false; if (N.pages[view]) N.pages[view].shut(); say(''); jobs = []; if (view === 'book' && book) book.close(); held = false; if (G && G.end) G = null; },
+      build, open() { ChessTable.reset(); ChessTable.decor = null; ChessTable.seat('him', first); first = false; size(innerWidth, innerHeight); if (tour.due(count() > 0)) { ChessTable.bare = true; front(); return; } if (G && !G.end && !waiting) { ChessTable.bare = true; say(W.back); el.table.hidden = false; return; } ChessTable.bare = true; cookbook(waiting); if (tour.offer()) offer(); }, close() { if (tour.on) { tour.stop(); G = null; } ChessTable.bare = false; if (N.pages[view]) N.pages[view].shut(); say(''); jobs = []; if (view === 'book' && book) book.close(); held = false; if (G && G.end) G = null; },
       draw(fb, S, dt) { ChessTable.draw(fb, S, dt); if (view === 'book') book.draw(fb, S); }, update, size, key
     });
   };
   // They stand at the stove: may the book come up now?
   N.seated = () => !(Panels.current || Stage.on || !Cabin.mine || Cabin.decorating || Weather.cover) && N.open();
-  N.close = () => Stage.close(); Object.defineProperty(N, 'made', { get: count }); Object.defineProperty(N, 'fresh', { get: () => !count() }); Object.defineProperty(N, 'now', { get: () => ({ view, G, el, book, place }) });
+  N.close = () => Stage.close(); Object.defineProperty(N, 'made', { get: count }); Object.defineProperty(N, 'fresh', { get: () => !count() }); Object.defineProperty(N, 'now', { get: () => ({ tour, view, G, el, book, place }) });
   return N;
 })();

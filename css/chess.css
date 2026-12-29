@@ -231,3 +231,27 @@
 .narrow .chess-say { padding: 7px 13px 9px; }
 @media (max-width: 899px) { .on-stage .music-button, .on-stage .sound { display: none; } }
 @media (prefers-reduced-motion: reduce) { .chess-say.on.fresh { animation: none; } }
+
+/* ---------- The first time: js/ui/tour.js ---------- */
+
+.tour-ring { position: absolute; z-index: 4; box-sizing: border-box; pointer-events: none; opacity: 0; border: 4px dotted #ffe29a; box-shadow: 0 0 0 2px rgba(42, 11, 34, .3), inset 0 0 0 1px rgba(42, 11, 34, .25), 0 0 18px rgba(255, 214, 122, .6), inset 0 0 14px rgba(255, 214, 122, .22); transition: opacity .2s ease-out, left .28s ease-out, top .28s ease-out, width .28s ease-out, height .28s ease-out; }
+.tour-ring.on { opacity: 1; animation: tour-ring 1.7s ease-in-out infinite; }
+.tour-ring.on.fresh { animation: tour-tap .5s ease-out; }
+.tour-ring.ink { border-color: #a92d58; box-shadow: none; }
+@keyframes tour-ring { 50% { opacity: .62; } }
+@keyframes tour-tap { 35% { transform: scale(1.035); box-shadow: 0 0 30px rgba(255, 214, 122, .95), inset 0 0 14px rgba(255, 214, 122, .4); } }
+.tour-line { display: block; flex: none; height: 4px; margin: 0 4px 10px; border-radius: 4px; overflow: hidden; background: rgba(255, 246, 241, .18); }
+.tour-line::before { content: ""; display: block; height: 100%; border-radius: 4px; background: #ffd27a; transform-origin: 0 50%; transform: scaleX(var(--p, 0)); transition: transform .4s ease-out; }
+.touring .chess-say { z-index: 5; }
+.touring [data-off] { opacity: .42; cursor: default; }
+.touring .grow-pot[data-off] { opacity: .75; }
+.tour-page .tour-art { display: grid; place-items: center; margin: 4px 0 8px; }
+.tour-page > p { margin: 0 4px 10px; font: 400 16px/1.5 var(--hand); }
+.tour-page .cook-todo { margin-bottom: 12px; }
+.tour-page .cook-todo li { padding-top: 4px; padding-bottom: 5px; }
+.tour-page .cook-todo li::before { top: 4px; }
+.tour-page .cook-todo i, .tour-plan i { display: none; }
+.tour-again { display: block; flex: none; margin: 8px auto 0; padding: 3px 10px 4px; border-radius: 99px; font-size: 13px; text-decoration: underline; text-underline-offset: 3px; opacity: .8; }
+.tour-again:hover, .tour-again:focus-visible { opacity: 1; }
+.touring .tour-again { display: none; }
+@media (prefers-reduced-motion: reduce) { .tour-ring { transition: none; } .tour-ring.on, .tour-ring.on.fresh { animation: none; } .tour-line::before { transition: none; } }

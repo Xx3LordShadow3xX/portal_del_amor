@@ -18,19 +18,20 @@
      WOL.Fishing.taught(what, most)         true the first times something is to be explained
      WOL.Fishing.owns(part, id)  get(part, id) -> 'ok' | 'poor'   with(part)  wield(part, id)   toy(id, on)     nets lines cloths toys floats
      WOL.Fishing.lake                       true on the ice of the lake (js/data/ice.js): its fish, its rods, its requests     la(p)  a she?
+     WOL.Fishing.tutor                      the kind that comes while he teaches her, or null: then nothing can get away either
      WOL.Fishing.moon()                     0..1, how much of tonight's moon is lit
      WOL.Fishing.kilos(g)  meters(mm)       for reading
 
    Kept in GameState.bag('fish'): { n, best, d, names, notes, rods, rod, float, all, told, day: { d, h },
    irod: the one for the ice, iask, istep: the requests there, pearl, lures: { id: colour }, on, left, deep, cards: { id: n }, ask, step, seen: { word: n }, aim: well aimed casts,
-   got: { 'nets:rosa': 1 }, with: { nets, lines, cloths }, toys: { id: on the pond } }.
+   tour: { at, done } of the pond, itour: the one of the ice, got: { 'nets:rosa': 1 }, with: { nets, lines, cloths }, toys: { id: on the pond } }.
    ======================================== */
 
 (function (root) {
   const WOL = root.WOL, N = WOL.Fishing = {}, own = (o, k) => Object.prototype.hasOwnProperty.call(o, k), whole = (v, most) => Number.isFinite(v) && v > 0 ? Math.min(most, Math.floor(v)) : 0, all = [];
   for (const sec of ['peces', 'koi', 'tesoros', 'hielo', 'hielos']) for (const p of FISH[sec]) { p.sec = sec; p.thing = sec === 'tesoros' || sec === 'hielos'; p.cold = sec === 'hielo' || sec === 'hielos'; all.push(p); }
   // Where she is: at the pond, or on the ice of the lake. It decides who comes, which rod she holds and whose requests count
-  N.lake = false; N.la = p => /^(botella|bota|concha|moneda|campanita)$/.test(p.id);
+  N.lake = false; N.tutor = null; N.la = p => /^(botella|bota|concha|moneda|campanita)$/.test(p.id);
   const kind = N.kind = id => all.find(p => p.id === id) || null, rodOf = id => FISH.rods.find(r => r.id === id), floatOf = id => FISH.floats.find(f => f.id === id);
   const today = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); }, clean = s => String(s).replace(/[\u0000-\u001f<>]/g, '').replace(/\s+/g, ' ').trim().slice(0, 16);
 
@@ -45,7 +46,7 @@
     d.pearl = d.pearl === undefined ? Math.min(40, known(d) * 2) : whole(d.pearl, 1e6); const lures = plain(d.lures), cards = plain(d.cards), told = plain(d.seen); d.lures = {}; for (const l of FISH.lures) if (own(lures, l.id) && whole(lures[l.id], 3)) d.lures[l.id] = whole(lures[l.id], 3); d.cards = {}; for (const p of all) if (own(cards, p.id) && whole(cards[p.id], 1e6)) d.cards[p.id] = whole(cards[p.id], 1e6); d.seen = {}; for (const k in told) if (/^[a-z]{2,10}$/.test(k) && whole(told[k], 99)) d.seen[k] = whole(told[k], 99);
     if (!(own(d.lures, d.on) || FISH.baits.some(b => b.id === d.on && known(d) >= b.at))) { d.on = 'masa'; d.left = BITES; } d.left = own(d.lures, d.on) ? 0 : whole(d.left, BITES); d.deep = [0, 1, 2].includes(d.deep) ? d.deep : 1; for (const k of ['ask', 'iask']) d[k] = whole(d[k], 1e6); for (const k of ['step', 'istep']) d[k] = whole(d[k], 99); d.aim = whole(d.aim, 1e6); return d;
   }
-  const known = d => all.filter(p => d.n[p.id]).length, keep = o => GameState.keepBag('fish', o);
+  const known = d => all.filter(p => d.n[p.id]).length, keep = o => GameState.keepBag('fish', o); N.bag = bag; N.keep = () => keep();
   Object.defineProperty(N, 'known', { get: () => known(bag()) }); Object.defineProperty(N, 'all', { get: () => bag().all }); N.count = id => bag().n[id] || 0; N.best = id => bag().best[id] || null; N.first = id => bag().d[id] || '';
   N.name = function (id, text) { const d = bag(); if (text !== undefined && kind(id) && kind(id).sec === 'koi') { const s = clean(text); if (s) d.names[id] = s; else delete d.names[id]; keep(); } return d.names[id] || ''; };
   Object.defineProperty(N, 'notes', { get: () => bag().notes.map(i => FISH.notes[i]) }); Object.defineProperty(N, 'told', { get: () => !!bag().told, set: v => { bag().told = v ? 1 : 0; keep(); } });

@@ -64,6 +64,13 @@ Testing: open `index.html?scene=love-snow` (any weather, or `cabin`). More switc
 - **The food**: drawn in `js/game/kitchen/food-*.js` and turned into characters by `food.js`. Look at anything new beside him and the table: same letters, same light.
 - **Another stove**: any thing with `use: 'cook'` in its line opens the cookbook.
 
+## The tutorials
+
+- **What he says the first time** in the kitchen, at the garden table, at the pond and on the ice: `js/data/tours.js`. One block for each, in chapters; short sentences, one thing at a time.
+- **What a step can do** (point at something, wait until she has done it, leave only one thing awake) is explained at the top of `js/ui/tour.js`. What each game lets it see and touch is `K`, at the end of its own file.
+- They start on their own only for somebody who has done nothing in that game yet. Whoever has, is asked once. Where she is in it is kept in `tour` (`itour` for the ice) in the bag of the game.
+- **Baits run out.** When the last one is eaten, the tray opens to make more. That is how the pond is meant to be played, so nothing may refill them on its own.
+
 ## The painting
 
 - **What he says, names of tools, colours and frames**: `js/data/paint-words.js`. A comment on a finished drawing goes under `about`, with the id of the drawing.
