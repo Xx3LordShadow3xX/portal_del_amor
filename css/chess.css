@@ -74,6 +74,9 @@
 .chess-tile:hover, .chess-tile:focus-visible { background: rgba(255, 246, 241, .19); }
 .chess-tile[aria-pressed="true"] { background: var(--paper); color: var(--ink); text-shadow: none; }
 
+/* js/ui/counter.js: first a look at it, then the button */
+.shop-list { flex: 1; min-height: 0; overflow: auto; padding: 3px; margin: -3px; scrollbar-width: thin; scrollbar-color: rgba(255, 246, 241, .3) transparent; }
+.shop-list .picked { outline: 2px dashed #ffe08a; outline-offset: -2px; }
 .chess-shelf .chess-row { grid-column: 1 / -1; margin: 6px 4px 0; }
 .chess-lay { position: absolute; inset: 0; touch-action: none; }
 .chess-lay[hidden] { display: none; }

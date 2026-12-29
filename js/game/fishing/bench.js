@@ -166,6 +166,6 @@ const FishBench = (function () {
   const st = (v, key, o) => Object.assign({ v, key }, W[v + key] || W[key] || W[v] || {}, o);
   N.lure = id => FISH.lures.find(l => l.id === id).steps.split(' ').map((q, j) => { const [v, k] = q.split(':'); return st(v, k || '', { j }); });
   N.bait = (id, all) => { const o = { bait: id }, first = { masa: 'amasa', miga: 'miga', mora: 'lava' }[id]; return [...(first ? [st(first, '', o)] : []), st('ensarta', '', o), ...(all ? [st('hondura', '', o)] : [])]; }; N.depth = () => [st('hondura', '')];
-  N.card = (p, o) => p.sec === 'tesoros' ? [st('limpia', ''), ...(p.id === 'botella' ? [st('corcho', ''), st('papel', '')] : [])] : [...(o.wet ? [st('moja', '')] : []), st('saca', ''), st('mide', ''), st('pesa', ''), ...(o.paint ? [st('colorea', '')] : []), st('suelta', '')];
-  N.make = (s, E) => V[s.v](s, E); N.verbs = V; void fit; void stage; return N;
+  N.card = (p, o) => p.thing ? [st('limpia', p.cold ? 'lago' : ''), ...(p.id === 'botella' ? [st('corcho', ''), st('papel', '')] : [])] : [...(o.wet ? [st('moja', '')] : []), st('saca', ''), st('mide', ''), st('pesa', ''), ...(o.paint ? [st('colorea', '')] : []), st('suelta', '')];
+  N.make = (s, E) => V[s.v](s, E); N.verbs = V; N.rubbing = rubbing; N.TOOL = TOOL; N.kit = { game, set, reveal, turning, touching, ring, far, spark, st, TAU }; void fit; void stage; return N;                // for js/game/fishing/hole.js
 })();

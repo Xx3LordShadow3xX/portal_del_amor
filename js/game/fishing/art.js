@@ -4,7 +4,7 @@
    brushes of the kitchen (js/game/kitchen/food.js) and written in characters like the rest.
 
      KitchenArt 'f-fish' { id }     a fish from the side, looking to the right; a koi from above
-     KitchenArt 'f-rod' { id }      'f-float' { id }
+     KitchenArt 'f-rod' { id }      'f-float' { id }        the winter ones: js/game/fishing/winter.js
      FishArt.swim(g, canvas, t, x, y, k, flip)   that picture, alive: the wave runs from the head to the tail
    ======================================== */
 
@@ -40,7 +40,7 @@ const FishArt = (function () {
     for (const k of [-0.62, -0.3, 0.3, 0.62]) b.line([[root, Y + k * 6], [tx + L * 0.12, Y + th * k]], 2.4, dark);
     if (o.eyeTail) { b.oval(root + 8, Y - 6, 11, 11, '#f8e6a0'); b.oval(root + 8, Y - 6, 7, 7, '#2a2a20'); }
     // Fins behind the body
-    if (o.back === 'tall') { b.path([[X + L * 0.34, Y - H * 0.8], [X + L * 0.2, Y - H * 1.5, X - L * 0.02, Y - H * 1.42], [X - L * 0.3, Y - H * 1.28, X - L * 0.56, Y - H * 0.5]], o.fin); finRays(b, [X + L * 0.3, X - L * 0.5], Y - H * 0.6, [X + L * 0.18, X - L * 0.4], Y - H * 1.3, 7, dark); } else if (o.back === 'sail') b.path([[X + L * 0.24, Y - H * 0.85], [X - L * 0.05, Y - H * 2.3, X - L * 0.34, Y - H * 1.75], [X - L * 0.2, Y - H * 1.2, X - L * 0.24, Y - H * 0.75]], o.fin); else b.path([[X + L * 0.12, Y - H * 0.85], [X - L * 0.02, Y - H * 1.55, X - L * 0.22, Y - H * 1.4], [X - L * 0.2, Y - H, X - L * 0.3, Y - H * 0.7]], o.fin);
+    if (o.back === 'tall') { b.path([[X + L * 0.34, Y - H * 0.8], [X + L * 0.2, Y - H * 1.5, X - L * 0.02, Y - H * 1.42], [X - L * 0.3, Y - H * 1.28, X - L * 0.56, Y - H * 0.5]], o.fin); finRays(b, [X + L * 0.3, X - L * 0.5], Y - H * 0.6, [X + L * 0.18, X - L * 0.4], Y - H * 1.3, 7, dark); } else if (o.back === 'sail') b.path([[X + L * 0.24, Y - H * 0.85], [X - L * 0.05, Y - H * 2.3, X - L * 0.34, Y - H * 1.75], [X - L * 0.2, Y - H * 1.2, X - L * 0.24, Y - H * 0.75]], o.fin); else if (o.back !== 'none') b.path([[X + L * 0.12, Y - H * 0.85], [X - L * 0.02, Y - H * 1.55, X - L * 0.22, Y - H * 1.4], [X - L * 0.2, Y - H, X - L * 0.3, Y - H * 0.7]], o.fin);
     b.path([[X - L * 0.2, Y + H * 0.72], [X - L * 0.36, Y + H * (o.veil ? 1.9 : 1.35), X - L * 0.56, Y + H * (o.veil ? 1.7 : 1.15)], [X - L * 0.5, Y + H * 0.7, X - L * 0.54, Y + H * 0.38]], o.fin); b.path([[X + L * 0.26, Y + H * 0.8], [X + L * 0.14, Y + H * (o.veil ? 2 : 1.45), X - L * 0.04, Y + H * (o.veil ? 1.9 : 1.35)], [X + L * 0.04, Y + H, X, Y + H * 0.8]], o.fin);
     // Body
     const shape = () => { c.beginPath(); c.moveTo(nose, Y + 2); c.bezierCurveTo(nose - L * 0.24, Y - H * 1.12, X - L * 0.16, Y - H * 1.22, root, Y - H * 0.2); c.lineTo(root, Y + H * 0.2); c.bezierCurveTo(X - L * 0.16, Y + H * 1.24 * o.low, nose - L * 0.24, Y + H * 1.12 * o.low, nose, Y + 2); c.closePath(); };
@@ -119,5 +119,5 @@ const FishArt = (function () {
   N.swim = function (g, s, t, x, y, k, still) {
     const q = Math.max(2, Math.round(A.cell)), w = s.width, h = s.height; k = k === undefined ? 1 : k; for (let i = 0; i < w; i += q) { const u = 1 - i / w, d = still ? 0 : sin(t * 6.4 + i / w * 4.4) * (0.012 + 0.062 * u * u) * h * k; g.drawImage(s, i, 0, Math.min(q, w - i), h, Math.round(x - w / 2 + i), Math.round(y - h / 2 + d), Math.min(q, w - i), h); }
   };
-  N.sleepy = id => FISH.tesoros.some(q => q.id === id); void rnd; return N;
+  N.sleepy = id => FISH.tesoros.some(q => q.id === id); Object.assign(N, { LOOK, ODD, eye, side }); void rnd; return N;
 })();

@@ -7,7 +7,7 @@
 /* Lies on the painted rod: only its word is to be seen */
 .fish-door { position: fixed; border-radius: 22px; }
 .fish-door[hidden] { display: none; }
-.fish-door span { position: absolute; left: 50%; top: 20%; padding: .45em 1.1em .58em; border-radius: 99px; font: 600 15px/1.2 var(--ui, inherit); background: #fff3ea; color: #4a1a30; box-shadow: 0 10px 24px -10px rgba(20, 4, 16, .8); opacity: 0; transform: translate(-50%, 6px) scale(.96); transition: opacity .18s ease-out, transform .18s ease-out; pointer-events: none; }
+.fish-door span { position: absolute; white-space: nowrap; left: 50%; top: 20%; padding: .45em 1.1em .58em; border-radius: 99px; font: 600 15px/1.2 var(--ui, inherit); background: #fff3ea; color: #4a1a30; box-shadow: 0 10px 24px -10px rgba(20, 4, 16, .8); opacity: 0; transform: translate(-50%, 6px) scale(.96); transition: opacity .18s ease-out, transform .18s ease-out; pointer-events: none; }
 .fish-door:hover span, .fish-door:focus-visible span { opacity: 1; transform: translate(-50%, 0); }
 .fish-door:focus-visible { outline: 2px solid #ffe29a; outline-offset: -4px; }
 @media (prefers-reduced-motion: reduce) { .fish-door span { transition: none; } }
@@ -23,6 +23,7 @@
 .fish-acts .chess-big.idle { opacity: .66; }
 .fish-acts .chess-big.hot { background: #ffd45c; color: #4a1a30; text-shadow: none; }
 .fish-awake { display: grid; grid-template-columns: repeat(auto-fit, minmax(34px, 1fr)); gap: 4px; }
+.fish-awake.five { grid-template-columns: repeat(5, 1fr); }
 .fish-chip { display: grid; place-items: center; min-width: 0; padding: 5px 2px; border-radius: 12px; background: rgba(255, 246, 241, .1); }
 .fish-chip canvas { max-width: 100%; }
 button.fish-chip:hover, button.fish-chip:focus-visible { background: rgba(255, 246, 241, .22); }
@@ -126,3 +127,12 @@ button.fish-chip:hover, button.fish-chip:focus-visible { background: rgba(255, 2
 .fish-ask i { margin-left: auto; font-style: normal; font-weight: 700; font-variant-numeric: tabular-nums; white-space: nowrap; }
 .fish-ask p { margin: 0 12px 6px; font: 300 17px/1.38 var(--hand); text-wrap: pretty; }
 .fish-ask .pays { display: block; padding: 0 12px 10px; font-weight: 700; font-size: 14px; }
+
+/* On the ice: where to open the hole */
+.fish-place { display: flex; align-items: center; gap: 12px; width: 100%; margin-bottom: 8px; padding: 8px 12px 8px 8px; border-radius: 16px; text-align: left; background: rgba(255, 246, 241, .1); }
+.fish-place canvas { flex: none; border-radius: 10px; }
+.fish-place b { display: block; font-size: 15px; }
+.fish-place span { display: block; font-size: 13px; line-height: 1.4; opacity: .88; }
+.fish-place em { display: inline-block; margin-top: 4px; font-style: normal; font-size: 13px; font-weight: 700; color: var(--accent-light); }
+.fish-place:hover, .fish-place:focus-visible { background: rgba(255, 246, 241, .2); }
+.fish-place[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #ffe08a; }

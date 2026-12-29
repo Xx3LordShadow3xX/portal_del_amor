@@ -134,22 +134,29 @@
 
   /* ---------- Composition ---------- */
 
+  /* The lake from the ice (js/game/fishing/): four places on it, and what one sees from each. u: what lies at
+     x of the window; w, h: how large the land is; the shore is always at the same height, the ice before us */
+  const SHORE = 0.41, VIEWS = {
+    medio: { u: 0.42, x: 0.6, w: 0.62, h: 0.66, moon: [0.42, 0.1] }, cabana: { u: 0.36, x: 0.66, w: 0.94, h: 0.8, moon: [0.47, 0.1] },
+    cascada: { u: 0.6, x: 0.68, w: 0.9, h: 0.76, moon: [0.31, 0.1] }, pinos: { u: 0.19, x: 0.6, w: 1.1, h: 0.7, moon: [0.52, 0.1] }
+  };
+
   /* Everything is placed in the open part of the screen: u runs across it,
      v runs down it. The card only ever covers cliff, water and plain snow. */
   function plan(S) {
-    const c = S.layout.card, wide = c ? S.layout.wide : S.cols > S.rows * 1.7;
+    const V = S.pov, c = V ? null : S.layout.card, wide = V || (c ? S.layout.wide : S.cols > S.rows * 1.7);
     const left = c && wide ? c.x0 > S.cols - c.x1 : false;           // card on the right side?
-    const x0 = !wide ? 0 : left ? 0 : c ? c.x1 : S.cols * 0.33;
-    const w = !wide ? S.cols : left ? c.x0 : S.cols - x0;
+    const w = V ? S.cols * V.w : !wide ? S.cols : left ? c.x0 : S.cols - (c ? c.x1 : S.cols * 0.33);
+    const x0 = V ? S.cols * V.x - V.u * w : !wide ? 0 : left ? 0 : c ? c.x1 : S.cols * 0.33;
     // On a tall narrow view the mountains keep their proportions and the sky gets the rest
-    const h = wide ? Math.min(S.H, w * 1.9) : c ? c.y0 * S.aspect + 6 : S.H * 0.55;
-    const sky = wide ? S.H - h : 0;
+    const h = V ? S.H * V.h : wide ? Math.min(S.H, w * 1.9) : c ? c.y0 * S.aspect + 6 : S.H * 0.55;
+    const sky = V ? S.H * SHORE - h * 0.705 : wide ? S.H - h : 0;
     const P = { x0, w, h, wide, H: S.H, W: S.W, aspect: S.aspect };
     P.k = clamp(Math.min(w / 184, h / 156), 0.5, 2.2);                // size of things
     P.X = u => x0 + u * w; P.Y = v => sky + v * h; P.U = x => (x - x0) / w;
     const k = P.k;
 
-    P.moon = { x: P.X(wide ? 0.185 : 0.2), y: P.Y(wide ? 0.185 : 0.14), r: 9.2 * Math.max(k, 0.62) };
+    P.moon = V ? { x: S.cols * V.moon[0], y: S.H * V.moon[1], r: 8.4 * S.H / 162 } : { x: P.X(wide ? 0.185 : 0.2), y: P.Y(wide ? 0.185 : 0.14), r: 9.2 * Math.max(k, 0.62) };
     P.shore = P.Y(0.705);
     P.shoreRow = Math.round(P.shore / S.aspect);
     P.shore = P.shoreRow * S.aspect;
@@ -162,7 +169,8 @@
        and of the open menu to the right. */
     const G = S.layout.stage, sx0 = G ? Math.max(G.x0, x0) : x0, sx1 = G ? Math.min(G.x1, x0 + w * 0.61) : x0 + w * 0.61;
     const tall = wide ? clamp(33 * k, 24, 40) : clamp(20 * Math.min(w / 87, h / 90), 0, 24), half = tall * 0.47;
-    P.bench = { x: Math.round((wide ? Math.min(lerp(sx0, sx1, 0.755), sx1 - half - 1) : P.X(0.66)) * 2) / 2, y: 0, s: tall, half, on: tall >= 15 && sx1 - sx0 > half * 3 };
+    if (V) { P.bench = { x: -99, y: 0, s: 0, half: 0, on: false }; }
+    else P.bench = { x: Math.round((wide ? Math.min(lerp(sx0, sx1, 0.755), sx1 - half - 1) : P.X(0.66)) * 2) / 2, y: 0, s: tall, half, on: tall >= 15 && sx1 - sx0 > half * 3 };
 
     const rimR = curve([[0.40, 0.72], [0.425, 0.6], [0.45, 0.47], [0.475, 0.40], [0.51, 0.345], [0.535, 0.318], [0.555, 0.325],
       [0.645, 0.325], [0.665, 0.30], [0.71, 0.262], [0.75, 0.205], [0.80, 0.18], [0.86, 0.105], [0.93, 0.065], [1.02, 0.0], [1.3, -0.1]]);
@@ -184,8 +192,8 @@
     const seatRow = Math.min(Math.round(P.Y(0.945) / S.aspect), wide || !G ? S.rows : G.y1); Q.y = seatRow * S.aspect;
     const lip = Q.y - Q.s * 0.27;
     const point = x => { const y = shoreline(x), q = Math.exp(-Math.pow((x - Q.x - Q.s * 0.1) / (Q.half * 1.5), 4)); return Q.on && y > lip ? lerp(y, lip + noise2(x * 0.11, 3) * 0.7 * k, q) : y; };
-    P.bank = point;
-    P.heart = placeHeart(S, P);
+    P.bank = V ? () => S.H + 90 : point;
+    P.heart = V ? null : placeHeart(S, P);
     // On a phone the card hides all the snow in front, so a tongue of it reaches into the lake for the heart
     const E = P.heart;
     if (E && !wide) P.bank = x => { const y = point(x), q = Math.exp(-Math.pow((x - E.x) / (E.w * 0.66), 4)), up = E.y - E.h / 2 - 1.5 + noise2(x * 0.13, 7) * 0.6; return y > up ? lerp(y, up, q) : y; };
@@ -986,7 +994,7 @@
 
   function paintSky(fb, t, S) {
     const P = S.P, { cols, aspect, skyRows: rows, skyBase: A } = S, calm = 1 - 0.85 * S.storm.level;
-    const swell = 1 + 0.35 * S.music.level;
+    const swell = (1 + 0.35 * S.music.level) * (S.pov ? S.veil : 1);
     S.curtain.forEach((q, n) => {
       const drift = t * (0.016 + n * 0.007) * (n === 1 ? -1 : 1), foot = P.Y([0.255, 0.19, 0.115][n]);
       for (let c = 0; c < cols; c++) {
@@ -1406,6 +1414,7 @@
       const y = (r + 0.5) * S.aspect;
       if (y > P.bank(c + 0.5) + S.aspect * 1.2 || y > P.bank(c) + 4) continue;
       const q = clamp((y - P.shore) / (P.Y(0.93) - P.shore), 0, 1), near = P.bank(c) - y;
+      if (S.pov) { nearIce(S, L, c, r, y); continue; }
       const drift = fbm2(c * 0.022 / k, y * 0.10 / k + 6, 4), edge = Math.max(smooth(4 * k, 0, near + drift * 6), smooth(4.4 * k, 0.6, y - P.shore + fbm2(c * 0.035 / k, 3.3, 3) * 13 * k + 5 * k * Math.exp(-Math.pow((c - P.cabin.x) / (17 * k), 2))) * 0.86);
       L.i.push(r * S.cols + c); L.c.push(c); L.r.push(r); L.q.push(q);
       L.snow.push(clamp(Math.max(edge, smooth(0.16, 0.5, drift) * 0.55), 0, 0.92));
@@ -1416,6 +1425,16 @@
     L.fb = new FrameBuffer(S.cols, S.rows, S.atlas);
     const wet = new Uint8Array(S.cols * S.rows); for (const i of L.i) wet[i] = 1;
     L.slab = new Slab(L.fb, 0, i => wet[i] === 1);
+  }
+
+  /* The ice as one sees it when standing on it: patches of snow, cracks and bubbles lie flat and grow towards us */
+  function nearIce(S, L, c, r, y) {
+    const P = S.P, H = S.H, d = (y - P.shore) / (H - P.shore), z = 1 / (d + 0.09), X = (c - S.cols * 0.6) * z * 0.1 + 40, Z = z * 9, q = clamp(d, 0, 1);
+    const drift = fbm2(X * 0.1, Z * 0.24 + 6, 3) + 0.1 * noise2(X * 0.8, Z * 1.6), edge = smooth(4.4 * P.k, 0.6, y - P.shore + fbm2(c * 0.035, 3.3, 3) * 9);
+    // Long cracks that run a way and break off, finer ones between them, and bubbles that froze on their way up
+    const bend = noise2(X * 0.35, Z * 0.5) * 0.55, v1 = Math.abs(noise2(X * 0.1 + bend * 0.5, Z * 0.2 + 13)), v2 = Math.abs(noise2(X * 0.24 + 31, Z * 0.44 + bend)), w = (0.008 + 0.007 * q) * (0.7 + 0.6 * noise2(X, 4)), sn = clamp(Math.max(edge * 0.9, smooth(0.12, 0.26, drift + 0.1 * (1 - q)) * 0.9), 0, 0.92);
+    L.i.push(r * S.cols + c); L.c.push(c); L.r.push(r); L.q.push(q); L.snow.push(sn);
+    L.crack.push(Math.max(smooth(w * 2.2, w * 0.6, v1) * 1.5, smooth(w * 1.6, w * 0.5, v2) * 0.8) * (0.4 + 0.6 * q));
   }
 
   function drawLake(out, t, S) {
@@ -1429,12 +1448,12 @@
     const wx = P.window.a[0] * 0.5 + P.window.b[0] * 0.5, cu = S.curtain, gate = S.pair ? S.pair.door : 0;
     for (let n = 0; n < L.n; n++) {
       const i = L.i[n], c = L.c[n], r = L.r[n], q = L.q[n];
-      const rip = noise2(c * 0.05, r * 0.7 + t * 0.35);
-      const src = s0 - 1 - Math.round((r - s0) * (1.25 + 0.35 * q)), sc = clamp(c + Math.round(rip * (0.4 + 2.4 * q)), 0, cols - 1);
+      const rip = noise2(c * 0.05, r * 0.7 + t * 0.35) * (S.pov ? 0.35 : 1);
+      const src = s0 - 1 - Math.round((r - s0) * (S.pov ? 0.68 : 1.25 + 0.35 * q)), sc = clamp(c + Math.round(rip * (0.4 + 2.4 * q)), 0, cols - 1);
       const j = Math.max(0, src) * cols + sc;
       fb.copyCell(i, from, j, true);
       // Dark ice: less mirror the steeper we look down
-      const m = 0.66 - 0.26 * q, ice = 0.05 + 0.02 * rip;
+      const m = S.pov ? 0.62 - 0.36 * q : 0.66 - 0.26 * q, ice = 0.05 + 0.02 * rip + (S.pov ? 0.035 * q : 0);
       fb.br[i] = fb.br[i] * m + 0.035 + ice * 0.3; fb.bg[i] = fb.bg[i] * m + 0.065 + ice; fb.bb[i] = fb.bb[i] * m + 0.15 + ice * 1.6;
       fb.lr[i] = fb.lr[i] * m + 0.035 + ice * 0.3; fb.lg[i] = fb.lg[i] * m + 0.065 + ice; fb.lb[i] = fb.lb[i] * m + 0.15 + ice * 1.6;
       fb.ir[i] = fb.ir[i] * m + 0.06; fb.ig[i] = fb.ig[i] * m + 0.10; fb.ib[i] = fb.ib[i] * m + 0.21; fb.ia[i] *= 0.7; fb.glow[i] *= 0.45; fb.flags[i] = 0;
@@ -2598,5 +2617,44 @@
       { name: 'snow', draw(fb, t, S) { S.snow.draw(fb, NEAR); S.bits.draw(fb); if (S.storm.level > 0.02) drawStreaks(fb, t, S); } },
       { name: 'frost', draw(fb, t, S) { drawFrost(fb, t, S); } }
     ]
+  });
+
+  /* ========================================
+     THE LAKE FROM THE ICE
+     Fishing in winter (js/game/fishing/ice.js): the same canyon with other eyes. Not one of the weathers she can
+     pick. What the sky does takes turns there: a clear moon, the northern lights, falling snow.
+     ======================================== */
+
+  WOL.lake = { view: 'cabana', views: Object.keys(VIEWS) };
+  const SKIES = ['luna', 'aurora', 'nieve'], TURN = 105;
+  function setupIce(S) {
+    S.pov = VIEWS[WOL.lake.view] || VIEWS.cabana; S.bed = 'love-snow'; S.veil = 0.5; S.flurry = 0.4;
+    const P = S.P = plan(S), B = new SubBuffer(S.cols, S.rows, S.atlas); paintPeaks(B, P); paintFoothills(B, P); paintCliffs(B, P); paintValley(B, P); paintIce(B, P);
+    setupPines(S, P); for (const p of S.pines) if (p.still) plant(B, p.T, p.x, p.y, 0, 0, p.dim); S.pines = S.pines.filter(p => !p.still); paintCabin(S, B, P);
+    const land = new FrameBuffer(S.cols, S.rows, S.atlas); whole(B).resolve(land, 0, 0, { ramp: 'rock', fill: 0.88, ink: 1.16, grain: 0.12 }); recede(land, B); loosen(land); S.land = new Slab(land);
+    S.open = new Uint8Array(land.n); for (let i = 0; i < land.n; i++) S.open[i] = land.cov[i] > 0.99 && land.lov[i] > 0.99 ? 0 : 1;
+    setupSky(S, P); setupWater(S, P); setupWoods(S, P); setupLake(S, P); S.acc = new Drifts(S, { repose: 0.26, soften: 0.16, radius: 10 });
+    S.snow = makeSnow(S).fill(Math.round(110 * S.cols * S.rows / 23100)); S.bits = makeBits(S);
+    S.santa = { on: false, next: 40 + S.rand() * 60, dir: 1, runs: 0, gifts: [], arts: null }; S.giftArt = new Map(); S.meteor = { on: false, next: 9 + S.rand() * 14 }; S.storm = { level: 0, want: 0, left: 0, next: 1e9, dir: 1 };
+    S.mood.night = 1; setupHearth(S); S.haze = new Field(S.cols, S.rows, 6, 3); S.light = { v: [0.55, 0, 0.45, 0], bridge: [0.8, 0.86, 1] };       // for her hands and what she holds: js/game/fishing/pond.js
+    const q = parseFloat(S.options.phase); S.heaven = { at: q >= 0 ? q * TURN * 3 : (WOL.lake.at || 0), get now() { return SKIES[Math.floor(this.at / TURN) % 3]; } };
+    // Only he can be seen: he stands beside her
+    const u = Math.min(S.W / 280, S.H / 158); S.couple = WOL.placeCouple(S, { only: 'he', x: S.W * 0.13, y: (S.H * 0.505 + 122 * u) / S.aspect, scale: 122 * u, pose: 'standing', facing: 'front', outfit: 'winter', lighting: { body: '#46548c', shade: '#1c2350', rim: '#dcebff', rimSide: 1, rimPower: 0.8, show: 0.86, warm: 0.3, warmReach: 2.4, warmColor: '#ffae5e', glow: 0 } });
+    S.yard = 'nieve'; const x = S.W * 0.335, y = S.H * 0.9 / S.aspect; S.pets = WOL.cameos(S, () => [{ kind: 'dog', id: 'ice', layer: 'pets', there: true, at: () => ({ x, y, scale: 84 * u }), acts: ['sitting', 'lying', 'sitting', 'sniffing'], faces: ['right', 'front', 'right'], stay: [40, 80] }]);
+  }
+  function updateIce(S) {
+    const dt = S.dt, H = S.heaven, now = H.now; H.at += dt; WOL.lake.at = H.at; S.veil += ((now === 'aurora' ? 1.5 : now === 'luna' ? 0.42 : 0.24) - S.veil) * damp(0.5, dt); S.flurry += ((now === 'nieve' ? 1 : 0.12) - S.flurry) * damp(0.5, dt);
+    updateHearth(S); updateHouse(S); S.snow.rate = 150 * S.flurry * S.cols * S.rows / 23100; S.snow.update(dt); S.bits.update(dt); updateSanta(S); updateMeteor(S); S.couple.update(dt); S.pets.update(dt);
+  }
+  // Under the ice nothing of the world above is to be seen: it is not drawn then
+  const above = draw => ({ draw, when: S => !(S.angler && S.angler.sunk) });
+  WOL.defineTheme('snow-lake', {
+    accent: '#bfe0ff', wind: 'snow', grade: { bloom: 0.8, vignette: 0.3, gain: 1.04, smooth: 0.68, grain: 0.018, glassTint: [0.05, 0.07, 0.13] },
+    trail: { glyphs: '❄✻*•··', colors: Color.palettes.snow, life: [0.8, 1.7], rate: 0.5, gravity: 4.5, drift: 9, spread: 2.2, glow: 0.7 },
+    setup: setupIce, update: updateIce, click() {}, hot: () => false,
+    layers: [
+      ['sky', drawSky], ['visitors', (fb, t, S) => { drawMeteor(fb, t, S); drawSanta(fb, t, S); }], ['land', (fb, t, S) => S.land.draw(fb)], ['smoke', drawSmoke], ['water', drawWater], ['cabin', drawCabin], ['woods', drawWoods], ['mist', drawMist], ['gifts', drawGifts], ['lake', drawLake],
+      ['hole', (fb, t, S) => { if (S.angler) S.angler.under(fb, S); }], ['snow far', (fb, t, S) => S.snow.draw(fb, FAR)], ['him', (fb, t, S) => S.couple.draw(fb)], ['pets', (fb, t, S) => S.pets.draw(fb, 'pets')], ['snow', (fb, t, S) => { S.snow.draw(fb, NEAR); S.bits.draw(fb); }]
+    ].map(([name, draw]) => Object.assign({ name }, above(draw))).concat([{ name: 'below', draw(fb, t, S) { S.angler.below(fb); }, when: S => S.angler && S.angler.down > 0 }])
   });
 })();
