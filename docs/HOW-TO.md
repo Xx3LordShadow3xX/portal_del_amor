@@ -38,6 +38,8 @@ Testing: open `index.html?scene=love-snow` (any weather, or `cabin`). More switc
 ## The chess
 
 - **What he teaches**: `js/data/chess-lessons.js`. A lesson is a list of small steps, each with one short sentence (`say`), a position (`fen`, hers are the light ones) and what she should do (`go`, `hearts`, `tap`, `want`, `line`, `play`). The top of the file explains each one. `quick` are the three moves behind "Ya entendí".
+- **His letters and the way in**: `letters` and `path` in `js/data/chess-words.js`. At first only the lessons are open, then one game together, then everything. Whoever has finished a game before keeps everything open. To open everything by hand (F12, console): `Chess.unlock()`. The paper itself is `js/ui/letter.js`, for any stage.
+- **Its sounds**: `js/game/chess/sounds.js` (move, take, check, mate, crown).
 - **What he says**: `js/data/chess-words.js`. `{mine}` and `{yours}` become the name of a piece. What he explains while they play together is `coach` in there; when he says it: `js/game/chess/coach.js`.
 - **The Spanish**: neutral, at most a little Colombian (dale, listo, de una). No Mexican words.
 - **Her notebook**: `CHESS_PAGES` in `js/data/chess-book.js`, a page each, explained at the top of the file. How a page is recognised in a real game: `scan` in `js/game/chess/book.js`. Never change an `id`.

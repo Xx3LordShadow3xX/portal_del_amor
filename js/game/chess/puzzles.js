@@ -5,7 +5,7 @@
 
      ChessPuzzles.open(theme, level)   straight into one      ChessPuzzles.ready()   may she already?
      ChessPuzzles.count(theme)         [solved, all]          ChessPuzzles.last(theme)   one she solved
-     Chess.pages.acertijos  the list      .acertijo  one of them on the board      .carta  the note
+     Chess.pages.acertijos  the list      .acertijo  one of them on the board      .carta  the note (js/ui/letter.js)
 
    Nothing here hurries her: no clock, no rating, no streak, nothing that comes only today. A
    wrong move is answered, so that she sees why, and then she takes it back. Hints grow.
@@ -20,7 +20,7 @@
    ======================================== */
 
 const ChessPuzzles = (function () {
-  const K = Chess.kit, R = K.R, W = K.W, T = CHESS_WORDS.puzzles, X = {}, { make, button } = K, { clamp, hash2, noise2 } = Object.assign({}, WOL, WOL.Noise), NAMES = ['Fácil', 'Medio', 'Difícil', 'Muy difícil'], cap = t => t.charAt(0).toUpperCase() + t.slice(1);
+  const K = Chess.kit, R = K.R, W = K.W, T = CHESS_WORDS.puzzles, X = {}, { make, button } = K, NAMES = ['Fácil', 'Medio', 'Difícil', 'Muy difícil'], cap = t => t.charAt(0).toUpperCase() + t.slice(1);
   const bag = () => { const d = K.data(); if (!d.puz || typeof d.puz !== 'object') d.puz = {}; const p = d.puz; if (!p.s || typeof p.s !== 'object') p.s = {}; if (!Array.isArray(p.own)) p.own = []; return p; };
   // The file, read when it is first needed. A line: id level|position|his move|the moves|what is behind it|how it goes on
   let sets = null; const all = X.all = () => { if (sets) return sets; sets = {}; for (const t in CHESS_THEMES) sets[t] = (CHESS_PUZZLES[t] || '').trim().split('\n').filter(Boolean).map(s => { const [a, f, p, l, x, tail] = s.trim().split('|'), [id, level] = a.split(' '); return { id, t, level: +level, f, p, l: l.split(' '), x: x || '', tail: tail ? tail.split(' ') : [] }; }); return sets; };
@@ -32,27 +32,12 @@ const ChessPuzzles = (function () {
 
   /* ---------- His note ---------- */
 
-  let sheet = null, note = null;
   Chess.arrive.push(() => { if (bag().note || !X.ready()) return false; letter(); return true; });
   function letter() {
-    K.drop(); K.clear(); ChessTable.seat('him'); K.page('carta', 'Para ti', () => shut()); K.el.board.style.visibility = 'hidden'; if (!note) note = make('article', 'chess-note-page', K.el.root); note.hidden = false; note.replaceChildren(); sheet = { t: 0 }; const him = ChessBook.state(CHESS_PAGES.find(p => p.id === 'him')) === 2, pet = CHESS_PAGES.find(p => p.who && p.who !== 'him' && ChessBook.state(p) === 2);
-    make('p', '', note, him || !pet ? T.note[0] : T.noteOther.replace('{x}', K.nameOf(pet.who))); for (const t of T.note.slice(1)) make('p', '', note, t); const a = make('div', 'chess-acts', note); button('book-ink main', a, 'Ver los acertijos', () => { shut(true); list(); }); button('book-ink', a, 'Luego', () => shut()); place(); K.sound('page'); K.say(T.left, null, 'shy'); make('p', 'hint', K.el.body, T.where); a.firstChild.focus({ preventScroll: true });
+    const him = ChessBook.state(CHESS_PAGES.find(p => p.id === 'him')) === 2, pet = CHESS_PAGES.find(p => p.who && p.who !== 'him' && ChessBook.state(p) === 2);
+    K.letter([him || !pet ? T.note[0] : T.noteOther.replace('{x}', K.nameOf(pet.who)), ...T.note.slice(1)], [['Ver los acertijos', () => { shut(true); list(); }, true], ['Luego', () => shut()]], T.where, 0.8);
   }
   function shut(quiet) { bag().note = 1; K.keep(); if (!quiet) K.menu(); }
-  function place() { if (!note || !sheet) return; const e = K.el, narrow = !e.wide, room = narrow ? innerWidth : e.cardX - 12, y = ChessTable.edge + 26, w = Math.min(room - 60, 520), h = Math.min((narrow ? innerHeight * 0.62 : innerHeight - 28) - y, 380), x = room / 2 - w / 2; sheet.r = { x, y, w, h }; Object.assign(note.style, { left: x + 34 + 'px', top: y + 30 + 'px', width: w - 68 + 'px', height: h - 54 + 'px' }); }
-  // A sheet that was folded in the middle, in characters
-  const PAPER = WOL.Color.hex('#f9ecd8'), ROSE = WOL.Color.hex('#d8486f'), DOTS = Array.from('·∙:-~').map(WOL.glyph), HEART = WOL.glyph('♥');
-  function paper(fb, S, dt) {
-    if (!sheet || !sheet.r) return; sheet.t += dt; const Rr = Weather.renderer, r0 = sheet.r, [x0, y0] = Rr.toCells(r0.x, r0.y), [x1, y1] = Rr.toCells(r0.x + r0.w, r0.y + r0.h), o = clamp((sheet.t - 0.15) / 0.55, 0, 1), open = o * o * (3 - 2 * o), mid = (y0 + y1) / 2, top = mid - (mid - y0) * open; note.style.opacity = clamp((sheet.t - 0.6) / 0.3, 0, 1); const { cols, rows } = fb;
-    for (let r = Math.max(0, Math.floor(top - 1)); r < Math.min(rows, y1 + 3); r++) for (let c = Math.max(0, Math.floor(x0 - 3)); c < Math.min(cols, x1 + 4); c++) {
-      const i = r * cols + c, lean = (r - mid) * 0.06, dx = Math.max(x0 + lean - c, c - x1 - lean, 0), dy = Math.max(top - r, r - y1, 0) * 2, sh = 0.5 * Math.exp(-Math.hypot(dx, dy) * 0.6); fb.halves(i, 0.05, 0.015, 0.03, sh, 0.05, 0.015, 0.03, sh);
-      const l = [0.25, 0.75].map(k => { const y = r + k; if (y < top || y > y1 || c < x0 + lean || c > x1 + lean) return 0; const fold = Math.abs(y - mid), up = y < mid ? 1 - 0.3 * (1 - open) : 1; return (0.97 - 0.13 * Math.exp(-fold * 1.3) - 0.05 * (y - top) / (y1 - top) + (noise2(c * 0.8, y * 1.6) - 0.5) * 0.03) * up; }); if (!l[0] && !l[1]) continue; fb.halves(i, PAPER[0] * l[0], PAPER[1] * l[0], PAPER[2] * l[0], l[0] ? 1 : 0, PAPER[0] * l[1], PAPER[1] * l[1], PAPER[2] * l[1], l[1] ? 1 : 0);
-      if (l[0] && l[1]) { fb.gl[i] = 0; fb.ia[i] = 0; const h = hash2(c * 3 + 7, r * 5 + 1), k = l[0]; if (h < 0.3) fb.ink(i, DOTS[h * 16 | 0], PAPER[0] * k * 0.86, PAPER[1] * k * 0.8, PAPER[2] * k * 0.74, 0.5); }
-    }
-    // A heart instead of a name under it
-    if (open > 0.98) { const c = Math.round(x1 - 9), r = Math.round(y1 - 4), b = 0.88 + 0.12 * Math.sin(sheet.t * 4); [' ## ## ', '#######', '#######', ' ##### ', '  ###  ', '   #   '].forEach((row, y) => { if (y & 1) return; const low = ['#######', ' ##### ', '   #   '][y >> 1]; for (let x = 0; x < 7; x++) { const t = row[x] === '#' ? 0.92 : 0, u = low[x] === '#' ? 0.92 : 0, i = (r + (y >> 1)) * cols + c + x; if ((t || u) && fb.inside(c + x, r + (y >> 1))) { fb.halves(i, ROSE[0] * b, ROSE[1] * b, ROSE[2] * b, t, ROSE[0] * b * 0.9, ROSE[1] * b * 0.9, ROSE[2] * b * 0.9, u); fb.ink(i, HEART, 1, 0.75, 0.8, 0.35 * (t && u ? 1 : 0)); } } }); }
-  }
-  Chess.pages.carta = { title: '', note: () => '', open: letter, draw: paper, size: place, leave() { sheet = null; if (note) note.hidden = true; K.el.board.style.visibility = ''; } };
 
   /* ---------- The list ---------- */
 

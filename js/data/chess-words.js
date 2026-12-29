@@ -58,7 +58,16 @@ const CHESS_WORDS = {
   notMate: 'Es jaque, pero todavía me escapo.', nudge: 'Con calma. Mira otra vez.', together: 'Vamos juntos: sigue la flecha.',
   quick: 'Tres rapiditas, a ver.', quickYes: '¡Ya la tienes!', quickBack: 'Vamos otra vez con esto y seguimos.',
   ready: '¿La sientes tuya?', done: ['Ya es tuya. Lo estás haciendo increíble.', 'Listo, ya la sabes. Qué rápido.', 'Una más que ya sabes.'],
-  again: 'Antes de lo nuevo, una rapidita.',
+  again: 'Antes de lo nuevo, una rapidita.', askAgain: 'Va de nuevo.',
+
+  // The way in: the lessons, one game together, and then everything
+  path: { learn: 'Cuando te las sepas todas, jugamos juntos la primera.', count: 'Llevas {a} de {b}.', game: 'Ya te sabes todas las lecciones. ¿Jugamos la primera, los dos juntos?', gameNote: 'Nuestra primera partida, con pistas y sin afán', after: 'Gane quien gane, después de esta se abre todo lo demás.' },
+  // His letters: the first time she sits down here, and after their first game together
+  letters: {
+    left: 'Te dejé algo en la mesa.', again: 'Leer mi carta otra vez',
+    hello: { go: 'Enséñame', back: 'Guardarla', hint: 'Léela con calma. Aquí te espero.', lines: ['Mi vida, ¡bienvenida a una de las sorpresas que más me emocionaba que encontraras!', 'Me pediste que te enseñara a jugar ajedrez y lo intentamos. Para que puedas seguir practicando y aprendiendo conmigo, te hice esto.', 'Aquí te voy a enseñar lo básico, para que entiendas cómo se juega. Después vas a poder practicar, hacer acertijos y vencer a muchos oponentes peluditos que pueden aparecer por aquí. La verdad, hasta a mí me costó vencer a algunos, así que ten paciencia.', 'Me va a encantar ver lo buena que te vuelves en ajedrez con esto. ¡Te amooo!'] },
+    open: { go: 'A jugar', see: 'Hay algo para ti', hint: 'Ahora sí, todo es tuyo.', lines: ['¡Mírate! Ya te sabes todas las lecciones, y ya jugamos nuestra primera partida.', 'Estás lista para jugar tú sola: contra mí, o contra los peluditos que se animen a sentarse.', 'También se abrieron tu cuaderno, donde queda todo lo que vas logrando, y la vitrina, con piezas y tableros para escoger. Y los acertijos te esperan para cuando ganes la primera.'] }
+  },
 
   // Looking at a finished game again (js/game/chess/review.js). {yours} is one of hers, {mine} one of the other side
   review: {
@@ -89,6 +98,7 @@ const CHESS_WORDS = {
       rivales: 'La primera vez que le ganaste a {x}.', him: 'La primera vez que me ganaste a mí.'
     },
     other: 'La primera vez que te la jugaron a ti. Cuando la juegues tú, pego esa.',
+    begins: 'Así empieza {x}. La pegué en tu cuaderno.', plan: 'Vamos con {x}. Yo te contesto para que te salga.', play: 'Jugarla de verdad',
     done: ['¡Eso! Ya está en el cuaderno.', 'Listo, página sellada.', 'Quedó. Ahora a buscarla en una partida.'],
     prize: { mates: 'Llenaste los jaques mate. Te ganaste las piezas de neón: están en la vitrina.', jugadas: 'Llenaste las jugadas. Te ganaste el tablero de noche estrellada: está en la vitrina.', acertijos: 'Todos los acertijos. TODOS. Te ganaste las piezas de rubí y diamante, y mi respeto para siempre.', tema: 'Terminaste un tema completo. Te ganaste el tablero de letras: está en la vitrina.', todo: 'Está lleno. Completico. Hay algo tuyo y mío esperándote en la vitrina.' }
   },

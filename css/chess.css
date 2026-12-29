@@ -133,7 +133,7 @@
 .repaso .chess-moves { max-height: min(20vh, 170px); }
 .chess-moves button { position: relative; width: 50%; padding: 0 6px; border-radius: 7px; text-align: left; font-size: 13.5px; line-height: 1.75; }
 .chess-moves button:hover { background: rgba(255, 246, 241, .16); }
-.chess-moves [data-now] { background: var(--paper); color: var(--ink); text-shadow: none; }
+.chess-moves [data-now], .chess-moves [data-now]:hover { background: var(--paper); color: var(--ink); text-shadow: none; }
 .chess-moves [data-kind="great"]::after, .chess-moves [data-kind="worth"]::after { content: "✦"; margin-left: 5px; color: #ffd27a; font-size: 12px; }
 .chess-moves [data-kind="worth"]::after { content: "?"; color: #a9d8f5; font-weight: 700; }
 .chess-moves [data-now][data-kind="great"]::after { color: #96601a; }
@@ -195,7 +195,15 @@
 .chess-note-page[hidden] { display: none; }
 .chess-note-page p { margin: 0 0 .7em; font: 400 clamp(16px, 1.4vw, 21px)/1.45 var(--hand); text-wrap: pretty; }
 .chess-note-page p:first-child { font-size: clamp(18px, 1.7vw, 25px); color: #8a1f46; }
-.chess-note-page .chess-acts { margin: auto 0 0; }
+.chess-note-page .chess-acts { margin: auto 0 0; transition: opacity .5s; }
+.chess-note-page .soon { opacity: 0; }
+.letter p { margin: 0 0 .62em; font-size: calc(var(--k, 1) * clamp(17px, 1.5vw, 23px)); line-height: 1.42; }
+.letter p:first-child { font-size: calc(var(--k, 1) * clamp(19px, 1.75vw, 27px)); }
+.letter .chess-acts { padding-top: 6px; }
+.chess-dots.path { gap: 4px; margin: 14px 5px 2px; }
+.chess-start b { font-weight: 700; color: #ffd27a; }
+.chess-try { display: flex; flex-wrap: wrap; justify-content: center; gap: 8px; }
+.chess-nav [data-now], .chess-nav button[data-now]:hover { background: var(--paper); color: var(--ink); }
 .stage:not([inert]) .chess-note-page { pointer-events: auto; }
 
 .chess-lessons { display: flex; flex-direction: column; gap: 5px; }
