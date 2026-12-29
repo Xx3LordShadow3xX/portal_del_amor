@@ -266,7 +266,7 @@ const REAL = (function () {
     tips: ['Se pueden dejar armadas y congelarlas. Se fríen congeladas, a 170 °C y con 2 minutos más.'], safe: [GROUND, 'Si una empanada quedó abierta, no la frías: el relleno mojado hace saltar el aceite.', OIL, FIRE], keep: 'Fritas, 2 días en la nevera; se calientan en el horno. Crudas, 2 meses en el congelador. El ají, 4 días en la nevera.' });
 
   add('pizza', { portions: 4, yield: '2 pizzas de 28 a 30 cm', level: 2, tools: ['Tazón grande', 'Bandeja de horno', 'Papel de hornear', 'Rodillo, si no quieres hacerlo con las manos'], alerg: ['gluten', 'leche'],
-    parts: [{ name: 'La masa', items: [i(360, 'g', 'harina de trigo', '3 tazas'), i(4.5, 'g', 'levadura seca instantánea', '1½ cucharaditas'), i(4, 'g', 'azúcar', '1 cucharadita'), i(9, 'g', 'sal', '1½ cucharaditas'), i(230, 'ml', 'agua tibia', '1 taza, menos 2 cucharaditas'), i(15, 'ml', 'aceite de oliva', '1 cucharada')] },
+    parts: [{ name: 'La masa', items: [i(360, 'g', 'harina de trigo', '3 tazas'), i(4.5, 'g', 'levadura seca instantánea', '1½ cucharaditas'), i(4, 'g', 'azúcar', '1 cucharadita'), i(9, 'g', 'sal', '1½ cucharaditas'), i(230, 'ml', 'agua tibia', 'casi 1 taza'), i(15, 'ml', 'aceite de oliva', '1 cucharada')] },
       { name: 'Encima', items: [i(120, 'ml', 'salsa de tomate para pizza', '½ taza', 'de tomate triturado, no kétchup'), i(260, 'g', 'queso mozzarella rallado', '2⅓ tazas'), i(80, 'g', 'pepperoni', 'unas 40 rodajas pequeñas'), i(10, 'g', 'albahaca fresca', '1 puñado de hojas')] }],
     steps: [
       p('Mezcla la harina, la levadura, el azúcar y la sal. Agrega el agua tibia y el aceite de oliva.', 3, 'El agua se siente tibia en la muñeca, como para un bebé. Si quema, mata la levadura.'),
@@ -380,7 +380,7 @@ const REAL = (function () {
   /* ======================================== SUSHI Y TEMPURA ======================================== */
 
   const soy = i(60, 'ml', 'salsa de soya para mojar', '4 cucharadas');
-  const nori = n => i(n, 'unidad', 'hojas de alga nori', n + ' hojas');
+  const nori = n => i(n, 'unidad', 'hojas de alga nori', n + (n === 1 ? ' hoja' : ' hojas'));
   const oilFry = (n, home) => i(n, 'ml', 'aceite para freír', home, 'de girasol, canola o vegetal');
   const dip = { name: 'La salsa para mojar', items: [i(120, 'ml', 'caldo dashi', '½ taza', 'se vende en polvo; se prepara como diga el sobre'), i(30, 'ml', 'salsa de soya', '2 cucharadas'), i(30, 'ml', 'mirin', '2 cucharadas', 'vino dulce de arroz para cocinar')] };
   const dipStep = c('Pon en una ollita el dashi, la salsa de soya y el mirin. Déjalos hervir un minuto a fuego medio y apaga.', 3, 'Ya no huele a alcohol. Sírvela tibia.');
@@ -388,14 +388,14 @@ const REAL = (function () {
   const SEA = 'crustáceos (camarón)';
 
   add('tempura-camaron', { portions: 2, yield: '12 camarones', level: 2, tools: [...FRYTOOLS, 'Tazón', 'Ollita'], alerg: [SEA, 'gluten', 'huevo', 'soya', 'pescado (dashi)'],
-    parts: [{ name: 'Los camarones', items: [i(300, 'g', 'camarones grandes crudos', '12 camarones')] }, tempA, dip, { name: 'Para freír', items: [oilFry(1000, '4 tazas y 3 cucharadas')] }],
+    parts: [{ name: 'Los camarones', items: [i(300, 'g', 'camarones grandes crudos', '12 camarones')] }, tempA, dip, { name: 'Para freír', items: [oilFry(1000, 'unas 4 tazas')] }],
     steps: [shrimpPrep(12), dipStep, oil180, mixA,
       c('Pasa cada camarón por la harina para empolvar, sacúdelo y mételo en la masa agarrado de la cola. Bájalo despacio al aceite, alejándolo de ti. Fríe 3 o 4 a la vez, a 180 °C, 1 minuto por cada lado.', 12, 'La masa está crocante, apenas dorada, y el camarón se ve rosado y opaco por dentro.'),
       drain, p('Sírvelos de una vez con la salsa.', 1, 'Suenan al morderlos.')],
     tips: ['Agua con hielo, harina fría y pocas vueltas: ese es todo el secreto de la tempura.', 'Entre tanda y tanda saca las migas del aceite, para que no se quemen.', 'Si los camarones están congelados, déjalos en la nevera desde la noche anterior.'], safe: [SHRIMP, OIL, FIRE, TERMO], keep: 'No se guarda: se ablanda en minutos.' });
 
   add('tempura-verduras', { portions: 2, yield: '1 plato para compartir', level: 2, tools: [...FRYTOOLS, 'Tazón', 'Ollita', 'Cuchillo y tabla'], alerg: ['gluten', 'huevo', 'soya', 'pescado (dashi)'],
-    parts: [{ name: 'Las verduras', items: [i(200, 'g', 'camote (batata)', '1 mediano'), i(150, 'g', 'ahuyama (calabaza)', '1 tajada'), i(120, 'g', 'brócoli', '8 ramitos'), i(100, 'g', 'cebolla cabezona', '1 pequeña')] }, tempA, dip, { name: 'Para freír', items: [oilFry(1000, '4 tazas y 3 cucharadas')] }],
+    parts: [{ name: 'Las verduras', items: [i(200, 'g', 'camote (batata)', '1 mediano'), i(150, 'g', 'ahuyama (calabaza)', '1 tajada'), i(120, 'g', 'brócoli', '8 ramitos'), i(100, 'g', 'cebolla cabezona', '1 pequeña')] }, tempA, dip, { name: 'Para freír', items: [oilFry(1000, 'unas 4 tazas')] }],
     steps: [
       p('Lava el camote y córtalo en rodajas de medio centímetro. Pela la ahuyama y córtala igual.', 6, 'Rodajas parejas: las gruesas quedan crudas.'),
       p('Separa el brócoli en ramitos pequeños. Corta la cebolla en medias lunas gruesas y atraviésalas con un palillo. Seca todo muy bien.', 5, 'No queda ni una gota de agua.'),
@@ -413,12 +413,12 @@ const REAL = (function () {
     tips: ['Primero el arroz; mientras se entibia, los camarones. Así todo llega a tiempo.', KNIFE], safe: [SHRIMP, OIL, FIRE, RICE], keep: 'Se come al momento.' });
 
   add('hot-roll', { portions: 2, yield: '3 rollos, 24 pedazos', level: 3, tools: [...ROLLTOOLS, ...FRYTOOLS, 'Olla o sartén hondo de 24 cm, donde quepa el rollo acostado'], alerg: ['pescado', 'leche', 'gluten', 'huevo', 'soya'],
-    parts: [rice(200), { name: 'Los rollos', items: [nori(3), i(150, 'g', 'salmón ahumado', '6 tajadas largas', 'o cocido y desmenuzado'), i(120, 'g', 'queso crema', '½ taza', 'muy frío'), i(1, 'unidad', 'aguacate', '1 pequeño')] }, tempA, eel, { name: 'Para freír', items: [oilFry(1000, '4 tazas y 3 cucharadas')] }],
+    parts: [rice(200), { name: 'Los rollos', items: [nori(3), i(150, 'g', 'salmón ahumado', '6 tajadas largas', 'o cocido y desmenuzado'), i(120, 'g', 'queso crema', '½ taza', 'muy frío'), i(1, 'unidad', 'aguacate', '1 pequeño')] }, tempA, eel, { name: 'Para freír', items: [oilFry(1000, 'unas 4 tazas')] }],
     steps: [...riceSteps(), avoSlices, p('Corta el queso crema en tiras largas de 1 cm.', 2, 'Frío se corta fácil.'),
       ...maki('Pon una fila de salmón, una de queso crema y una de aguacate.', 3, 'la tercera parte del'),
       w('Envuelve los rollos en plástico y llévalos a la nevera mientras haces lo demás.', 15, 'Están firmes. Así no se abren en el aceite.'),
       eelStep, oil180, mixA,
-      c('Pasa un rollo entero por la harina para empolvar y luego por la masa. Bájalo con pinzas al aceite, alejándolo de ti. Uno a la vez, a 180 °C, 1 minuto por cada lado.', 9, 'Dorado claro y crocante por todos lados.'),
+      c('Quítales el plástico a los rollos. Si la olla es angosta, pártelos por la mitad. Pasa uno por la harina para empolvar y luego por la masa. Bájalo con pinzas al aceite, alejándolo de ti. Uno a la vez, a 180 °C, 1 minuto por cada lado.', 9, 'Dorado claro y crocante por todos lados.'),
       drain, w('Déjalos reposar antes de cortarlos.', 2, 'El queso ya no se escurre.'), cut(8), p('Báñalos con la salsa de anguila.', 1, 'Se comen calientes.')],
     tips: ['Cierra bien la orilla del alga y las puntas del rollo: por ahí entra el aceite.', KNIFE], safe: ['Se fríe tan poco tiempo que el pescado de adentro no se cocina. Por eso esta receta usa salmón ahumado o ya cocido. El ahumado en frío tampoco es para embarazadas ni para personas con defensas bajas: para ellas, cocido.', OIL, FIRE, RICE], keep: 'Se come al momento.' });
 
@@ -498,7 +498,7 @@ const REAL = (function () {
     tips: ['Más fácil: pon el arroz sobre un cuadro de plástico, ciérralo y dale forma por fuera.', 'El alga se pone al final, para que no se ablande.'], safe: [RICE, 'El salmón se cocina hasta 63 °C.'], keep: 'El mismo día. Si son para llevar, en frío, y se comen en pocas horas.' });
 
   add('udon', { portions: 2, yield: '2 tazones', level: 2, tools: ['Olla mediana', 'Colador', ...FRYTOOLS], alerg: [SEA, 'pescado (dashi y naruto)', 'gluten', 'soya', 'puede tener huevo (naruto)'],
-    parts: [{ name: 'La sopa', items: [i(700, 'ml', 'caldo dashi', '3 tazas, menos 4 cucharaditas', 'se vende en polvo; se prepara como diga el sobre'), i(45, 'ml', 'salsa de soya', '3 cucharadas'), i(30, 'ml', 'mirin', '2 cucharadas', 'vino dulce de arroz para cocinar'), i(400, 'g', 'fideos udon ya cocidos', '2 paquetes', 'o 180 g de los secos'), i(20, 'g', 'cebolla larga', '1 tallo'), i(30, 'g', 'naruto (pastel de pescado)', '4 rodajas', 'si lo consigues')] }, { name: 'Los camarones', items: [i(120, 'g', 'camarones grandes crudos', '4 camarones'), oilFry(750, '3 tazas')] }, tempB],
+    parts: [{ name: 'La sopa', items: [i(700, 'ml', 'caldo dashi', 'casi 3 tazas', 'se vende en polvo; se prepara como diga el sobre'), i(45, 'ml', 'salsa de soya', '3 cucharadas'), i(30, 'ml', 'mirin', '2 cucharadas', 'vino dulce de arroz para cocinar'), i(400, 'g', 'fideos udon ya cocidos', '2 paquetes', 'o 180 g de los secos'), i(20, 'g', 'cebolla larga', '1 tallo'), i(30, 'g', 'naruto (pastel de pescado)', '4 rodajas', 'si lo consigues')] }, { name: 'Los camarones', items: [i(120, 'g', 'camarones grandes crudos', '4 camarones'), oilFry(750, '3 tazas')] }, tempB],
     steps: [shrimpPrep(5), p('Corta la cebolla larga en aritos delgados.', 1, 'Aritos verdes.'),
       c('Pon en la olla el dashi, la salsa de soya y el mirin. Cuando hierva, deja 1 minuto y baja el fuego al mínimo.', 7, 'Caldo oscuro y transparente. Pruébalo: si está muy salado, un chorrito de agua.'),
       oil180, mixB, c('Pasa los camarones por la harina para empolvar y por la masa. Fríelos a 180 °C, 1 minuto por cada lado.', 4, 'Crocantes, apenas dorados, y el camarón rosado y opaco.'), drain,
@@ -508,7 +508,7 @@ const REAL = (function () {
     tips: ['Los udon secos se demoran entre 8 y 12 minutos: mira el paquete.', 'Una cucharadita de azúcar en el caldo lo deja más suave, si te gusta así.'], safe: [SHRIMP, OIL, FIRE], keep: 'El caldo, 3 días en la nevera. Los fideos y la tempura, al momento.' });
 
   add('helado-tempura', { portions: 4, yield: '4 bolas', level: 3, tools: [...FRYTOOLS, 'Cuchara de helado', 'Plástico de cocina', 'Rodillo o vaso', 'Ollita'], alerg: ['gluten', 'leche', 'huevo', 'soya (chocolate)'],
-    parts: [{ name: 'Las bolas', items: [i(280, 'g', 'helado de vainilla', '4 bolas grandes'), i(200, 'g', 'pan tajado blando', '8 tajadas', 'sin los bordes. Es el abrigo del helado')] }, tempA, { name: 'La salsa y las fresas', items: [i(100, 'g', 'chocolate oscuro', '1 tableta'), i(80, 'ml', 'crema de leche', '⅓ de taza'), i(8, 'unidad', 'fresas', '8 fresas')] }, { name: 'Para freír', items: [oilFry(1000, '4 tazas y 3 cucharadas')] }],
+    parts: [{ name: 'Las bolas', items: [i(280, 'g', 'helado de vainilla', '4 bolas grandes'), i(200, 'g', 'pan tajado blando', '8 tajadas', 'sin los bordes. Es el abrigo del helado')] }, tempA, { name: 'La salsa y las fresas', items: [i(100, 'g', 'chocolate oscuro', '1 tableta'), i(80, 'ml', 'crema de leche', '⅓ de taza'), i(8, 'unidad', 'fresas', '8 fresas')] }, { name: 'Para freír', items: [oilFry(1000, 'unas 4 tazas')] }],
     steps: [
       p('El día anterior, haz 4 bolas de helado, rápido. Ponlas en un plato en el congelador.', 4, 'Redondas y sin puntas.'), w('Déjalas endurecer.', 60, 'Duras como piedra.'),
       p('Quítale los bordes al pan y aplánalo con el rodillo. Envuelve cada bola con 2 tajadas y aprieta con las manos, sin dejar huecos.', 6, 'No se ve helado por ninguna parte.'),
@@ -548,7 +548,7 @@ const REAL = (function () {
 
   add('bunuelos', { portions: 4, yield: '12 buñuelos pequeños', level: 3, tools: [...FRYTOOLS, 'Tazón', 'Molino, procesador o rallador muy fino'], alerg: ['leche', 'huevo'],
     parts: [{ name: 'La masa', items: [i(250, 'g', 'queso costeño', '2 tazas, molido fino', 'fresco, de sal suave'), i(150, 'g', 'maicena (fécula de maíz)', '1¼ tazas'), i(30, 'g', 'almidón de yuca', '¼ de taza'), i(25, 'g', 'azúcar', '2 cucharadas'), i(2, 'g', 'polvo de hornear', '½ cucharadita'), i(1, 'unidad', 'huevo', '1 huevo'), i(45, 'ml', 'leche', '3 cucharadas', 'de a poquitos: a veces sobra')] },
-      { name: 'Para freír', items: [oilFry(1000, '4 tazas y 3 cucharadas')] }],
+      { name: 'Para freír', items: [oilFry(1000, 'unas 4 tazas')] }],
     steps: [
       p('Muele o ralla el queso costeño lo más fino que puedas.', 5, 'Como arena, sin pedacitos: un pedazo entero puede reventar el buñuelo.'),
       p('Mezcla el queso con la maicena, el almidón de yuca, el azúcar y el polvo de hornear.', 2, 'Todo parejo.'),
@@ -569,10 +569,10 @@ const REAL = (function () {
       p('Haz 10 bolas de 50 g. Déjalas así, o hazles un hueco para que queden como roscas. Sepáralas 4 cm.', 5, 'Lisas y del mismo tamaño.'),
       c('Hornea en la mitad del horno, de 18 a 22 minutos.', 20, 'Inflados, con pintas doradas.'),
       w('Espera un momento antes de morderlos.', 3, 'Calientes todavía, que es como son ricos.')],
-    tips: ['Con un cuadrito de bocadillo adentro quedan de otro mundo. Cierra bien la masa.', 'El almidón de yuca también se llama fécula o harina de tapioca.'], safe: ['El bocadillo sale hirviendo del horno: espera 5 minutos.'], keep: 'El mismo día. Las bolas crudas, 1 mes en el congelador; van directo al horno con 4 minutos más.' });
+    tips: ['Con un cuadrito de bocadillo adentro quedan de otro mundo. Cierra bien la masa.', 'El almidón de yuca también se llama fécula o harina de tapioca.'], safe: ['Por dentro salen muy calientes, y más si les pusiste bocadillo: espera 5 minutos antes de morderlos.'], keep: 'El mismo día. Las bolas crudas, 1 mes en el congelador; van directo al horno con 4 minutos más.' });
 
   add('ajiaco', { portions: 4, yield: '4 platos hondos', level: 2, tools: ['Olla grande, de 5 litros o más', 'Cuchara de palo', 'Pelador'], alerg: ['leche (crema)'],
-    parts: [{ name: 'La sopa', items: [i(700, 'g', 'pechuga de pollo con hueso', '1 pechuga grande', 'sin piel'), i(2200, 'ml', 'agua', '9 tazas y 3 cucharadas'), i(60, 'g', 'cebolla larga', '3 tallos'), i(6, 'g', 'ajo', '2 dientes'), i(10, 'g', 'cilantro', '1 manojito'), i(15, 'g', 'sal', '2½ cucharaditas'), i(400, 'g', 'papa sabanera', '3 medianas'), i(400, 'g', 'papa pastusa', '3 medianas'), i(500, 'g', 'papa criolla', '15 pequeñas'), i(2, 'unidad', 'mazorcas', '2 mazorcas'), i(10, 'g', 'guascas secas', '⅓ de taza')] },
+    parts: [{ name: 'La sopa', items: [i(700, 'g', 'pechuga de pollo con hueso', '1 pechuga grande', 'sin piel'), i(2200, 'ml', 'agua', 'unas 9 tazas'), i(60, 'g', 'cebolla larga', '3 tallos'), i(6, 'g', 'ajo', '2 dientes'), i(10, 'g', 'cilantro', '1 manojito'), i(15, 'g', 'sal', '2½ cucharaditas'), i(400, 'g', 'papa sabanera', '3 medianas'), i(400, 'g', 'papa pastusa', '3 medianas'), i(500, 'g', 'papa criolla', '15 pequeñas'), i(2, 'unidad', 'mazorcas', '2 mazorcas'), i(10, 'g', 'guascas secas', '⅓ de taza')] },
       { name: 'Para servir', items: [i(120, 'ml', 'crema de leche', '½ taza'), i(60, 'g', 'alcaparras', '6 cucharadas'), i(1, 'unidad', 'aguacate', '1 aguacate')] }],
     steps: [
       p('Pon en la olla el pollo, el agua, los tallos de cebolla larga, el ajo machacado, el cilantro amarrado y la sal.', 4, 'El agua cubre el pollo.'),
@@ -597,7 +597,7 @@ const REAL = (function () {
 
   add('espagueti', { portions: 4, yield: '4 platos', level: 2, tools: ['Olla grande', 'Sartén hondo y ancho', 'Colador', 'Cuchara de palo'], alerg: ['gluten', 'leche (parmesano)'],
     parts: [{ name: 'La salsa', items: [i(400, 'g', 'carne molida de res', '2 tazas, apretada'), i(150, 'g', 'cebolla cabezona', '1 mediana'), i(6, 'g', 'ajo', '2 dientes'), i(23, 'ml', 'aceite de oliva', '1½ cucharadas'), i(16, 'g', 'pasta de tomate', '1 cucharada'), i(600, 'g', 'tomate triturado', '2½ tazas', 'de lata o en caja'), i(120, 'ml', 'agua para la salsa', '½ taza'), i(6, 'g', 'sal para la salsa', '1 cucharadita'), i(0.5, 'g', 'orégano seco', '½ cucharadita')] },
-      { name: 'La pasta', items: [i(350, 'g', 'espaguetis', '¾ de un paquete de 500 g, menos un poquito'), i(3500, 'ml', 'agua para la pasta', '14½ tazas'), i(30, 'g', 'sal para el agua', '5 cucharaditas', 'casi toda se va con el agua')] },
+      { name: 'La pasta', items: [i(350, 'g', 'espaguetis', 'casi ¾ de un paquete de 500 g'), i(3500, 'ml', 'agua para la pasta', '14½ tazas'), i(30, 'g', 'sal para el agua', '5 cucharaditas', 'casi toda se va con el agua')] },
       { name: 'Encima', items: [i(50, 'g', 'queso parmesano rallado', '½ taza'), i(5, 'g', 'albahaca fresca', '12 hojas')] }],
     steps: [
       p('Pica muy chiquitos la cebolla y el ajo.', 5, 'Casi del tamaño de un arroz.'),
@@ -612,7 +612,7 @@ const REAL = (function () {
     tips: ['Con más tiempo queda mejor: una hora y media a fuego muy bajo, con agua de a poquitos.', 'Es la boloñesa de la casa. La italiana de verdad lleva además zanahoria, apio, vino y leche.'], safe: [GROUND, 'La olla con agua hirviendo se lleva al lavaplatos con las dos manos y sin afán.'], keep: 'La salsa, 3 días en la nevera o 3 meses en el congelador.' });
 
   add('lasana', { portions: 6, yield: '1 refractaria de 20 × 30 cm', level: 3, tools: ['Refractaria de 20 × 30 cm', 'Sartén hondo', 'Olla mediana', 'Batidor de mano', 'Papel aluminio'], alerg: ['gluten', 'leche', 'según la pasta: huevo'],
-    parts: [{ name: 'La carne', items: [i(500, 'g', 'carne molida de res', '2½ tazas, apretada'), i(150, 'g', 'cebolla cabezona', '1 mediana'), i(6, 'g', 'ajo', '2 dientes'), i(15, 'ml', 'aceite', '1 cucharada'), i(32, 'g', 'pasta de tomate', '2 cucharadas'), i(700, 'g', 'tomate triturado', '3 tazas, menos 4 cucharaditas'), i(6, 'g', 'sal para la carne', '1 cucharadita')] },
+    parts: [{ name: 'La carne', items: [i(500, 'g', 'carne molida de res', '2½ tazas, apretada'), i(150, 'g', 'cebolla cabezona', '1 mediana'), i(6, 'g', 'ajo', '2 dientes'), i(15, 'ml', 'aceite', '1 cucharada'), i(32, 'g', 'pasta de tomate', '2 cucharadas'), i(700, 'g', 'tomate triturado', 'casi 3 tazas'), i(6, 'g', 'sal para la carne', '1 cucharadita')] },
       { name: 'La salsa blanca', items: [i(60, 'g', 'mantequilla', '4 cucharadas'), i(60, 'g', 'harina de trigo', '½ taza'), i(800, 'ml', 'leche', '3⅓ tazas'), i(3, 'g', 'sal para la salsa blanca', '½ cucharadita'), i(0.5, 'g', 'nuez moscada', '1 pizca')] },
       { name: 'Las capas', items: [i(220, 'g', 'láminas de lasaña que no se precocinan', '12 láminas'), i(200, 'g', 'queso mozzarella rallado', '1¾ tazas'), i(50, 'g', 'queso parmesano rallado', '½ taza')] }],
     steps: [
@@ -675,8 +675,8 @@ const REAL = (function () {
     tips: ['Si se agrieta, no pasa nada: para eso están las fresas.', 'En un molde de 20 cm queda más alto y necesita unos 5 minutos más.'], safe: ['Va siempre a la nevera.'], keep: '4 días en la nevera, tapado y sin las fresas frescas.' });
 
   add('donas', { portions: 6, yield: '12 donas', level: 3, tools: [...FRYTOOLS, 'Tazón grande', 'Rodillo', 'Cortadores de 8 y 3 cm, o un vaso y una tapita'], alerg: ['gluten', 'leche', 'huevo'],
-    parts: [{ name: 'La masa', items: [i(360, 'g', 'harina de trigo', '3 tazas', 'y un poco más para la mesa'), i(50, 'g', 'azúcar', '¼ de taza'), i(6, 'g', 'levadura seca instantánea', '2 cucharaditas'), i(3, 'g', 'sal', '½ cucharadita'), i(230, 'ml', 'leche tibia', '1 taza, menos 2 cucharaditas'), i(1, 'unidad', 'huevo', '1 huevo'), i(42, 'g', 'mantequilla blanda', '3 cucharadas'), i(5, 'ml', 'vainilla', '1 cucharadita')] },
-      { name: 'Para freír', items: [oilFry(1000, '4 tazas y 3 cucharadas')] },
+    parts: [{ name: 'La masa', items: [i(360, 'g', 'harina de trigo', '3 tazas', 'y un poco más para la mesa'), i(50, 'g', 'azúcar', '¼ de taza'), i(6, 'g', 'levadura seca instantánea', '2 cucharaditas'), i(3, 'g', 'sal', '½ cucharadita'), i(230, 'ml', 'leche tibia', 'casi 1 taza'), i(1, 'unidad', 'huevo', '1 huevo'), i(42, 'g', 'mantequilla blanda', '3 cucharadas'), i(5, 'ml', 'vainilla', '1 cucharadita')] },
+      { name: 'Para freír', items: [oilFry(1000, 'unas 4 tazas')] },
       { name: 'El glaseado', items: [i(240, 'g', 'azúcar pulverizada', '2 tazas'), i(60, 'ml', 'leche para el glaseado', '4 cucharadas', 'de a poquitos: a veces sobra'), i(1, 'unidad', 'colorantes de alimentos', 'unas gotas'), i(20, 'g', 'chispitas', '2 cucharadas')] }],
     steps: [
       p('Mezcla la harina, el azúcar, la levadura y la sal. Agrega la leche tibia, el huevo y la vainilla.', 4, 'La leche se siente tibia en la muñeca. Si quema, mata la levadura.'),
@@ -692,7 +692,7 @@ const REAL = (function () {
     tips: ['Los huequitos se fríen también, un minuto en total. Son el premio de quien cocina.', 'La masa puede crecer en la nevera toda la noche.'], safe: [OIL, FIRE, TERMO], keep: 'El mismo día. Al siguiente, 10 segundos de microondas.' });
 
   add('arroz-leche', { portions: 6, yield: '6 pocillos', level: 1, tools: ['Olla mediana de fondo grueso', 'Cuchara de palo'], alerg: ['leche'],
-    parts: [{ name: '', items: [i(200, 'g', 'arroz blanco', '1 taza'), i(500, 'ml', 'agua', '2 tazas y 4 cucharaditas'), i(2, 'unidad', 'astillas de canela', '2 astillas'), i(1, 'g', 'sal', '1 pizca'), i(1000, 'ml', 'leche entera', '4 tazas y 3 cucharadas'), i(200, 'g', 'leche condensada', '⅔ de taza'), i(50, 'g', 'azúcar', '¼ de taza', 'prueba antes de echarla toda'), i(50, 'g', 'uvas pasas', '⅓ de taza', 'si te gustan'), i(1, 'g', 'canela en polvo', '½ cucharadita')] }],
+    parts: [{ name: '', items: [i(200, 'g', 'arroz blanco', '1 taza'), i(500, 'ml', 'agua', '2 tazas y un chorrito'), i(2, 'unidad', 'astillas de canela', '2 astillas'), i(1, 'g', 'sal', '1 pizca'), i(1000, 'ml', 'leche entera', 'unas 4 tazas'), i(200, 'g', 'leche condensada', '⅔ de taza'), i(50, 'g', 'azúcar', '¼ de taza', 'prueba antes de echarla toda'), i(50, 'g', 'uvas pasas', '⅓ de taza', 'si te gustan'), i(1, 'g', 'canela en polvo', '½ cucharadita')] }],
     steps: [
       p('Lava el arroz una sola vez y escúrrelo.', 2, 'Una sola, porque el almidón es el que lo pone cremoso.'),
       c('Ponlo en la olla con el agua, las astillas de canela y la sal. Hierve, baja a fuego medio bajo y cocina destapado.', 18, 'Casi no queda agua y el arroz está blando.'),
@@ -740,7 +740,7 @@ const REAL = (function () {
     tips: ['Exprime los limones con la mano, no los licúes con cáscara: amarga.'], safe: ['Si te cayó limón en las manos, lávalas antes de salir al sol: mancha y quema la piel.'], keep: 'Se toma al momento.' });
 
   add('chocolate', { portions: 2, yield: '2 pocillos grandes', level: 1, tools: ['Olleta u olla pequeña', 'Molinillo o batidor de mano'], alerg: ['leche', 'gluten, si es con pan', 'soya, según el chocolate'],
-    parts: [{ name: '', items: [i(500, 'ml', 'leche entera', '2 tazas y 4 cucharaditas'), i(75, 'g', 'chocolate de mesa', '3 pastillas de unos 25 g', 'mira en el paquete cuánto pesa cada una'), i(1, 'unidad', 'astilla de canela', '1 astilla'), i(2, 'unidad', 'clavos de olor', '2 clavos'), i(100, 'g', 'queso campesino o doble crema', '4 tajadas gruesas'), i(2, 'unidad', 'arepas o panes', '2 arepas')] }],
+    parts: [{ name: '', items: [i(500, 'ml', 'leche entera', '2 tazas y un chorrito'), i(75, 'g', 'chocolate de mesa', '3 pastillas de unos 25 g', 'mira en el paquete cuánto pesa cada una'), i(1, 'unidad', 'astilla de canela', '1 astilla'), i(2, 'unidad', 'clavos de olor', '2 clavos'), i(100, 'g', 'queso campesino o doble crema', '4 tajadas gruesas'), i(2, 'unidad', 'arepas o panes', '2 arepas')] }],
     steps: [
       c('Pon la leche en la olla con la canela y los clavos, a fuego medio.', 5, 'Salen burbujitas en el borde.'),
       c('Agrega el chocolate en pedazos. Revuelve a fuego medio bajo.', 5, 'Se derritió por completo.'),
