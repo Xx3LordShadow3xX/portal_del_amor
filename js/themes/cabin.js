@@ -1975,7 +1975,7 @@
       }
       const x = T.x + dx, z = T.z + (rug ? 14 : 1);
       if (rug && here !== T.key && !clear(x, z)) continue;
-      const like = (p.pose === 'sleeping' ? 2.4 : 1.5) * (rug ? 0.7 : 1) * (T.it.tags && T.it.tags.includes(CHARACTERS[kind].kind) ? 1.6 : 1) * (sofa && kind === 'pup' ? 2.2 : 1);
+      const like = (p.pose === 'sleeping' ? 2.4 : 1.5) * (rug ? 0.7 : 1) * (T.it.tags && T.it.tags.includes(CHARACTERS[kind].kind) ? 1.6 : 1) * (typeof PACK_BEDS !== 'undefined' && PACK_BEDS[kind] === T.it.id ? 1.5 : 1) * (sofa && kind === 'pup' ? 2.2 : 1);
       out.push({ key: T.key, kind: rug ? 'rug' : sofa ? T.it.does || 'sofa' : '', x, z, h, pose: sofa && kind === 'pup' ? 'lying' : p.pose, like, order: T.host ? order(T) + 0.3 : rug ? null : T.z + 4, base: T.layer === 'floor' || rug ? T.z + (rug ? 14 : 20) : T.z + 40 });
     }
     // Always good: close to the fire, and for the little one beside the big one

@@ -1553,9 +1553,10 @@
 
     // Outside the picture, for an animal of this size
     place(p, w) {
-      const S = this.S, q = this.spot, at = { x: w.x, y: w.y, scale: w.scale };
+      const S = this.S, q = this.spot, at = { x: w.x, y: w.y, scale: w.scale }, now = p.at.scale;
       if (w.x === 'left') at.x = -p.width * 0.8 - 1; else if (w.x === 'right') at.x = S.cols + p.width * 0.8 + 1;
       if (w.y === 'below') { at.y = S.rows + 1; for (let i = 0; i < 3; i++) { if (q.size) p.at.scale = q.size(at.y); at.y = S.rows + p.height * 1.4 + 1.5; } }
+      p.at.scale = now;                              // as large as out there only once it is out there
       return at;
     }
 

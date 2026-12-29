@@ -113,6 +113,8 @@ const LoveNotes = (function () {
   /* ---------- Open and close ---------- */
 
   const read = () => at >= letters.length && full > READ;      // written to the end, and a moment to see it
+  // A letter of the house stays until it has been read, whatever she touches meanwhile
+  let keeps = false, ground = null;
 
   // key: a list of its own inside a weather, such as 'clear-sky-day'
   L.show = function (x, y, S, key, clear) {
@@ -124,6 +126,7 @@ const LoveNotes = (function () {
     // {cat}, {dog}, {pup}, {luna} and {saga} stand for their names in js/data/characters.js
     const text = list[i].trim().replace(/\{(\w+)\}/g, (all, who) => typeof CHARACTERS !== 'undefined' && CHARACTERS[who] ? CHARACTERS[who].name : all);
     letters = Array.from(text); L.last = { id, i };
+    keeps = id.startsWith('letter:'); ground = keeps ? S : null; L.wasRead = false;
     L.open = true; L.text = text; full = 0; debt = -0.45;    // a breath before the first letter
     el.note.style.visibility = 'visible';
     el.note.classList.toggle('long', letters.length > 170);
@@ -138,11 +141,12 @@ const LoveNotes = (function () {
   };
 
   // All of it at once. false: it was there already
-  L.hurry = function () { if (!L.open || at >= letters.length) return false; write(letters.length); return true; };
+  L.hurry = function () { if (!L.open || keeps || at >= letters.length) return false; write(letters.length); return true; };
 
-  L.close = function (fast) {
-    if (!L.open) return;
-    L.open = false; waiting = false;
+  // gone: whatever it is about is no longer there, so it goes in any case. L.wasRead says how it ended
+  L.close = function (fast, gone) {
+    if (!L.open || keeps && !gone && !read()) return;
+    L.wasRead = read(); L.open = false; waiting = keeps = false; ground = null;
     el.voice.textContent = '';
     Shell.fade('note', 0, fast ? 130 : 220);
   };
@@ -168,7 +172,7 @@ const LoveNotes = (function () {
 
     Weather.note = (x, y, S, key, clear) => L.show(x, y, S, key, clear);
     Weather.hasNote = key => texts(key).length > 0;
-    Weather.onChange(() => L.close(true));
+    Weather.onChange(id => L.close(true, id !== 'cabin'));
     window.addEventListener('resize', () => L.close(true));
     document.addEventListener('keydown', e => { if (e.key === 'Escape') L.close(); });
     // A button always does its work. It closes a finished note; an unfinished one only if something is about to open over it
@@ -187,6 +191,7 @@ const LoveNotes = (function () {
       },
       update(S) {
         const a = Shell.value('note');
+        if (L.open && keeps && ground !== S) { ground = S; settle(S, S.cols / 2, S.rows * 0.4); }      // the window changed its size: it finds its place again
         if (L.open) {
           if (waiting && Shell.value('menu') < 0.01) { waiting = false; Shell.fade('note', 1, 420); }
           if (!waiting) { type(S.dt); if (at >= letters.length) full += S.dt; }

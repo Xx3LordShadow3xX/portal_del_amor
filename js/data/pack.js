@@ -38,9 +38,13 @@ const PACK_WORDS = {
     saga: 'Te pone la nariz en la mano, y la mano ya es suya.',
     pup: 'Chiquita, despeinada y sin freno. Ya estamos todos.'
   },
-  home: 'Ya está en casa.', on: 'Toca para seguir',
+  home: 'Ya está en casa.', bed: 'Trajo su camita: está en el Inventario.', on: 'Toca para seguir',
 
   // In "Mis corazones"
   count: 'Peludos en casa: {n} de {all}',
   past: 'Cuando llegaron', pastNone: 'Todavía no llega nadie. En la sala hay un plato junto a la puerta.', again: 'Ver otra vez'
 };
+
+/* The bed each of them brings along when it comes home (js/data/items.js). It is given once and waits
+   in the Inventario; more of them, and other ones, are in the shop. js/save/game-state.js gives it */
+const PACK_BEDS = { cat: 'cat-bed', luna: 'cat-cushion', dog: 'dog-bed', saga: 'bed-paw', pup: 'dog-sofa' };

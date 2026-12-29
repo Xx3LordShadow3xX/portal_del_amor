@@ -32,6 +32,7 @@ const Cabin = (function () {
 
   const room = () => C.inside && Weather.scene && Weather.scene.S.cabin || null;
   const roomNow = () => { const R = room(); return R ? R.room : 'nieve/sala'; };
+  const hallOf = () => { const h = roomNow().split('/')[0]; return h + '/' + (HOUSES[h].start || 'sala'); };       // the living room of the house she is in
   const cell = (x, y) => Weather.renderer.toCells(x, y);
 
   /* ---------- In and out ----------
@@ -63,7 +64,7 @@ const Cabin = (function () {
   }
   C.follow = u => { hers.unit = hers.who = u; hers.on = true; };
   C.leave = function () {
-    if (!C.inside || film) return;
+    if (!C.inside || film || SCENE[tour.step]) return;
     if (C.decorating) C.decorate(false);
     const now = roomNow().split('/')[0]; if (now !== from) back = LAND[now];         // she went over to the other house in the meantime
     hold({});                                    // the keys go out before they change places
@@ -79,16 +80,17 @@ const Cabin = (function () {
 
   const asks = { door: null, seen: 0, later: null, wait: 0 };
   C.go = function (name, following, guest) {
+    if (SCENE[tour.step]) return false;                      // what is going on goes on
     const R = room(); if (!R || film || C.decorating || !R.visit(name, following ? hers.unit : guest || null)) return false;
     if (!following) hers.on = false;
-    if (tour.step === 'party') Party.stop(); if (tour.step === 'arrival') Arrival.stop(); if (tour.step === 'read') LoveNotes.close(true); if (tour.step && tour.step !== 'party' && tour.step !== 'night' && tour.step !== 'arrival') { R.stop(); tour.step = tour.note = ''; }                 // she is elsewhere: that scene is over
+    if (tour.step === 'party') Party.stop(); if (GameState.setting('cabin-opening', '') === name) GameState.keep('cabin-opening', '');
     if (mapOn) { mapOn = false; HouseMap.close(); keys(); }
     shut(); el.views.querySelector('[data-view="room"]').lastChild.textContent = R.name; return true;
   };
   C.knock = function (door) {
     if (film || C.decorating || tour.step) return;
     const q = WOL.Doors.state(door), S = Weather.scene.S; S.sound('door', { x: 0.5 });
-    if (!q.locked) { C.go(door.to); return; }
+    if (!q.locked) { if (GameState.setting('cabin-opening', '') === door.to) openUp(door.to); else C.go(door.to); return; }
     asks.door = door; lockCard(true); placeCard();
   };
   function shut() { asks.door = null; asks.later = null; asks.pour = null; }
@@ -180,24 +182,30 @@ const Cabin = (function () {
     }
     if (!d || !GameState.fill(n, d.to)) return;
     if (!held || (held.said = (held.said || 0) + 1) % 5 === 1) sound('cup', 0.5);
-    if (GameState.lock(d.to).open) { shut(); tour.step = 'lock'; tour.door = d; if (still.matches || !room().play('lock', d.key)) skip(); } else lockCard();
+    if (GameState.lock(d.to).open) { shut(); GameState.keep('cabin-opening', d.to); tour.step = 'lock'; tour.door = d; if (still.matches || !room().play('lock', d.key)) skip(); } else lockCard();
   }
 
   /* ---------- First times ----------
      In each house a note says welcome, and every room has a small one of its own
      (js/data/letters.js). They come one at a time, after whatever happens there the first
      time, and she goes wherever she likes: nobody takes her anywhere. And every lock that
-     gets full opens with a small scene. A click, Enter or Escape skips it.
+     gets full opens with a small scene. Nothing she touches cuts any of them short (SCENE):
+     they play to the end, and a letter stays until it has been read. Closed in the middle, they
+     come again: a letter is hers only once it was read, and `cabin-opening` remembers the room
+     whose first moment is still to come.
      Which notes she has: the setting `notas-casa`, { 'nieve/cocina': 1, ... } */
 
   const tour = { step: '', door: null, note: '', at: '', told: false, wait: 0, lead: 0, gift: false }, BED = 'nieve/dormitorio';
+  const SCENE = { letter: 1, read: 1, lock: 1, open: 1, gift: 1, arrival: 1 }; let hushed = false;
   const noteText = id => typeof LETTERS !== 'undefined' && typeof LETTERS[id] === 'string' && !!LETTERS[id].trim();
   // Who read the letter of the bedroom when it still came with the living room has that one already
   const kept = () => { const q = GameState.setting('notas-casa', {}); return q && typeof q === 'object' && !Array.isArray(q) ? q : {}; }, found = id => !!kept()[id] || id === BED && GameState.letter('dormitorio') === 'read';
   C.notes = () => typeof LETTERS === 'undefined' ? [] : Object.keys(LETTERS).filter(id => noteText(id) && found(id));
   function due(R) { const h = R.room.split('/')[0]; return [h, R.room].find(id => noteText(id) && !found(id)) || ''; }
   function guide(dt) {
-    const R = room(); if (R && tour.step === 'read' && !LoveNotes.open) noted();          // also when a panel or the box of things closed the note
+    // While a scene lasts there is nothing else to open: the buttons step aside
+    if (hushed !== !!SCENE[tour.step] && C.inside && !film && Shell.holder() === 'cabin') { hushed = !hushed; hold({ dock: !hushed && !C.decorating, sound: hushed || !C.decorating, music: true }); }
+    const R = room(); if (R && tour.step === 'read' && !LoveNotes.open) noted();
     if (!R || film || C.decorating || Panels.current) return;
     const free = !mapOn && !asks.door && !asks.later && !sending && Shell.holder() === 'cabin';
     if (!tour.step && free && typeof Party !== 'undefined' && Party.due(R, dt)) { tour.step = 'party'; hers.on = false; return; }
@@ -215,27 +223,35 @@ const Cabin = (function () {
     if (tour.step === 'night') GoodNight.tick(dt); else if (tour.step === 'party') Party.tick(dt); else if (tour.step === 'arrival') Arrival.tick();
     else if (tour.step === 'read') { if (!LoveNotes.open) noted(); }
     else if (R.playing === 'done') skip();
+    // The window changed its size, and the room was built again: once more from the beginning
+    else if (!R.playing && !(tour.step === 'letter' ? R.play('letter') : tour.step === 'open' ? R.play('open') : R.play(tour.step, (tour.door || {}).key))) skip();
   }
   // Until she has seen the bedroom, the way there stands open
   function ajar(R, dt, free) {
     const to = R.room === 'nieve/altillo' ? BED : R.room === 'nieve/sala' && (tour.lead -= dt) > 0 ? 'nieve/pasillo' : '', d = to && R.doors().find(d => d.to === to); if (!d) return false;
-    if (to === BED && !tour.gift && free && !still.matches) { if ((tour.wait -= dt) > 0) return true; tour.gift = true; if (R.play('gift', d.key)) { tour.step = 'gift'; return true; } }
+    if (to === BED && !tour.gift && free && !still.matches) { if ((tour.wait -= dt) > 0) return true; tour.gift = true; if (R.play('gift', d.key)) { tour.step = 'gift'; tour.door = d; return true; } }
     if (to !== BED || tour.gift || still.matches) d.hold = 1; return false;
   }
-  // She has read it
+  // She has read it. Whatever took it away before that: it comes again
   function noted() {
-    const id = tour.note; tour.step = tour.note = ''; if (!id) return;
+    const id = tour.note; tour.step = tour.note = ''; if (!id) return; if (!LoveNotes.wasRead) { tour.told = false; tour.wait = 1.5; return; }
     GameState.set('notas-casa', Object.assign(kept(), { [id]: 1 })); if (id === BED) GameState.readLetter('dormitorio');
     // Light under the door to the hall, and hearts that show the way. If somebody small lives here already, she runs ahead
     if (id === 'nieve' && GameState.letter('dormitorio') === 'new') { tour.lead = 14; const R = room(), d = R && R.doors().find(d => d.to === 'nieve/pasillo'); if (d && WOL.Arrivals) WOL.Arrivals.beckon(Weather.scene.S, d.key); if (R && WOL.Pack.has('pup')) R.away('pup', 'nieve/altillo'); }
   }
+  // What she touches does nothing: only the good night goes on with a touch, and an arrival once the name stands there
+  const waits = () => !!SCENE[tour.step] && tour.step !== 'arrival';
   // On to what comes next
   function skip() {
     const R = room(), step = tour.step, S = Weather.scene.S; if (!R) { tour.step = ''; return; }
     if (step === 'night') { GoodNight.next(); return; } if (step === 'party') { Party.stop(); return; } if (step === 'arrival') { Arrival.next(); return; }
     R.stop();
-    if (step === 'open' || step === 'gift') tour.step = ''; else if (step === 'letter') { tour.step = 'read'; if (!LoveNotes.show(S.cols / 2, S.rows * 0.4, S, 'letter:' + tour.note)) noted(); }
-    else if (step === 'lock') { const to = tour.door.to; tour.step = ''; const O = still.matches ? null : WOL.Openings.of[WOL.Openings.keyOf(to)]; if (O && O.guest && !(O.guest === 'two' ? WOL.Household.apart : !WOL.Pack.has(O.guest))) { WOL.Household.move(O.guest, to); WOL.Household.land(O.guest); } if (C.go(to, false, O ? null : WOL.Household.inside(to).find(u => u !== 'he' && u !== 'she') || null) && O && room().play('open')) { tour.step = 'open'; tour.door = null; } }
+    if (step === 'open' || step === 'gift') { tour.step = ''; tour.door = null; if (step === 'open') GameState.keep('cabin-opening', ''); } else if (step === 'letter') { tour.step = 'read'; if (!LoveNotes.show(S.cols / 2, S.rows * 0.4, S, 'letter:' + tour.note)) { LoveNotes.wasRead = true; noted(); } }
+    else if (step === 'lock') { const to = tour.door.to; tour.step = ''; openUp(to); }
+  }
+  // In for the first time: that room has something to show
+  function openUp(to) {
+    const O = still.matches ? null : WOL.Openings.of[WOL.Openings.keyOf(to)]; if (O && O.guest && !(O.guest === 'two' ? WOL.Household.apart : !WOL.Pack.has(O.guest))) { WOL.Household.move(O.guest, to); WOL.Household.land(O.guest); } if (C.go(to, false, O ? null : WOL.Household.inside(to).find(u => u !== 'he' && u !== 'she') || null) && O && room().play('open')) { tour.step = 'open'; tour.door = null; GameState.keep('cabin-opening', to); }
   }
   C.partyOver = () => { if (tour.step === 'party') tour.step = ''; }; C.arrivalOver = () => { if (tour.step === 'arrival') tour.step = ''; };
   Object.defineProperty(C, 'busy', { get: () => !!(tour.step || asks.door || film) });
@@ -259,7 +275,7 @@ const Cabin = (function () {
   function gone() {
     if (!C.inside) return;
     if (C.decorating) C.decorate(false);
-    if (tour.step === 'night') GoodNight.stop(); if (typeof Party !== 'undefined') Party.gone(); if (typeof Arrival !== 'undefined') Arrival.stop(); C.inside = false; carry = press = null; shut(); tour.step = tour.note = tour.at = ''; tour.lead = 0; mapOn = false; HouseMap.close(); keys(); hers.on = false; hers.left = 0;
+    if (tour.step === 'night') GoodNight.stop(); if (typeof Party !== 'undefined') Party.gone(); if (typeof Arrival !== 'undefined') Arrival.stop(); C.inside = hushed = false; carry = press = null; shut(); tour.step = tour.note = tour.at = ''; tour.lead = 0; mapOn = false; HouseMap.close(); keys(); hers.on = false; hers.left = 0;
     document.body.classList.remove('in-cabin');
     listen(false);
   }
@@ -770,7 +786,7 @@ const Cabin = (function () {
     keydown(e) {
       if (Panels.current || Shell.holder() !== 'cabin' || e.altKey || film) return;
       if (tour.step === 'party' && (e.key === ' ' || e.key === 'Enter')) { if (e.target.closest && e.target.closest('button, a, input, textarea')) return; e.preventDefault(); if (!e.repeat) Party.blow(true); return; }
-      if (tour.step) { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { if (tour.step !== 'read') { e.preventDefault(); if (tour.step === 'night' && e.key === 'Escape') GoodNight.stop(true); else if (tour.step === 'arrival' && e.key === 'Escape') Arrival.stop(); else if (!e.repeat || tour.step !== 'arrival') skip(); } else if (e.key !== 'Escape' && !e.repeat) { e.preventDefault(); if (!LoveNotes.hurry()) LoveNotes.close(); } } return; }
+      if (tour.step) { if (e.key === 'Escape' || e.key === 'Enter' || e.key === ' ') { if (tour.step !== 'read') { e.preventDefault(); if (tour.step === 'night' && e.key === 'Escape') GoodNight.stop(true); else if (tour.step === 'arrival' && e.key === 'Escape') Arrival.leave(); else if (!e.repeat && !waits()) skip(); } else if (e.key !== 'Escape' && !e.repeat) { e.preventDefault(); if (!LoveNotes.hurry()) LoveNotes.close(); } } return; }
       const letter = e.key.length === 1 ? e.key.toLowerCase() : '';
       if (e.target.closest && e.target.closest('.sift')) return;            // js/ui/sieve.js has keys of its own
       if (e.target.matches && e.target.matches('input')) { if (e.key === 'Escape' || e.key === 'Enter') { e.preventDefault(); e.target.blur(); el.style.focus({ preventScroll: true }); } return; }
@@ -786,7 +802,7 @@ const Cabin = (function () {
       if (letter === 'd' && !C.decorating && C.inside && !mapOn) { e.preventDefault(); C.decorate(true); return; }
       if (e.key === 'Escape') {
         e.preventDefault();
-        if (carry) cancel(); else if (asking) { asking = false; say(); } else if (chosen) choose(null); else if (open === 'styles') { open = 'box'; shelf(); el.style.focus({ preventScroll: true }); } else if (C.decorating) C.decorate(false); else if (asks.door) { shut(); el.deco.focus({ preventScroll: true }); } else if (roomNow() !== 'nieve/sala') C.go('nieve/sala'); else C.leave();
+        if (carry) cancel(); else if (asking) { asking = false; say(); } else if (chosen) choose(null); else if (open === 'styles') { open = 'box'; shelf(); el.style.focus({ preventScroll: true }); } else if (C.decorating) C.decorate(false); else if (asks.door) { shut(); el.deco.focus({ preventScroll: true }); } else if (roomNow() !== hallOf()) C.go(hallOf()); else C.leave();
         return;
       }
       if (!C.decorating || asking) return;
@@ -842,7 +858,7 @@ const Cabin = (function () {
     draw(fb, t, S) { if (film) project(fb, S); },
     click() {
       if (film) { if (film.kind === 'in') film.t = Math.max(film.t, film.long); else if (film.kind === 'back') film.t = film.long; return true; }
-      if (tour.step) { if (tour.step !== 'read' && tour.step !== 'party') skip(); return true; }
+      if (tour.step) { if (tour.step !== 'party' && !waits()) skip(); return true; }
       return C.decorating || C.inside && !!room() && room().slim;
     },
     hot: (S, x, y) => C.decorating && !!room() && (!!carry || !!room().at(x, y))
