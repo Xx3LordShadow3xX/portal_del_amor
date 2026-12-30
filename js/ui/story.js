@@ -95,6 +95,7 @@ const Tale = (function () {
   T.on(d => { if (d.id === 'dibujo' && d.opened) sheet(); });
   N.rule('ceramica', { been: () => Stage.name === 'barro' });
   N.rule('parques', { been: () => Stage.name === 'parques' });
+  N.rule('lluvia', { been: () => Stage.name === 'lluvia' });
   N.rule('sol', { been: () => !!room() && room().room.split('/')[0] === 'sol' });
   N.rule('jardin', { who: () => CHARACTERS[['dog', 'pup', 'saga', 'luna', 'cat'].find(k => WOL.Pack.has(k)) || 'cat'].name });
   for (const id of T.ids) rules[id] = rules[id] || {};

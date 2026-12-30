@@ -44,6 +44,7 @@ const FIRSTS = {
     { id: 'cosecha', color: 'verde', name: 'La primera cosecha', text: `{cosa}. Salió de una semillita y de tu paciencia. De la segunda no sabía que había tanta.` },
     { id: 'barro', color: 'oro', name: 'Lo primero que hiciste con barro', text: `{cosa}. Era un pedazo de tierra y tú le viste forma. Eso mismo hiciste conmigo.` },
     { id: 'parques', color: 'verde', name: 'El primer parqués', text: `Todos apretados en la misma cobija, mirando dos dados. No me acuerdo de quién ganó. Mentira, sí me acuerdo.` },
+    { id: 'lluvia', color: 'azul', name: 'La primera canción con la lluvia', text: `La lluvia puso las gotas y tú el ritmo. Yo puse la guitarra y la cara de bobo.` },
     { id: 'cuadro', color: 'rojo', name: 'El primer cuadro', text: `Lo colgamos chueco. No lo vamos a enderezar nunca.` },
     { id: 'libro', color: 'oro', name: 'El primer libro', text: `Le pusiste título y todo. Ya puedo decir que vivo con una escritora.` },
     { id: 'carrera', color: 'rojo', name: 'La primera carrera', text: `Corrimos como si llegáramos tarde a algo. No llegábamos tarde a nada.` },

@@ -70,6 +70,11 @@ Encontré barro debajo de los rosales. Ve a Pétalos de Rosa y hacemos otra.` },
       text: `Ya somos cuatro. Trae los dados.
 Ve a Noche Estrellada. Tendí la manta junto al lago y puse algo de comer.` },
 
+    { id: 'lluvia', world: 'heart-rain', name: 'Una gotera', go: 'Vamos',
+      hint: 'Arriba, en el altillo, algo suena cuando nadie habla.',
+      text: `Esa gota suena a canción.
+Ve a Lluvia de Corazones y lleva los tazones.` },
+
     { id: 'cine', opens: 'nieve/cine', world: 'cabin', room: 'nieve/sotano', name: 'Una boleta', go: 'Vamos', secret: true,
       hint: 'A veces, entre las páginas de un libro, se queda guardada una sorpresa.',
       text: `Se cayó una boleta de entre las páginas. Función única, dos puestos.

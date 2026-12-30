@@ -106,6 +106,17 @@ const ECONOMY = {
     // Perlitas, for what is in her box: a card filled in, a kind for the first time, a record, a request, a steady hand
     pearls: { card: 2, first: 2, record: 1, ask: 5, find: 2, clean: 1 } },
 
+  /* Playing with the rain (js/game/lluvia/), in goticas, its own money: for every song played to its end, up to `drops`
+     more by how many of them sounded, once for every song in every way of playing, and once for each of the three
+     times the evening wakes in a song. `hearts`: a song for the first time, any other time, and so many a day at the most.
+     `songs`: what it costs to open one before its turn. What there is: js/data/lluvia.js */
+  rain: {
+    play: 4, drops: 8, first: 8, wake: [3, 4, 5], hearts: { first: 8, again: 2, most: 10 }, songs: { aire: 45 },
+    shop: {
+      bowls: { negro: 45, carmen: 80, noche: 130 }, drops: { corazones: 18, petalos: 34, estrellas: 60 }, lights: { velitas: 25, guirnalda: 50, faroles: 75 },
+      cushions: { mochila: 20, nube: 38 }, guitars: { noche: 70, tiple: 120 }
+    }
+  },
   /* Parqués by the lake (js/game/parques/), in hearts: a game that is won, and one that is played to its end, four with
      four pieces or six with two (half an hour). `short`: four with two. `long`: six with four, an hour and a half. `page`: a new moment of her notebook.
      Daditos, its own money: for winning, for playing, for every piece she sends to its cage or up to the sky, for a page, and for the

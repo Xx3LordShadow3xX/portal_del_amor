@@ -69,3 +69,5 @@
 .parques.reading .parques-board { visibility: hidden; pointer-events: none; }
 .parques.narrow .chess-card { top: auto; bottom: 10px; max-height: 34vh; padding: 10px 12px 12px; }
 .parques-door span { top: -26px; }
+
+[data-stage="parques"].on-stage .dock-toast { left: auto; right: max(14px, 1.6vw); }

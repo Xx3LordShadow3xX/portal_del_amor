@@ -224,6 +224,7 @@
     S.tx = L.focus.x + (wide ? S.cols * 0.012 : 0);
     S.ty = wide ? S.hor * 0.475 : S.hor * 0.46;
     S.sig = `${wide} ${wide ? 0 : below}`;
+    if (S.pov) S.pov.place(S);                       // seen from another place (js/game/lluvia/view.js)
     const n = S.cols * S.hor * 2;
     S.lx = new Float32Array(n); S.ly = new Float32Array(n); S.fall = new Float32Array(n);
     S.cover = new Float32Array(n); S.veilCover = new Float32Array(n);
@@ -978,7 +979,7 @@
     for (const q of S.motes) {
       if (q.k <= 0) continue;
       q.k -= dt / q.life;
-      q.vy += 46 * dt; q.x += q.vx * dt; q.y += q.vy * dt;
+      q.vy += 46 * S.fine * dt; q.x += q.vx * dt; q.y += q.vy * dt;
       if (q.vy > 0 && q.y > q.floor) {
         if (q.kind && q.y > S.hor && q.seed > 0.5) ripple(S, q.x, q.y, 2.5, 0.5, 0.6, q.c);
         q.k = 0;
@@ -1028,7 +1029,7 @@
   }
   function reset(d, layer, S) {
     const R = S.rand, o = layer.o;
-    d.l = lerp(o.len[0], o.len[1], R()); d.v = lerp(o.speed[0], o.speed[1], R());
+    d.l = lerp(o.len[0], o.len[1], R()) * S.fine; d.v = lerp(o.speed[0], o.speed[1], R()) * S.fine;
     d.y = -R() * 14; d.x = R() * S.cols; d.g = S.hor + (S.floor - S.hor) * lerp(o.ground[0], o.ground[1], R());
   }
 
@@ -1318,7 +1319,7 @@
   const TRAIL = Array.from('♥♥♥♡·').map(glyph);
   const FAR = ['far'], MID = ['mid'], CLOSE = ['close'];
 
-  WOL.defineTheme('heart-rain', {
+  const theme = {
     accent: '#ff66a3',
     wind: 'rain',
     grade: { bloom: 1.05, vignette: 0.5, gain: 1.04, smooth: 0.7, grain: 0.02, glassTint: [0.075, 0.035, 0.085] },
@@ -1352,10 +1353,10 @@
       S.duo = { kiss: false, pose: 'standing', shelter: false, stay: 0, windy: 0, gaze: 0, next: 9 + S.rand() * 12, boom: 0, umbrella: { a: 0.04, v: 0, wind: 0 } };
       S.sighs = []; S.nextDrop = 0;
       place(S);
-      makePair(S); seat(S);
-      S.pets = WOL.cameos(S, pets);
+      if (S.pov) S.pov.people(S);
+      else { makePair(S); seat(S); S.pets = WOL.cameos(S, pets); }
       S.rain = makeRain(S);
-      S.hearts = makeHearts(S);
+      S.hearts = S.pov ? S.pov.hearts : makeHearts(S);
       // Start in the middle of the storm: spread hearts over the whole fall
       for (let i = 0; i < 46 * clamp(S.cols / 230, 0.5, 1.1); i++) { const p = S.hearts.spawn(); if (p) { p.x = S.rand() * S.cols; p.y = S.rand() * (p.g - 8); } }
     },
@@ -1365,7 +1366,7 @@
       // The card can appear or move after the start
       const wide = L.wide && S.cols > S.rows * 1.5, below = L.card ? L.card.y0 - 1 : S.rows * 0.5;
       if (`${wide} ${wide ? 0 : below}` !== S.sig) place(S);
-      S.tx = L.focus.x + (wide ? S.cols * 0.012 : 0);
+      if (!S.pov) S.tx = L.focus.x + (wide ? S.cols * 0.012 : 0);
       S.glide += (S.tx - S.glide) * (S.t < 0.4 ? 1 : damp(1.8, dt));
       if (Math.abs(S.glide - S.hx) > 1) { S.hx = S.glide; aim(S); }
       else if (Math.abs(S.hx - S.hills.at) > 5 && Math.abs(S.glide - S.tx) < 1) bakeHills(S);
@@ -1406,13 +1407,16 @@
         } else if (S.linger < 0 && q.idle < 5) { S.linger = 0.9 + S.rand() * 1.3; swell(S, q.x, y, 8 + S.rand() * 5, 1.5, 0.45); }
       }
 
-      seat(S);
-      stepPair(S, dt); stepSighs(S, dt);
-      lightPair(S);
-      S.couple.update(dt);
-      if (S.pets) S.pets.update(dt);
+      if (S.pov) S.pov.update(S, dt);
+      else {
+        seat(S);
+        stepPair(S, dt); stepSighs(S, dt);
+        lightPair(S);
+        S.couple.update(dt);
+        if (S.pets) S.pets.update(dt);
 
-      stepBow(S, dt);
+        stepBow(S, dt);
+      }
       stepRain(S, dt);
       S.hearts.update(dt);
       stepSplashes(S, dt);
@@ -1451,12 +1455,15 @@
       { name: 'shore', draw: drawShore },
       { name: 'mirror', draw: drawMirror },
       { name: 'ripples', draw(fb, t, S) { drawRipples(fb, t, S); drawSwells(fb, t, S); } },
+      { name: 'pier', draw(fb, t, S) { WOL.LluviaPier.draw(fb, S); }, when: S => !!WOL.LluviaPier && WOL.LluviaPier.on(S) },       // js/game/lluvia/pier.js
       { name: 'far rain', draw(fb, t, S) { S.hearts.draw(fb, FAR); drawRain(fb, S, S.rain[0]); } },
       { name: 'rain', draw(fb, t, S) { drawRain(fb, S, S.rain[1]); S.hearts.draw(fb, MID); } },
       { name: 'couple', draw: drawPair },
-      { name: 'pets', draw(fb, t, S) { S.pets.draw(fb, 'pets'); } },
+      { name: 'pets', draw(fb, t, S) { S.pets.draw(fb, 'pets'); if (WOL.LluviaPier && WOL.LluviaPier.on(S)) WOL.LluviaPier.draw(fb, S, true); } },
       { name: 'near', draw(fb, t, S) { S.hearts.draw(fb, CLOSE); drawRain(fb, S, S.rain[2]); } },
       { name: 'splashes', draw: drawSplashes }
     ]
-  });
+  };
+  WOL.defineTheme('heart-rain', theme);
+  WOL.HeartRain = { theme, smallHeart, facing, ripple, swell, mote, beat };       // for the song of the rain (js/game/lluvia/)
 })();
