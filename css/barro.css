@@ -1,0 +1,42 @@
+/* ========================================
+   CSS / BARRO
+   The pottery workshop (js/game/barro/): the canvas over the scene, and what is only here.
+   Card, steps, bubble and buttons are those of chess and kitchen.
+   ======================================== */
+
+.barro .clay-show { position: absolute; left: 0; top: 0; touch-action: none; cursor: grab; }
+.stage:not([inert]) .barro .clay-show, .stage:not([inert]) .barro .chess-card { pointer-events: auto; }
+.barro .clay-show.held { cursor: grabbing; }
+.barro .clay-show:focus-visible { outline: none; }
+.barro .chess-say { z-index: 2; pointer-events: none; }
+.clay-wheel { display: flex; align-items: center; gap: 6px; margin-top: 12px; }
+.clay-wheel span { flex: 1; font-size: 13px; opacity: .85; }
+.clay-wheel .chip { padding-inline: .8em; }
+.barro .chess-big { margin-top: 12px; }
+.barro.narrow .chess-card { top: auto; bottom: 10px; max-height: 38vh; padding: 10px 12px 12px; }
+.barro.narrow .cook-todo li:not(.now) { display: none; }
+.clay-count { margin: 0 0 6px; font-size: 12.5px; opacity: .8; }
+.clay-title { margin: 12px 0 6px; font-size: 13px; opacity: .85; }
+.clay-chips { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 10px; }
+.clay-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(50px, 1fr)); gap: 6px; }
+.clay-pick { display: grid; place-items: center; min-height: 50px; padding: 4px; border: 0; border-radius: 14px; background: rgba(255, 255, 255, .06); color: inherit; cursor: pointer; transition: background .2s, transform .2s; }
+.clay-pick:hover { background: rgba(255, 255, 255, .14); }
+.clay-pick:active { transform: scale(.95); }
+.clay-pick[aria-pressed="true"] { background: rgba(255, 214, 150, .24); box-shadow: inset 0 0 0 1.5px rgba(255, 224, 170, .8); }
+.clay-pick canvas, .clay-pic canvas { display: block; max-width: 100%; }
+.clay-pic { display: grid; place-items: end center; height: 70px; }
+.clay-half { display: grid; gap: 6px; }
+.clay-half .fish-on { display: flex; align-items: center; gap: 12px; width: 100%; text-align: left; }
+.clay-half canvas { flex: none; }
+.clay-half b, .clay-half span { display: block; }
+.clay-half span { font-size: 12.5px; opacity: .8; }
+.clay-pay { display: grid; gap: 5px; margin: 14px 0; padding: 0; list-style: none; }
+.clay-pay li { display: flex; align-items: baseline; gap: 10px; }
+.clay-pay b { min-width: 3.2em; }
+.clay-pay .crown { width: 13px; height: 13px; vertical-align: -1px; }
+.clay-one { margin-bottom: 14px; }
+@media (prefers-reduced-motion: reduce) { .clay-pick { transition: none; } .clay-pick:active { transform: none; } }
+.barro .fish-toast { right: auto; left: 50%; top: 18px; transform-origin: 0 0; }
+.barro:not(.narrow) .fish-toast { left: 34%; }
+.barro .cook-todo li::before { left: 0; width: 34px; text-align: center; }
+.barro .box .chess-tabs { flex-wrap: wrap; gap: 5px; } .barro .box .chess-tabs .chip { padding: .42em .8em .5em; font-size: 13.5px; }

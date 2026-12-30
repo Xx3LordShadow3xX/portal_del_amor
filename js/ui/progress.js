@@ -42,6 +42,7 @@
       ['cook', 'Cocinar', 'Toca la estufa.', [['+' + K.first, 'por cada receta nueva'], ['+' + K.again, 'cada vez que la repitas'], ['+' + K.grand, 'por la última del recetario']]],
       ['garden', 'Cuidar el jardín', 'Toca la mesa de las macetas.', [['+' + J.first, 'por la primera cosecha de cada planta'], ['+' + J.rare, 'si sale la rara'], [to(J.again), 'por las demás cosechas'], ['+' + J.ask, 'por cada encargo']]],
       ['fish', 'Pescar', 'Toca la caña, en Cerezos en Flor.', [[to(P.first), 'por cada pez nuevo, según lo raro que sea'], [to(P.again), 'por los demás'], ['+' + P.ask, 'por cada encargo']]],
+      ...(!WOL.Story || WOL.Story.has('ceramica') ? [['clay', 'Hacer cerámica', 'Toca el torno, en Pétalos de Rosa.', [['+' + E.barro.first, 'por la primera pieza de cada forma'], ['+' + E.barro.again, 'por las demás'], ['+' + E.barro.ask, 'por cada encargo']]]] : []),
       ['paint', 'Pintar', 'Toca un caballete.', [['+' + R.paint.hearts, 'por cada cuadro, hasta ' + R.paint.perDay + ' al día']]],
       ['write', 'Escribir un libro', 'Toca un escritorio.', [['+' + R.write.hearts, 'por cada libro que empieces']]]
     ].filter(([use]) => T.has(at[use] || 'casa')).map(([use, name, where, l]) => '<li>' + Signs.picture(use) + '<div><b>' + name + '</b><small>' + where + '</small><ul>' + l.map(([n, how]) => '<li><b>' + n + ' ' + HEART + '</b> ' + how + '</li>').join('') + '</ul></div></li>').join('');

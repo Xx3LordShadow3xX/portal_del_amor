@@ -200,5 +200,42 @@ const TOURS = (function () {
       { say: 'Y en el cuaderno, los de aquí tienen su propio capítulo: Bajo el hielo.', look: () => K.way(0) }
     ]]
   };
+  /* ---------- The workshop: the whole way of a first bowl ---------- */
+
+  const step = (id, say, o) => Object.assign({ when: K => K.waits(id), say, look: K => K.hands, hand: true, free: '.clay-tools .chess-big', until: K => !K.waits(id), rest: 0.5 }, o);
+  N.barro = {
+    name: 'Tu primer cuenquito', about: 'De una bola de barro a algo que se queda en la casa. Yo te voy diciendo, y tú lo haces.', sub: 'Vas a quedar embarrada, y eso es lo bueno', hi: 'Hoy te enseño a hacer un cuenquito.', names: ['La bola y el torno', 'Subirlo y darle forma', 'El pie y el esmalte', 'El fuego y tu taller'],
+    end: { title: 'Ya eres ceramista', about: 'Todo lo demás es esto mismo con más confianza. Asas, picos, orejas, sellos: cada forma te enseña una cosa nueva.', go: 'Al taller', sub: 'Haz lo que quieras', say: 'Listo, ceramista. Ahora manda tú, que yo te paso el agua.' },
+    chapters: K => [[
+      { go: () => K.home(), say: () => N.barro.hi + ' Toca aquí.', look: () => K.main, tap: true, when: () => !K.half, until: () => K.view === 'pick' },
+      { when: () => !K.half, say: 'Estas son las formas. Empecemos por el cuenquito, que perdona todo.', look: () => K.tile, until: () => K.view === 'of' },
+      { when: () => !K.half, say: 'Y este es el barro. El rojo es el más noble. Dale a Empezar.', look: () => K.main, until: () => K.view === 'work' },
+      { go: () => K.from(), say: 'Aquí a la derecha siempre ves en qué paso vas. Y si no sabes cómo se hace uno, el botón grande lo hace por ti una vez.', look: '.clay-tools .chess-big' },
+      step('amasar', 'Primero se amasa, para sacarle el aire. Aprieta la bola, arrastra hacia abajo y suelta.'),
+      step('center', 'Ahora hay que centrarlo. Tócalo, deja apretado y quédate quieta. El torno hace el resto.'),
+      step('open', 'Mira qué quietecito quedó. Tócalo en el centro y arrastra hacia abajo, y después hacia un lado, para abrirlo.')
+    ], [
+      { go: () => K.from(), say: 'Ya hay un hueco. Ahora vamos a subir la pared.', look: () => K.hands, when: () => K.waits('pull') },
+      step('pull', 'Toca la pared abajo y sube despacito, hasta pasar el borde. Varias subidas suaves, mejor que una fuerte.'),
+      step('shape', 'Las cuentas son el dibujo. Toca la pared y llévala hasta ellas: donde quede bien, se vuelven doradas.', { free: '.clay-tools .chess-big, .clay-tools .pill' }),
+      step('borde', 'Qué bonito. Pásale la esponja por el borde, para que después dé gusto beber de ahí.'),
+      step('alambre', 'Y ahora el alambre: deslízalo de un lado al otro, por debajo, de una sola pasada.')
+    ], [
+      { go: () => K.from(), say: 'Esto se deja orear hasta que quede como cuero. Aquí le hacemos trampa, con un abanico.', look: () => K.hands, when: () => K.waits('secar') },
+      step('secar', 'Abanícalo de lado a lado hasta que se aclare.'),
+      step('pie', 'De cabeza. Con la herramienta, sigue la línea: así le sale su pie.'),
+      step('sellos', 'Aquí se le pueden hundir sellos o rayarlo. Haz lo que quieras, o nada, y le das a Listo.', { free: '.clay-tools button' }),
+      step('pintar', 'Y aquí se pinta. Escoge un color y pásale el pincel. Cuando te guste, Listo.', { free: '.clay-tools button' }),
+      step('horno1', 'Primer fuego. Llévalo hasta el horno: sale duro, pero todavía bebe agua.'),
+      step('esmaltar', 'El esmalte. Escoge uno, baja la pieza hasta el fondo y súbela. Ahora se ve polvoso; el color de verdad lo pone el fuego.', { free: '.clay-tools button' })
+    ], [
+      { go: () => K.from(), say: 'Ahora sí, el fuego grande. De aquí salen las sorpresas.', look: () => K.hands, when: () => K.waits('cargar') },
+      step('cargar', 'Llévalo a la boca del horno.'),
+      step('quemar', 'Échale leña. Mira los tres conos: cuando se doble el del medio, cierra.', { free: '.clay-tools .chess-big' }),
+      step('abrir', 'Ya se enfrió. Corre la puerta despacio, que quiero verte la cara.'),
+      { when: () => K.view === 'made', say: 'Míralo. Lo hiciste tú, desde la bola.', look: '.clay-pay', mood: 'cheer' },
+      { say: 'Con las chispitas compras barros, esmaltes, sellos y formas nuevas en la tienda. Y tus piezas se ponen en la casa, como cualquier cosa.', look: '.clay-pay', rest: 0 }
+    ]]
+  };
   return N;
 })();

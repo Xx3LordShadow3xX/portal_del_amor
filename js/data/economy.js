@@ -106,6 +106,11 @@ const ECONOMY = {
     // Perlitas, for what is in her box: a card filled in, a kind for the first time, a record, a request, a steady hand
     pearls: { card: 2, first: 2, record: 1, ask: 5, find: 2, clean: 1 } },
 
+  /* The pottery workshop (js/game/barro/), in hearts: the first piece of each kind, any other one (at the most `most` a day,
+     and after that one each), a request. `sparks`: chispitas, its own money, for what is in js/data/barro.js: a piece, a
+     technique for the first time, the outline followed closely, luck in the kiln, a request */
+  barro: { first: 12, again: 2, most: 12, ask: 3, sparks: { piece: 4, tech: 2, line: 2, luck: 3, ask: 4 } },
+
   /* How many hearts fill the lock of each door. 0: never locked. What she has put
      in stays in. A room that is not named here has no lock */
   rooms: {

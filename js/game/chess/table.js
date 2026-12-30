@@ -4,7 +4,7 @@
    he, or one of the animals.
 
      ChessTable.set({ x, edge, size, half, foot, right })   in pixels of the page: the middle of the board, the far edge of
-                                         the table, how tall he would stand, how wide half the board is, where it and the table end
+                                         the table, how tall he would stand, how wide half the board is, where it and the table end; him: where he stands, if not behind the middle
      ChessTable.decor = { cloth, things: [{ id, s, d, v }] }   what lies on it. s: left -1 or right 1 of the board, d: how far
                                          from it, v: how far from the far edge. null: the candles and the cocoa
      ChessTable.boxes()  ChessTable.where(x, y, id)   where the things are, and a place in pixels as { s, d, v }
@@ -59,7 +59,7 @@ const ChessTable = (function () {
 
   T.draw = function (fb, S, dt) {
     if (!q) return; t += dt; const R = Weather.renderer, { cols, rows } = fb, sig = cols + 'x' + rows + JSON.stringify(q) + (T.decor && T.decor.cloth || ''); if (sig !== key || !desk || desk.n !== fb.n) { key = sig; plank(fb, S); } if (forS !== S) { forS = S; him = null; }
-    const [hx, ey] = R.toCells(q.x, q.edge), scale = R.toCells(q.size, 0)[0];
+    const [hx, ey] = R.toCells(q.him || q.x, q.edge), scale = R.toCells(q.size, 0)[0];
     // Changing places: one goes down behind the table, the other comes up
     if (who !== wish) { up -= dt / 0.28; if (up <= 0) { up = 0; who = wish; him = null; mood = 'wait'; next = 0.6; } } else { low = Math.max(0, low - dt); up += ((low > 0 ? 0.42 : 1) - up) * Math.min(1, dt * 7); } const down = (1 - up) * scale * 0.62 / S.aspect, light = { rimSide: -1, rimPower: 0.5, show: 0.9, warm: 0.5 };
     if (!him && who === 'him') him = WOL.placeCouple(S, { only: 'he', x: hx, y: 0, scale, pose: 'standing', facing: 'front', lighting: light });

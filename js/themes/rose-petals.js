@@ -358,6 +358,7 @@
 
   // Where things go. Everything is relative to the open side of the screen.
   function stage(S) {
+    if (S.pov) return S.pov;                            // the workshop under the arch (js/game/barro/workshop.js) looks at it from elsewhere
     const L = S.layout, c = L.card, a = S.aspect, tall = S.cols < S.rows * a;
     const x0 = c && L.wide ? c.x1 : c || tall ? 0 : S.W * 0.3, x1 = S.W;
     const h = L.wide && !tall ? S.H : (c ? c.y0 * a : S.H * 0.5);   // height that is free of the card
@@ -527,7 +528,7 @@
 
   // Bushes in front: low in the middle where the great rose stands, high at the sides
   function bakeBushes(S) {
-    const G = S.G, u = G.u, P = S.painter(S.cols, S.rows), R = Noise.rng(5), W = S.W, H = S.H, w = (G.x1 - G.x0) / 2;
+    const G = S.G, u = G.u, P = S.painter(S.cols, S.rows), R = Noise.rng(5), W = S.W, H = G.floor || S.H, w = (G.x1 - G.x0) / 2;
     const height = x => (5 + 24 * Math.pow(clamp(Math.abs(x - G.cx - 6 * u) / w, 0, 1.25), 2.1) + 5 * Noise.noise2(x * 0.045 / u, 8)) * u * (x < G.x0 ? 0.75 : 1);
     P.paint(ctx => {
       // Clumps from back to front, each a fan of leaves lit on its crown
@@ -788,7 +789,7 @@
     S.landNow = new FrameBuffer(S.cols, S.rows, S.atlas).copyFrom(S.land); S.landDusk = 0; S.recolour = false;
     const arch = bakeArch(S);
     S.wood = arch.wood; S.vines = arch.leaves; S.bushes = bakeBushes(S); S.archSpans = columnsOf([S.wood, S.vines], S.cols, S.rows);
-    S.skyLayer = new Sliced(S, 0, S.rows, 6); S.archLayer = new Sliced(S, 0, S.rows, 6); S.bushLayer = new Sliced(S, (S.H - 40 * G.u) / a, S.rows, 4);
+    S.skyLayer = new Sliced(S, 0, S.rows, 6); S.archLayer = new Sliced(S, 0, S.rows, 6); S.bushLayer = new Sliced(S, ((G.floor || S.H) - 40 * G.u) / a, S.rows, 4);
 
     // Everything about the sun that only depends on the cell
     const n = S.cols * S.rows, arr = () => new Float32Array(n);
@@ -1388,7 +1389,7 @@
   }
 
   function drawBushes(fb, t, S) {
-    const wx = S.wind.x, u = S.G.u, H = S.H;
+    const wx = S.wind.x, u = S.G.u, H = S.G.floor || S.H;
     lay(fb, S.bushLayer.next((r0, r1) => {
       const sub = S.sub.clear();
       bend(sub, S.bushes, r0, r1, S.now.leaf, (x, y) => (wx * 3 + Noise.noise3(x * 0.04 / u, y * 0.03 / u, t * 0.6 + 9) * 1.3) * clamp((H - y) / 24, 0, 1.2) * u);
@@ -1523,6 +1524,7 @@
     }
   }
   const MOTE = Array.from('·•∘').map(glyph), FAR = ['far'], MID = ['mid'], CLOSE = ['close'];
+  WOL.RoseGarden = { setup, update, sky: drawSky, arch: drawArch, bushes: drawBushes, flies: drawFlies, dust: drawDust };
 
   WOL.defineTheme('rose-petals', {
     accent: '#ff5a6e',

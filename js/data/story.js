@@ -60,6 +60,11 @@ Lo pintaste y ahora existe. Ve a Día Soleado.` },
 Son semillas. Creo que quiere que las siembres.
 En la terraza te puse una mesita con macetas.` },
 
+    { id: 'ceramica', world: 'rose-petals', name: 'Dice que fue el viento', go: 'Vamos',
+      hint: 'Cuando recojas tu primera cosecha, sobra una matera. No la pierdas de vista.',
+      text: `{cat} tumbó la matera. Dice que fue el viento.
+Encontré barro debajo de los rosales. Ve a Pétalos de Rosa y hacemos otra.` },
+
     { id: 'cine', opens: 'nieve/cine', world: 'cabin', room: 'nieve/sotano', name: 'Una boleta', go: 'Vamos', secret: true,
       hint: 'A veces, entre las páginas de un libro, se queda guardada una sorpresa.',
       text: `Se cayó una boleta de entre las páginas. Función única, dos puestos.
