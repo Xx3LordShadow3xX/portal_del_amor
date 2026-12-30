@@ -12,14 +12,36 @@
 (function () {
   const D = KitchenArt.define, mix = KitchenArt.mix, TAU = Math.PI * 2, STEEL = ['#565b6c', '#a9b1c2', '#f2f6fb'], WOOD = ['#6e3f22', '#b97b45', '#e6b377'], NORI = ['#0e1c18', '#23402f', '#4c6e56'];
 
-  /* ---------- The knife, as she sees it: it points away from her ---------- */
+  /* ---------- The knife ----------
+     Drawn once from the side, tip to the front: l runs from the heel (0) to the tip (300) and back to the end of
+     the handle (-192), h from the edge (0) up to the back (64). LAY says how that lies in the picture:
+       up 0   flat on the table, pointing away from her        up 1   in her hand, upright, seen a little from the left
+     KitchenArt.SLANT: so much to the left for each step away from her. The same slant is in what it cuts (steps.js, chop) */
 
-  const HANDLE = N => ({ madera: ['#4a2414', '#8a4e2c', '#c98a58'], cerezo: ['#a83a5c', '#ff9fb8', '#ffe4ec'], noche: ['#1c2048', '#3d4a94', '#93a4e8'], girasol: ['#8a5a10', '#f2ac24', '#ffe9a0'], menta: ['#2f7a62', '#8fd8bc', '#e4fff4'], oro: ['#7a4a10', '#d9a43c', '#fff0b0'] })[N] || ['#4a2414', '#8a4e2c', '#c98a58'];
-  KitchenArt.KNIVES = ['madera', 'cerezo', 'noche', 'girasol', 'menta', 'oro'];
-  D('chef', 110, 360, (c, o, B) => {
-    const h = HANDLE(o.look || KitchenArt.knife), gold = (o.look || KitchenArt.knife) === 'oro'; B.path([[50, 8], [60, 12], [84, 120], [88, 226], [40, 226], [42, 120]], B.linear(40, 10, 90, 220, gold ? '#fff6d0' : '#ffffff', gold ? '#f0cf7c' : '#cdd5e2', gold ? '#b98a34' : '#8e97aa')); B.path([[50, 8], [54, 10], [52, 120], [52, 226], [40, 226], [42, 120]], gold ? '#8a6420' : '#5c6376'); B.line([[62, 40], [74, 130], [78, 214]], 4, '#ffffff'); B.line([[84, 128], [87, 222]], 3, gold ? '#fff4c0' : '#eef3fb');
-    B.box(36, 220, 54, 18, 6, gold ? h : STEEL); B.box(42, 232, 42, 122, 16, h); for (const y of [262, 294, 326]) B.oval(62, y, 5, 5, '#f6e4c0'); B.line([[50, 246], [50, 340]], 4, 'rgba(255,255,255,.4)');
-  });
+  const HANDLE = N => ({ madera: ['#3a1a10', '#84452a', '#cf8f5a'], cerezo: ['#a83a5c', '#ff9fb8', '#ffe4ec'], noche: ['#1c2048', '#3d4a94', '#93a4e8'], girasol: ['#8a5a10', '#f2ac24', '#ffe9a0'], menta: ['#2f7a62', '#8fd8bc', '#e4fff4'], oro: ['#7a4a10', '#d9a43c', '#fff0b0'] })[N] || ['#3a1a10', '#84452a', '#cf8f5a'];
+  // Back, face, edge
+  const BLADE = N => ({ cerezo: ['#8c6a84', '#dcc2d2', '#fff4f8'], noche: ['#23284e', '#5c6aa6', '#dfe6ff'], girasol: ['#7a7264', '#d6cfbc', '#fffbe8'], menta: ['#5c7f7a', '#bcd9d2', '#f4fffb'], oro: ['#8a5c18', '#e6b84c', '#fff6cc'] })[N] || ['#59627a', '#b9c2d2', '#ffffff'];
+  KitchenArt.KNIVES = ['madera', 'cerezo', 'noche', 'girasol', 'menta', 'oro']; const SLANT = KitchenArt.SLANT = 0.8;
+  function flower(B, x, y, r, col, eye, n) { for (let i = 0; i < n; i++) { const f = i / n * TAU + 0.3; B.oval(x + Math.cos(f) * r, y + Math.sin(f) * r, r * 0.72, r * 0.5, col, f); } B.oval(x, y, r * 0.5, r * 0.5, eye); }
+  const MARK = {
+    cerezo: B => { flower(B, 44, 40, 11, '#ff7fa4', '#fff0b8', 5); flower(B, 78, 47, 7, '#ff9fb8', '#fff0b8', 5); }, noche: B => { for (const [x, y, r] of [[34, 46, 5], [62, 34, 3.4], [88, 50, 4.4], [118, 40, 3], [146, 51, 3.6]]) { B.oval(x, y, r * 1.7, r * 0.5, '#fff3b8'); B.oval(x, y, r * 0.5, r * 1.7, '#fff3b8'); } },
+    girasol: B => flower(B, 48, 40, 13, '#f2ac24', '#6a3a14', 9), menta: B => { B.path([[28, 34], [48, 58, 74, 42], [52, 24, 28, 34]], '#4fae8c'); B.line([[32, 36], [68, 42]], 2.5, '#e4fff4'); }, oro: B => { B.oval(42, 46, 9, 8, '#c22c48').oval(56, 46, 9, 8, '#c22c48'); B.path([[34, 43], [64, 43], [49, 24]], '#c22c48'); }
+  };
+  const EDGE = [[4, 0], [130, -3], [248, -2, 304, 48]], SHAPE = [...EDGE, [262, 64, 190, 66], [0, 68]];
+  function knife(c, B, look) {
+    const h = HANDLE(look), [dark, face, light] = BLADE(look);
+    B.path(SHAPE, B.linear(0, 66, 0, 0, dark, face, mix(face, light, 0.35), light)); c.save(); c.beginPath(); c.moveTo(4, 0); c.lineTo(130, -3); c.quadraticCurveTo(248, -2, 304, 48); c.quadraticCurveTo(262, 64, 190, 66); c.lineTo(0, 68); c.clip();
+    // Light runs across the steel, the ground edge is bright, the back is dark
+    for (const [x, w, k] of [[96, 34, 0.42], [142, 11, 0.5], [232, 22, 0.34]]) B.path([[x, 0], [x + w, 0], [x + w + 34, 66], [x + 34, 66]], 'rgba(255,255,255,' + k + ')'); B.path([[4, -4], [130, -4], [250, -4, 308, 48], [240, 13, 130, 11], [4, 13]], light); B.line([[4, 14], [130, 12], [236, 13, 298, 48]], 2.5, mix(dark, face, 0.45)); if (MARK[look]) MARK[look](B); c.restore(); B.line([[0, 67], [190, 65], [262, 63, 303, 48]], 4, mix(dark, '#10101c', 0.35)); B.line([[2, 64], [4, 2]], 3, dark);
+    // Handle: a neck of steel, wood that fits the hand, three rivets
+    c.save(); c.translate(0, -5); c.scale(1.24, 1.13); B.path([[-128, 12], [-156, 10, -154, 34], [-152, 62, -126, 60], [-84, 54, -44, 60], [-14, 64], [-14, 22], [-50, 24, -86, 20]], B.linear(0, 64, 0, 14, h[2], h[1], h[1], h[0])); B.line([[-138, 54], [-84, 49, -22, 57]], 4, mix(h[2], '#ffffff', 0.35)); for (const x of [-36, -76, -116]) { B.oval(x, 37, 6, 6, h[0]); B.oval(x - 1, 38, 4, 4, '#ffeec4'); } c.restore();
+    B.path([[-20, 19], [4, 8], [4, 66], [-20, 65]], B.linear(0, 66, 0, 10, '#f4f7fc', '#aab3c6', '#5a6278')); B.line([[-8, 60], [-8, 20]], 3, 'rgba(255,255,255,.7)');
+  }
+  const flat = [-0.1, -0.84, 0.86, -0.08], held = [-0.98 * SLANT / Math.hypot(1, SLANT), -0.98 / Math.hypot(1, SLANT), 0, -1.66];
+  // The middle of the picture is the edge, half way along the blade
+  D('chef', 480, 660, (c, o, B) => { const u = o.up || 0, m = flat.map((v, i) => v + (held[i] - v) * u); c.transform(m[0], m[1], m[2], m[3], 240 - 150 * m[0], 330 - 150 * m[1]); knife(c, B, o.look || KitchenArt.knife); });
+  // For the shelf: upright, all of it
+  D('chef-shelf', 130, 480, (c, o, B) => { c.transform(0, -1, 1.35, 0, 22, 312); knife(c, B, o.look || KitchenArt.knife); });
 
   /* ---------- Bowls and boxes that hold what goes on ---------- */
 

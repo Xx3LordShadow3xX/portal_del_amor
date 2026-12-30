@@ -14,7 +14,7 @@
   const KINDS = {
     plates: { one: 'plate', ids: A.PLATES, art: 'plate', wide: 124, names: W.plates, usual: W.usual, about: W.usualAbout, on: 'En la mesa', take: 'Llevármelo por ', mine: 'Tuyo', none: 'Tuyos' },
     boards: { one: 'board', ids: A.BOARDS, art: 'board', wide: 128, names: W.boards, usual: W.usualBoard, about: W.usualBoardAbout, on: 'En la mesa', take: 'Llevármela por ', mine: 'Tuya', none: 'Tuya' },
-    knives: { one: 'knife', ids: A.KNIVES.filter(k => k !== 'madera'), art: 'chef', wide: 44, names: W.knives, usual: W.usualKnife, about: W.usualKnifeAbout, on: 'En tus manos', take: 'Llevármelo por ', mine: 'Tuyo', none: 'Tuyo' }
+    knives: { one: 'knife', ids: A.KNIVES.filter(k => k !== 'madera'), art: 'chef-shelf', wide: 48, names: W.knives, usual: W.usualKnife, about: W.usualKnifeAbout, on: 'En tus manos', take: 'Llevármelo por ', mine: 'Tuyo', none: 'Tuyo' }
   };
   let kind = 'plates', Q = KINDS.plates, look = null, tiles = {}, tabs = {}, foot = null, grid = null, dish = 'd-ebi', drop = 0;
   const bag = () => { const d = K.bag(); if (!Array.isArray(d[kind])) d[kind] = []; return d; }, price = id => PRICES[kind][id], has = id => !id || bag()[kind].includes(id) || price(id) === 'todo' && K.count() === RECIPES.length, mine = () => bag()[Q.one] || '', name = id => id ? Q.names[id] : Q.usual;
@@ -42,7 +42,7 @@
 
   function tick(dt) {
     drop = Math.min(1, drop + dt * 4); const up = (1 - drop) * (1 - drop) * 26; K.desk(); if (kind === 'plates') { E.pic('board', 500, 336, 800); E.pic(dish, 500, 316 - up, 620); return; }
-    E.pic('board', 500, 336 - (kind === 'boards' ? up : 0), 800); for (let i = 0; i < 4; i++) E.pic('tomato-slice', 330 + i * 46, 352 + (i & 1) * 8, 112); E.pic('chef', 652, 322 - (kind === 'knives' ? up : 0), 132, null, { turn: kind === 'knives' ? 0.42 : 0.3 });
+    E.pic('board', 500, 336 - (kind === 'boards' ? up : 0), 800); for (let i = 0; i < 4; i++) E.pic('tomato-slice', 330 + i * 46, 352 + (i & 1) * 8, 112); E.pic('chef', 690, 300 - (kind === 'knives' ? up : 0), 480, { up: 0 });
   }
   // She leaves with one on the table that is not hers: the next dish comes on her own
   function back() { if (look !== null) { look = null; lay(mine()); } }

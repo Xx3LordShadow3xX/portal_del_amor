@@ -159,7 +159,7 @@ const RECIPES = [
     { v: 'fry', at: 'pan', n: 3, art: 'chorizo', w: 128, flip: true, t: 'Los chorizos', say: 'Los chorizos, doraditos.' },
     { v: 'fry', at: 'pan', n: 3, art: 'ground', w: 118, flip: true, t: 'La carne molida', say: 'La carne molida con su hogao.' },
     { v: 'crack', at: 'pan', n: 1, keep: true, t: 'El huevo', say: 'Y el huevo encima de todo. La yema es mía, ya sabes.' },
-    { v: 'place', at: 'platter', n: 9, each: true, what: [['rice', 186], ['beans', 186], ['ground', 158, { done: 1 }], ['chicharron', 180], ['chorizo', 168], ['yolk', 134], ['tajada', 128], ['avocado', 88], ['disc', 122, { color: '#f6d99a', edge: '#c98a3c', spots: 1, done: 1 }]], t: 'Sirve la bandeja', say: 'A ver si cabe todo. Siempre cabe.' }] },
+    { v: 'place', at: 'platter', n: 9, each: true, what: [['rice', 186], ['beans', 186], ['ground', 158, { done: 1 }], ['chicharron', 180], ['chorizo', 168], ['yolk', 134], ['tajada', 128], ['avocado-row', 118], ['disc', 122, { color: '#f6d99a', edge: '#c98a3c', spots: 1, done: 1 }]], t: 'Sirve la bandeja', say: 'A ver si cabe todo. Siempre cabe.' }] },
 
   { id: 'picada', name: 'Picada para dos', art: 'picada', after: 9, about: 'Una tabla, dos tenedores y ningún afán.', end: 'La última papita criolla la peleamos.', list: ['Pollo y carne', 'Chorizo y morcilla', 'Nachos', 'Mazorca salada', 'Papa criolla', 'Guacamole y ají'], steps: [
     { v: 'chop', what: [['chorizo', 'coin', 4], ['corn', 'corn-bit', 3], ['avocado', 'avocado-slice', 3]], t: 'Corta', say: 'En bocados, para picar.' },

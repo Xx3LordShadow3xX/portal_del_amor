@@ -152,32 +152,51 @@ const KitchenSteps = (function () {
 
   /* ---------- The knife ---------- */
 
+  // The blade lies the way she looks: its tip away from her and a little to the left (KitchenArt.SLANT). What it
+  // cuts comes apart along that same line. An avocado has given up its seed before (steps-more.js)
   V.chop = function (s, E) {
-    const g = { p: 0 }, total = s.what.reduce((a, q) => a + q[2], 0), piles = E.Z.piles = [], K = { x: 922, y: 372, a: 0.3, idle: 9, used: false }; let i = 0, cuts = [], near = 0, down = 0, away = -1, made = 0, press = null, pull = 0, wish = false;
-    const now = () => s.what[i], half = q => q[4] === undefined ? q[3] : q[4], size = () => fit(now()[0], now()[0] === 'roll' ? 640 : 400, 230), at = k => 500 - size() / 2 + size() * k / (now()[2] + 1), free = () => Array.from({ length: now()[2] }, (_, k) => k + 1).filter(k => !cuts.includes(k)), aim = x => { const f = free(); near = f.length ? f.reduce((a, k) => Math.abs(at(k) - x) < Math.abs(at(a) - x) ? k : a) : 0; }, onto = q => Math.abs(q.x - at(near)) < 90, top = () => 318;
-    const cut = () => { wish = false; if (away >= 0 || !near) return; cuts.push(near); down = 1; made++; g.p = made / total * 0.98; E.sound('tock'); E.puff(at(near), 380, { g: ',·', c: '#fff0d8', n: 4 }); if (!free().length) away = 0; else if (press) aim(press.x); }; aim(320);
+    const g = { p: 0 }, total = s.what.reduce((a, q) => a + q[2], 0), piles = E.Z.piles = [], SL = A.SLANT, LEN = Math.hypot(1, SL), MID = 330, HOME = [936, 296], K = { x: HOME[0], y: HOME[1], up: 0, idle: 9, used: false }; let i = 0, cuts = [], near = 0, blow = -1, away = -1, made = 0, press = null, pull = 0, wish = false, fall = 0;
+    const now = () => s.what[i], half = q => q[4] === undefined ? q[3] : q[4], size = () => fit(now()[0], now()[0] === 'roll' ? 640 : 400, 230), whole = () => now()[0] === 'avocado' ? Object.assign({ pit: 0 }, now()[3]) : now()[3];
+    // Places along the middle of the food, k = 0 .. n + 1; the outer two are its ends, seen along the slant
+    const wide = () => Math.hypot(size(), SL * tall(now()[0], size()) * 0.86), at = k => 500 - wide() / 2 + wide() * k / (now()[2] + 1), line = (x, y) => x + SL * (y - MID);
+    const free = () => Array.from({ length: now()[2] }, (_, k) => k + 1).filter(k => !cuts.includes(k)), mid = q => press && press.off !== null ? q.x + press.off : q.x - SL * (q.y - MID), aim = x => { const f = free(); near = f.length ? f.reduce((a, k) => Math.abs(at(k) - x) < Math.abs(at(a) - x) ? k : a) : 0; }, onto = q => Math.abs(mid(q) - at(near)) < 90;
+    const cut = () => { wish = false; if (away >= 0 || !near) return; const x = at(near); cuts.push(near); fall = 1; made++; g.p = made / total * 0.98; E.sound('tock'); E.puff(line(x, 390), 392, { g: ',·', c: '#fff0d8', n: 5 }); if (!free().length) away = 0; }; aim(320);
     // The pieces, in a small heap at the back of the board, one heap for each thing
-    const heap = (j, k) => [254 + j * (s.what.length > 4 ? 96 : 118) + (k % 4) * 27 + (k / 4 | 0) * 13, 226 - (k / 4 | 0) * 15 + (k % 2) * 4], hit = q => Math.abs(q.x - K.x) < 62 && Math.abs(q.y - K.y) < 140;
-    return Object.assign(g, { knife: K, down(q) { if (away >= 0 || !hit(q) && !inside(B.board, q.x, q.y, 1.05)) return false; K.used = true; if (!hit(q)) aim(q.x); press = { x: q.x, y: q.y, y0: q.y, far: 0, up: true, own: hit(q) }; return true; },
+    const heap = (j, k) => [254 + j * (s.what.length > 4 ? 96 : 118) + (k % 4) * 27 + (k / 4 | 0) * 13, 226 - (k / 4 | 0) * 15 + (k % 2) * 4], hit = q => { const u = q.y - K.y; return u > -150 && u < 280 && Math.abs(q.x - K.x - u * lerp(0.12, SL, K.up)) < 58; };
+    // Her hand is where she took it; what counts is the blade
+    const hand = q => press && press.own ? { x: q.x + press.gx, y: q.y + press.gy } : q;
+    Object.defineProperty(g, 'i', { get: () => i }); g.heaps = () => piles.forEach(([art, n, look], j) => { for (let k = 0; k < n; k++) E.pic(art, ...heap(j, k), fit(art, 58, 44), look); });
+    // c: 0 above the food, 1 through it and on the board. It goes forward while it goes down
+    g.blade = (c, quiet) => {
+      const up = Math.round(K.up * 4) / 4, z = K.up * (66 - 92 * c), go = K.up * (c * 46 - 26), x = K.x - SL / LEN * go, y = K.y - go / LEN - z, p = E.c, over = K.up > 0.9 && near && !g.over;
+      if (over && c < 0.8) { p.strokeStyle = 'rgba(24,8,8,' + (0.34 * (1 - c)).toFixed(2) + ')'; p.lineCap = 'round'; p.lineWidth = 15; p.beginPath(); p.moveTo(line(K.x, 220) + 10 * (1 - c), 220 + K.y - MID); p.lineTo(line(K.x, 436) + 10 * (1 - c), 436 + K.y - MID); p.stroke(); } if (K.up < 0.2) { p.fillStyle = 'rgba(20,6,8,.3)'; p.beginPath(); p.ellipse(x + 34, y + 64, 26, 206, -0.11, 0, TAU); p.fill(); }
+      // What has gone into the food is behind it
+      p.save(); if (over && z < 0) { p.beginPath(); p.moveTo(line(K.x, -400), -400 + K.y - MID); p.lineTo(line(K.x, 900), 900 + K.y - MID); p.lineTo(2400, 900); p.lineTo(2400, -400); p.closePath(); p.clip(); } E.pic('chef', x, y, 480, { up }, { turn: K.up * (1 - c) * 0.05 }); p.restore(); if (!K.used && !quiet) ring(E, K.x + 14, K.y + 54, 62, 212);
+    };
+    return Object.assign(g, { knife: K, down(q) { if (away >= 0 || !hit(q) && !inside(B.board, q.x, q.y, 1.05)) return false; K.used = true; const own = hit(q) && K.up < 0.5; if (!own) aim(mid(q)); press = { x: q.x, y: q.y, y0: q.y, far: 0, up: true, own, gx: own ? K.x - q.x : 0, gy: own ? K.y - q.y : 0, off: null }; if (!own) press.off = -SL * (q.y - MID); return true; },
       move(q) {
-        if (!press) { if (away < 0 && inside(B.board, q.x, q.y, 1)) aim(q.x); return false; } if (away >= 0) return true; press.far += Math.abs(q.y - press.y) + Math.abs(q.x - press.x); press.x = q.x; press.y = q.y; if (!onto(q)) { aim(q.x); if (!onto(q)) { press.y0 = q.y; pull = 0; return true; } }
-        press.y0 = Math.min(press.y0, q.y); pull = clamp((q.y - press.y0) / 100, 0, 1); if (press.up) { if (pull < 0.15) aim(q.x); if (pull >= 1) { press.up = false; cut(); down = 0; } } else { press.y0 = Math.max(press.y0, q.y - 100); if (pull < 0.45) { press.up = true; press.y0 = q.y; pull = 0; aim(q.x); } } return true;
+        if (!press) { if (away < 0 && blow < 0 && inside(B.board, q.x, q.y, 1)) aim(mid(q)); return false; } press.far += Math.abs(q.y - press.y) + Math.abs(q.x - press.x); press.x = q.x; press.y = q.y; if (away >= 0 || blow >= 0) { press.y0 = q.y; return true; } const p = hand(q); if (!onto(p)) { press.off = null; aim(mid(p)); if (!onto(p)) { press.y0 = q.y; pull = 0; return true; } } if (press.off === null) { press.off = -SL * (p.y - MID); press.y0 = q.y; }
+        press.y0 = Math.min(press.y0, q.y); pull = clamp((q.y - press.y0) / 100, 0, 1); if (press.up) { if (pull < 0.15) aim(mid(p)); if (pull >= 1) { press.up = false; cut(); } } else { press.y0 = Math.max(press.y0, q.y - 100); if (pull < 0.45) { press.up = true; press.y0 = q.y; pull = 0; aim(mid(p)); } } return true;
       },
-      up() { if (press && press.far < 10) { if (press.own) aim(at(free()[0])); wish = true; } press = null; }, hot: q => away < 0 && (hit(q) || inside(B.board, q.x, q.y, 1.05)), nudge() { if (away >= 0 || wish) return; K.used = true; aim(at(free()[0] || 1)); wish = true; }, hint: () => away < 0 && (K.idle > 0.6 ? { x: K.x, y: K.y, tx: at(near), ty: top() } : { x: at(near), y: 250, tx: at(near), ty: 400 }),
+      up() { if (press && press.far < 10 && blow < 0) { if (press.own) aim(at(free()[0])); wish = true; } press = null; }, hot: q => away < 0 && (hit(q) || inside(B.board, q.x, q.y, 1.05)), nudge() { if (away >= 0 || wish || blow >= 0) return; K.used = true; aim(at(free()[0] || 1)); wish = true; }, hint: () => away < 0 && (K.idle > 0.6 ? { x: K.x + 16, y: K.y + 60, tx: at(near) + 16, ty: MID + 60 } : { x: line(at(near), 270), y: 270, tx: line(at(near), 270), ty: 410 }),
       tick(dt) {
-        down = Math.max(0, down - dt * 6); if (!press || away >= 0) pull = Math.max(0, pull - dt * 6); if (g.over) press = null; const busy = (press || wish || down > 0) && away < 0.12; K.idle = busy ? 0 : K.idle + dt; const loose = press && !onto(press), rests = K.idle > 0.5 || !K.used || !near, tx = rests ? 922 : loose ? press.x : at(near), ty = rests ? 372 : loose ? clamp(press.y, 70, 380) : top(), e = Math.min(1, dt * (rests ? 9 : 24)); K.x += (tx - K.x) * e; K.y += (ty - K.y) * e; K.a += ((rests ? 0.3 : 0) - K.a) * e; if (wish && Math.abs(K.x - tx) < 12 && Math.abs(K.y - ty) < 16 && down <= 0) cut();
+        fall = Math.max(0, fall - dt * 3); if (blow >= 0) { const was = blow; blow += dt / 0.3; if (was < 0.5 && blow >= 0.5) cut(); if (blow >= 1) { blow = -1; if (free().length) aim(at(near)); } } if (!press || away >= 0) pull = Math.max(0, pull - dt * 6); if (g.over) press = null; const busy = (press || wish || blow >= 0) && away < 0.12; K.idle = busy ? 0 : K.idle + dt;
+        const p = press && hand(press), loose = p && !onto(p), rests = K.idle > 0.5 || !K.used || !near, tx = rests ? HOME[0] : loose ? p.x : at(near), ty = rests ? HOME[1] : loose ? clamp(p.y, 120, 420) : MID, e = Math.min(1, dt * (rests ? 9 : 24)); if (blow < 0 || rests) { K.x += (tx - K.x) * e; K.y += (ty - K.y) * e; } K.up += ((rests ? 0 : 1) - K.up) * Math.min(1, dt * (rests ? 9 : 14)); if (K.up > 0.97) K.up = 1;
+        if (wish && blow < 0 && Math.abs(K.x - tx) < 12 && Math.abs(K.y - ty) < 16 && K.up > 0.85) { wish = false; blow = 0; }
         if (away < 0 || g.over) return; const had = away; away += dt / 0.9; if (had < 0.35 && away >= 0.35) E.sound('pop'); if (away >= 1) { piles.push([now()[1], now()[2] + 1, half(now())]); cuts = []; if (i + 1 >= s.what.length) { g.p = 1; g.over = true; return; } i++; away = -1; aim(320); }
       },
       draw() {
-        base(E, 'board'); piles.forEach(([art, n, look], j) => { for (let k = 0; k < n; k++) E.pic(art, ...heap(j, k), fit(art, 58, 44), look); });
+        base(E, 'board'); g.heaps(); const c = K.idle > 0.5 ? 0 : Math.max(blow < 0 ? 0 : Math.sin(blow * Math.PI), pull);
         if (!g.over) {
-          const [art, piece, n] = now(), w = size(), h = tall(art, w), marks = [0, ...cuts.slice().sort((a, b) => a - b), n + 1];
-          if (away < 0.35) for (let k = 1; k < marks.length; k++) { const a = marks[k - 1] / (n + 1), b = marks[k] / (n + 1), gap = ((a + b) / 2 - 0.5) * cuts.length * 9; E.pic(art, 500 + gap, 330, w, now()[3], { from: a, to: b }); } else { const k = soft(clamp((away - 0.35) / 0.65, 0, 1)); for (let j = 0; j <= n; j++) { const x = 500 - w / 2 + w * (j + 0.5) / (n + 1), [hx, hy] = heap(i, j); E.pic(piece, lerp(x, hx, k), lerp(330, hy, k) - Math.sin(k * Math.PI) * 70, lerp(fit(piece, 110, 84), fit(piece, 58, 44), k), half(now()), { turn: k * 2 * (j & 1 ? 1 : -1) * (1 - k) }); } }
-          if (away < 0) for (const c of free()) for (let y = 330 - h / 2 - 8; y < 330 + h / 2 + 12; y += 15) E.letters(':', at(c), y, 17, '#fff6e0', c === near ? 0.95 : 0.3);
+          const [art, piece, n] = now(), w = size(), h = tall(art, w), marks = [-3, ...cuts.slice().sort((a, b) => a - b), n + 4], y0 = MID - h / 2 - 16, y1 = MID + h / 2 + 24, q = E.c;
+          if (away < 0.35) for (let k = 1; k < marks.length; k++) {
+            // Each piece is cut out of the whole one, in the steps of the letters
+            const a = marks[k - 1], b = marks[k], gap = (k - (marks.length) / 2) * 13 + (k > 1 && a === cuts[cuts.length - 1] ? fall * -6 : 0), side = (m, dir) => { const L = []; for (let y = y0; y < y1; y += 5) { const x = Math.round((line(at(m), y + 2.5) + gap) / 2.5) * 2.5; L.push([x, y], [x, y + 5]); } return dir ? L : L.reverse(); };
+            q.save(); q.beginPath(); [...side(a, 1), ...side(b, 0)].forEach(([x, y], j) => j ? q.lineTo(x, y) : q.moveTo(x, y)); q.closePath(); q.clip(); E.pic(art, 500 + gap, MID, w, whole()); q.restore();
+          } else { const k = soft(clamp((away - 0.35) / 0.65, 0, 1)); for (let j = 0; j <= n; j++) { const x = 500 - w / 2 + w * (j + 0.5) / (n + 1), [hx, hy] = heap(i, j); E.pic(piece, lerp(x, hx, k), lerp(MID, hy, k) - Math.sin(k * Math.PI) * 70, lerp(fit(piece, 110, 84), fit(piece, 58, 44), k), half(now()), { turn: k * 2 * (j & 1 ? 1 : -1) * (1 - k) }); } }
+          if (away < 0) for (const m of free()) { const gap = (cuts.filter(v => v < m).length - cuts.length / 2) * 13; for (let y = y0 + 6; y < y1; y += 14) E.letters('•', line(at(m), y) + gap, y, m === near ? 17 : 13, '#fff6e0', m === near ? 1 : 0.42); }
         }
-        if (!K.used) ring(E, K.x, K.y, 66, 158); const cuts1 = K.idle > 0.5 ? 0 : Math.max(Math.sin(down * Math.PI), pull), lift = near && !g.over ? 1 : 0;
-        // It points away from her: it comes down on the food and slides forward while it cuts. Before that, only its shadow lies there
-        if (K.idle < 0.5 && lift && !(press && !onto(press)) && cuts1 < 0.9) { const c = E.c; c.fillStyle = 'rgba(24,8,8,' + (0.3 * (1 - cuts1)).toFixed(2) + ')'; c.beginPath(); c.ellipse(K.x + 16 * (1 - cuts1), 326, 13, 92, 0, 0, TAU); c.fill(); } E.pic('chef', K.x, K.y + lift * (cuts1 * 74 - Math.sin(cuts1 * Math.PI) * 34), 98 - 5 * cuts1, null, { turn: K.a });
+        g.blade(c);
       } });
   };
 
