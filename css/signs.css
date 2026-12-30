@@ -20,3 +20,7 @@
 .sign.right span { left: 0; transform: translateY(6px); }
 .sign.left:hover span, .sign.left:focus-visible span, .sign.right:hover span, .sign.right:focus-visible span { transform: none; }
 @media (prefers-reduced-motion: reduce) { .sign, .sign span { transition: none; } }
+
+/* The names over the doors (js/ui/names.js), right on the picture and under everything else */
+.names { position: fixed; inset: 0; overflow: hidden; pointer-events: none; }
+.names canvas { position: absolute; left: 0; top: 0; }

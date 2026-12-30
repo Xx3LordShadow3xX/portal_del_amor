@@ -123,10 +123,10 @@
     if (high > 34) { c.fillStyle = '#ffd9a0'; const x = F.x + F.w / 2, y = F.y + high * 0.56; c.beginPath(); c.ellipse(x, y + 4, 6.5, 5.4, 0, 0, TAU); c.fill(); for (const [a, b] of [[-8, -3], [-3, -8], [3, -8], [8, -3]]) { c.beginPath(); c.arc(x + a, y + b, 2.6, 0, TAU); c.fill(); } }
   }
   D.flapArt = flap; D.lockArt = lock; D.clothArt = cloth;
-  // "Ocupado": a small board on a string over the handle. The room writes the word
+  // "Ocupado": a small board on a string over the handle. The word is real writing too
   function sign(c) {
     const q = SIGN; c.strokeStyle = '#f0d9ae'; c.lineWidth = 2.4; c.beginPath(); c.moveTo(q.x + 8, q.y + 2); c.lineTo(q.x + q.w / 2, q.y - 17); c.lineTo(q.x + q.w - 8, q.y + 2); c.stroke();
-    box(c, q.x, q.y, q.w, q.h, '#8c3f4c'); box(c, q.x + 2.5, q.y + 2.5, q.w - 5, q.h - 5, '#ffe3c8');
+    box(c, q.x, q.y, q.w, q.h, '#d99aa2'); box(c, q.x + 2, q.y + 2, q.w - 4, q.h - 4, '#74293c');
   }
 
   D.draw = function (c, w, h, o) {
@@ -150,8 +150,8 @@
       c.restore();
       if (q.open > 0.02) box(c, L.x + L.w * wide, L.y, 3, L.h, 'rgba(40,20,20,.5)');
     }
-    // The plate; the room writes the name on it with real characters
-    const P = PLATE; box(c, P.x, P.y, P.w, P.h, '#5a3b2a'); box(c, P.x + 2.5, P.y + 2.5, P.w - 5, P.h - 5, '#ead2a4'); box(c, P.x + 2.5, P.y + P.h - 6, P.w - 5, 3.5, '#c7a672');
+    // The plate, dark so that light letters stand out. The name on it is real writing: js/ui/names.js
+    const P = PLATE; box(c, P.x, P.y, P.w, P.h, sun ? '#e9dcc0' : '#b98a55'); box(c, P.x + 2, P.y + 2, P.w - 4, P.h - 4, sun ? '#1d4c5e' : '#3d231b');
     if (q.covered || o.reveal > 0 && o.reveal < 1) cloth(c, o.reveal || 0);
   };
 

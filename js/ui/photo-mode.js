@@ -104,7 +104,9 @@ const PhotoMode = (function () {
       if (R.lost) { failed(); return; }
       try {
         R.glass = []; R.present();
-        R.canvas.toBlob(b => { if (b) keep(b); else failed(); }, 'image/png');
+        // The names over the doors are written on top of the canvas: they belong to the picture
+        let from = R.canvas; if (typeof Names !== 'undefined' && Names.any) { from = document.createElement('canvas'); from.width = R.canvas.width; from.height = R.canvas.height; const c = from.getContext('2d'); c.drawImage(R.canvas, 0, 0); Names.paint(c); }
+        from.toBlob(b => { if (b) keep(b); else failed(); }, 'image/png');
       } catch (e) { console.warn('The picture could not be taken.', e); failed(); }
       R.glass = glass;
       if (glass.some(g => g.alpha > 0.01)) R.present();  // a pane that is still there should not flicker

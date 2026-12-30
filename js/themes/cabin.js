@@ -557,54 +557,44 @@
   }
   const doorSig = d => { const q = WOL.Doors.state(d); return [Math.round(q.open * 10), Math.round(q.fill * 24), q.locked ? 1 : 0, q.covered ? 1 : 0, d.reveal ? Math.round(d.reveal * 16) : 0, q.busy ? 1 : 0, q.flap ? 1 : 0, Math.round(q.swung * 7)].join('-'); };
   const doorLook = T => T.door ? { door: T.door, state: WOL.Doors.state(T.door), reveal: T.door.reveal || 0, sig: doorSig(T.door) } : null;
-  // The name on the plate, in real characters; on a side wall it follows the wall
-  function plate(S, T, n) {
-    if (S.flat) return;                                     // on the finer grid of a film the camera writes them: names()
-    const q = WOL.Doors.state(T.door), D = WOL.Doors; if (q.busy && q.open < 0.05) letters(S, T, n, 'OCUPADO', D.SIGN);
-    if (!q.covered || T.door.reveal) letters(S, T, n, T.door.name.toUpperCase(), D.PLATE);
-  }
-  /* Capitals for the signs, painted in dots: where the letters of the room are fine, one of them is too small to be
-     read on a door. Always five dots high; four wide where there is room, else three, else four of half the width */
-  const CAPS = { wide: { w: 3, A: '25755', B: '65656', C: '34443', D: '65556', E: '74647', F: '74644', G: '34553', H: '55755', J: '11152', K: '55655', L: '44447', M: '57755', N: '65555', O: '25552', P: '65644', Q: '25563', R: '65655', S: '34216', T: '72222', U: '55557', V: '55552', W: '55775', X: '55255', Y: '55222', Z: '71247' },
-    slim: { w: 4, A: '699f9', B: 'e9e9e', C: '78887', D: 'e999e', E: 'f8e8f', F: 'f8e88', G: '78b97', H: '99f99', J: '11196', K: '9aca9', L: '8888f', M: '9ff99', N: '9db99', O: '69996', P: 'e9e88', Q: '699b7', R: 'e9ea9', S: '7861e', T: 'e4444', U: '99996', V: '99966', W: '99ff9', X: '99699', Y: 'aa444', Z: 'f168f' } };
-  const QUARTERS = Array.from(' ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█').map(glyph), DOT = new Map();
-  function dots(S, T, n, text, L, name, half) {
-    const P = S.P, fb = S.alb, font = CAPS[name], h = WOL.Doors.H - L.y - L.h * 0.5, mid = P.at(T.x, h, T.z), high = P.a / 2, wall = T.side < 0 ? 'left' : 'right';
-    // On a side wall the line of writing runs with the board
-    const mids = X => T.show === 'bent' ? P.at(T.x, h, P.hit(wall, X / 2, 0, HALF - Math.abs(T.x))[0]).Y : mid.Y;
-    const shape = Array.from(text).map(ch => { const q = ch.normalize('NFD'); return { g: q[0] === 'I' ? '11111' : font[q[0]], w: q[0] === 'I' ? 1 : name === 'slim' && 'TY'.includes(q[0]) ? 3 : font.w, d: q[0] === 'I' ? 1 : font.w, up: q[1] }; });
-    const low = shape.some(q => q.up) ? 0.9 : 0;                          // room for an accent
-    const len = shape.reduce((s, q) => s + (q.g ? q.w + 1 : 2), -1) * half, x0 = Math.round(mid.X * 2 - len / 2); let x = half === 2 ? x0 & ~1 : x0;
-    const w2 = (L.w - 10) / 2, room = T.show === 'bent' ? P.at(T.x, h, T.z + w2).X - P.at(T.x, h, T.z - w2).X : P.at(T.x + w2, h, T.z).X - P.at(T.x - w2, h, T.z).X;
-    if (len + 2 > Math.abs(room) * 2) return false;
-    DOT.clear();
-    const dot = (X, Y, must) => { for (let k = 0; k < half; k++) { const c = X + k >> 1, r = Y >> 1, j = r * P.cols + c; if (!fb.inside(c, r) || S.own[j] !== n) { if (must) return false; continue; } DOT.set(j, DOT.get(j) | 1 << (X + k & 1) + (Y & 1) * 2); } return true; };
-    for (const q of shape) {
-      if (!q.g) { x += 2 * half; continue; }
-      const y0 = Math.round(mids(x + q.w * half / 2) / high - 2.5 + low);
-      for (let r = 0; r < 5; r++) for (let c = 0; c < q.w; c++) if (parseInt(q.g[r], 16) >> q.d - 1 - c & 1 && !dot(x + c * half, y0 + r, true)) return false;
-      if (q.up) for (const c of q.up === '\u0303' ? name === 'slim' ? [0, 1, 3] : [0, 2] : [q.w >> 1]) dot(x + c * half, y0 - 2);
-      x += (q.w + 1) * half;
-    }
-    for (const [j, m] of DOT) fb.ink(j, QUARTERS[m], 0.2, 0.09, 0.08, 1, 0);
-    return true;
-  }
-  function letters(S, T, n, words, L) {
-    if (S.fine > 1.1) for (const w of words.includes(' ') ? [words, words.split(' ')[0]] : [words]) if (dots(S, T, n, w, L, 'slim', 2) || dots(S, T, n, w, L, 'wide', 2) || dots(S, T, n, w, L, 'slim', 1)) return;
-    const P = S.P, fb = S.alb, h = WOL.Doors.H - L.y - L.h * 0.5, mid = P.at(T.x, h, T.z), row = Math.floor(mid.Y / P.a) * P.cols, c0 = Math.round(mid.X);
-    // Seen from the side a sign is narrow: then it carries only the first word of a long name
-    let wide = 0; if (row >= 0) for (let c = Math.max(0, c0 - 30); c < Math.min(P.cols, c0 + 30); c++) if (S.own[row + c] === n) wide++;
-    if (words.length > wide && words.includes(' ')) words = words.split(' ')[0];
-    const text = Array.from(words), x0 = Math.round(mid.X - text.length / 2);
-    text.forEach((ch, i) => {
-      if (ch === ' ') return;
-      const X = x0 + i, z = T.show === 'bent' ? P.hit(T.side < 0 ? 'left' : 'right', X + 0.5, 0, HALF - Math.abs(T.x))[0] : T.z, r = Math.floor((T.show === 'bent' ? mid.Y : P.at(T.x, h, z).Y) / P.a);
-      if (!fb.inside(X, r)) return; const j = r * P.cols + X; if (S.own[j] !== n) return;
-      // An accent gets the row above, so that the capital keeps its size. Without a row there, both share one
-      const bare = ch.normalize('NFD'), up = j - P.cols, over = bare.length > 1 && r > 0 && S.own[up] === n && h + 9 < WOL.Doors.H;
-      if (over) fb.ink(up, glyph(bare[1] === '\u0303' ? '~' : ','), 0.2, 0.09, 0.08, 1, 0);
-      fb.ink(j, glyph(over ? bare[0] : ch), 0.2, 0.09, 0.08, 1, 0);
+  /* The names on the plates are written by js/ui/names.js, in real letters. `boards` says where: { key, text, busy,
+     x, y, w, h } in cells of the picture, `lean` for a side wall, and what lay there before anybody walked past */
+  function boards(fb, S) {
+    const N = S.lens, P = S.P, list = [], D = WOL.Doors, W0 = P.cols; if (!N && S.map) { S.boards = null; return; }
+    (N ? N.things : S.things).forEach((T, i) => {
+      const d = T.door, slant = T.show === 'bent'; if (!d || !slant && T.show !== 'front' || S.tiny && !N) return;
+      const q = D.state(d), busy = q.busy && q.open < 0.05, w = T.it.w, h = T.it.h, parts = [];
+      if (!q.covered || d.reveal) parts.push([D.PLATE, slant && d.name.length > 10 ? d.name.split(' ')[0] : d.name, false]); if (busy) parts.push([D.SIGN, 'Ocupado', true]);          // from the side a long name keeps its first word
+      for (const [L, text, small] of parts) {
+        let x, y, x1, y1, lean = null; const lx = T.flip ? w - L.x - L.w : L.x;
+        if (slant) {
+          const end = u => { const z = T.z + T.side * (lx + L.w * u - w / 2), a = P.at(T.x, h - L.y, z), b = P.at(T.x, h - L.y - L.h, z), o = N ? 0 : S.cam; return { x: a.X - o, y0: a.Y / P.a, y1: b.Y / P.a, s: a.s }; };
+          lean = [end(0), end(1)]; x = lean[0].x; x1 = lean[1].x; y = Math.min(lean[0].y0, lean[1].y0); y1 = Math.max(lean[0].y1, lean[1].y1);
+        } else if (N) { const a = P.at(T.x - w / 2 + lx, T.h + h - L.y, T.z), b = P.at(T.x - w / 2 + lx + L.w, T.h + h - L.y - L.h, T.z); x = a.X; y = a.Y / P.a; x1 = b.X; y1 = b.Y / P.a; }
+        else { const b = T.box; if (!b) continue; x = b.px - S.cam + lx / w * b.wide; y = b.py + L.y / h * b.tall; x1 = x + L.w / w * b.wide; y1 = y + L.h / h * b.tall; }
+        const c0 = Math.max(0, Math.floor(x)), c1 = Math.min(fb.cols, Math.ceil(x1)), r0 = Math.max(0, Math.floor(y)), r1 = Math.min(fb.rows, Math.ceil(y1)); if (c1 <= c0 || r1 <= r0) continue;
+        const n = (c1 - c0) * (r1 - r0), was = new Float32Array(n * 5); let k = 0;
+        for (let r = r0; r < r1; r++) for (let c = c0; c < c1; c++, k += 5) {
+          const j = r * fb.cols + c, own = N ? N.own[N.cell(c, r)] : S.own[r * W0 + c + S.cam], t = own && own !== i + 1 ? (N ? N.things : S.things)[own - 1] : null;
+          was[k] = t && t !== T || !own ? -1 : fb.gl[j]; was[k + 1] = fb.br[j] + fb.lr[j]; was[k + 2] = fb.bg[j] + fb.lg[j]; was[k + 3] = fb.bb[j] + fb.lb[j]; was[k + 4] = own ? 1 : 0;
+        }
+        list.push({ key: FACE + '/' + d.key + (small ? '!' : ''), text, busy: small, lean, reveal: q.covered || d.reveal ? d.reveal || 0 : 1, x, y, w: x1 - x, h: y1 - y, c0, c1, r0, r1, was, gone: null, light: 1 });
+      }
     });
+    S.boards = list;
+  }
+  // After everybody was drawn: which cells of the boards are hidden now, and how much darker it became there
+  function hidden(fb, S) {
+    for (const q of S.boards || []) {
+      const gone = []; let k = 0, a = 0, b = 0;
+      for (let r = q.r0; r < q.r1; r++) for (let c = q.c0; c < q.c1; c++, k += 5) {
+        const j = r * fb.cols + c, w = q.was, R = fb.br[j] + fb.lr[j], G = fb.bg[j] + fb.lg[j], B = fb.bb[j] + fb.lb[j], l0 = w[k + 1] + w[k + 2] + w[k + 3], l1 = R + G + B;
+        if (w[k] < 0) { if (w[k + 4]) gone.push(c, r); continue; } a += l0; b += l1;
+        if (fb.gl[j] !== w[k] || Math.abs(R - w[k + 1]) + Math.abs(G - w[k + 2]) + Math.abs(B - w[k + 3]) > 0.24 + 0.3 * l0) gone.push(c, r);
+      }
+      q.gone = gone; q.light = a > 0 ? clamp(b / a, 0, 1) : 1;
+    }
+    if (S.boards) S.boards.t = S.t;
   }
   // What shines by itself: the hearts in the lock, and the warm room behind an open door
   function doorGlow(T, x, y) {
@@ -673,7 +663,7 @@
     if (!p) return null;
     const foot = at.Y / P.a + (T.rug ? p.h / 2 : 0);
     const x = Math.round(at.X - p.w / 2 + p.dx), y = Math.round(Math.round(foot) - p.h + p.dy);
-    T.box = { x, y, w: p.fb.cols, h: p.fb.rows, fb: p.fb, left: at.X - p.w / 2, top: foot - p.h, wide: p.w, tall: p.h, foot };
+    T.box = { x, y, w: p.fb.cols, h: p.fb.rows, fb: p.fb, left: at.X - p.w / 2, top: foot - p.h, wide: p.w, tall: p.h, foot, px: x - p.dx, py: y - p.dy };
     return T.box;
   }
   const lit = (S, T) => T.it.use === 'music' ? !!(S.tune && S.tune.key === T.key && S.tune.on) : !S.off[T.key];
@@ -707,7 +697,7 @@
       if (T.show === 'ghost') { hint(S, T); return; }
       if (WOL.Stage[it.id] !== undefined || it.fps && (lit(S, T) || !it.light || it.screen) || it.use === 'toy' || it.use === 'shake' || T.door) { T.under = null; S.moving.push(T); }
       stampThing(S, T, n + 1, true);
-      if (T.door) { T.frame = doorSig(T.door); plate(S, T, n + 1); }
+      if (T.door) T.frame = doorSig(T.door);
     });
     S.itemSprites && S.itemSprites.size > 130 && prune(S);
     if (S.bent) for (const k of S.bent.keys()) if (!byKey.has(k)) S.bent.delete(k);
@@ -2366,41 +2356,8 @@
     const all = figures(S), kept = all.map(A => [A, A.at.x, A.at.y, A.at.scale, A.seat]), warm = new Set(all.map(A => A.warmth).filter(Boolean)), dots = [].concat(S.motes, S.two.hearts, ...all.map(A => A.motes || [])), move = l => { for (const q of l) { q.x = X(q.x); q.y = Y(q.y); } }, home = l => { for (const q of l) { q.x = unX(q.x); q.y = unY(q.y) / a; } };
     for (const A of all) { A.at.x = X(A.at.x); A.at.y = Y(A.at.y); A.at.scale *= z; if (A.seat) A.seat *= z; A.near = z; if (Math.abs((A.nearWas || 1) - z) > 0.02) { A.nearWas = z; A.dirty = true; } }
     move(warm); move(dots); S.P = Q; S.cam = 0; S.lensed = true; S.lens = { z, X, Y, cell, back: back_, M: T.M, own: T.own, gate: T.gate, things: T.things };
-    if (F && S.shine && z > 1.004) names(fb, S, F, v, cam, P.cols, P.rows);
-    back_.copyFrom(fb);
+    back_.copyFrom(fb); boards(fb, S);
     try { fn(S.lens); } finally { S.P = P; S.cam = cam; S.lens = null; home(warm); home(dots); for (const [A, x, y, s, seat] of kept) { A.at.x = x; A.at.y = y; A.at.scale = s; A.seat = seat; A.near = 1; } }
-  }
-  // The names on the plates, one character a cell however near they are
-  function names(fb, S, F, v, cam, cols, rows) {
-    const D = WOL.Doors, a = S.aspect;
-    F.things.forEach((T, n) => {
-      // Where letters are small the name is painted in dots, as large as the plate allows (dots)
-      const large = text => {
-        const L = WOL.Doors.state(T.door).busy ? D.SIGN : D.PLATE, h = D.H - L.y - L.h * 0.5, w2 = (L.w - 14) / 2, end = e => T.side ? S.P.at(T.x, h, T.z + e * w2) : S.P.at(T.x + e * w2, h, T.z); let e0 = end(-1), e1 = end(1); if (e0.X > e1.X) [e0, e1] = [e1, e0];
-        const font = CAPS.slim, shape = Array.from(text).map(ch => { const q = ch.normalize('NFD'); return { g: q[0] === 'I' ? '11111' : font[q[0]], w: q[0] === 'I' ? 1 : 'TY'.includes(q[0]) ? 3 : 4, d: q[0] === 'I' ? 1 : 4, up: q[1] }; }), long = shape.reduce((s, q) => s + (q.g ? q.w + 1 : 2), -1);
-        const tall = Math.abs(S.P.at(T.x, h + L.h / 2, T.z).Y - S.P.at(T.x, h - L.h / 2, T.z).Y) / a * 2, m = Math.min(Math.floor((e1.X - e0.X) / long), Math.floor(tall / 7.5)); if (m < 1) return false;
-        const mx = (e0.X + e1.X) / 2, my = (e0.Y + e1.Y) / 2 / a * 2, slope = (e1.Y - e0.Y) / a * 2 / Math.max(1, e1.X - e0.X), dark = new Map(); let x = Math.round(mx - long * m / 2);
-        const dot = (X, Y) => { for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const c = X + i, y = Y + j, r = y >> 1; if (fb.inside(c, r) && S.lens.own[S.lens.cell(c, r)] === n + 1) { const k = r * fb.cols + c; dark.set(k, dark.get(k) | 1 << (y & 1)); } } };
-        for (const q of shape) {
-          if (!q.g) { x += 2 * m; continue; } const y0 = Math.round(my + (x + q.w * m / 2 - mx) * slope - 2.5 * m + (shape.some(o => o.up) ? 0.9 * m : 0));
-          for (let r = 0; r < 5; r++) for (let c = 0; c < q.w; c++) if (parseInt(q.g[r], 16) >> q.d - 1 - c & 1) dot(x + c * m, y0 + r * m);
-          if (q.up) for (const c of q.up === '\u0303' ? [0, 1, 3] : [q.w >> 1]) dot(x + c * m, y0 - 2 * m); x += (q.w + 1) * m;
-        }
-        const at = clamp(Math.floor((my / 2 * a - S.H / 2) / v.z / a + v.y / a), 0, rows - 1) * cols + clamp(Math.floor((mx - S.W / 2) / v.z + v.x), 0, S.cols - 1) + cam, [s0, s1, s2] = S.shine;
-        for (const [k, b] of dark) fb.ink(k, QUARTERS[b === 3 ? 15 : b === 1 ? 3 : 12], 0.2 * s0[at], 0.09 * s1[at], 0.08 * s2[at], 1, 0); return true;
-      };
-      if (!T.door || !T.door.name) return; const q = D.state(T.door), busy = q.busy && q.open < 0.05; if (!busy && q.covered && !T.door.reveal) return;
-      const L = busy ? D.SIGN : D.PLATE, p = S.P.at(T.x, D.H - L.y - L.h * 0.5, T.z), r = Math.floor(p.Y / a), on = c => fb.inside(c, r) && S.lens.own[S.lens.cell(c, r)] === n + 1; let words = busy ? 'OCUPADO' : T.door.name.toUpperCase(), wide = 0;
-      for (let c = Math.round(p.X) - 40; c < p.X + 40; c++) if (on(c)) wide++;
-      if (S.fine > 1.1) { if (!large(words)) if (words.includes(' ')) large(words.split(' ')[0]); return; }
-      if (words.length > wide && words.includes(' ')) words = words.split(' ')[0];
-      const x0 = Math.round(p.X - Array.from(words).length / 2), at = clamp(Math.floor((p.Y - S.H / 2) / v.z / a + v.y / a), 0, rows - 1) * cols + clamp(Math.floor((p.X - S.W / 2) / v.z + v.x), 0, S.cols - 1) + cam, [s0, s1, s2] = S.shine;
-      Array.from(words).forEach((ch, i) => {
-        if (ch === ' ' || !on(x0 + i)) return; const j = r * fb.cols + x0 + i, up = j - fb.cols, bare = ch.normalize('NFD'), over = bare.length > 1 && r > 0;
-        if (over) fb.ink(up, glyph(bare[1] === '\u0303' ? '~' : ','), 0.2 * s0[at], 0.09 * s1[at], 0.08 * s2[at], 1, 0);
-        fb.ink(j, glyph(over ? bare[0] : ch), 0.2 * s0[at], 0.09 * s1[at], 0.08 * s2[at], 1, 0);
-      });
-    });
   }
   function coverNear(fb, S, x0, y0, x1, y1, z, key) {
     const { M, own, things, cell, back } = S.lens; x0 = Math.max(0, x0); y0 = Math.max(0, y0); x1 = Math.min(fb.cols - 1, x1); y1 = Math.min(fb.rows - 1, y1);
@@ -3373,6 +3330,8 @@
       // js/ui/signs.js: what one can do something with, where it is in the picture, and a touch on it
       signs: () => S.film ? [] : S.things.filter(T => T.box && !S.lifted.has(T.key) && (T.it.use || T.it.screen)).map(T => { const p = topOf(S, T); return { key: T.key, use: T.it.screen ? 'screen' : T.it.use, id: T.it.id, x: p.x, y: p.y, w: p.w, on: !!S.tune && S.tune.on && S.tune.key === T.key }; }),
       touch(key) { const T = S.byKey.get(key); if (T && T.box && !S.still && !S.map) useThing(S, T); },
+      // js/ui/names.js: the names that can be read in this very frame
+      get boards() { return S.boards && S.boards.t === S.t ? S.boards : null; }, get turning() { return S.film ? S.film.t : 1; },
       doors: () => DOORS, night: (what, o) => night(S, what, o),
       get call() { return S.call; }, get callAt() { const c = S.call, h = c && c.by && headOf(S, c.by); return h || null; },
       doorBox: key => { if (key === 'front' && FRONT) { const P = S.P, x = P.X(FRONT.at - DOOR.half, 0), y = P.Y(DOOR.high, 0) / P.a; return { x: x - S.cam, y, w: P.X(FRONT.at + DOOR.half, 0) - x, h: P.Y(0, 0) / P.a - y }; } const T = S.things.find(T => T.key === key), q = T && T.box; return q ? { x: q.left - S.cam, y: q.top, w: q.wide, h: q.tall } : null; },
@@ -3534,7 +3493,7 @@
         q.t += S.dt; const u = q.t, e = Math.exp(-u * 3.2);
         if (u > 1.3) { T.jump = null; T.ox = T.oy = 0; T.frame = -1; } else if (q.kind === 'shake') { T.ox = Math.round(Math.sin(u * 27) * 2.4 * e); T.oy = 0; } else { T.oy = -Math.round(Math.abs(Math.sin(u * 7)) * 4.5 * e); T.ox = Math.round(Math.sin(u * 5) * 2.2 * e * q.dir); }
       }
-      if (f !== T.frame) { T.frame = f; if (T.under) { stampThing(S, T, T.n, false); if (T.door) { plate(S, T, T.n); S.relit = -1; } } }
+      if (f !== T.frame) { T.frame = f; if (T.under) { stampThing(S, T, T.n, false); if (T.door) S.relit = -1; } }
     }
     if (t >= S.relit) { S.relit = t + 1 / 18; relight(S); }
     if (t >= S.skyNext) { S.skyNext = t + 1 / 12; paintSky(S, t); }
@@ -3580,6 +3539,7 @@
     setup, update,
     layers: [
       { name: 'room', draw(fb, t, S) { (S.map ? drawOutside : drawRoom)(fb, t, S); } },
+      { name: 'boards', draw(fb, t, S) { boards(fb, S); } },
       { name: 'fire', draw: drawFire, when: S => !S.map && (S.view === 'room' || S.view === 'back') },
       { name: 'halo', draw(fb, t, S) { haloChosen(fb, S); }, when: S => !!S.sel && !S.map && S.view === 'room' && !S.still },
       { name: 'wonders', draw(fb, t, S) { WOL.Wonders.back(fb, S); }, when: S => !S.map && S.view === 'room' },
@@ -3590,6 +3550,7 @@
       { name: 'fitting', draw(fb, t, S) { WOL.Fitting.over(fb, S); }, when: S => !!WOL.Fitting && !!WOL.Fitting.run && !S.map && S.view === 'room' },
       { name: 'arrival', draw(fb, t, S) { WOL.Arrivals.over(fb, S); }, when: S => !!WOL.Arrivals && !!WOL.Arrivals.run && !S.map },
       { name: 'chosen', draw(fb, t, S) { drawChosen(fb, S); }, when: S => !!S.sel && !S.map && S.view === 'room' && !S.still },
+      { name: 'hidden', draw(fb, t, S) { hidden(fb, S); }, when: S => !S.map },
       { name: 'hand', draw(fb, t, S) { if (!S.last || S.last.n !== fb.n) S.last = new FrameBuffer(fb.cols, fb.rows, S.atlas); S.last.copyFrom(fb); drawPicked(fb, S); drawGhost(fb, S); }, when: S => S.still },
       { name: 'turn', draw(fb, t, S) { drawTurn(fb, S); }, when: S => !!S.film },
       { name: 'leaf', draw(fb, t, S) { if (!S.leaf || S.leaf.n !== fb.n) S.leaf = new FrameBuffer(fb.cols, fb.rows, S.atlas); S.leaf.copyFrom(fb); }, when: S => S.view === 'room' && !S.still && !S.film }

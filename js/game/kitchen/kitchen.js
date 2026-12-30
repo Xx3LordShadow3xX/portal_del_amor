@@ -41,7 +41,8 @@ const Kitchen = (function () {
   const count = () => { const m = bag().made; return RECIPES.filter(r => m[r.id]).length; }, has = id => !id || GameState.owns(id), left = r => RECIPES.filter(q => q !== r && !q.cost && !bag().made[q.id]).length, enough = r => r.cost ? !!bag().open[r.id] : r.after === 'all' ? !left(r) : count() >= (r.after || 0);
   const state = r => bag().made[r.id] ? 1 : enough(r) && has(r.needs) ? 0 : -1, fresh = r => state(r) === 0 && !bag().seen[r.id]; N.state = state;
   const rolls = () => { const d = bag(); return RECIPES.some(r => (r.id === 'sushi' || r.chapter === 'sushi') && (d.made[r.id] || d.open[r.id])); }, shown = () => rolls() ? RECIPES : RECIPES.filter(r => r.chapter !== 'sushi'), all = () => count() === RECIPES.length;
-  const sound = name => { const S = Weather.scene && Weather.scene.S; if (S) S.sound(name, { x: 0.36 }); }, later = (s, fn) => jobs.push({ t: s, fn });
+  // One sound, or one that lasts for as long as it is asked for: sounds.js. at: where on the table, 0..1000
+  const side = o => 0.36 + (o && o.at !== undefined ? (o.at - 500) / 1000 * 0.3 : 0), sound = (name, o) => { const S = Weather.scene && Weather.scene.S; if (S) S.sound(name, Object.assign({}, o, { x: side(o) })); }, hold = (name, level, o) => { if (typeof AmbientSound !== 'undefined') AmbientSound.hold(name, level, { x: side(o) }); }, later = (s, fn) => jobs.push({ t: s, fn });
 
   const SPOON = '<svg class="crown" viewBox="0 0 24 24" aria-hidden="true"><path d="M15.2 2.2c3-1.1 6.2.6 6.7 3.5.5 3-1.9 6.1-5 6.5-1.3.2-2.4.7-3.4 1.6l-7.7 7.5a2.1 2.1 0 0 1-3-3l7.600-7.600c.9-.9 1.400-2 1.600-3.300.3-2.400 1.300-4.500 3.200-5.200Z"/></svg>';
   const spoons = plus => { const b = el.spoons.querySelector('b'); b.textContent = bag().spoons; if (plus) { const s = make('span', 'chess-plus', el.spoons, '+' + plus); s.addEventListener('animationend', () => s.remove()); } }, some = n => n + (n === 1 ? ' cucharita' : ' cucharitas');
@@ -109,7 +110,7 @@ const Kitchen = (function () {
   /* ---------- Cooking ---------- */
 
   const E = N.kit = {
-    c: null, k: () => place.k * dpr, Z: {}, t: 0, beat: 0, recipe: null, state: at => E.Z[at] || (E.Z[at] = {}), sound, say: x => tour.on ? tour.aside(x, null, 'look') : say(x, null, 'look'),
+    c: null, k: () => place.k * dpr, Z: {}, t: 0, beat: 0, recipe: null, state: at => E.Z[at] || (E.Z[at] = {}), sound, hold, say: x => tour.on ? tour.aside(x, null, 'look') : say(x, null, 'look'),
     pic(name, x, y, w, o, how) {
       const c = E.c, k = place.k * dpr, s = A.get(name, w * k, o || undefined); if (!s) return; how = how || {}; const ph = how.h ? how.h * k : s.height, turn = how.turn || 0, q = how.squash === undefined ? 1 : how.squash; c.save(); if (how.alpha !== undefined) c.globalAlpha = Math.max(0, Math.min(1, how.alpha)); c.setTransform(1, 0, 0, 1, 0, 0); let X = (E.ox + x * k), Y = (E.oy + y * k); if (!turn && q === 1) { X = Math.round(X - s.width / 2) + s.width / 2; Y = Math.round(Y - ph / 2) + ph / 2; } c.translate(X, Y); if (turn) c.rotate(turn); if (q !== 1) c.scale(1, q);
       let img = s; if (how.mask) { const m = E.wipe || (E.wipe = document.createElement('canvas')); m.width = s.width; m.height = s.height; const g = m.getContext('2d'); g.drawImage(s, 0, 0); g.globalCompositeOperation = 'destination-in'; g.drawImage(how.mask, 0, 0, s.width, s.height); img = m; }
@@ -157,11 +158,14 @@ const Kitchen = (function () {
   // What it is about lies on the table
   function plate() { desk(); E.pic('board', 500, 336, 800); E.pic(RECIPES[0].art, 500, 316, 620); }
 
+  // These make their own sound at once
+  const SILENT = { blend: 1, knead: 1, chop: 1, each: 1, roll: 1 };
+
   /* ---------- Her hands ---------- */
 
   function hands() {
     const c = el.table, at = e => { const b = c.getBoundingClientRect(); return { x: (e.clientX - b.left - place.x) / place.k, y: (e.clientY - b.top - 60 - (place.y - place.edge)) / place.k }; }, live = () => G && G.step && !G.over && !G.end;
-    c.addEventListener('pointerdown', e => { if (e.button || !live()) return; const q = hand = at(e); G.idle = 0; if (G.step.down(q)) { held = true; try { c.setPointerCapture(e.pointerId); } catch (x) { void x; } } c.focus({ preventScroll: true }); e.preventDefault(); });
+    c.addEventListener('pointerdown', e => { if (e.button || !live()) return; const q = hand = at(e); G.idle = 0; if (G.step.down(q)) { held = true; if (!SILENT[G.list[G.i].v]) sound('k-take', { at: q.x }); try { c.setPointerCapture(e.pointerId); } catch (x) { void x; } } c.focus({ preventScroll: true }); e.preventDefault(); });
     c.addEventListener('pointermove', e => { hand = at(e); if (!live()) return; if (held) G.idle = 0; G.step.move(hand, held); c.style.cursor = held ? 'grabbing' : G.step.hot && G.step.hot(hand) ? 'grab' : ''; });
     const up = e => { if (!held) return; held = false; if (live()) G.step.up(at(e)); }; c.addEventListener('pointerup', up); c.addEventListener('pointercancel', up);
   }
@@ -173,7 +177,7 @@ const Kitchen = (function () {
 
   function update(dt) {
     t += dt; E.t = t; if ((beat += dt * 9) > 1e6) beat = 0; E.beat = beat | 0; for (const j of jobs.slice()) if ((j.t -= dt) <= 0) { jobs.splice(jobs.indexOf(j), 1); j.fn(); } tour.tick(dt); if (view === 'book') { book.tick(dt); if (el.lost || Shell.value('stage') < 1) bubble(); return; } bubble(); if (view === 'carta') return; if (view === 'front') { plate(); return; } if (N.pages[view]) { N.pages[view].tick(dt); return; } const q = G; if (!q || !q.step) return;
-    q.fade = Math.min(1, q.fade + dt * 3.4); q.step.tick(dt); if (q.helping && !q.over && (q.wait -= dt) <= 0) { q.wait = 0.42; q.step.nudge(); }
+    const at = S0.BASE[q.list[q.i].at]; if (at && at.fire && !q.end) hold('k-flame', 0.8); q.fade = Math.min(1, q.fade + dt * 3.4); q.step.tick(dt); if (q.helping && !q.over && (q.wait -= dt) <= 0) { q.wait = 0.42; q.step.nudge(); }
     const li = q.rows[q.i]; if (li) li.lastChild.style.setProperty('--p', q.step.p.toFixed(3)); if (q.step.over && !q.over) { q.over = true; q.helping = false; held = false; if (q.list[q.i].v === 'serve') { finish(); } else { sound('twinkle'); if (li) li.classList.add('done'); if (Math.random() < 0.6) say(one(W.good), null, Math.random() < 0.4 ? 'clap' : 'cheer'); q.rest = 0.95; } }
     if (q.over && !q.end && (q.rest -= dt) <= 0) next(); if (q.end || q.over) { for (const p of puffs) move(p, dt); trim(); paint(); return; } q.idle += dt; if (q.idle > 14 && !q.told) { q.told = true; el.help.classList.add('main'); if (q.list[q.i].say) say(q.list[q.i].say); } for (const p of puffs) move(p, dt); trim(); paint();
   }
@@ -182,7 +186,7 @@ const Kitchen = (function () {
   function paint() {
     const c = desk(), k = place.k * dpr, q = G; q.step.draw();
     // Where to touch, when she waits for a while: a trail of small lights
-    if (!q.over && !held && q.idle > 3.2 && q.step.hint) { const h = q.step.hint(), a = Math.min(1, (q.idle - 3.2) * 1.5); if (h) { const f = t * 0.7 % 1; if (h.turn) { const [x, y, rx, ry] = h.turn; for (let i = 0; i < 12; i++) { const g = t * 3 - i * 0.19; E.letters(i ? '·' : '*', x + Math.cos(g) * rx, y + Math.sin(g) * ry, i ? 28 : 34, '#ffe29a', a * (1 - i / 12)); } } else if (h.tx !== undefined) for (let i = 0; i < 12; i++) { const g = Math.min(1, Math.max(0, f * 1.5 - i * 0.045)), x = h.x + (h.tx - h.x) * g, y = h.y + (h.ty - h.y) * g - Math.sin(g * Math.PI) * 46; E.letters(i ? '·' : '*', x, y, i ? 28 : 34, '#ffe29a', a * (1 - i / 12) * (f * 1.5 > 1.4 ? 0 : 1)); } else for (let i = 0; i < 12; i++) { const g = i / 12 * Math.PI * 2, r = 30 + 26 * (h.hold ? 1 - f : f); E.letters('·', h.x + Math.cos(g) * r, h.y + Math.sin(g) * r * 0.8, 28, '#ffe29a', a * (h.hold ? 0.9 : 1 - f)); } } }
+    if (!q.over && !held && q.idle > 3.2 && q.step.hint) { const h = q.step.hint(), a = Math.min(1, (q.idle - 3.2) * 1.5); if (h) { const f = t * 0.7 % 1; if (h.turn) { const [x, y, rx, ry] = h.turn; for (let i = 0; i < 12; i++) { const g = t * 3 - i * 0.19; E.letters(i ? '·' : '*', x + Math.cos(g) * rx, y + Math.sin(g) * ry, i ? 28 : 34, '#ffe29a', a * (1 - i / 12)); } } else if (h.tx !== undefined) for (let i = 0; i < 12; i++) { const g = Math.min(1, Math.max(0, f * 1.5 - i * 0.045)), x = h.x + (h.tx - h.x) * g, y = h.y + (h.ty - h.y) * g - (h.flat ? 0 : Math.sin(g * Math.PI) * 46); E.letters(i ? '·' : '*', x, y, i ? 28 : 34, '#ffe29a', a * (1 - i / 12) * (f * 1.5 > 1.4 ? 0 : 1)); } else for (let i = 0; i < 12; i++) { const g = i / 12 * Math.PI * 2, r = 30 + 26 * (h.hold ? 1 - f : f); E.letters('·', h.x + Math.cos(g) * r, h.y + Math.sin(g) * r * 0.8, 28, '#ffe29a', a * (h.hold ? 0.9 : 1 - f)); } } }
     for (const p of puffs) E.letters(p.g, p.x, p.y, p.s, p.c, Math.min(1, (1 - p.t / p.life) * 1.6) * (p.w ? 0.95 : 0.55)); if (q.fade < 1) { c.setTransform(1, 0, 0, 1, 0, 0); c.globalCompositeOperation = 'destination-in'; c.globalAlpha = q.fade; c.fillRect(0, 0, el.table.width, el.table.height); c.globalCompositeOperation = 'source-over'; c.globalAlpha = 1; }
   }
 
@@ -192,7 +196,7 @@ const Kitchen = (function () {
 
   N.open = function (id) {
     if (Stage.on) return false; waiting = id || null; return Stage.open('cocina', {
-      build, open() { ChessTable.reset(); ChessTable.decor = null; ChessTable.seat('him', first); first = false; ChessTable.bare = true; size(innerWidth, innerHeight); begin(); }, close() { if (tour.on) { tour.stop(); G = null; } ChessTable.bare = false; if (N.pages[view]) N.pages[view].shut(); if (post) post.hide(); say(''); jobs = []; if (view === 'book' && book) book.close(); held = false; if (G && G.end) G = null; },
+      hush: true, build, open() { ChessTable.reset(); ChessTable.decor = null; ChessTable.seat('him', first); first = false; ChessTable.bare = true; size(innerWidth, innerHeight); begin(); }, close() { if (tour.on) { tour.stop(); G = null; } ChessTable.bare = false; if (N.pages[view]) N.pages[view].shut(); if (post) post.hide(); say(''); jobs = []; if (view === 'book' && book) book.close(); held = false; if (G && G.end) G = null; },
       draw(fb, S, dt) { ChessTable.draw(fb, S, dt); if (view === 'book') book.draw(fb, S); else if (view === 'carta') post.draw(fb, dt); else if (N.pages[view] && N.pages[view].draw) N.pages[view].draw(fb, S, dt); }, update, size, key
     });
   };

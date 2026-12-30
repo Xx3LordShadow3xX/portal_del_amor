@@ -1702,7 +1702,7 @@
         // His hair stands up a little at the front
         let tuft = !q.she && B.style === 'short' && v > 0.45 ? 0.1 * (1 + u * m * S1 * 0.7) : B.style === 'swept' && v > 0.3 ? 0.17 * (1 + u * m * S1 * 0.8) : 0;
         // Parted in the middle: it rises beside the parting and is full at the temples
-        if (B.style === 'curtain') { const d = u - s * 0.3, cut = Math.exp(-d * d / 0.06) * (0.3 + 0.7 * Math.abs(c)); tuft = W.hat ? 0 : v > 0 ? 0.27 * Math.min(1, v * 1.5) * (1 - 1.3 * cut) : 0; }
+        if (B.style === 'curtain') { const d = u - s * 0.3, cut = Math.exp(-d * d / 0.06) * (0.3 + 0.7 * Math.abs(c)); tuft = W.hat ? 0 : v > 0 ? (0.27 + 0.085 * Math.cos(a * 9 + 1.2)) * Math.min(1, v * 1.5) * (1 - 1.3 * cut) : 0; }
         if (puff) tuft += v > -0.5 ? puff * (1 + (i & 1 ? 0.35 : -0.1)) : 0;
         this.face_(i, u * r * (1 + (puff ? tuft * 0.8 : 0)) * (1 + 0.1 * side) * (full ? 1 + full * (1 - 0.5 * Math.abs(v)) : 1) - m * 0.1 * side, v * (r + tuft) + 0.02 - (u * m < 0 && v < 0 ? 0.06 * side : 0));
       }
@@ -1746,21 +1746,21 @@
       if (B.style === 'curtain' && !hood) this.curtains(ink, q, W, yaw, up, who, ly);
     }
 
-    /* His hair: two waves that fall from the parting to the ears and leave the
-       forehead open like a tent, and loose curls down to the collar. */
+    /* His hair: curly, parted in the middle. On each side one lock falls over the temple
+       and flicks out at the cheek, a shorter one above it turns out over the ear, and
+       loose curls go down to the collar. */
     curtains(ink, q, W, yaw, up, who, ly) {
-      const B = W.body, lift = up * 0.14, sway = this.lag(q), F = CURTAIN;
+      const B = W.body, lift = up * 0.14, sway = this.lag(q), F = CURTAIN, thin = this.at.scale < 26;
       for (let e = -1; e <= 1; e += 2) {
         if (Math.cos(yaw + e * 0.62) < -0.42) continue;
         const at = (i, lon, v, r) => { const a = clamp(yaw + e * lon, -HALF, HALF), g = Math.max(0.42, Math.sqrt(Math.max(0, 1 - v * v))); this.face_(i, Math.sin(a) * r * g + sway * Math.max(0, 0.3 - v) * 0.4, v + lift); };
+        const lock = (L, wide, m) => { for (let i = 0; i < L.length; i++) { at(0, L[i][0], L[i][1], L[i][2]); LX[i] = QX[0]; LY[i] = QY[0]; LW[i] = Math.max(0.34, this.hr * L[i][3] * wide); } return loft(L.length, 0, 2); };
         for (let i = 0; i < F.length; i++) at(i, F[i][0], F[i][1], F[i][2]);
         ink.fill(F.length, B.hair, 1.22, who, ly);
-        if (this.at.scale < 26) continue;
-        // Strands that catch the light, and one in the shade
-        for (let j = 0; j < 2; j++) {
-          for (let i = 0; i < 5; i++) { const p = F[i + 1], o = 0.24 + j * 0.3; at(0, p[0] + o, p[1] + 0.06 + 0.08 * j, 1.08); LX[i] = QX[0]; LY[i] = QY[0]; LW[i] = Math.max(0.34, this.hr * 0.05); }
-          this.strand(ink, loft(5, 0, 2), B, !j, 1.75, who, ly);
-        }
+        if (this.hr > 5) for (const L of LOCKS) ink.fill(lock(L, this.hr < 9 ? 0.7 : 1), B.hair, 1.14, who, ly);
+        if (thin) continue;
+        // The light runs along every lock, with the shade of the next one beside it
+        for (const L of GLINTS) this.strand(ink, lock(L, 1), B, L.lit, 1.75, who, ly);
       }
     }
     // How far loose hair trails behind the head, in half heads
@@ -1773,7 +1773,7 @@
       const end = -(0.44 + 2.2 * B.length) * (1 - 0.42 * fr);
       const f = lerp(1.14, 0.2, smooth(0.3, 0.95, S1)), b = 1.14 + 0.14 * S1, low = 0.5, V = NAPE;
       let n = 0;
-      const put = (x, v) => { const d = Math.max(0, low - v); this.face_(n++, m * x * (1 + 0.2 * fr * smooth(0.5, 1.2, d)) + sway * d * 0.5 + w * 0.06 * Math.sin(v * 7 + q.seed) * Math.min(1, d), v); };
+      const put = (x, v) => { const d = Math.max(0, low - v); this.face_(n++, m * x * (1 + 0.2 * fr * smooth(0.5, 1.2, d)) + sway * d * 0.5 + w * 0.09 * Math.sin(v * 8 + q.seed) * Math.min(1, d), v); };
       for (let i = 0; i < V.length; i++) put(f * V[i][1], lerp(low, end, V[i][0]));                                       // down in front, flicked out at the ear
       for (let i = 1; i < 6; i++) { const t = i / 6; put(lerp(f * 0.98, -b * 0.98, t), end + (i === 5 ? 0.02 : i & 1 ? 0.34 - 0.08 * (i % 4 === 1 ? 1 : 0) : -0.06)); }        // the curls at the end
       for (let i = V.length - 1; i >= 0; i--) if (i < V.length - 1) put(-b * Math.min(V[i][1], i > 5 ? 0.94 : 2), lerp(low, end, V[i][0]) + (i > 5 ? 0.1 : 0));
@@ -1782,8 +1782,8 @@
       const lit = Math.cos(yaw) < 0.2 ? 5 : 0;
       for (let j = 0; j < lit; j++) {
         const x = lerp(-b * 0.82, f * 0.82, (j + 0.5) / lit);
-        for (let i = 0; i < 5; i++) { const v = lerp(0.75, end + 0.16, i / 4); n = 0; put(x * (1 + 0.1 * i / 4) + 0.11 * w * Math.sin(i * 1.9 + j * 2.3), v); LX[i] = QX[0]; LY[i] = QY[0]; LW[i] = Math.max(0.34, this.hr * 0.05); }
-        this.strand(ink, loft(5, 0, 2), B, !(j & 1), 1.6, who, ly);
+        for (let i = 0; i < 8; i++) { const v = lerp(0.8, end + 0.14, i / 7); n = 0; put(x * (1 + 0.1 * i / 7) + (0.09 + 0.07 * i / 7) * w * Math.sin(i * 1.75 + j * 2.3), v); LX[i] = QX[0]; LY[i] = QY[0]; LW[i] = Math.max(0.34, this.hr * 0.05); }
+        this.strand(ink, loft(8, 0, 2), B, !(j & 1), 1.6, who, ly);
       }
     }
 
@@ -2318,9 +2318,20 @@
   };
   // Half of the parted hair around the forehead: first the edge that frames the face, then back over the head.
   // lon from the parting, height, distance from the head
-  const CURTAIN = [[0.02, 0.98, 1], [0.2, 0.84, 1.02], [0.42, 0.6, 1.05], [0.64, 0.3, 1.08], [0.8, 0.0, 1.1], [0.96, -0.26, 1.14], [1.3, -0.5, 1.34], [1.62, -0.42, 1.42], [1.8, -0.04, 1.24], [1.7, 0.5, 1.18], [1.1, 0.94, 1.1]];
+  const CURTAIN = [[0.02, 0.98, 1], [0.2, 0.88, 1.02], [0.42, 0.7, 1.05], [0.64, 0.46, 1.08], [0.8, 0.2, 1.1], [0.96, 0.02, 1.12], [1.2, 0.0, 1.16], [1.6, 0.2, 1.2], [1.7, 0.5, 1.18], [1.1, 0.94, 1.1]];
+  // Its curls, each a line that gets thinner: lon, height, distance, half its width in half heads
+  const LOCKS = [
+    [[0.04, 0.9, 1.02, 0.07], [0.3, 0.86, 1.06, 0.12], [0.58, 0.64, 1.1, 0.14], [0.8, 0.34, 1.12, 0.13], [0.86, 0.06, 1.12, 0.11], [0.92, -0.18, 1.14, 0.1], [1.1, -0.42, 1.26, 0.11], [1.36, -0.5, 1.56, 0.1], [1.6, -0.38, 1.76, 0.08], [1.6, -0.18, 1.74, 0.05]],
+    [[0.6, 1.0, 1.04, 0.12], [1.0, 0.82, 1.14, 0.17], [1.3, 0.52, 1.18, 0.16], [1.4, 0.24, 1.2, 0.13], [1.5, 0.04, 1.34, 0.12], [1.6, 0.0, 1.54, 0.1], [1.6, 0.12, 1.7, 0.08], [1.6, 0.3, 1.66, 0.05]]
+  ];
+  const GLINTS = [
+    [[0.3, 0.9, 1.08, 0.03], [0.58, 0.7, 1.1, 0.045], [0.82, 0.4, 1.13, 0.045], [0.9, 0.1, 1.14, 0.04], [0.98, -0.16, 1.17, 0.035], [1.18, -0.34, 1.3, 0.03]],
+    [[0.62, 0.84, 1.08, 0.03], [0.9, 0.6, 1.12, 0.045], [1.08, 0.3, 1.13, 0.045], [1.12, 0.04, 1.14, 0.04], [1.24, -0.16, 1.22, 0.035]],
+    [[0.84, 0.94, 1.1, 0.03], [1.16, 0.7, 1.16, 0.045], [1.36, 0.4, 1.18, 0.04], [1.46, 0.18, 1.28, 0.03]]
+  ];
+  GLINTS[0].lit = GLINTS[2].lit = true;
   // The outline over the neck: how far down, how wide
-  const NAPE = [[0, 1], [0.2, 1.12], [0.38, 1.28], [0.5, 1.2], [0.66, 0.92], [0.82, 0.9], [0.92, 1.04], [1, 1.16]];
+  const NAPE = [[0, 1.02], [0.18, 1.2], [0.34, 1.12], [0.48, 1.06], [0.62, 1.22], [0.76, 1.12], [0.9, 1.1], [1, 1.24]];
   const MANE = [1, 1.04, 0.98, 0.78, 0.4];
   // A face from brow to chin: height, and how far each point stands out in profile
   const FV = [0.62, 0.34, 0.14, -0.08, -0.2, -0.32, -0.42, -0.52, -0.64, -0.8, -0.98];

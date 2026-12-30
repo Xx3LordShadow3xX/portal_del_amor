@@ -95,7 +95,7 @@ const HOUSES = {
         ]
       },
       // The landings: every door of the house, seen from the front
-      pasillo: { name: 'Pasillo', w: 640, d: 250, eave: 244, ridge: 244, lamps: [-151, 157], home: [] },
+      pasillo: { name: 'Pasillo', w: 640, d: 250, eave: 244, ridge: 244, lamps: [-132, 138], home: [] },
       altillo: { name: 'Altillo', w: 610, d: 250, eave: 226, ridge: 300, lamps: [-100, 100], home: [] },
       sotano: { name: 'Sótano', w: 610, d: 250, eave: 226, ridge: 226, lamps: [-100, 100], home: [] },
 
@@ -268,7 +268,7 @@ const HOUSES = {
           { id: 'flowerbed', key: 'h5', surface: 'floor', layer: 'floor', x: 188, y: 40 },
           { id: 'flowerbed', key: 'h6', surface: 'floor', layer: 'floor', x: -356, y: 60 },
           { id: 'watering-can', key: 'h7', surface: 'floor', layer: 'floor', x: -60, y: 250 },
-          { id: 'parasol', key: 'h8', surface: 'floor', layer: 'floor', x: 392, y: 300 },
+          { id: 'parasol', key: 'h8', surface: 'floor', layer: 'floor', x: 128, y: 300 },
           { id: 'string-bulbs', key: 'h9', surface: 'ceiling', layer: 'ceiling', x: 160, y: 0 },
           { id: 'ball-beach', key: 'h10', surface: 'floor', layer: 'floor', x: -190, y: 330 }
         ] },

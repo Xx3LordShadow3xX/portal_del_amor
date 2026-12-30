@@ -11,6 +11,8 @@
      BEDS     one lasting background per weather. It follows the wind and the
               night of its scene
      EVENTS   single sounds that scenes ask for with S.sound('thunder', {...})
+     HOLDS    what goes on for as long as somebody does it: A.hold('k-fry', 0..1), asked for every
+              frame. It fades by itself as soon as nobody asks any more
      control  the round button next to the weather button
 
    Rules it keeps
@@ -354,6 +356,8 @@ const AmbientSound = (function () {
   const drift = (k, speed, seed) => Noise.noise2(k.t * speed, seed);           // slow, never repeating, about -1..1
 
   const BEDS = {
+    // A game with only its own sounds: nothing goes on in the background
+    game: { wind: 1, gain: 1, build: () => () => {} },
     'heart-rain': { wind: 1.4, gain: 1.4, build(bed) {
       const sheet = bed.air('bandpass', 2600, 0.3, ['highpass', 700]), body = bed.air('lowpass', 340, 0.3), patter = bed.loop('patter', 1), second = bed.loop('patter', 0.79, 4200);
       const cloth = bed.often(5, at => bed.sample('tap', at, { x: between(0.45, 0.75), g: 0.02 + 0.1 * Math.pow(R(), 3), speed: between(0.8, 1.35), wet: 0.12 }));
@@ -489,6 +493,7 @@ const AmbientSound = (function () {
   /* ---------- Single sounds ----------
      fn(bed, at, x, o): at = when, in the studio's time; x = 0..1 across the screen */
 
+  const HOLDS = {};
   const EVENTS = {
     /* Thunder without a crack: far off, it only rolls. Two sides that swell
        and sink independently, and get darker the longer it lasts. */
@@ -594,7 +599,7 @@ const AmbientSound = (function () {
     constructor(ctx, clock) {
       this.ctx = ctx; this.now = clock || (() => ctx.currentTime);
       this.patches = new Set(); this.count = 0; this.stock = {}; this.ready = false;
-      this.beds = []; this.last = {}; this.beat = 0; this.t = R() * 500; this.keepAll = !!clock;
+      this.held = new Map(); this.beds = []; this.last = {}; this.beat = 0; this.t = R() * 500; this.keepAll = !!clock;
       this.volume = ctx.createGain(); this.volume.gain.value = 0;
       this.duck = ctx.createGain();
       const floor = ctx.createBiquadFilter(); floor.type = 'highpass'; floor.frequency.value = 38; floor.Q.value = 0.5;
@@ -632,6 +637,7 @@ const AmbientSound = (function () {
       const bed = this.bed;
       if (bed) bed.fade(dt);
       this.beds = this.beds.filter(b => { if (b.up || b.k > 0) return true; b.end(now); return false; });
+      this.sustain(dt, now);
 
       this.beat += dt;
       if (this.beat < 0.1) return;
@@ -655,13 +661,32 @@ const AmbientSound = (function () {
       EVENTS[name](bed, now + 0.01, clamp(o.x === undefined ? 0.5 : o.x, 0, 1), o);
       bed.scale = 1;
     }
+    /* HOLDS[name] = { g, wet, cut, rate, build(P, out, bed) -> to(level, now)?, grain(bed, at, x, level)? }
+       build makes what always sounds into `out`; grain is one of its small irregular things, `rate` a second */
+    hold(name, level, o) {
+      const bed = this.bed, H = HOLDS[name]; let h = this.held.get(name); if (!bed || !H) return;
+      if (h && h.bed !== bed) { h.P.until(this.now() + 0.5); this.held.delete(name); h = null; }
+      if (!h) {
+        if (!(level > 0.02)) return; const x = clamp(o && o.x !== undefined ? o.x : 0.5, 0, 1), P = bed.voice({ x, g: H.g, wet: H.wet, cut: H.cut }), v = P.gain(0, P.out);
+        h = { P, v, bed, H, x, level: 0, set: 0, want: 0, asked: 0, quiet: 0, next: this.now(), to: H.build ? H.build(P, v, bed) : null }; this.held.set(name, h);
+      }
+      h.want = clamp(level, 0, 1); h.asked = 0;
+    }
+    sustain(dt, now) {
+      for (const [name, h] of this.held) {
+        h.asked += dt; const want = h.asked > 0.12 ? 0 : h.want; h.level += (want - h.level) * Math.min(1, dt * (want > h.level ? 16 : 9)); if (h.level < 0.004 && !want) h.level = 0;
+        if (Math.abs(h.level - h.set) > 0.006 || !h.level && h.set) { h.set = h.level; h.v.gain.setTargetAtTime(h.level, now, 0.03); if (h.to) h.to(h.level, now); }
+        if (h.H.grain && h.level > 0.05 && this.patches.size < CROWD) { if (h.next < now) h.next = now; for (let i = 0; i < 4 && h.next < now + 0.12; i++) { h.H.grain(h.bed, h.next + 0.01, h.x, h.level); h.next += -Math.log(1 - R()) / (h.H.rate * h.level); } }
+        h.quiet = h.level ? 0 : h.quiet + dt; if (h.quiet > 1.2 || h.bed !== this.bed) { h.P.until(now + 0.5); this.held.delete(name); }
+      }
+    }
     level(v, s) { this.volume.gain.setTargetAtTime(v, this.now(), s); }
   }
 
   /* ---------- When it plays ---------- */
 
   // Other files may add sounds of their own: AmbientSound.EVENTS.purr = (bed, at, x, o) => {...}
-  const A = { Studio, BEDS, EVENTS, LOUD, APART, tone, birds, bird, rustle };
+  const A = { Studio, BEDS, EVENTS, HOLDS, LOUD, APART, tone, birds, bird, rustle };
   const STORE = 'portal-ambiente';
   let studio = null, level = NORMAL, muted = false, silent = 0, wokeAt = -1e9;
 
@@ -685,7 +710,7 @@ const AmbientSound = (function () {
 
   function sleep() {
     studio.beds.forEach(b => { b.up = false; b.end(studio.now()); }); studio.beds = [];
-    studio.patches.forEach(p => p.free());
+    studio.patches.forEach(p => p.free()); studio.held.clear();
     studio.ctx.suspend().catch(() => {});
   }
 
@@ -702,7 +727,8 @@ const AmbientSound = (function () {
     if (!studio.ready) { studio.prepare(1); return; }
     silent = audible() ? 0 : silent + S.dt;
     if (silent > 0.9) { silent = 0; sleep(); return; }
-    const id = S.bed || Weather.current; if (audible()) studio.go(BEDS[id] ? id : null);          // S.bed: a scene with more than one place in it
+    // In some games only the game is heard: the weather and the house wait outside (js/ui/stage.js, hush)
+    const id = typeof Stage !== 'undefined' && Stage.hush ? 'game' : S.bed || Weather.current; if (audible()) studio.go(BEDS[id] ? id : null);          // S.bed: a scene with more than one place in it
     studio.update(S.dt, { wind: S.wind.x, night: S.mood ? S.mood.night : 0, playing: Weather.music.playing });
   }
 
@@ -761,6 +787,7 @@ const AmbientSound = (function () {
     unfold.last = v; boxAge = 0;
   }
 
+  A.hold = () => {};
   A.init = function (elements) {
     el = elements;
     try {
@@ -795,6 +822,7 @@ const AmbientSound = (function () {
 
     pane = { el: { getBoundingClientRect: reach }, name: 'sound', radius: 29, alpha: Shell.soundOpacity };
     Shell.pane(pane, [-0.05, -0.06, -0.02], 0.26);
+    A.hold = (name, level, o) => { if (running() && studio.ready && audible()) studio.hold(name, level, o); };
     Weather.sound = (name, o) => { if (running() && studio.ready && audible()) studio.event(name, o); };
     Weather.overlays.push({
       update(S) { unfold(S); play(S); }

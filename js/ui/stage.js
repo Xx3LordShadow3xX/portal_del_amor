@@ -10,6 +10,7 @@
        draw(fb, S, dt, soft),       the picture, every frame. fb already holds the soft room
        update(dt, S), size(w, h),   the clock; a new size, also right after opening
        key(e)                       every key while it is open; true: that was for me
+       hush: true                   only the game is heard; the weather and the house are silent (js/ui/ambient-sound.js)
        live: true                   the world behind it goes on, sharp and awake, and the game is played in it.
        click(S, x, y), hot(S, x, y)      then: a click in cells; is there something to click?
      })
@@ -63,6 +64,7 @@ const Stage = (function () {
     if (!el.contains(e.target)) e.stopPropagation();
   }
   window.addEventListener('keydown', keys, false); window.addEventListener('keydown', e => { if (N.on && now.o.first && now.o.first(e)) { e.preventDefault(); e.stopImmediatePropagation(); } }, true);
+  Object.defineProperty(N, 'hush', { get: () => N.on && !!now && !!now.o.hush });
   Weather.overlays.push({ update(S) {
     const a = Shell.value('stage'); if (a !== seen && el) { seen = a; el.style.opacity = a; if (a < 0.01 && !N.on) el.style.visibility = ''; } if (!N.on) return;
     fit(); if (now.o.update) now.o.update(S.dt, S);

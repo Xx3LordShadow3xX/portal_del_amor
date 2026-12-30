@@ -65,7 +65,7 @@ const RECIPES = [
     { v: 'dress', at: 'plate', n: 4, cols: 2, gx: 190, gy: 92, art: 'disc', w: 168, from: { color: '#f6d99a', edge: '#c98a3c', spots: 1, done: 1, butter: 0 }, to: { color: '#f6d99a', edge: '#c98a3c', spots: 1, done: 1, butter: 1 }, tool: 'butter-knife', how: 'rub', sound: 'tap', puff: '#ffe58a', t: 'Mantequilla', say: 'Pasa el cuchillo por encima de cada una, que se derrita.' }] },
 
   { id: 'salchipapa', name: 'Salchipapa', art: 'salchipapa', after: 1, about: 'La cena de después de la fiesta. O de cualquier martes.', end: 'No me mires así, yo compartía. Un poquito.', list: ['3 papas', '4 salchichas', 'Aceite', 'Salsa de tomate', 'Mayonesa', 'Salsa rosada'], steps: [
-    { v: 'chop', what: [['potato', 'stick', 5], ['sausage', 'coin', 5]], t: 'Corta papas y salchichas', say: 'Papas en palitos, salchichas en rueditas. Baja y sube el cuchillo.' },
+    { v: 'chop', what: [['potato', 'stick', 5], ['sausage', 'coin', 5]], t: 'Corta papas y salchichas', say: 'Papas en palitos, salchichas en rueditas. Desliza el cuchillo por la línea, de arriba abajo.' },
     { v: 'fry', at: 'pot', n: 4, art: 'fries', w: 128, oil: 1, t: 'Fríe las papas', say: 'Al aceite caliente. Sácalas cuando estén doraditas.' },
     { v: 'fry', at: 'pan', n: 4, art: 'coin', w: 78, flip: true, t: 'Dora las salchichas', say: 'Las salchichas, vuelta y vuelta.' },
     { v: 'place', at: 'plate', n: 7, what: [['fries', 150, { done: 1 }], ['coin', 58]], t: 'Arma el plato', say: 'Ahora el plato, como tú quieras. Aquí mandas tú.' },

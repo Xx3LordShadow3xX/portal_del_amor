@@ -109,10 +109,12 @@
 
   /* ---------- Sushi on its way ---------- */
 
-  // It lies across; its end shows how it turns round itself, and it grows
+  // It lies across and grows. Its end is the very same picture as in every piece that is cut from it later (cut.js),
+  // and on the same side
   D('rolling', 440, 210, (c, o, B) => {
-    const k = o.k || 0, r = 24 + 46 * Math.sqrt(k), y = 190 - r, x1 = 392, x0 = 30, out = o.out, fill = o.fill || ['#ff9a7c', '#a8dc62']; B.shade(212, 192, 196, 12, 0.5); B.path([[x0, y - r], [x1, y - r], [x1, y + r], [x0, y + r], [x0 - r * 0.4, y, x0, y - r]], B.linear(0, y - r, 0, y + r, ...(out ? ['#ffffff', '#f6eee4', '#b9aa98'] : ['#6a8c72', '#23402f', '#0a1612']))); if (out) B.dots(60, 5, (i, a, b, d) => B.oval(x0 + 8 + a * (x1 - x0 - 20), y - r * 0.8 + b * r * 1.6, 5, 2.6, o.skin === 'masago' ? i & 1 ? '#ff8a2c' : '#ffb45c' : o.skin ? i % 3 ? '#e2c48c' : '#33241e' : '#d8ccc0', d * 3)); else B.line([[x0 + 6, y - r * 0.55], [x1 - 8, y - r * 0.55]], 5, 'rgba(190,226,196,.4)');
-    const rx = r * 0.5, e = (q, col) => B.oval(x1, y, rx * q, r * q, col); e(1, out ? '#ffffff' : '#1c332a'); e(0.88, out ? '#1c332a' : '#ffffff'); if (out) e(0.76, '#ffffff'); c.strokeStyle = '#1c332a'; c.lineWidth = 3.4; c.beginPath(); const turns = 0.5 + 1.6 * k; for (let i = 0; i <= 40; i++) { const f = i / 40 * turns * TAU + 0.6, q = 0.3 + 0.46 * i / 40; if (i) c.lineTo(x1 + Math.cos(f) * rx * q, y + Math.sin(f) * r * q); else c.moveTo(x1 + Math.cos(f) * rx * q, y + Math.sin(f) * r * q); } c.stroke(); fill.forEach((f, i) => B.oval(x1 + (i & 1 ? 3 : -3), y + (i - (fill.length - 1) / 2) * r * 0.3, rx * 0.26, r * 0.19, f));
+    const k = o.k || 0, r = 24 + 46 * Math.sqrt(k), y = 190 - r, x0 = 48, x1 = 410, out = o.out; B.shade(228, 192, 196, 12, 0.5); B.path([[x1, y - r], [x0, y - r], [x0, y + r], [x1, y + r], [x1 + r * 0.4, y, x1, y - r]], B.linear(0, y - r, 0, y + r, ...(out ? ['#ffffff', '#f6eee4', '#b9aa98'] : ['#6a8c72', '#23402f', '#0a1612'])));
+    if (out) B.dots(o.skin ? 90 : 50, 5, (i, a, b, d) => B.oval(x0 + 14 + a * (x1 - x0 - 16), y - r * 0.8 + b * r * 1.6, 5, 2.6, o.skin === 'masago' ? i & 1 ? '#ff8a2c' : '#ffb45c' : o.skin ? i % 3 ? '#e2c48c' : '#33241e' : '#d8ccc0', d * 3)); else B.line([[x0 + 12, y - r * 0.55], [x1 - 4, y - r * 0.55]], 5, 'rgba(190,226,196,.4)');
+    KitchenCut.top(B, 'roll', x0, y, r * 0.56, r, { fill: o.fill, out, skin: o.skin });
   });
   // Flat, then one corner comes over, and at the end it is a cone
   D('cone', 190, 210, (c, o, B) => {
