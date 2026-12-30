@@ -55,3 +55,8 @@
 @media (max-height: 790px) { .paint-tool { padding: 4px 2px 5px; } .paint-tool svg { width: 20px; height: 20px; } .paint-pot, .paint-shade { height: 34px; } .paint-pot canvas, .paint-shade canvas { width: 28px; height: 28px; } .paint-size { height: 30px; } .paint-sizes, .paint-pots, .paint-acts { margin-top: 7px; } }
 @media (max-height: 670px) { .pintura .chess-card { top: 12px; max-height: calc(100vh - 24px); } .paint-tool { display: flex; justify-content: center; align-items: center; gap: 5px; padding: 5px 2px; } .paint-tool svg { width: 17px; height: 17px; } }
 .pintura.narrow .chess-card { top: auto; bottom: 10px; max-height: 38vh; padding: 10px 12px 12px; }
+
+/* His drawing wakes up (js/game/paint/paint.js, alive) */
+.paint-film { position: absolute; pointer-events: none; }
+.paint-film[hidden] { display: none; }
+.alive .chess-card { opacity: 0; pointer-events: none !important; transition: opacity .8s; }

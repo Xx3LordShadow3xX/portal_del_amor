@@ -531,6 +531,14 @@ const AmbientSound = (function () {
     crackle(bed, at, x) {
       for (let i = 0, n = 2 + R() * 7 | 0, t = at; i < n; i++) { bed.sample('crack', t, { x, g: 0.015 + 0.06 * Math.pow(R(), 2.5), speed: between(0.6, 1.4), wet: 0.35, cut: 3600 }); t += Math.pow(R(), 2) * 0.22 + 0.01; }
     },
+    // Knuckles on a wooden door: two, and a softer third
+    knock(bed, at, x) {
+      [[0, 1], [0.2, 0.85], [0.42, 0.55]].forEach(([d, k]) => {
+        const P = bed.voice({ x, g: 0.16 * k, wet: 0.45 }), g = P.gain(0, P.out), o = P.osc('sine', 190, g, at + d);
+        o.frequency.setValueAtTime(190, at + d); o.frequency.exponentialRampToValueAtTime(96, at + d + 0.07); shape(g.gain, at + d, [[0.004, 1], [0.05, 0.4], [0.13, 0]]); P.until(at + d + 0.2);
+        breath(bed, at + d, { x, g: 0.05 * k, type: 'lowpass', from: 900, to: 300, time: 0.07, rise: 0.02, wet: 0.3 });
+      });
+    },
     skate(bed, at, x) {
       breath(bed, at, { x, g: 0.028, from: 2300, to: 4700, q: 1.4, time: between(0.42, 0.6), rise: 0.4, wet: 0.5 });
       if (R() < 0.4) breath(bed, at + 0.3, { x: x + 0.02, g: 0.016, from: 3100, to: 5200, q: 2, time: 0.3, rise: 0.3, wet: 0.5 });
@@ -581,15 +589,24 @@ const AmbientSound = (function () {
     secret(bed, at, x) {
       [5, 8, 10, 12, 13, 15, 18].forEach((n, i) => bell(bed, at + i * 0.42 + between(0, 0.08), tone(n), { x: x + (i % 2 ? 0.14 : -0.14), g: 0.03, long: 4.2, soft: 0.03, bright: 0.5, wet: 1.3 }));
     },
+    // A drop in an enamel bowl. n: which note, power: how near
+    tin(bed, at, x, o) {
+      const p = o.power === undefined ? 1 : o.power, f = tone([8, 10, 12, 15][o.n || 0]); bell(bed, at, f, { x, g: 0.034 * p, long: 1.5, soft: 0.002, bright: 0.9, wet: 0.6 }); bubbles(bed, at + 0.03, 2, x, 0.03 * p);
+    },
+    // An empty flowerpot that did not survive it
+    pot(bed, at, x) {
+      [[0, 0.5], [0.05, 0.3], [0.13, 0.2], [0.21, 0.12], [0.34, 0.07]].forEach(([d, g]) => { const P = bed.voice({ x: x + between(-0.05, 0.05), g: g * 0.24, wet: 0.35 }); for (const f of [between(620, 780), between(1500, 1900), between(2700, 3300)]) { const v = P.gain(0, P.out), s = P.osc('triangle', f, v, at + d); shape(v.gain, at + d, [[0.002, 1], [0.03, 0.3], [0.11, 0]]); } P.until(at + d + 0.16); });
+      breath(bed, at, { x, g: 0.1, from: 900, to: 260, time: 0.24, rise: 0.004, wet: 0.3 });
+    },
     note(bed, at, x) {
       bell(bed, at, tone(13), { x, g: 0.022, long: 1.8, soft: 0.01, bright: 0.5, wet: 1 });
       bell(bed, at + 0.15, tone(15), { x, g: 0.018, long: 2.2, soft: 0.01, bright: 0.5, wet: 1 });
     }
   };
   // Measured, so that each one sits right over its background (1 where nothing is said)
-  const LOUD = { thunder: 2, drop: 0.75, bells: 5, crackle: 4.5, skate: 4, burner: 4, lantern: 2.1, koi: 2.7, star: 1.6, release: 2, oar: 1.7, puff: 2.1, comet: 3.2, secret: 1.9, note: 1.9 };
+  const LOUD = { thunder: 2, drop: 0.75, bells: 5, crackle: 4.5, knock: 1.6, skate: 4, burner: 4, lantern: 2.1, koi: 2.7, star: 1.6, release: 2, oar: 1.7, puff: 2.1, comet: 3.2, secret: 1.9, note: 1.9 };
   // A scene that asks too often gets every sound only this many seconds apart
-  const APART = { thunder: 1.5, bells: 0.6, burner: 0.5, crackle: 0.2, skate: 0.25, koi: 0.15, oar: 0.4, bee: 0.1, secret: 4, comet: 2, release: 2 };
+  const APART = { thunder: 1.5, bells: 0.6, burner: 0.5, crackle: 0.2, knock: 1, skate: 0.25, koi: 0.15, oar: 0.4, bee: 0.1, secret: 4, comet: 2, release: 2 };
   const CROWD = 60;            // sounds at the same time; more would only blur
 
   /* ---------- The studio ---------- */

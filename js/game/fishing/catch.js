@@ -47,6 +47,8 @@
     if (!(own(d.lures, d.on) || FISH.baits.some(b => b.id === d.on && known(d) >= b.at))) { d.on = 'masa'; d.left = BITES; } d.left = own(d.lures, d.on) ? 0 : whole(d.left, BITES); d.deep = [0, 1, 2].includes(d.deep) ? d.deep : 1; for (const k of ['ask', 'iask']) d[k] = whole(d[k], 1e6); for (const k of ['step', 'istep']) d[k] = whole(d[k], 99); d.aim = whole(d.aim, 1e6); return d;
   }
   const known = d => all.filter(p => d.n[p.id]).length, keep = o => GameState.keepBag('fish', o); N.bag = bag; N.keep = () => keep();
+  // Once she knows eight of them, the next thing on her hook is a bottle with a map in it: the way to the lake (js/data/story.js)
+  Object.defineProperty(N, 'invite', { get: () => !N.lake && !N.tutor && !!WOL.Story && !WOL.Story.has('hielo') && known(bag()) >= 8 });
   Object.defineProperty(N, 'known', { get: () => known(bag()) }); Object.defineProperty(N, 'all', { get: () => bag().all }); N.count = id => bag().n[id] || 0; N.best = id => bag().best[id] || null; N.first = id => bag().d[id] || '';
   N.name = function (id, text) { const d = bag(); if (text !== undefined && kind(id) && kind(id).sec === 'koi') { const s = clean(text); if (s) d.names[id] = s; else delete d.names[id]; keep(); } return d.names[id] || ''; };
   Object.defineProperty(N, 'notes', { get: () => bag().notes.map(i => FISH.notes[i]) }); Object.defineProperty(N, 'told', { get: () => !!bag().told, set: v => { bag().told = v ? 1 : 0; keep(); } });
@@ -95,7 +97,7 @@
 
   N.take = function (id, g, mm) {
     const d = bag(), p = kind(id), E = ECONOMY.fishing, was = d.best[id] ? d.best[id].slice() : null, before = known(d), out = { first: !d.n[id], record: false, big: false, was, hearts: 0, note: '', float: null }; if (!p) return null; d.n[id] = (d.n[id] || 0) + 1; d.all++; if (!d.d[id]) d.d[id] = today();
-    let pay = 0; if (p.thing) { pay = E.find[out.first ? 0 : 1]; if (id === 'botella') { let left = FISH.notes.map((_, i) => i).filter(i => !d.notes.includes(i)); const fresh = left.length; if (!fresh) left = FISH.notes.map((_, i) => i); const i = left[Math.random() * left.length | 0]; if (fresh) d.notes.push(i); out.note = FISH.notes[i]; } }
+    let pay = 0; if (p.thing) { pay = E.find[out.first ? 0 : 1]; if (id === 'botella' && !N.invite) { let left = FISH.notes.map((_, i) => i).filter(i => !d.notes.includes(i)); const fresh = left.length; if (!fresh) left = FISH.notes.map((_, i) => i); const i = left[Math.random() * left.length | 0]; if (fresh) d.notes.push(i); out.note = FISH.notes[i]; } }
     else { out.big = N.share(p, g) > 0.85; out.record = !!was && g > was[0]; d.best[id] = was ? [Math.max(was[0], g), Math.max(was[1], mm)] : [g, mm]; pay = out.first ? E.first[p.rare - 1] : E.again[p.rare - 1] + (out.record ? E.record : 0); if (out.big) pay += E.big; }
     if (!out.first) { if (d.day.d !== today()) d.day = { d: today(), h: 0 }; pay = Math.max(1, Math.min(pay, E.most - whole(d.day.h, 1e4))); d.day.h = whole(d.day.h, 1e4) + pay; } out.hearts = pay; out.float = FISH.floats.find(f => !f.pearls && f.at > before && f.at <= known(d)) || null; keep({ id }); if (pay) GameState.earn(pay, { why: 'fishing', say: p.name }); return out;
   };

@@ -42,7 +42,7 @@ const HouseMap = (function () {
     body.style.setProperty('--wide', H.map.wide + SIDE * 2); body.style.setProperty('--high', heightOf(H));
     // From the top down and from left to right, so Tab goes through them as one reads
     for (const floor of H.floors) for (const r of floor) {
-      const name = h + '/' + r, p = place(name), b = document.createElement('button'), canvas = document.createElement('canvas'), label = document.createElement('span'), note = document.createElement('small');
+      if (!WOL.Story.room(h + '/' + r)) continue; const name = h + '/' + r, p = place(name), b = document.createElement('button'), canvas = document.createElement('canvas'), label = document.createElement('span'), note = document.createElement('small');
       b.type = 'button'; b.className = 'house-room'; for (const [k, v] of [['--x', p.x + SIDE], ['--y', p.y], ['--w', p.w], ['--h', TALL]]) b.style.setProperty(k, v);
       b.append(canvas, label, note); b.addEventListener('click', () => pick && pick(name)); body.append(b);
       tiles.set(name, { el: b, canvas, label, note, name, stale: true, who: null });
@@ -89,7 +89,7 @@ const HouseMap = (function () {
      here either. The lowest rooms lie on a terrace of the garden, one step down */
   function shellSun() {
     const H = HOUSES[house], W = H.map.wide + SIDE * 2, high = heightOf(H), cols = Math.round(W / 4.1), m = new WOL.Mini(frame, { cols, rows: Math.round(high / W * cols / 1.83), size: 0.6 }), rows = m.rows, N = WOL.Noise, rnd = (i, k) => N.hash2(i, k);
-    const box = r => { const [x, w] = H.map.at[r], i = H.floors.findIndex(f => f.includes(r)); return { r, x: x + SIDE, w, y: TOP + i * STEP, i, open: !!H.rooms[r].open, glass: !!H.rooms[r].glass, tree: r === 'arbol' }; }, all = [].concat(...H.floors).map(box), g1 = TOP + STEP + TALL + 5, g2 = TOP + 2 * STEP + TALL + 5;
+    const box = r => { const [x, w] = H.map.at[r], i = H.floors.findIndex(f => f.includes(r)); return { r, x: x + SIDE, w, y: TOP + i * STEP, i, open: !!H.rooms[r].open, glass: !!H.rooms[r].glass, tree: r === 'arbol' }; }, all = [].concat(...H.floors).filter(r => WOL.Story.room(house + '/' + r)).map(box), g1 = TOP + STEP + TALL + 5, g2 = TOP + 2 * STEP + TALL + 5;
     const fb = m.S.paint(cols, rows, c => {
       c.scale(cols / W, rows * m.S.aspect / high); c.lineJoin = c.lineCap = 'round';
       const oval = (f, x, y, a, b) => { c.fillStyle = f; c.beginPath(); c.ellipse(x, y, a, b, 0, 0, 7); c.fill(); }, rect = (f, x, y, w, h) => { c.fillStyle = f; c.fillRect(x, y, w, h); };
@@ -108,7 +108,7 @@ const HouseMap = (function () {
       // Chimney of the kitchen
       const cx = H.map.chimney + SIDE; rect('#efe0cc', cx - 20, TOP - 74, 40, 70); rect('#c4583e', cx - 26, TOP - 82, 52, 11);
       for (const b of all) if (inside(b)) { const g = c.createLinearGradient(b.x - 14, 0, b.x + b.w + 14, 0); g.addColorStop(0, '#dcc4b8'); g.addColorStop(0.4, '#f6e8d8'); g.addColorStop(1, '#fff8ec'); c.fillStyle = g; c.fillRect(b.x - 14, b.y - 14, b.w + 28, TALL + 26); }
-      for (const f of H.floors) { const run = f.map(box).filter(inside), above = i => all.filter(q => q.i === i - 1); let from = null; for (let i = 0; i < run.length; i++) { const b = run[i], next = run[i + 1]; from = from === null ? b.x - 26 : from; if (next && next.x - b.x - b.w < 44) continue; const to = b.x + b.w + 26; if (!above(b.i).some(q => q.x < to - 30 && q.x + q.w > from + 30)) tiles_(from, to, b.y - 12, 40); from = null; } }
+      for (const f of H.floors) { const run = f.map(box).filter(b => inside(b) && all.some(q => q.r === b.r)), above = i => all.filter(q => q.i === i - 1); let from = null; for (let i = 0; i < run.length; i++) { const b = run[i], next = run[i + 1]; from = from === null ? b.x - 26 : from; if (next && next.x - b.x - b.w < 44) continue; const to = b.x + b.w + 26; if (!above(b.i).some(q => q.x < to - 30 && q.x + q.w > from + 30)) tiles_(from, to, b.y - 12, 40); from = null; } }
       for (const b of all) if (b.tree) { rect('#a8713f', b.x - 12, b.y - 10, b.w + 24, TALL + 20); for (let y = b.y - 10; y < b.y + TALL + 8; y += 14) rect('#7e5230', b.x - 12, y + 10, b.w + 24, 3); c.beginPath(); c.moveTo(b.x - 26, b.y - 8); c.lineTo(b.x + b.w / 2, b.y - 66); c.lineTo(b.x + b.w + 26, b.y - 8); c.closePath(); c.fillStyle = '#8f5a34'; c.fill(); c.lineWidth = 8; c.strokeStyle = '#c08a52'; c.stroke(); }
       for (const b of all) if (b.glass) { c.fillStyle = '#d8efe6'; c.beginPath(); c.moveTo(b.x - 8, g2); c.lineTo(b.x - 8, b.y - 4); c.lineTo(b.x + b.w / 2, b.y - 46); c.lineTo(b.x + b.w + 8, b.y - 4); c.lineTo(b.x + b.w + 8, g2); c.fill(); c.strokeStyle = '#ffffff'; c.lineWidth = 7; c.stroke(); c.lineWidth = 4; for (const u of [0.25, 0.5, 0.75]) { c.beginPath(); c.moveTo(b.x + b.w * u, b.y); c.lineTo(b.x + b.w / 2, b.y - 46); c.stroke(); } }
       // Under the open sky: a hedge left and right, bulbs over it, or the rail of the terrace
@@ -161,6 +161,8 @@ const HouseMap = (function () {
   function look(h) {
     if (h === house || !M.isOpen) return; body.classList.add('away'); setTimeout(() => { if (M.isOpen) { const say = title.asks; show(h); if (say) M.title(say); } body.classList.remove('away'); }, 180); if (M.other) M.other(h);
   }
+  // Other rooms than before (js/engine/story.js): it is built again the next time it opens
+  M.renew = () => { if (M.isOpen) { const h = house; house = ''; show(h); } else house = ''; };
   M.open = function (room, choose) {
     R = room; pick = choose; M.isOpen = true; title.asks = ''; tabs.hidden = !Object.keys(HOUSES).every(WOL.Household.known); if (house) title.textContent = HOUSES[house].name; show(room.room.split('/')[0]);
   };

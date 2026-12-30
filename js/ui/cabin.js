@@ -70,6 +70,11 @@ const Cabin = (function () {
     back = Weather.current; from = back === 'sunny-bliss' && GameState.setting('casa-sol', false) ? 'sol' : 'nieve'; WOL.CabinRoom.where = from + '/sala';
     WOL.Household.wake(); hold({}); mapSoon = true; Weather.start('cabin');
   };
+  // Straight into one room, from a weather or from another room (js/ui/story.js)
+  C.visit = function (name) {
+    if (C.inside) return C.go(name); if (film || mapSoon || !WOL.themes.cabin || !Weather.scene || Weather.current === 'cabin') return false;
+    back = Weather.current; from = name.split('/')[0]; WOL.CabinRoom.where = name; WOL.Household.wake(); hold({}); Weather.start('cabin'); return true;
+  };
   function toMap(R) {
     if (!R || film || Shell.holder() !== 'cabin' || Weather.cover) return;
     if (tour.step || due(R) || WOL.Pack.ready()) { mapSoon = false; return; }
@@ -880,7 +885,7 @@ const Cabin = (function () {
     hot: (S, x, y) => C.decorating && !!room() && (!!carry || !!room().at(x, y))
   });
   if (Weather.current === 'cabin') arrive();
-  Dock.add({ id: 'house', order: 2, label: 'Ir a la casa', icon: ICON.map, click: () => C.openMap() });
+  Dock.add({ id: 'house', order: 2, story: 'casa', label: 'Ir a la casa', icon: ICON.map, click: () => C.openMap() });
 
   /* ---------- How it sounds ----------
      Kept here so that js/ui/ambient-sound.js stays about the weathers. */

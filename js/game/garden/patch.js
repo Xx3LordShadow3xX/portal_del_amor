@@ -111,7 +111,7 @@
     box(2, 86, 166, 9, wood); c.restore();
   });
   // He tells her once that there is one, and where
-  function tell(S) { const d = bag(); if (d.told || d.all || S.tiny || typeof Cabin === 'undefined' || !Cabin.mine || Cabin.decorating || Panels.current || Stage.on || S.things.some(T => T.it.use === 'garden') || !S.says || S.says.length || (calm += 4) < 24) return; const u = ['he', 'two'].find(w => S.cabin.people().includes(w)); if (!u || !S.cabin.head(u)) return; d.told = 1; keep(); S.says.push({ unit: u, text: GARDEN.words[(GameState.placed('sol/terraza') || HOUSES.sol.rooms.terraza.home).some(q => q.id === 'grow-table') ? 'gift2' : 'gift'], left: 9 }); }
+  function tell(S) { const d = bag(); if (d.told || d.all || WOL.Story && !WOL.Story.has('jardin') || S.tiny || typeof Cabin === 'undefined' || !Cabin.mine || Cabin.decorating || Panels.current || Stage.on || S.things.some(T => T.it.use === 'garden') || !S.says || S.says.length || (calm += 4) < 24) return; const u = ['he', 'two'].find(w => S.cabin.people().includes(w)); if (!u || !S.cabin.head(u)) return; d.told = 1; keep(); S.says.push({ unit: u, text: GARDEN.words[(GameState.placed('sol/terraza') || HOUSES.sol.rooms.terraza.home).some(q => q.id === 'grow-table') ? 'gift2' : 'gift'], left: 9 }); }
   Weather.overlays.push({ update(S) { if (!S.cabin || (next -= S.dt || 0) > 0) return; next = 4; tell(S); if (looks() !== look) { table(); if (S.cabin.repaint) S.cabin.repaint('grow-table'); } } });
   GameState.on('owned', q => { if (q.all) { things(); table(); } }); GameState.on('games', q => { if (q.all || q.name === 'garden') { things(); next = 0; } }); things(); table();
 })(window);

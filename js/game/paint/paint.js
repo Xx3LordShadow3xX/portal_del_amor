@@ -113,8 +113,32 @@ const Paint = (function () {
   function step(k) { if (!G || !G.b[k]()) return; sound('page', { power: 0.4 }); G.dirty = true; marks(); if (k === 'undo' && (G.undone = (G.undone || 0) + 1) === 6) tell('undo', W.undo); }
   function store() { if (!G || !G.dirty) return; G.dirty = false; G.save = 0; if (!G.kept && !G.strokes) return; G.kept = true; G.p.r = (G.p.r || 0) + 1; P.keep(G.p, G.b.px); }
   function finish() {
-    const p = G.p; if (G.b.used < 0.03) { say(W.thin, null, 'shy'); return; } const isNew = !p.ok; p.ok = 1; G.dirty = true; store(); P.bag().easel = p.id; WOL.Easel.v = 1; WOL.Easel.mine = p.id; GameState.keepBag('art', { id: p.id }); if (isNew) GameState.reward('paint', p.id); look(p, isNew);
+    const p = G.p; if (G.b.used < 0.03) { say(W.thin, null, 'shy'); return; } let house = null; if (waits(p)) { const H = DR.HOUSE; house = { roof: tint(H.roof), door: tint(H.door) }; if (!house.roof || !house.door) { say(!house.roof ? 'Casi. Todavía le falta color al techo. ¿Cuál le ponemos?' : 'Ya casi. ¿Y la puerta de qué color la quieres?', null, 'think'); return; } } const isNew = !p.ok; p.ok = 1; G.dirty = true; store(); P.bag().easel = p.id; WOL.Easel.v = 1; WOL.Easel.mine = p.id; GameState.keepBag('art', { id: p.id }); if (isNew) GameState.reward('paint', p.id); if (house) alive(p, house); else look(p, isNew);
   }
+
+  /* ---------- His drawing of a house ----------
+     The first time its roof and its door have a colour the picture wakes up: light comes out of the door, and
+     then the house is there (js/ui/story.js, js/themes/villa.js). It keeps her two colours */
+
+  const waits = p => p.b === 'casa-sol' && !!WOL.Story && WOL.Story.has('dibujo') && !WOL.Story.has('sol');
+  // The colour of a part, or '' while most of it is still paper
+  function tint([x0, y0, x1, y1]) {
+    const px = G.b.px, L = P.PAPER, sum = [0, 0, 0]; let n = 0, all = 0; for (let y = y0; y < y1; y++) for (let x = x0; x < x1; x++) { const i = (y * G.w + x) * 3; all++; if (Math.abs(px[i] - L[0]) + Math.abs(px[i + 1] - L[1]) + Math.abs(px[i + 2] - L[2]) < 26) continue; n++; for (let j = 0; j < 3; j++) sum[j] += px[i + j]; } return n / all > 0.45 ? css(sum.map(v => v / n)) : '';
+  }
+  let film = null;
+  function alive(p, c) {
+    page('alive', 'Tu cuadro'); still = p; whole(); el.root.classList.add('alive'); film = { t: 0, c, l: [], s: 0 }; WOL.Story.data('tinta', c); say('Espera... ¿se movió la puerta?', null, 'look'); sound('twinkle');
+    later(2.3, () => { say('¡Se está abriendo!', null, 'cheer'); sound('win'); for (let i = 0; i < 90; i++) film.l.push({ x: 56 + (Math.random() - 0.5) * 8, y: 50 + (Math.random() - 0.5) * 10, a: Math.random() * 6.3, v: 90 + Math.random() * 420, t: -Math.random() * 1.1, life: 1.6 + Math.random() * 1.8, g: '❀♥✦*·❀'[i % 6], c: [c.roof, c.door, '#ffb0c8', '#ffe08a', '#fff6e4'][i % 5], w: Math.random() * 6 }); }); later(5.6, () => Stage.close());
+    WOL.Story.open('sol'); later(0.9, () => sound('door', { power: 0.6 }));
+  }
+  function glow(dt) {
+    const f = film, c = el.film || (el.film = make('canvas', 'paint-film', el.root)), T = el.table; if (c.width !== T.width || c.height !== T.height) { c.width = T.width; c.height = T.height; for (const k of ['left', 'top', 'width', 'height']) c.style[k] = T.style[k]; } c.hidden = false; const g = c.getContext('2d'), cw = A.cell * 1.5, ch = cw * 1.7, X = box.x + 56 * box.z, Y = box.y + 50 * box.z, near = box.w * 0.2; f.t += dt; g.clearRect(0, 0, c.width, c.height); g.textAlign = 'center'; g.textBaseline = 'middle';
+    const open = clamp((f.t - 0.7) / 2.2, 0, 1), out = clamp(f.t / 5.4, 0, 1), front = Math.max(0, f.t - 1.7) * box.w * 0.62, gold = ['#ffe9ae', '#ffd36e', '#fff8e0'], fnt = getComputedStyle(document.body).fontFamily; g.font = '700 ' + Math.round(cw * 1.5) + 'px ' + fnt;
+    for (let j = 0, y = ch / 2; y < c.height; y += ch, j++) for (let i = 0, x = cw / 2; x < c.width; x += cw, i++) { const r = Math.hypot(x - X, (y - Y) * 1.1), n = WOL.Noise.hash2(i, j), ray = 0.6 + 0.4 * Math.sin(Math.atan2(y - Y, x - X) * 9 + f.t * 1.4), a = open * Math.exp(-r / (near * (0.4 + open))) * 1.1 * ray + 0.85 * Math.exp(-Math.pow((r - front) / (near * 0.55), 2)) * (front > 0 ? 1 - out * 0.5 : 0), v = a * (0.55 + 0.45 * Math.sin(f.t * 5 + n * 40)); if (v < 0.07) continue; g.globalAlpha = Math.min(1, v); g.fillStyle = gold[n * 3 | 0]; g.fillText(v > 0.6 ? '✦' : v > 0.3 ? '*' : '·', x, y); }
+    for (const q of f.l) { q.t += dt; if (q.t < 0 || q.t > q.life) continue; const u = q.t / q.life, d = q.v * dpr * (1 - Math.pow(1 - u, 2)); g.globalAlpha = Math.min(1, (1 - u) * 1.8); g.fillStyle = q.c; g.font = '700 ' + Math.round(cw * 2.3) + 'px ' + fnt; g.fillText(q.g, box.x + q.x * box.z + Math.cos(q.a) * d + Math.sin(q.w + q.t * 3) * 10 * dpr, box.y + q.y * box.z + Math.sin(q.a) * d * 0.8 + 60 * dpr * u * u); } g.globalAlpha = 1;
+  }
+  // It hangs in the room when she looks up
+  function hung(p) { if (!Cabin.inside || GameState.isPlaced(p.id)) return; const R = Weather.scene.S.cabin, e = R.anywhere(p.id); if (!e) return; const list = R.entries.concat(Object.assign({}, e, { key: 'n-' + p.id })); GameState.place(list, R.room); R.set(list); sound('place'); }
 
   /* ---------- A finished one ---------- */
 
@@ -183,12 +207,12 @@ const Paint = (function () {
   // Which colour there is most of
   function mostly() { const px = G.b.px, n = {}, L = P.PAPER; let all = 0; for (let i = 0; i < px.length; i += 21) { const r = px[i], g = px[i + 1], b = px[i + 2]; if (Math.abs(r - L[0]) + Math.abs(g - L[1]) + Math.abs(b - L[2]) < 24) continue; all++; const l = (r + g + b) / 3, k = l < 70 ? 'dark' : r > 200 && b > 120 && g < 190 && r > g + 40 ? 'pink' : b > r + 24 && b > g ? 'blue' : r > 190 && g > 150 && b < 150 ? 'yellow' : g > r + 10 && g > b + 10 ? 'green' : r > 160 && g < 100 && b < 110 ? 'red' : ''; if (k) n[k] = (n[k] || 0) + 1; } const m = Object.keys(n).sort((a, b) => n[b] - n[a])[0]; return all > px.length / 21 * 0.25 && n[m] > all * 0.45 ? m : ''; }
   function update(dt) {
-    t += dt; for (const j of jobs.slice()) if ((j.t -= dt) <= 0) { jobs.splice(jobs.indexOf(j), 1); j.fn(); } bubble(); if (!G) return; G.t += dt; G.idle += dt; if (G.b.dirty) repaint(); if (G.b.busy && (G.hum -= dt) <= 0 && G.idle < 0.2) { G.hum = 0.3 + Math.random() * 0.2; sound('brush', { power: 0.35 }); }
+    t += dt; for (const j of jobs.slice()) if ((j.t -= dt) <= 0) { jobs.splice(jobs.indexOf(j), 1); j.fn(); } bubble(); if (film) glow(dt); if (!G) return; G.t += dt; G.idle += dt; if (G.b.dirty) repaint(); if (G.b.busy && (G.hum -= dt) <= 0 && G.idle < 0.2) { G.hum = 0.3 + Math.random() * 0.2; sound('brush', { power: 0.35 }); }
     if (G.dirty && !G.b.busy && (G.save += dt) > 9) store(); if ((quiet -= dt) > 0 || !G.strokes || el.say.classList.contains('on')) return; const m = mostly(); if (G.idle > 16) { murmur(one(W.idle), 'think'); G.idle = 0; } else if (m && tell('c' + m, W.color[m])) return; else murmur(one(W.watch), Math.random() < 0.4 ? 'laugh' : 'look');
   }
 
   N.open = function (id) {
-    if (Stage.on) return false; waiting = id || null; return Stage.open('pintura', { build, open() { ChessTable.reset(); ChessTable.decor = null; ChessTable.bare = true; ChessTable.seat('him', first); first = false; on = null; size(innerWidth, innerHeight); const p = waiting && P.get(waiting); if (p) p.ok ? look(p) : paint(p); else menu(); }, close() { if (G) G.b.up(); store(); G = null; ChessTable.bare = false; say(''); jobs = []; }, draw(fb, S, dt) { ChessTable.draw(fb, S, dt); }, update, size, key });
+    if (Stage.on) return false; waiting = id || null; return Stage.open('pintura', { build, open() { ChessTable.reset(); ChessTable.decor = null; ChessTable.bare = true; ChessTable.seat('him', first); first = false; on = null; size(innerWidth, innerHeight); const his = WOL.Story && WOL.Story.has('dibujo') && !WOL.Story.has('sol') && P.of('casa-sol'), p = waiting ? P.get(waiting) : his; if (p && waits(p)) paint(p, !p.r); else if (p) p.ok ? look(p) : paint(p); else menu(); }, close() { if (G) G.b.up(); store(); G = null; if (film) { const p = still; film = null; el.film.hidden = true; el.root.classList.remove('alive'); setTimeout(() => hung(p), 900); } ChessTable.bare = false; say(''); jobs = []; }, draw(fb, S, dt) { ChessTable.draw(fb, S, dt); }, update, size, key });
   };
   N.seated = () => !(Panels.current || Stage.on || !Cabin.mine || Cabin.decorating || Weather.cover) && N.open(); N.close = () => Stage.close(); Object.defineProperty(N, 'fresh', { get: () => !P.list.length }); Object.defineProperty(N, 'now', { get: () => ({ view, G, el, box, hand, place }) }); void calm;
   GameState.on('games', q => { if (q.all && Stage.name === 'pintura') Stage.close(); });

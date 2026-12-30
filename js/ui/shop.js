@@ -46,7 +46,10 @@
   // Clothes for animals hang here as soon as one of them lives in the house
   const fitsSomebody = it => !isWear(it) || forWhom(it) !== 'pets' || (it.who === 'pets' ? WOL.Pack.list().length > 0 : WOL.Pack.has(it.who));
   // What everybody has from the start and cannot get twice is not on the shelves
-  const goods = (id, where, whole) => Catalog.all(it => shopOf(it) === (where || shop) && inTab(it, id) && (whole || !part || id !== tab || onPart(it)) && Number.isFinite(it.price) && !it.gift && !(it.secret && !GameState.lock(it.secret).open) && !(isWear(it) && it.free) && fitsSomebody(it));
+  const goods = (id, where, whole) => Catalog.all(it => shopOf(it) === (where || shop) && inTab(it, id) && (whole || !part || id !== tab || onPart(it)) && Number.isFinite(it.price) && !it.gift && !(it.secret && !GameState.lock(it.secret).open) && known(it) && !(isWear(it) && it.free) && fitsSomebody(it));
+  // Nor what belongs to a place she has not found yet (js/data/story.js)
+  const SUNNY = ['sol', 'playa', 'mediterraneo'], OUT = ['jardin', 'terraza', 'piscina', 'taller', 'invernadero', 'arbol', 'verano'];
+  const known = it => (!it.story || WOL.Story.has(it.story)) && (WOL.Story.has('sol') || !SUNNY.includes(it.style) && !(it.rooms && it.rooms.length && it.rooms.every(r => OUT.includes(r))));
   const onPart = it => { const p = WOL.RAIL[tab] && WOL.RAIL[tab].find(q => q[0] === part); return !p || p[1].includes(it.slot); };
   const price = n => n + ' ' + HEART;
 
@@ -456,5 +459,5 @@
     }
   });
 
-  Dock.add({ id: 'shop', order: 2, label: 'Tienditas', icon: '<path d="M4.5 10v8.2c0 .7.5 1.3 1.3 1.3h12.4c.8 0 1.3-.6 1.3-1.3V10"/><path d="M3.4 8.6 5.2 4.5h13.6l1.8 4.1c0 1.4-1 2.4-2.2 2.4s-2.1-1-2.1-2.2c0 1.2-1 2.2-2.2 2.2s-2.1-1-2.1-2.2c0 1.2-1 2.2-2.1 2.2S7.7 10 7.7 8.8c0 1.2-1 2.2-2.1 2.2s-2.2-1-2.2-2.4Z"/><path d="M12 17.6c-1.7-1.2-2.5-2-2.500-3 0-1.600 1.900-1.900 2.500-.6.6-1.300 2.500-1 2.500.6 0 1-.8 1.800-2.500 3Z"/>', click: () => Panels.open('shop') });
+  Dock.add({ id: 'shop', order: 2, story: 'casa', label: 'Tienditas', icon: '<path d="M4.5 10v8.2c0 .7.5 1.3 1.3 1.3h12.4c.8 0 1.3-.6 1.3-1.3V10"/><path d="M3.4 8.6 5.2 4.5h13.6l1.8 4.1c0 1.4-1 2.4-2.2 2.4s-2.1-1-2.1-2.2c0 1.2-1 2.2-2.2 2.2s-2.1-1-2.1-2.2c0 1.2-1 2.2-2.1 2.2S7.7 10 7.7 8.8c0 1.2-1 2.2-2.1 2.2s-2.2-1-2.2-2.4Z"/><path d="M12 17.6c-1.7-1.2-2.5-2-2.500-3 0-1.600 1.900-1.900 2.500-.6.6-1.300 2.500-1 2.500.6 0 1-.8 1.800-2.500 3Z"/>', click: () => Panels.open('shop') });
 })();

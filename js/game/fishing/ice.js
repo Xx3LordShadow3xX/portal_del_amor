@@ -8,7 +8,7 @@
      P.press(on)    the hand on the line     P.cue()   for the bar        P.reel()  P.release(fish)
      P.line         { st: fly wait come look nibble bite pull net up, x, y, ... } or null
      P.dig(on)      whether there is a hole  P.wet(x, y)  P.where(x, y) -> { name }  P.target(fb, x, y)
-     P.update(dt)   P.under(fb)  the hole and the camp    P.below(fb)  the water      P.over(fb)  her hands
+     P.update(dt)   P.under(fb)  the hole and the camp    P.below(fb)  the water      P.over(fb)  the rod
      P.down, P.sunk how far the picture has gone down, 0..1, and whether nothing above is to be seen
 
    The same words, fish and bar as at the pond (pond.js), but one sees who comes. A net is not needed: it goes
@@ -23,7 +23,7 @@
   const WEEDS = { cabana: 13, cascada: 7, pinos: 17, medio: 5 }, PROP = { cabana: [0.8, 62], cascada: [0.84, 66], pinos: [0.78, 84], medio: [0.81, 66] };
 
   WOL.IceLake = function (S, o) {
-    const view = WOL.lake.view, a = S.aspect, W = S.W, H = S.H, u = Math.min(W / 280, H / 158), N = { line: null, held: false, fish: [], hour: S.heaven.now, down: 0, open: false, lake: true, aiming: null, unaim() {}, point() {}, aim: () => false, fling() {} }, K = WOL.FishKit(S, u, WOL.Looks.wear('her', WOL.Looks.context('love-snow', S.hour()))), { hand, top, lit, over } = K, hole = { x: W * 0.565, y: H * 0.79, rx: 31 * u, ry: 11.4 * u }, exit = { x: hole.x, y: hole.y };
+    const view = WOL.lake.view, a = S.aspect, W = S.W, H = S.H, u = Math.min(W / 280, H / 158), N = { line: null, held: false, fish: [], hour: S.heaven.now, down: 0, open: false, lake: true, aiming: null, unaim() {}, point() {}, aim: () => false, fling() {} }, K = WOL.FishKit(S, u), { hand, top, lit, over } = K, hole = { x: W * 0.565, y: H * 0.79, rx: 31 * u, ry: 11.4 * u }, exit = { x: hole.x, y: hole.y };
     const hx = W * 0.61, roof = H * 0.2, bed = H * 0.9, x0 = W * 0.29, HW = 15 * u, C = S.cols, ROWS = S.rows, ice = c => roof + (noise2(c * 0.05, 3) * 2.2 + noise2(c * 0.17, 9) * 0.9) * u, floor = c => bed + (fbm2(c * 0.021, 5, 3) * 9 - smooth(0.62, 1, c / C) * 3) * u;
     let t = 0, want = 0, down = false, tap = 0, next = 1, shy = false, easy = 0, sparks = [], bubbles = [], lean = 0, aim = 0, bent = 0, hook = 0, chill = 0;
 
@@ -117,7 +117,7 @@
       }
       for (const b of bubbles) { b.y -= b.v * dt; b.x += Math.sin(t * 3 + b.s) * 3 * u * dt; } bubbles = bubbles.filter(b => b.y > ice(b.x) + u); if (N.down > 0.2 && R() < dt * (view === 'cascada' ? 7 : 1.3)) pop(view === 'cascada' ? W * (0.74 + R() * 0.2) : lerp(x0, W, R()), bed - R() * 10 * u, 1 + (R() * 2 | 0));
       for (const q of sparks) { q.t += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vy += (q.wet ? 10 : 62) * u * dt; } sparks = sparks.filter(q => q.t < q.life);
-      // Her hands: the rod is short, its tip right above the hole
+      // The rod is short, its tip right above the hole
       const tug = l && ['pull', 'net'].includes(l.st), load = tug ? 0.4 + l.tense * 0.6 : l && l.drag ? 0.2 : l && l.st === 'bite' ? 0.3 : 0, dig = N.held ? 0 : 60 * u, x = W * 0.775 + Math.sin(t * 0.9) * 0.5 * u, y = H * 0.875 + (Math.sin(t * 1.35) * 0.6 - load * 3) * u + dig, e = Math.min(1, dt * 9); if (!hand.x) { hand.x = x; hand.y = y; top.x = hole.x + 5 * u; top.y = hole.y - 34 * u; } hand.x += (x - hand.x) * e; hand.y += (y - hand.y) * e; top.x += (hole.x + 4 * u + Math.sin(t * 1.1) * 0.6 * u - top.x) * e; top.y += (hole.y - 35 * u + load * 9 * u + dig - top.y) * e; bent += (load - bent) * e; if (l && (l.st === 'fly' || tug || l.drag)) K.crank += dt * (l.st === 'fly' ? -9 : 7);
     };
 
@@ -196,7 +196,7 @@
 
     // While the picture goes down they go up with the ice they are on: then N.below paints them, before it moves everything
     N.over = fb => { if (!N.down) mine(fb); }; function mine(fb) {
-      if (!N.held && hand.y > H + 40 * u) return; K.silk = F.with('lines').c.map(Color.hex); K.t = t; K.bent = bent; K.calm = true; const c = K.silk[0].map(v => v * lit()); if (N.open) K.cord(fb, top.x, top.y, hole.x, hole.y + 1.5 * u - (N.line ? 0 : 11 * u), 0, c, 0.95); if (!N.line && N.open) { const b = F.bait, w = b.lure ? 17 : 12, s = b.lure ? art('hand' + b.id + b.lure, w, 'f-lure', { id: b.id, c: b.lure }) : art('hand' + b.id, w, 'f-bait', { id: b.id }); if (F.left) over(fb, s, hole.x - w * u * (b.lure ? 0.34 : 0.5), (hole.y - 11 * u) / a); } K.rod(fb); K.hands(fb);
+      if (!N.held && hand.y > H + 40 * u) return; K.silk = F.with('lines').c.map(Color.hex); K.t = t; K.bent = bent; K.calm = true; const c = K.silk[0].map(v => v * lit()); if (N.open) K.cord(fb, top.x, top.y, hole.x, hole.y + 1.5 * u - (N.line ? 0 : 11 * u), 0, c, 0.95); if (!N.line && N.open) { const b = F.bait, w = b.lure ? 17 : 12, s = b.lure ? art('hand' + b.id + b.lure, w, 'f-lure', { id: b.id, c: b.lure }) : art('hand' + b.id, w, 'f-bait', { id: b.id }); if (F.left) over(fb, s, hole.x - w * u * (b.lure ? 0.34 : 0.5), (hole.y - 11 * u) / a); } K.rod(fb); K.winder(fb);
       for (const q of sparks) if (!q.wet) { const X = Math.floor(q.x), Y = Math.floor(q.y / a); if (fb.inside(X, Y)) fb.ink(Y * C + X, q.t < q.life * 0.5 ? q.g : SMALL, 0.86, 0.96, 1, 1 - q.t / q.life * 0.6, 0.35); }
     };
     // Where she points: a ring round the hole; down there, a mark beside the line

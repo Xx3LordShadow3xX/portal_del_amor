@@ -679,7 +679,7 @@
 
   /* Everything that changes when a thing is placed, moved or switched */
   function furnish(S, now) {
-    const P = S.P, byKey = new Map(), list = [], up = S.still ? [] : WOL.Party.extra(S).concat(WOL.Arrivals ? WOL.Arrivals.extra(S) : []), all = up.length ? S.entries.concat(up) : S.entries;          // a special day brings things along
+    const P = S.P, byKey = new Map(), list = [], up = S.still ? [] : WOL.Party.extra(S).concat(WOL.Arrivals ? WOL.Arrivals.extra(S) : [], WOL.Clues ? WOL.Clues.extra(S) : [], WOL.Firsts ? WOL.Firsts.extra(S) : []), all = up.length ? S.entries.concat(up) : S.entries;          // a special day brings things along
     for (const e of all) if (e.layer !== 'on' && !S.lifted.has(e.key)) { const T = locate(S, e, byKey); if (T) { byKey.set(e.key, T); list.push(T); } }
     for (const e of all) if (e.layer === 'on' && !S.lifted.has(e.key)) { const T = locate(S, e, byKey); if (T) { byKey.set(e.key, T); list.push(T); } }
     for (const T of list) T.turned = atTable(T, list);
@@ -2422,6 +2422,9 @@
   }
   function useThing(S, T) {
     if (T.it.use === 'bowl') { if (typeof Cabin !== 'undefined') Cabin.bowl(); return; }
+    if (T.it.use === 'clue') { WOL.Clues.touch(S, T); return; }
+    if (T.it.use === 'frasco') { S.sound('twinkle', { x: across(S, T.x, T.z) }); WOL.Firsts.open(); return; }
+    if (T.it.use === 'garden' && WOL.Story && !WOL.Story.has('jardin')) { S.sound('piece', { x: across(S, T.x, T.z) }); const u = ['he', 'two'].find(w => S.cabin.people().includes(w)); if (u && S.cabin.head(u) && !S.says.length) S.says.push({ unit: u, text: 'Macetas tenemos. Lo que falta es qué sembrar.', left: 4 }); return; }
     const use = T.it.use, x = across(S, T.x, T.z), at = topOf(S, T), R = S.rand;
     if (T.it.screen && WOL.Shows) { if (typeof Remote !== 'undefined') Remote.show(T); else WOL.Shows.power(S, T, !!S.off[T.key], { by: 'her' });
     } else if (use === 'lamp') {
@@ -2552,7 +2555,7 @@
      The small signs over the chess set, the stove and all the rest: js/ui/signs.js */
   let invited = false;
   function updateNudge(S) {
-    const q = S.nudge || (S.nudge = { at: 0, t: 0, T: null, room: '' }); if ((q.at -= S.dt) <= 0) { q.at = 0.7; q.T = !S.tiny && (typeof Chess !== 'undefined' && Chess.fresh && S.things.find(T => T.it.use === 'chess' && T.box) || typeof Kitchen !== 'undefined' && Kitchen.fresh && S.things.find(T => T.it.use === 'cook' && T.box) || typeof Paint !== 'undefined' && Paint.fresh && S.things.find(T => T.it.use === 'paint' && T.box) || typeof Books !== 'undefined' && Books.fresh && S.things.find(T => T.it.use === 'write' && T.box) || typeof Garden !== 'undefined' && Garden.fresh && S.things.find(T => T.it.use === 'garden' && T.box)) || null; }
+    const q = S.nudge || (S.nudge = { at: 0, t: 0, T: null, room: '' }); if ((q.at -= S.dt) <= 0) { q.at = 0.7; q.T = !S.tiny && (typeof Chess !== 'undefined' && Chess.fresh && S.things.find(T => T.it.use === 'chess' && T.box) || typeof Kitchen !== 'undefined' && Kitchen.fresh && S.things.find(T => T.it.use === 'cook' && T.box) || typeof Paint !== 'undefined' && Paint.fresh && S.things.find(T => T.it.use === 'paint' && T.box) || typeof Books !== 'undefined' && Books.fresh && S.things.find(T => T.it.use === 'write' && T.box) || typeof Garden !== 'undefined' && Garden.fresh && WOL.Story.has('jardin') && S.things.find(T => T.it.use === 'garden' && T.box)) || null; }
     if (S.sel || !q.T) return; q.t += S.dt; if (invited === q.T.it.use || typeof Cabin === 'undefined' || !Cabin.mine || Panels.current || S.says.length) { return; } if ((q.calm = (q.calm || 0) + S.dt) < 7) return;
     const o = recordOf(S, 'he') || recordOf(S, 'two'); if (!o || o.mode !== 'stay' || WOL.Moments.hidden(o) || o.act === 'sleep' || o.act === 'chess' || o.act === 'cook' || o.act === 'paint' || o.act === 'study' || o.act === 'water' || invited === q.T.it.use) return; invited = q.T.it.use; S.says.push({ unit: 'he', text: invited === 'garden' ? WOL.Garden.ready ? '¡Ya hay algo para cosechar!' : '¿Sembramos algo? Toca la mesa de las macetas.' : invited === 'write' ? '¿Escribes un libro? Toca el escritorio.' : invited === 'paint' ? '¿Pintas algo tú? Toca el caballete.' : invited === 'cook' ? '¿Cocinamos algo? Toca la estufa.' : '¿Jugamos ajedrez? Toca el tablero.', left: 5 });
   }
@@ -3303,6 +3306,8 @@
       get entries() { return S.entries; },
       // Everything from the save file again: after a purchase, an import, a change in another tab
       sync() { S.entries = wanted(); if (S.picked && !S.entries.some(e => e.key === S.picked)) S.picked = null; const dressed = dressRoom(S, GameState.covers(FACE)); again(dressed); },
+      // The same things, the doors anew: somebody found a door, or something lies there now (js/themes/clues.js)
+      renew() { DOORS = WOL.Doors.of(FACE); again(); },
       get room() { return FACE; },
       get name() { return ROOMQ.name; },
       // Who is on the way out through a door, and who was touched last: somebody one may follow
@@ -3478,7 +3483,7 @@
     if (S.paste) { S.paste.u += dt / 0.7; S.relit = -1; if (S.paste.u > 1.15) S.paste = null; }
     if ((S.jotted = (S.jotted || 0) - dt) <= 0) { S.jotted = 0.5; jot(S); }
     // While she looks at a wall the others have a rest: nobody would see them
-    if (S.view === 'room' && !S.bedtime) { updateShow(S); updateTwo(S); updateSolo(S); if (!S.show) WOL.Moments.tools.beds(S); updatePets(S); updateDoors(S); updateChosen(S); updateNudge(S); updateCall(S, dt); tend(S, dt); WOL.Wonders.tick(S, dt); WOL.Party.tick(S); WOL.Party.rest(S); if (WOL.Arrivals) WOL.Arrivals.tick(S); }
+    if (S.view === 'room' && !S.bedtime) { updateShow(S); updateTwo(S); updateSolo(S); if (!S.show) WOL.Moments.tools.beds(S); updatePets(S); updateDoors(S); updateChosen(S); updateNudge(S); updateCall(S, dt); tend(S, dt); WOL.Wonders.tick(S, dt); WOL.Party.tick(S); WOL.Party.rest(S); if (WOL.Arrivals) WOL.Arrivals.tick(S); if (WOL.Clues) WOL.Clues.tick(S); }
     // "Buenas noches": first everybody walks, wherever she was looking, then nobody gets up any more
     if (S.hush) { for (const o of S.solo) if (o.mode === 'stay' && o.act === 'sleep') o.left = 30; } else { WOL.Household.hour = S.hour(); WOL.Household.tick(dt, S.bedtime ? '' : FACE, (unit, from) => { if (S.view === 'room') comeIn(S, unit, from); else S.late = (S.late || []).concat([[unit, from]]); }); }
     if (S.late && S.view === 'room') { const l = S.late; S.late = null; for (const [u, from] of l) comeIn(S, u, from); }

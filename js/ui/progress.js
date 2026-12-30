@@ -9,6 +9,7 @@
                              { at: 'move' }   straight to taking the progress along
                              { at: 'days' }   straight to the special days
                              { at: 'letters' }   straight to the notes of the house
+                             { at: 'story' }  straight to the story of the two
 
    The numbers and sentences come from js/data/economy.js.
    ======================================== */
@@ -18,6 +19,8 @@
   const esc = s => String(s).replace(/[&<>"]/g, c => '&#' + c.charCodeAt(0) + ';');
   const weathers = Array.from(document.querySelectorAll('.weather-option'), b => [b.dataset.weather, b.textContent.trim()]);
   const pet = who => (typeof CHARACTERS !== 'undefined' && CHARACTERS[who] || {}).name || who;
+  // What belongs to a place she has not found is not mentioned (js/engine/story.js)
+  const T = WOL.Story, NEEDS = { cabin: 'casa', home: 'casa', cozy: 'casa' }, known = id => !NEEDS[id] || T.has(NEEDS[id]);
   const KINDS = [['trail', 'Detrás del cursor', 'Lo de cada clima'], ['frost', 'En la ventana de la cabaña', 'Vidrio limpio'], ['glow', 'En el aire de la cabaña', 'Nada'], ['fire', 'En la chimenea', 'Fuego de siempre']];
 
   let el = null, mini = null, waiting = [], pending = null;
@@ -25,7 +28,7 @@
   /* ---------- Hearts ---------- */
 
   function ways() {
-    const list = Object.entries(ECONOMY.rewards).filter(([id, r]) => r.how && r.hearts && id !== 'paint' && id !== 'write').map(([, r]) => [r.hearts, r.how.replace(/\{(\w+)\}/g, (_, who) => pet(who))]);
+    const list = Object.entries(ECONOMY.rewards).filter(([id, r]) => r.how && r.hearts && id !== 'paint' && id !== 'write' && known(id)).map(([, r]) => [r.hearts, r.how.replace(/\{(\w+)\}/g, (_, who) => pet(who))]);
     if (ECONOMY.runner && ECONOMY.runner.heart) list.push(['', 'Corriendo un ratito: los que recojas en el camino']);
     return list.map(([n, how]) => '<li><b>' + (n ? '+' + n + ' ' + HEART : HEART) + '</b><span>' + esc(how) + '</span></li>').join('');
   }
@@ -33,6 +36,7 @@
   // What there is to do with her own hands, where, and what it pays. Every number comes from js/data/economy.js
   function games() {
     const E = ECONOMY, C = E.chess, K = E.kitchen, J = E.garden, P = E.fishing, R = E.rewards, or = l => l.length > 1 ? l.slice(0, -1).map(n => '+' + n).join(', ') + ' o +' + l[l.length - 1] : '+' + l[0], to = l => '+' + Math.min(...l) + ' a +' + Math.max(...l);
+    const at = { chess: 'ajedrez', garden: 'jardin', fish: 'pesca' };
     return [
       ['chess', 'Jugar ajedrez', 'Toca un tablero de la casa.', [[or(C.win.hearts), 'por ganar, según el nivel'], [or(C.draw.hearts), 'por quedar en tablas'], [or(C.loss.hearts), 'aunque no ganes'], ['+' + C.together[0], 'por ganar jugando juntos'], ['+' + C.lesson.hearts, 'por cada lección'], ['+' + C.page.hearts, 'por cada página del cuaderno']]],
       ['cook', 'Cocinar', 'Toca la estufa.', [['+' + K.first, 'por cada receta nueva'], ['+' + K.again, 'cada vez que la repitas'], ['+' + K.grand, 'por la última del recetario']]],
@@ -40,7 +44,7 @@
       ['fish', 'Pescar', 'Toca la caña, en Cerezos en Flor.', [[to(P.first), 'por cada pez nuevo, según lo raro que sea'], [to(P.again), 'por los demás'], ['+' + P.ask, 'por cada encargo']]],
       ['paint', 'Pintar', 'Toca un caballete.', [['+' + R.paint.hearts, 'por cada cuadro, hasta ' + R.paint.perDay + ' al día']]],
       ['write', 'Escribir un libro', 'Toca un escritorio.', [['+' + R.write.hearts, 'por cada libro que empieces']]]
-    ].map(([use, name, where, l]) => '<li>' + Signs.picture(use) + '<div><b>' + name + '</b><small>' + where + '</small><ul>' + l.map(([n, how]) => '<li><b>' + n + ' ' + HEART + '</b> ' + how + '</li>').join('') + '</ul></div></li>').join('');
+    ].filter(([use]) => T.has(at[use] || 'casa')).map(([use, name, where, l]) => '<li>' + Signs.picture(use) + '<div><b>' + name + '</b><small>' + where + '</small><ul>' + l.map(([n, how]) => '<li><b>' + n + ' ' + HEART + '</b> ' + how + '</li>').join('') + '</ul></div></li>').join('');
   }
 
   /* ---------- What she has found ---------- */
@@ -51,7 +55,7 @@
     out.push(['Notitas', Math.min(all, GameState.total('notes')), all]);
     out.push(['Climas', weathers.filter(w => GameState.has('weather', w[0])).length, weathers.length]);
     const lines = out.map(([name, n, of]) => '<li>' + name + ': <b>' + n + '</b> de ' + of + dots(n, of) + '</li>');
-    lines.push('<li>' + PACK_WORDS.count.replace('{n}', '<b>' + WOL.Pack.list().length + '</b>').replace('{all}', WOL.Pack.order.length) + dots(WOL.Pack.list().length, WOL.Pack.order.length) + '</li>');
+    if (T.has('casa')) lines.push('<li>' + PACK_WORDS.count.replace('{n}', '<b>' + WOL.Pack.list().length + '</b>').replace('{all}', WOL.Pack.order.length) + dots(WOL.Pack.list().length, WOL.Pack.order.length) + '</li>');
     for (const who of WOL.Pack.list()) {
       const n = weathers.concat([['cabin']]).filter(w => GameState.has('cameos', who + ':' + w[0])).length;
       lines.push('<li>' + esc(pet(who)) + ': ' + (n ? 'te encontró en <b>' + n + '</b> ' + (n === 1 ? 'lugar' : 'lugares') : 'anda por ahí, todavía sin aparecer') + '</li>');
@@ -63,6 +67,19 @@
     if (!r.runs) return '<li>Todavía no hay carreras. Cuando te den ganas.</li>';
     const best = weathers.filter(w => r.byTheme[w[0]]).map(w => '<li>' + esc(w[1]) + ': <b>' + n(r.byTheme[w[0]]) + '</b></li>').join('');
     return '<li>Tu mejor carrera: <b>' + n(r.best) + '</b></li><li>Metros recorridos: <b>' + n(r.metres) + '</b></li>' + best;
+  }
+
+  /* ---------- The story: what she has found, one after the other, and a hint for the next ---------- */
+
+  let told = null;                                   // the note that is unfolded
+  function story() {
+    const list = T.list(), next = T.next(), rows = list.map(c => {
+      const li = make('li', 'found'), b = make('button', '', c.name), text = make('p', 'letter-again', Tale.words(c)), on = told === c.id; b.type = 'button'; b.setAttribute('aria-expanded', on); text.hidden = !on; li.append(b, text);
+      if (!T.was(c.id)) { li.classList.add('waits'); const go = make('button', 'pill', c.go || 'Vamos'); go.type = 'button'; go.addEventListener('click', () => Tale.go(c.id)); li.append(go); }
+      b.addEventListener('click', () => { told = told === c.id ? null : c.id; for (const q of el.story.querySelectorAll('.found')) { const o = q === li && told === c.id; q.children[0].setAttribute('aria-expanded', o); q.children[1].hidden = !o; } if (told) text.scrollIntoView({ block: 'nearest' }); });
+      return li;
+    });
+    const last = make('li', 'next', next ? (list.length ? next.hint : STORY.empty + ' ' + next.hint) : STORY.end); rows.push(last); el.story.replaceChildren(...rows);
   }
 
   /* ---------- The notes of the house, to read them again ---------- */
@@ -87,7 +104,7 @@
 
   function stickers() {
     waiting = [];
-    el.stickers.replaceChildren(...ECONOMY.achievements.map(a => {
+    el.stickers.replaceChildren(...ECONOMY.achievements.filter(a => known(a.id) || GameState.achieved(a.id)).map(a => {
       const li = document.createElement('li'), c = document.createElement('canvas'), done = GameState.achieved(a.id), n = Math.min(a.need, GameState.total(a.count));
       c.setAttribute('aria-hidden', 'true'); c.width = c.height = 0;
       li.append(c, a.name);
@@ -116,7 +133,7 @@
     }
     if (!rows.length) {
       const p = document.createElement('p'), b = document.createElement('button');
-      p.className = 'hint'; p.textContent = 'En la tiendita hay estelas para el cursor, y magia para la cabaña.';
+      p.className = 'hint'; p.textContent = T.has('casa') ? 'En la tiendita hay estelas para el cursor, y magia para la cabaña.' : 'En la tiendita hay estelas para el cursor.';
       b.type = 'button'; b.className = 'pill'; b.textContent = 'Ver efectos'; b.style.marginTop = '10px'; b.addEventListener('click', () => Panels.open('shop', { tab: 'effects' }));
       rows.push(p, b);
     }
@@ -223,14 +240,16 @@
   function fill() {
     el.hearts.textContent = GameState.hearts.toLocaleString('es');
     el.finds.innerHTML = finds(); el.records.innerHTML = records();
-    letters(); stickers(); effects(); days(); pack();
+    el.ways.innerHTML = ways(); el.games.innerHTML = games(); el.games.parentNode.hidden = !el.games.children.length; el.letters.parentNode.hidden = el.pack.parentNode.hidden = !T.has('casa');
+    story(); letters(); stickers(); effects(); days(); pack();
   }
 
   function build(body) {
     body.innerHTML =
-      '<section><p class="purse"><i aria-hidden="true">' + HEART + '</i><b></b><span>corazones</span></p><h3 data-at="how">Cómo se juntan</h3><ul class="ways">' + ways() + '</ul></section>' +
+      '<section><p class="purse"><i aria-hidden="true">' + HEART + '</i><b></b><span>corazones</span></p><h3 data-at="how">Cómo se juntan</h3><ul class="ways"></ul></section>' +
       '<section><h3>Lo que has encontrado</h3><ul class="finds found"></ul><h3 style="margin-top:20px">Corriendo</h3><ul class="finds records"></ul></section>' +
-      '<section class="wholly"><h3 data-at="games">También se juntan jugando y creando</h3><ul class="deeds">' + games() + '</ul></section>' +
+      '<section class="wholly"><h3 data-at="story">' + STORY.title + '</h3><ol class="tale-list"></ol></section>' +
+      '<section class="wholly"><h3 data-at="games">También se juntan jugando y creando</h3><ul class="deeds"></ul></section>' +
       '<section class="wholly"><h3 data-at="letters">Notitas de la casa</h3><div class="letters"></div></section>' +
       '<section class="wholly"><h3 data-at="pack">' + PACK_WORDS.past + '</h3><div class="pack-past"></div></section>' +
       '<section class="wholly"><h3>Tus calcomanías</h3><ul class="stickers"></ul></section>' +
@@ -243,12 +262,12 @@
           '<div class="deal-row sure" hidden><button class="pill main" type="button" data-do="yes">Sí, tráelo</button><button class="pill" type="button" data-do="no">Mejor no</button></div></div>' +
         '<p class="hint carry-said" role="status"></p></div></section>';
     const $ = s => body.querySelector(s);
-    el = { page: body, hearts: $('.purse b'), finds: $('.found'), records: $('.records'), letters: $('.letters'), stickers: $('.stickers'), effects: $('.effects'), pack: $('.pack-past'), days: $('.days'), moreDays: $('[data-do="day"]'), daysSaid: $('.days-said'), code: $('textarea'), file: $('input[type="file"]'), said: $('.carry-said'), bring: $('.bring'), sure: $('.sure') };
+    el = { page: body, story: $('.tale-list'), ways: $('.ways'), games: $('.deeds'), hearts: $('.purse b'), finds: $('.found'), records: $('.records'), letters: $('.letters'), stickers: $('.stickers'), effects: $('.effects'), pack: $('.pack-past'), days: $('.days'), moreDays: $('[data-do="day"]'), daysSaid: $('.days-said'), code: $('textarea'), file: $('input[type="file"]'), said: $('.carry-said'), bring: $('.bring'), sure: $('.sure') };
     const jobs = { copy, keep, day: () => { const row = dayRow('day'); el.days.append(row); more(); row.firstChild.focus(); }, bring: () => ask(el.code.value), file: () => el.file.click(), yes: bring, no: () => { ask(null); say('Todo sigue como estaba.'); el.code.focus({ preventScroll: true }); } };
     body.addEventListener('click', e => { const b = e.target.closest('[data-do]'); if (b) jobs[b.dataset.do](); });
     el.file.addEventListener('change', () => read(el.file));
     const again = () => { if (Panels.current === 'progress') fill(); };
-    ['hearts', 'found', 'runner', 'owned', 'pack'].forEach(k => GameState.on(k, again));
+    ['hearts', 'found', 'runner', 'owned', 'pack'].forEach(k => GameState.on(k, again)); T.on(again);
     GameState.on('settings', d => { if (Panels.current === 'progress' && (d.all || Effect.KINDS.includes(d.name))) effects(); if (Panels.current === 'progress' && (d.all || d.name === 'notas-casa')) letters(); if (Panels.current === 'progress' && !writing && (d.all || d.name === 'dias')) days(); });
   }
 
@@ -261,7 +280,7 @@
       // The panel itself scrolls to its top after this
       this.at = at;
     },
-    close() { waiting = []; el.stickers.replaceChildren(); },
+    close() { waiting = []; told = null; el.stickers.replaceChildren(); },
     update() {
       if (this.at) { this.at.scrollIntoView({ block: 'start' }); this.at = null; }
       for (const end = performance.now() + 3; waiting.length && performance.now() < end;) {

@@ -108,7 +108,7 @@
   // mine: one of hers stands on it (js/game/paint/). ask('he' | 'she', act): go and paint something, or write: 'study'
   WOL.Easel = { n: Math.random() * 3 | 0, v: 1, mine: '', ask: (who, act) => { want = { who, act: act || 'paint', t: 0, next: 0 }; } }; let want = null;
   const onEasel = () => { WOL.Easel.mine = WOL.Paintings ? WOL.Paintings.bag().easel || '' : ''; }; onEasel(); GameState.on('games', q => { if (q.all) onEasel(); });
-  const anew = fast => { const E = WOL.Easel; if (E.mine) { E.mine = ''; WOL.Paintings.bag().easel = ''; GameState.keepBag('art', { easel: true }); } E.n++; E.v = fast ? 0.4 : 0; };
+  const anew = fast => { const E = WOL.Easel, his = WOL.Story && WOL.Story.has('dibujo') && !WOL.Story.has('sol') && WOL.Paintings.get(E.mine); if (his && his.b === 'casa-sol') return; if (E.mine) { E.mine = ''; WOL.Paintings.bag().easel = ''; GameState.keepBag('art', { easel: true }); } E.n++; E.v = fast ? 0.4 : 0; };
   function asked(S) {
     const q = want; if (!q || typeof Stage !== 'undefined' && Stage.on || (q.next -= S.dt || 0) > 0) return; q.next = 1; if ((q.t += 1) > 90 || !S.cabin) { want = null; return; }
     const u = [S.two].concat(S.solo).find(u => u && !u.gone && u.mode === 'stay' && u.act === q.act && u.m && !u.m.over && u.who === q.who); if (u) { want = null; if (u.place) u.place.play = false; u.left = Math.max(u.left, 40); if (q.act !== 'paint') return; for (const p of u.m.cast) p.way = p.slide = null; u.m.done = 0; u.m.on = 0; anew(); u.m.cast[0].free = true; return; }

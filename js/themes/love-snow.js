@@ -939,7 +939,7 @@
     S.storm = { level: 0, want: 0, left: 0, next: 130 + R() * 120, dir: 1 };
     S.frost = { card: null };
     S.mood.night = 1;
-    setupHearth(S);
+    setupHearth(S); setStone(S);
     S.haze = new Field(S.cols, S.rows, 6, 3);
   }
 
@@ -1196,18 +1196,30 @@
      once a second, their tips tremble fast, and only as much as the flames
      allow. Nothing here ever switches: it is always a sum of smooth curves. */
   function setupHearth(S) {
-    S.fire = 0.85;
+    // Nobody has lit it before the story gets there (js/data/story.js, `casa`). lit: 0 dark, 1 somebody is at home
+    const T = WOL.Story; S.home = []; S.lit = !T || T.has('casa') && (T.was('casa') || T.data('luz')) ? 1 : 0; S.match = 0;
+    S.fire = 0.85 * S.lit;
     S.hearth = { flare: 0, next: S.options.now ? 2.5 : 5 + S.rand() * 9, sparks: Array.from({ length: 9 }, () => ({ k: 0 })) };
     // What the wind did in the last seconds, 16 notes a second: smoke that is
     // high up left the chimney earlier and still carries the wind of that time
     S.draft = { n: 128, i: 0, at: 0, way: 0, far: new Float32Array(128), thick: new Float32Array(128), gust: 0 };
   }
 
+  /* The light he leaves on for her. A match, a small flame that nearly goes out, then the whole
+     room, and the first smoke out of the chimney. Once; from then on somebody is always at home */
+  function lightUp(S) {
+    const T = WOL.Story; if (S.lit >= 1 || !T || !T.has('casa') || S.pov || typeof Shell !== 'undefined' && Shell.holder()) return;
+    const was = S.match; S.match += S.dt; const m = S.match - 1.6, at = s => was - 1.6 < s && m >= s, x = clamp(S.P.cabin.x / S.cols, 0, 1); if (m < 0) return;
+    if (at(0)) S.sound('crackle', { x }); if (at(2.3)) { S.hearth.flare = 0.6; S.hearth.next = 0.9; S.sound('crackle', { x }); }
+    const spark = 0.34 * smooth(0, 0.12, m) * (1 - 0.72 * smooth(0.5, 1.5, m)) * (0.8 + 0.2 * noise2(S.t * 9, 5)), full = smooth(2.1, 4.6, m);
+    S.lit = Math.min(1, spark * (1 - full) + full); if (m > 4.7) { S.lit = 1; T.data('luz', 1); }
+  }
+
   function updateHearth(S) {
     const q = S.hearth, D = S.draft, t = S.t, dt = S.dt, wind = S.wind.x, storm = S.storm.level;
     q.flare *= Math.exp(-dt * 2.4);
     const slow = noise2(t * 0.21, 3.1), lick = noise2(t * 1.25, 8.2), tips = noise2(t * 5.7, 1.7) * (0.6 + 0.6 * lick);
-    S.fire = clamp(0.86 + 0.15 * slow + 0.14 * lick + 0.08 * tips + 0.2 * q.flare + 0.12 * S.music.bass, 0.52, 1.22);
+    S.fire = clamp(0.86 + 0.15 * slow + 0.14 * lick + 0.08 * tips + 0.2 * q.flare + 0.12 * S.music.bass, 0.52, 1.22) * S.lit; lightUp(S);
 
     D.gust += (smooth(0.16, 0.85, Math.abs(wind)) - D.gust) * damp(2.2, dt);
     D.way += wind * dt;
@@ -1215,7 +1227,7 @@
 
     // Now and then a log cracks: the room lights up and sparks leave the chimney
     q.next -= dt;
-    if (q.next <= 0 && storm < 0.5) {
+    if (q.next <= 0 && storm < 0.5 && S.lit > 0.9) {
       q.next = 6 + S.rand() * S.rand() * 26; q.flare = 0.7 + 0.5 * S.rand();
       const [x, y] = S.P.chimney, k = S.P.cabin.s;
       let n = 2 + (S.rand() * 4 | 0);
@@ -1244,11 +1256,11 @@
     const H = WOL.Household, q = S.pair, dt = S.dt; if (!H) return;
     H.tick(dt, null);
     const out = u => PETS.includes(u) ? !!S.pets && S.pets.out(u) : !!S.couple; for (const k of PETS) if (out(k)) H.outdoors(k, 'nieve');
-    S.home = H.inside('nieve/sala').filter(u => !out(u));
+    S.home = S.lit < 1 ? [] : H.inside('nieve/sala').filter(u => !out(u));
     // Two cups of cocoa: when it storms for a while, one of them is in the kitchen for a moment
     if (q) { const go = q.mode === 'home' && q.clock > 6.5 && q.clock < 15 && S.storm.want > 0 && S.P.wings.some(w => w.room === 'nieve/cocina'); q.fetch = (q.fetch || 0) + ((go ? 1 : 0) - (q.fetch || 0)) * damp(go ? 1.6 : 4, dt); }
     for (const w of S.P.wings) {
-      const who = H.inside(w.room).filter(u => !out(u)); if (q && q.fetch > 0.3 && w.room === 'nieve/cocina') who.unshift('she');
+      const who = S.lit < 1 ? [] : H.inside(w.room).filter(u => !out(u)); if (q && q.fetch > 0.3 && w.room === 'nieve/cocina') who.unshift('she');
       if (who.length) w.who = who;
       w.on += ((who.length ? 1 : 0) - w.on) * damp(who.length ? 3.5 : 1.8, dt); w.show += ((who.length && w.on > 0.6 ? 1 : 0) - w.show) * damp(3, dt);
     }
@@ -1304,9 +1316,11 @@
         const i = r * fb.cols + c, u = (c + 0.5 - p[0]) / (q[0] - p[0]), v = ((r + 0.5) * a - p[1]) / (q[1] - p[1]);
         // Shadows of the flames wander over the wall inside
         const l = m * f * (0.8 + 0.3 * (1 - Math.abs(u * 2 - 1)) - 0.12 * v + 0.17 * noise2(u * 1.7 + t * 0.8 + seed, v * 1.6 - t * 1.3)), red = 0.70 + 0.10 * (f - 0.86);
-        fb.back(i, l, l * red, l * (red - 0.40));
+        // Dark: the night in the glass, with a glint of the moon, like the other windows
+        const n = 1 - S.lit, g = n * 0.06 * smooth(0.5, 0, Math.abs(u + v * 0.6 - 0.6));
+        fb.back(i, l + n * 0.055 + g, l * red + n * 0.07 + g * 1.4, l * (red - 0.40) + n * 0.17 + g * 2);
         const bar = Math.abs(u - 0.5) < 0.5 / (q[0] - p[0]) + 0.01;
-        fb.ink(i, bar ? G['|'] : hash2(c, r) < 0.5 ? G['='] : G['-'], bar ? 0.42 : l, bar ? 0.22 : l * 0.86, bar ? 0.12 : l * 0.52, 0.9, 1.25 * f * m);
+        fb.ink(i, bar ? G['|'] : hash2(c, r) < 0.5 ? G['='] : G['-'], lerp(0.13, bar ? 0.42 : l, S.lit), lerp(0.15, bar ? 0.22 : l * 0.86, S.lit), lerp(0.3, bar ? 0.12 : l * 0.52, S.lit), 0.9, 1.25 * f * m);
       }
     };
     pane(W.a, W.b, 1, 0); pane(W.c, W.d, 0.8, 20);
@@ -1364,7 +1378,7 @@
   }
 
   function drawSmoke(fb, t, S) {
-    const s = S.P.cabin.s; plume(fb, t, S, S.P.chimney, s, 1, false);
+    const s = S.P.cabin.s; if (S.lit > 0.5) plume(fb, t, S, S.P.chimney, s, (S.lit - 0.5) * 2, false);
     for (const w of S.P.wings) if (w.pipe && w.on > 0.04) plume(fb, t + w.a[0], S, w.pipe, s * (w.steam ? 0.42 : 0.55), w.on * (w.steam ? 0.95 : 0.8), w.steam);
     drawSparks(fb, S);
   }
@@ -1577,6 +1591,46 @@
      S.pair.show is the lock: 'skate' or 'storm' from the first move until they
      sit on their bench again. A click on them does nothing before that; only a
      blizzard can take over from an outing. */
+  /* One stone that never gets cold (js/data/story.js, `sauna`). The snow has melted around it, and a
+     little steam goes up. It lies between the heart and the ice once she has found the spa. */
+  function setStone(S) {
+    const T = WOL.Story, H = S.P.heart; S.stone = null; if (!T || !H || S.pov || !T.has('spa') || T.has('sauna')) return;
+    const k = Math.max(S.P.k, 0.7), a = S.aspect, w = 7.4 * k, h = 4.3 * k, x = Math.round(H.x + H.w / 2 + (S.P.wide ? 11 : 9) * k), y = Math.max(S.P.bank(x) + 5.4 * k, H.y + H.h * 0.12), W = Math.ceil(w * 2 + 6), R = Math.ceil((h * 2.4 + 6) / a);
+    const B = new SubBuffer(W, R, S.atlas), ox = W / 2, oy = R * a * 0.62, c = [0, 0, 0];
+    for (let sy = 0; sy < B.h; sy++) for (let sx = 0; sx < B.w; sx++) {
+      const X = (sx + 0.5) / 2 - ox, Y = (sy + 0.5) / 3 * a - oy, i = sy * B.w + sx, n = noise2(X * 0.55 + 4, Y * 0.7 + 9) - 0.5;
+      // The hollow: wet earth, and the snow that stands around it with a lit edge
+      const d = Math.hypot(X / (w * 1.12), (Y - h * 0.34) / (h * 0.86)) + n * 0.2; if (d < 1.16) { const rim = smooth(0.88, 1, d); if (rim > 0.5) { snowTone(Y < h * 0.3 ? 0.34 : 0.95, c); put(B, i, c[0], c[1], c[2], 1 - smooth(1.04, 1.16, d)); } else { const g = 0.8 + n * 0.7; put(B, i, 0.2 * g, 0.16 * g, 0.2 * g, 1); } }
+      const u = (X + Y * 0.16) / (w * 0.7), v = (Y + h * 0.42) / (h * 0.92), r = Math.hypot(u, v) + n * 0.14; if (r > 1) continue;
+      // Round, moonlight from above, and warm from inside where it lies on the ground
+      const l = clamp(0.5 - v * 0.5 - u * 0.22 + n * 0.5, 0, 1), e = smooth(0.5, 1.05, v + n * 0.3), s = Math.abs(noise2(X * 0.5 + 20, Y * 0.9) - 0.5) < 0.035 ? 0.7 : 1;
+      put(B, i, (lerp(0.2, 0.72, l) + e * 0.24) * s, (lerp(0.17, 0.62, l) + e * 0.07) * s, (lerp(0.22, 0.64, l) - e * 0.05) * s, smooth(1, 0.94, r));
+    }
+    const fb = new FrameBuffer(W, R, S.atlas); whole(B).resolve(fb, 0, 0, { ramp: 'rock', fill: 0.9, ink: 1.16, grain: 0.1 }); loosen(fb);
+    S.stone = { fb, x, y, w, h, c0: Math.round(x - ox), r0: Math.round((y - oy) / a), hot: 0, next: 0.4, open: 0 };
+  }
+  function warmStone(S) {
+    const q = S.stone; if (!q) return; const dt = S.dt; q.hot = Math.max(0, q.hot - dt * 0.5);
+    if ((q.next -= dt) <= 0) { q.next = (q.hot > 0 ? 0.05 : 0.3) * (0.7 + S.rand() * 0.6); q.puffs = (q.puffs || []).filter(p => p.t < p.life); if (q.puffs.length < 40) q.puffs.push({ x: (S.rand() - 0.5) * q.w * 0.9, t: 0, life: 1.8 + S.rand() * 1.6, s: S.rand() * 9, v: 3.4 + S.rand() * 2.4 + q.hot * 5 }); }
+    for (const p of q.puffs || []) p.t += dt; if (q.open > 0 && (q.open -= dt) <= 0) WOL.Story.open('sauna');
+  }
+  const PUFFS = '·°∘○~'.split('').map(glyph);
+  function drawStone(fb, t, S) {
+    const q = S.stone, a = S.aspect; fb.blit(q.fb, q.c0, q.r0); const glow = 0.055 + 0.025 * Math.sin(t * 1.4) + q.hot * 0.35, R = q.w * 1.6;
+    for (let r = Math.floor((q.y - q.h * 2) / a); r <= (q.y + q.h * 1.6) / a; r++) for (let c = Math.floor(q.x - R); c <= q.x + R; c++) { if (r < 0 || c < 0 || r >= fb.rows || c >= fb.cols) continue; const d = Math.hypot((c + 0.5 - q.x) / R, ((r + 0.5) * a - q.y - q.h * 0.3) / (q.h * 1.7)); if (d < 1) fb.light(r * fb.cols + c, 1, 0.52, 0.26, glow * (1 - d) * (1 - d) * 2); }
+    for (const p of q.puffs || []) { const u = p.t / p.life, x = Math.round(q.x + p.x + Math.sin(p.t * 1.7 + p.s) * (0.6 + u * 2.4)), r = Math.floor((q.y - q.h * 0.6 - p.t * p.v) / a); if (p.t < p.life && x >= 0 && x < fb.cols && r >= 0 && r < fb.rows) fb.ink(r * fb.cols + x, PUFFS[Math.min(4, u * 5 | 0)], 0.86, 0.9, 1, 0.75 * Math.sin(Math.PI * Math.min(1, u * 1.1 + 0.08)), 0.3); }
+  }
+  const atStone = (S, x, y) => { const q = S.stone; return !!q && !q.open && Math.abs(x - q.x) < q.w * 1.15 && Math.abs(y * S.aspect - q.y) < q.h * 1.3; };
+  function touchStone(S) { const q = S.stone; q.hot = 1; q.open = 1.7; q.next = 0; S.sound('steam', { x: clamp(q.x / S.cols, 0, 1) }); S.sound('hiss', { x: clamp(q.x / S.cols, 0, 1), power: 0.6 }); }
+
+  // A dark house: she knocks, and only the snow answers
+  const NOBODY = ['Toc, toc. No hay nadie. Todavía.', 'La ventana está oscura. Qué raro.', 'Toc, toc. Solo contesta la nieve.'];
+  function toc(S) {
+    if (S.t < (S.knocked || 0)) return; S.knocked = S.t + 2.4; const D = S.P.door, k = S.P.cabin.s; S.sound('knock', { x: clamp(D.x / S.cols, 0, 1) });
+    for (let i = 0; i < 26; i++) S.bits.spawn({ x: D.x + (S.rand() - 0.5) * 9 * k, y: (D.a[1] - 2.5 * k) / S.aspect, vx: (S.rand() - 0.5) * 5, vy: 2 + S.rand() * 5, life: 0.7 + S.rand() * 0.8 });
+    if (typeof Dock !== 'undefined') { const n = S.asked = (S.asked || 0) + 1; Dock.say(NOBODY[(n - 1) % NOBODY.length]); }
+  }
+
   function begin(q, mode, todo) { q.mode = mode; q.clock = 0; q.todo = todo || []; }
 
   function startSkate(S) {
@@ -2424,7 +2478,8 @@
   function updateStorm(S) {
     const q = S.storm, dt = S.dt;
     if (q.want) { q.left -= dt; if (q.left <= 0) { q.want = 0; q.next = 200 + S.rand() * 170; S.wind.gust(0.1 * q.dir, 1); } else S.wind.gust(q.dir * (1.75 + 0.45 * noise2(S.t * 0.4, 6)), 1.5); }
-    else if ((q.next -= dt) <= 0 && !(S.pair && S.pair.show)) startStorm(S);
+    // Without a warm house to run to there is no storm
+    else if (S.lit === 1 && (q.next -= dt) <= 0 && !(S.pair && S.pair.show)) startStorm(S);
     // Builds over about four seconds, dies away more slowly
     q.level += (q.want - q.level) * damp(q.want ? 0.75 : 0.45, dt);
     if (q.level < 0.004 && !q.want) q.level = 0;
@@ -2563,7 +2618,7 @@
       if (H && S.P.wide) for (let i = Math.max(0, Math.ceil(H.x - H.w * 0.5)); i < Math.min(F.n, H.x + H.w * 0.5); i++) { const u = (i - H.x) / (H.w * 0.5); F.h[i] = Math.min(F.h[i], 1.7 + 7 * u * u); }
       if (H && !S.P.wide && S.ledge) for (let i = 0; i < S.ledge.n; i++) { const u = (S.ledge.x0 + i - H.x) / (H.w * 0.5); if (u > -1 && u < 1) S.ledge.h[i] = Math.min(S.ledge.h[i], 0.7 + 3 * u * u); }
       updateStorm(S);
-      updateHearth(S); updateHouse(S);
+      updateHearth(S); updateHouse(S); warmStone(S);
       S.run = (S.run || 0) + st.dir * (20 + 95 * st.level) * dt;                  // distance travelled by the storm
       S.snow.rate = (46 + 170 * st.level) * S.cols * S.rows / 23100;
       S.snow.update(dt); S.bits.update(dt);
@@ -2572,16 +2627,17 @@
       if (S.pets) S.pets.update(dt);
     },
 
-    hot: (S, x, y) => S.pets && S.pets.hot(x, y) || atWindow(S, x, y) || atDoor(S, x, y) || atHeart(S, x, y) || atMoon(S, x, y) && calm(S) || onPair(S, x, y) && !S.pair.show && calm(S),
+    hot: (S, x, y) => S.pets && S.pets.hot(x, y) || atStone(S, x, y) || atWindow(S, x, y) || atDoor(S, x, y) || atHeart(S, x, y) || atMoon(S, x, y) && calm(S) || onPair(S, x, y) && !S.pair.show && calm(S),
 
     click(S, x, y) {
       if (S.pets && S.pets.click(x, y)) return;
       // Someone is home: door, windows, walls and roof all lead inside
-      if (atHouse(S, x, y) || atWindow(S, x, y) || atDoor(S, x, y)) { S.hearth.flare = Math.max(S.hearth.flare, 0.8); if (typeof Cabin !== 'undefined') Cabin.enter(); return; }
+      if (atHouse(S, x, y) || atWindow(S, x, y) || atDoor(S, x, y)) { S.hearth.flare = Math.max(S.hearth.flare, 0.8); if (typeof Cabin !== 'undefined') S.lit > 0.5 ? Cabin.enter() : toc(S); return; }
+      if (atStone(S, x, y)) { touchStone(S); return; }
       // The love note lies in the heart in the snow, far from the door
       if (atHeart(S, x, y)) { const H = S.P.heart; if (S.beat) S.beat.t = 0; S.note(H.x, H.y / S.aspect, null, { x0: H.x - H.w * 0.56, x1: H.x + H.w * 0.56, y0: (H.y - H.h * 0.6) / S.aspect, y1: (H.y + H.h * 0.6) / S.aspect }); return; }
       // Secret: touch the moon and the mountain answers
-      if (atMoon(S, x, y)) { if (calm(S)) startStorm(S, 34); return; }
+      if (atMoon(S, x, y)) { if (S.lit < 1) { S.meteor.next = Math.min(S.meteor.next, 0.2); S.wind.gust(0.7, 2); } else if (calm(S)) startStorm(S, 34); return; }
       // The two on their bench: they get up and skate, and until they sit again a click on them does nothing
       if (onPair(S, x, y)) { if (!S.pair.show && calm(S)) startSkate(S); return; }
       for (let i = 0; i < 46; i++) {
@@ -2611,6 +2667,7 @@
       { name: 'snow far', draw(fb, t, S) { S.snow.draw(fb, FAR); } },
       { name: 'storm', draw(fb, t, S) { drawStorm(fb, t, S); }, when: S => S.storm.level > 0.01 },
       { name: 'near', draw(fb, t, S) { drawNear(fb, t, S); } },
+      { name: 'stone', draw: drawStone, when: S => !!S.stone },
       { name: 'pair', draw: drawPair, when: S => !!S.couple },
       { name: 'pets', draw(fb, t, S) { S.pets.draw(fb, 'front'); }, when: S => !!S.pets },
       { name: 'piles', draw(fb, t, S) { drawPiles(fb, t, S); } },
@@ -2649,6 +2706,7 @@
   // Under the ice nothing of the world above is to be seen: it is not drawn then
   const above = draw => ({ draw, when: S => !(S.angler && S.angler.sunk) });
   WOL.defineTheme('snow-lake', {
+    fine: true,
     accent: '#bfe0ff', wind: 'snow', grade: { bloom: 0.8, vignette: 0.3, gain: 1.04, smooth: 0.68, grain: 0.018, glassTint: [0.05, 0.07, 0.13] },
     trail: { glyphs: '❄✻*•··', colors: Color.palettes.snow, life: [0.8, 1.7], rate: 0.5, gravity: 4.5, drift: 9, spread: 2.2, glow: 0.7 },
     setup: setupIce, update: updateIce, click() {}, hot: () => false,

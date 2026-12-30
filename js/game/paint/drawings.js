@@ -89,6 +89,19 @@
     B.cloud(16, 76, 1.150); B.cloud(55, 74, 1.200); B.cloud(36, 85, 1.700); B.l('M46 36L51 36L46 42L51 42M54 25L61 25L54 33L61 33');
   });
 
+  // The one he leaves for her on the easel (js/ui/story.js). It joins the others once the house is there
+  D('casa-sol', 'La casa del sol', 'wide', B => {
+    B.e(92, 13, 7, 7); for (let i = 0; i < 12; i++) { const a = i / 12 * TAU; B.l(`M${92 + Math.cos(a) * 9.500} ${13 + Math.sin(a) * 9.500}L${92 + Math.cos(a) * 12.500} ${13 + Math.sin(a) * 12.500}`); } B.cloud(18, 11, 0.85); B.cloud(46, 7, 0.5); B.l('M0 47C6 41 11 41 15 44M84 45C92 38 100 40 108 46');
+    // Smoke with a heart in it, the chimney, the little tower
+    B.heart(72, 5, 3.2, 0.2); B.s('M64 24L64 12L71 12L71 26Z'); B.s('M62.500 12L72.500 12L72.500 9.500L62.500 9.500Z'); B.s('M15 32L31 32L31 60L15 60Z'); B.s('M11 33L23 16L35 33Z'); B.o(23, 41, 4, 4); B.l('M23 37L23 45M19 41L27 41');
+    B.s('M31 35L80 35L80 60L31 60Z'); B.s('M26 36L35 19L76 19L85 36Z'); B.l('M36 24C37.500 26 39 26 40.500 24M48 24C49.500 26 51 26 52.500 24M60 24C61.500 26 63 26 64.500 24M42 30C43.500 32 45 32 46.500 30M54 30C55.500 32 57 32 58.500 30M66 30C67.500 32 69 32 70.500 30');
+    B.s('M50 60L50 46C50 40 62 40 62 46L62 60Z'); B.heart(56, 49.500, 2.8); B.dot(59.800, 53.500, 0.8); for (const x of [36, 67]) { B.s(`M${x} 42L${x + 9} 42L${x + 9} 51L${x} 51Z`); B.l(`M${x + 4.500} 42L${x + 4.500} 51M${x} 46.500L${x + 9} 46.500`); B.s(`M${x - 1} 51L${x + 10} 51L${x + 9} 54L${x} 54Z`); }
+    B.s('M-2 61C18 57 38 60 56 60C76 60 92 57 110 61L110 74L-2 74Z'); B.l('M50 60C48 64 45 67 40 72M62 60C64 64 67 67 72 72'); B.s('M90 60C86 54 90 50 93 51C94 45 101 45 102 51C106 51 108 56 104 60Z'); B.o(94, 55, 1.5, 1.5); B.o(100, 54, 1.5, 1.5); for (const [x, y, r, t] of [[10, 65, 5.500, 0.2], [25, 67, 4.600, 0.7], [84, 67, 5.200, 0.4], [99, 68, 4.400, 0.9]]) B.flower(x, y, r, 5, t);
+  });
+  // Where its roof and its door are, in points: [x0, y0, x1, y1]
+  N.HOUSE = { roof: [38, 21, 73, 34], door: [52, 45, 60, 58] };
+  const every = N.list; Object.defineProperty(N, 'list', { get: () => every.filter(q => q.id !== 'casa-sol' || !WOL.Story || WOL.Story.has('sol')) });
+
   N.has = id => !!all[id]; N.sizeOf = id => all[id].s;
   N.get = function (id, z) {
     const key = id + z; if (kept.has(key)) return kept.get(key); const [w, h] = WOL.Paintings.SIZES[all[id].s], c = document.createElement('canvas'), g = c.getContext('2d', { willReadFrequently: z === 1 }); c.width = Math.round(w * z); c.height = Math.round(h * z); g.scale(z, z); g.lineCap = g.lineJoin = 'round'; g.lineWidth = z === 1 ? 1.25 : 1.05; all[id].fn(brush(g)); kept.set(key, c); if (kept.size > 26) kept.delete(kept.keys().next().value); return c;

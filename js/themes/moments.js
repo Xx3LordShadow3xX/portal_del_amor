@@ -225,7 +225,7 @@
       for (let i = 0; i < 6; i++) { const q = K.at(S, T.x + ((i % 2) - 0.5) * 40, 40 + (i >> 1) * 56 + Math.sin(m.t * 0.7 + i) * 8, T.z + 14); K.put(fb, S, 'puff2', D.puff, 98, 56, q.x, q.y, q.s, c, g * 0.5); }
       K.flying(fb, S, m, true);
     },
-    end(K, S, u, m) { K.wear(u.A, u.who, 'robe'); m.hide = 0; const q = K.at(S, m.T.x, 60, m.T.z + 24); K.steam(S, q.x, q.y, 30, 60 * q.s * 2); S.sound('steam', { x: m.x }); S.fogged = { t: 0, left: 40 }; }
+    end(K, S, u, m) { if (WOL.Clues && !S.tiny) WOL.Clues.count('bano'); K.wear(u.A, u.who, 'robe'); m.hide = 0; const q = K.at(S, m.T.x, 60, m.T.z + 24); K.steam(S, q.x, q.y, 30, 60 * q.s * 2); S.sound('steam', { x: m.x }); S.fogged = { t: 0, left: 40 }; }
   });
   M.define('bath', {
     calm: true, firm: true,
@@ -239,7 +239,7 @@
       const T = m.T, f = T.flip ? -1 : 1, up = 1 - Math.exp(-m.t * 1.2), c = K.light(S, T.x, 80, T.z + 16, 0.7), q = K.at(S, T.x + f * 40, 74 + 10 * up, T.z); K.put(fb, S, 'foam', D.foam, 104, 34, q.x, q.y, q.s, c, up);
       const d = K.at(S, T.x + f * (52 + 12 * Math.sin(m.t * 0.5)), 94 + 2.5 * Math.sin(m.t * 1.9) + (m.quack || 0) * 9, T.z); K.put(fb, S, 'duck', D.duck, 26, 24, d.x, d.y, d.s, c, up);
     },
-    end(K, S, u, m) { K.wear(u.A, u.who, 'robe'); m.hide = 0; const q = K.at(S, m.T.x, 60, m.T.z + 20); K.steam(S, q.x, q.y, 24, 120 * q.s); S.fogged = { t: 0, left: 40 }; }
+    end(K, S, u, m) { if (WOL.Clues && !S.tiny) WOL.Clues.count('bano'); K.wear(u.A, u.who, 'robe'); m.hide = 0; const q = K.at(S, m.T.x, 60, m.T.z + 20); K.steam(S, q.x, q.y, 24, 120 * q.s); S.fogged = { t: 0, left: 40 }; }
   });
 
   /* ---------- Living room ---------- */
@@ -394,7 +394,7 @@
   M.define('read', {
     begin(K, S, u, m) { m.nap = 16 + S.rand() * 24; if (u.who) K.pose(m, u.A, 'sitting', { sit: true, look: 'down' }); },
     tick(K, S, u, m, dt) {
-      const p = u.place, x = K.across(S, p.x, p.z); K.every(m, 'page', dt, 5, 9, () => { if (!m.sleep) S.sound('page', { x }); });
+      const p = u.place, x = K.across(S, p.x, p.z); K.every(m, 'page', dt, 5, 9, () => { if (!m.sleep) S.sound('page', { x }); }); if (!m.told && !S.tiny && m.t > 9) { m.told = true; if (WOL.Clues) WOL.Clues.count('libro'); }
       if (u.who && m.t > m.nap && !m.sleep) { m.sleep = true; u.A.pose('sitting', { sit: true, look: 'down', seconds: 1.6 }); } if (m.sleep) K.sleepy(S, { A: u.A }, m, dt);
       if (p.key && p.kind !== 'chair') K.every(m, 'lap', dt, 6, 12, () => K.perch(S, S.rand() < 0.5 ? 'luna' : 'cat', { key: p.key + '-lap', x: p.x + (u.who === 'he' ? -44 : 48), z: p.z + 1, h: (p.seat || 40) + 2, order: p.z + 4, base: p.z + 28, pose: 'loaf', long: 40 }));
     }

@@ -1645,6 +1645,7 @@
   /* Fishing (js/game/fishing/): the pond as she sees it from the bridge. Not one of the weathers she can
      pick, only the way it looks from there; the hour goes on where it was. */
   WOL.defineTheme('cherry-bridge', Object.assign({}, theme, {
+    fine: true,
     setup(S) { S.pov = true; S.bed = 'cherry-blossoms'; setup(S); }, click() {}, hot: () => false,
     layers: [
       { name: 'world', draw: drawWorld },

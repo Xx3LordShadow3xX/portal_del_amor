@@ -33,7 +33,7 @@
   D.of = function (name) {
     const [h, r] = name.split('/'), house = HOUSES[h], out = [];
     (house.doors || []).forEach((q, n) => {
-      const side = q.a[0] === r ? 'a' : q.b[0] === r ? 'b' : null; if (!side) return;
+      const side = q.a[0] === r ? 'a' : q.b[0] === r ? 'b' : null; if (!side || root.WOL.Story && !root.WOL.Story.room(h + '/' + q[side === 'a' ? 'b' : 'a'][0])) return;          // a door nobody has found yet is not there
       const me = q[side], to = q[side === 'a' ? 'b' : 'a'], R = house.rooms[to[0]], turn = { up: 'down', down: 'up' };
       // The lock is on the side of the landing; from inside a room its door is simply a door
       out.push({ key: 'door' + n, to: h + '/' + to[0], wall: me[1], at: me[2], there: { wall: to[1], at: to[2] }, stairs: q.stairs ? side === 'a' ? q.stairs : turn[q.stairs] : '', name: R.name, look: house.look || '', carving: side === 'a' ? R.carving : '', front: side === 'a' });

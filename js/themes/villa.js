@@ -11,13 +11,23 @@
      WOL.Villa.hit(S, x, y)     the cell belongs to it. A click leads inside: Cabin.enter('sol')
      S.villa.door               { x, y, high } in units, for the way in (js/ui/cabin.js)
 
+   Before she has coloured his drawing in there is only the meadow (js/data/story.js). The first time she
+   comes here afterwards the house comes up out of the grass: his lines first, then the paint, in broad
+   strokes. Its roof and its door keep the two colours she chose.
+
    Measures are in centimetres of a small model: x to the right, h up from the grass.
    ======================================== */
 
 (function (root) {
   const WOL = root.WOL, { clamp, lerp, smooth, damp, Noise } = WOL, V = {}, TAU = Math.PI * 2, W = 640, H = 262, FOOT = 56, FRONT = 376;
-  const WALL = '#f6dcc0', DARK = '#c49cb0', TILE = '#d9694a', BLUE = '#3f8596';
-  const G = {}; for (const c of '█▀▄=-|') G[c] = WOL.glyph(c);
+  const WALL = '#f6dcc0', DARK = '#c49cb0';
+  // Roof [dark, itself, lit] and door [itself, its lines], from her picture
+  const mix = (a, b, t) => { const p = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); };
+  const hers = () => { const q = WOL.Story && WOL.Story.data('tinta'); return q && /^#[0-9a-f]{6}$/.test(q.roof) && /^#[0-9a-f]{6}$/.test(q.door) ? q : null; };
+  let RED = '#b04a44', TILE = '#d9694a', LIT = '#ffb27a', RIM = '#7c3440', BLUE = '#3f8596', DEEP = '#25708c';
+  function dye() { const q = hers(); if (!q) { RED = '#b04a44'; TILE = '#d9694a'; LIT = '#ffb27a'; RIM = '#7c3440'; BLUE = '#3f8596'; DEEP = '#25708c'; return; } TILE = q.roof; RED = mix(q.roof, '#5a2040', 0.32); LIT = mix(q.roof, '#ffe0a8', 0.5); RIM = mix(q.roof, '#2a1026', 0.58); BLUE = q.door; DEEP = mix(q.door, '#2a1030', 0.4); }
+  V.colours = () => hers();
+  const G = {}; for (const c of '█▀▄=-|*') G[c] = WOL.glyph(c);
 
   // What stands where. win: [x, h, wide, tall] of its lit window; stand: where one sees somebody who is outside there
   const PARTS = {
@@ -30,6 +40,7 @@
   /* ---------- The model ---------- */
 
   function paint(c, open) {
+    dye();
     const Y = h => H - FOOT - h, has = r => open.has(r);
     const poly = (f, p) => { c.fillStyle = f; c.beginPath(); p.forEach(([x, h], i) => c[i ? 'lineTo' : 'moveTo'](x, Y(h))); c.closePath(); c.fill(); };
     const box = (f, x, h, w, t) => { c.fillStyle = f; c.fillRect(x, Y(h + t), w, t); };
@@ -38,8 +49,8 @@
     const rnd = n => Noise.hash2(n, 71);
     // The sun stands to the right: warm on that side, violet on the other
     const wall = (x, h, w, t) => { const g = c.createLinearGradient(x, 0, x + w, 0); g.addColorStop(0, '#cfa9b4'); g.addColorStop(0.3, '#ecd2c8'); g.addColorStop(1, WALL); c.fillStyle = g; c.fillRect(x, Y(h + t), w, t); const d = c.createLinearGradient(0, Y(h + t), 0, Y(h)); d.addColorStop(0, 'rgba(96,40,80,.34)'); d.addColorStop(0.2, 'rgba(96,40,80,0)'); d.addColorStop(0.8, 'rgba(120,80,60,0)'); d.addColorStop(1, 'rgba(110,80,50,.3)'); c.fillStyle = d; c.fillRect(x, Y(h + t), w, t); box('#fff6e4', x + w - 3, h, 3, t); };
-    const roof = (x, h, w, rise, mid) => { const a = x - 6, b = x + w + 6; poly('#b04a44', [[a, h], [x + w * (mid === undefined ? 0.5 : mid), h + rise], [b, h]]); poly(TILE, [[x + w * 0.3, h], [x + w * (mid === undefined ? 0.5 : mid), h + rise], [b, h]]); for (let i = 1; i < 5; i++) line('rgba(112,34,40,.5)', 2.4, [lerp(a, b, i / 5), h], [lerp(a, b, lerp(i / 5, 0.5, 0.86)), h + rise * 0.84]); line('#ffb27a', 3, [x + w * (mid === undefined ? 0.5 : mid), h + rise], [b, h + 1]); box('#7c3440', a, h - 3, b - a, 4); };
-    const frame = (r, shutters) => { const [x, h, w, t] = PARTS[r].win; if (shutters) for (const s of [x - 10, x + w + 2]) { box(BLUE, s, h - 1, 8, t + 2); line('#25708c', 1.6, [s + 4, h], [s + 4, h + t]); } box('#fff0d8', x - 3, h - 3, w + 6, t + 6); box('#5a3a62', x, h, w, t); };
+    const roof = (x, h, w, rise, mid) => { const a = x - 6, b = x + w + 6; poly(RED, [[a, h], [x + w * (mid === undefined ? 0.5 : mid), h + rise], [b, h]]); poly(TILE, [[x + w * 0.3, h], [x + w * (mid === undefined ? 0.5 : mid), h + rise], [b, h]]); for (let i = 1; i < 5; i++) line('rgba(112,34,40,.5)', 2.4, [lerp(a, b, i / 5), h], [lerp(a, b, lerp(i / 5, 0.5, 0.86)), h + rise * 0.84]); line(LIT, 3, [x + w * (mid === undefined ? 0.5 : mid), h + rise], [b, h + 1]); box(RIM, a, h - 3, b - a, 4); };
+    const frame = (r, shutters) => { const [x, h, w, t] = PARTS[r].win; if (shutters) for (const s of [x - 10, x + w + 2]) { box(BLUE, s, h - 1, 8, t + 2); line(DEEP, 1.6, [s + 4, h], [s + 4, h + t]); } box('#fff0d8', x - 3, h - 3, w + 6, t + 6); box('#5a3a62', x, h, w, t); };
     const bush = (x, h, r, col, n) => { for (let i = 0; i < n; i++) oval(i % 3 ? col[0] : col[1], x + (rnd(i + x) - 0.5) * r * 1.8, h + rnd(i * 3 + x) * r * 0.9, r * 0.42, r * 0.36); };
 
     // The little hill it stands on: golden where the sun gets to, and it runs out into the meadow
@@ -49,13 +60,13 @@
     poly('#dcb98a', [[176, 0], [202, 0], [214, -16], [196, -34], [206, -FOOT + 6], [172, -FOOT + 6], [170, -34], [186, -16]]);
     /* Behind: trees, tower, upper floor */
     bush(20, 14, 40, ['#5f7a3a', '#87984a'], 16); bush(330, 18, 52, ['#5f7a3a', '#93a04c'], 18);
-    if (has('bano')) { wall(30, 0, 40, 122); c.fillStyle = '#b04a44'; poly('#b04a44', [[24, 122], [50, 154], [76, 122]]); poly(TILE, [[44, 122], [50, 154], [76, 122]]); line('#ffb27a', 3, [50, 154], [76, 123]); const [x, h, w, t] = PARTS.bano.win; oval('#ffffff', x + w / 2, h + t / 2, w / 2 + 4, t / 2 + 4); oval('#6a4a70', x + w / 2, h + t / 2, w / 2, t / 2); }
+    if (has('bano')) { wall(30, 0, 40, 122); poly(RED, [[24, 122], [50, 154], [76, 122]]); poly(TILE, [[44, 122], [50, 154], [76, 122]]); line(LIT, 3, [50, 154], [76, 123]); const [x, h, w, t] = PARTS.bano.win; oval('#ffffff', x + w / 2, h + t / 2, w / 2 + 4, t / 2 + 4); oval('#6a4a70', x + w / 2, h + t / 2, w / 2, t / 2); }
     if (has('vestidor')) { wall(166, 80, 56, 52); roof(166, 132, 56, 16); frame('vestidor'); }
     if (has('dormitorio')) { wall(70, 70, 84, 72); roof(70, 142, 84, 34); frame('dormitorio', true); line('#ffffff', 2.6, [78, 84], [146, 84]); for (let i = 0; i < 9; i++) line('#ffffff', 1.8, [80 + i * 8, 76], [80 + i * 8, 84]); }
     /* Kitchen, living room, studio */
-    if (has('cocina')) { box('#c98a72', 70, 70, 14, has('dormitorio') ? 0 : 30); if (!has('dormitorio')) box('#8a4a4a', 68, 98, 18, 5); wall(64, 0, 92, 70); if (!has('dormitorio')) roof(64, 70, 92, 22); else box('#b04a44', 60, 68, 98, 7); frame('cocina', true); for (let i = 0; i < 6; i++) oval(i % 2 ? '#ff8aa0' : '#f04a5c', 84 + i * 7, 24, 4, 3.4); box('#8a5a3c', 82, 18, 40, 5); }
-    if (has('taller')) { wall(290, 0, 84, 124); poly('#b04a44', [[284, 124], [372, 146], [380, 124]]); line('#ffb27a', 3, [284, 125], [372, 147]); frame('taller'); for (let i = 0; i < 22; i++) oval(i % 3 ? '#e0559a' : '#ff9cc8', 292 + rnd(i) * 26, 4 + rnd(i + 40) * 68, 6, 5); box(BLUE, 338, 0, 24, 46); box('#2a7894', 349, 0, 2, 46); }
-    wall(150, 0, 146, 82); box('#b04a44', 144, 78, 158, 8); box(TILE, 170, 80, 132, 6); for (let i = 0; i < 13; i++) box('rgba(112,34,40,.45)', 150 + i * 12, 78, 3, 8);
+    if (has('cocina')) { box('#c98a72', 70, 70, 14, has('dormitorio') ? 0 : 30); if (!has('dormitorio')) box('#8a4a4a', 68, 98, 18, 5); wall(64, 0, 92, 70); if (!has('dormitorio')) roof(64, 70, 92, 22); else box(RED, 60, 68, 98, 7); frame('cocina', true); for (let i = 0; i < 6; i++) oval(i % 2 ? '#ff8aa0' : '#f04a5c', 84 + i * 7, 24, 4, 3.4); box('#8a5a3c', 82, 18, 40, 5); }
+    if (has('taller')) { wall(290, 0, 84, 124); poly(RED, [[284, 124], [372, 146], [380, 124]]); line(LIT, 3, [284, 125], [372, 147]); frame('taller'); for (let i = 0; i < 22; i++) oval(i % 3 ? '#e0559a' : '#ff9cc8', 292 + rnd(i) * 26, 4 + rnd(i + 40) * 68, 6, 5); box(BLUE, 338, 0, 24, 46); box(DEEP, 349, 0, 2, 46); }
+    wall(150, 0, 146, 82); box(RED, 144, 78, 158, 8); box(TILE, 170, 80, 132, 6); for (let i = 0; i < 13; i++) box('rgba(112,34,40,.45)', 150 + i * 12, 78, 3, 8);
     // The terrace on top of it, with its rail, a pot and a string of bulbs
     for (let i = 0; i < 12; i++) box('#fff2e2', 170 + i * 11, 86, 3.4, 16); box('#ffffff', 166, 102, 134, 4); bush(178, 98, 12, ['#6f8f3e', '#e85a72'], 6); bush(288, 98, 12, ['#6f8f3e', '#ff9a4a'], 6);
     // Its door, and the way to it
@@ -82,9 +93,20 @@
     q.door = { x: q.x0 + 189 * s, y: y - 28 * s, high: 60 * s }; return q;
   }
 
+  // 0: nothing but grass, 1: it stands there. It grows only while she looks, and once it is there it stays
+  const there = () => { const T = WOL.Story; return !T || T.was('sol') || !!T.data('alza') || !T.has('sol'); }, LONG = 9;
+  let up = 0;
+  function rise(S) {
+    if (there()) return 1; if (S.t < 1.6 || typeof Tale !== 'undefined' && Tale.on || S.show) return up; const was = up, snd = (n, o) => S.sound(n, Object.assign({ x: 0.34 }, o)); up = Math.min(1, up + S.dt / LONG);
+    for (let i = 1; i < 10; i++) if (was < i / 10 && up >= i / 10) snd(i < 4 ? 'pen' : 'brush', { power: 0.6 }); if (was < 0.97 && up >= 0.97) { snd('win'); if (S.couple && S.couple.laugh) S.couple.laugh(2); }
+    if (up === 1) { up = 0; WOL.Story.data('alza', 1); if (typeof Dock !== 'undefined' && Dock.say) Dock.say('Ahí está. Con tus colores.'); return 1; } return up;
+  }
+
   V.update = function (S) {
+    if (WOL.Story && !WOL.Story.has('sol')) { S.villa = null; return; }
     const card = S.layout.card, dt = S.dt; let q = S.villa; if (!q || q.at !== (card ? card.x1 : -1)) q = place(S);
     if (q.sig === null || (q.look = (q.look || 0) - dt) <= 0) { q.look = 1; const sig = signature(); if (sig !== q.sig) { q.sig = sig; q.open = new Set(sig.split(',')); WOL.ItemArt.part('villa', { id: 'villa', w: W, h: H }, c => paint(c, q.open)); if (S.itemSprites) for (const k of S.itemSprites.keys()) if (k.startsWith('villa|')) S.itemSprites.delete(k); } }
+    q.up = rise(S); const tint = JSON.stringify(hers()); if (q.tint !== tint) { if (q.tint !== undefined) q.sig = null; q.tint = tint; }
     // Who is at home. Those at the picnic and in the flowers are not
     const HH = WOL.Household; HH.tick(dt, null); const out = u => PETS.includes(u) ? !!S.pets && S.pets.out(u) : !!S.couple; for (const k of PETS) if (out(k)) HH.outdoors(k, 'sol');
     for (const r of q.open) { const who = HH.inside('sol/' + r).filter(u => !out(u)), on = who.length ? 1 : r === 'sala' || r === 'cocina' ? 0.72 : 0.42; if (who.length) q.who[r] = who; q.on[r] = (q.on[r] || 0) + (on - (q.on[r] || 0)) * damp(2, dt); q.seen[r] = (q.seen[r] || 0) + ((who.length ? 1 : 0) - (q.seen[r] || 0)) * damp(3, dt); }
@@ -99,9 +121,25 @@
     for (let j = 0; j < art.length; j++) for (let i = 0; i < wide; i++) { if (art[j][flip ? wide - 1 - i : i] !== '#') continue; const c = x + i, y = low - art.length + 1 + j, r = y >> 1; if (c < c0 || c >= c1 || y < top || !fb.inside(c, r)) continue; const n = r * fb.cols + c, up = !(y & 1); fb.halves(n, col[0], col[1], col[2], up ? k : 0, col[0], col[1], col[2], up ? 0 : k); fb.gl[n] = 0; fb.glow[n] *= 1 - 0.5 * k; }
   }
 
+  /* It comes out of the meadow. His lines, from the ground up: wherever two colours of the picture meet. Then her
+     paint in broad strokes, one row after the other, each the other way round, wet at its end */
+  const WET = ['▄', '█', '=', '-'];
+  function grow(fb, S, q, src, x, y, c) {
+    const u = q.up, R = src.rows, C = src.cols, line = smooth(0, 0.42, u) * 1.12, coat = clamp((u - 0.26) / 0.72, 0, 1), BANDS = Math.max(4, Math.round(R / 3)), lum = j => src.cov[j] > 0.4 ? src.br[j] * 0.5 + src.bg[j] * 0.8 + src.bb[j] * 0.3 : -1;
+    for (let r = Math.max(0, -y); r < R && r + y < fb.rows; r++) for (let i = 0; i < C; i++) {
+      const X = x + i, j = r * C + i, a = src.cov[j], b = src.lov[j]; if (X < 0 || X >= fb.cols || a < 0.02 && b < 0.02) continue; const n = (r + y) * fb.cols + X, h = 1 - r / R, noise = Noise.hash2(i, r), band = Math.min(BANDS - 1, Math.floor(h * BANDS)), v = band & 1 ? 1 - i / C : i / C, at = (band + v * 1.5 + noise * 0.22) / (BANDS + 0.75), d = coat - at;
+      if (d > 0) { const wet = Math.exp(-d * 26), w = 0.55 * wet; fb.halves(n, lerp(src.br[j] * c[0], 1, w), lerp(src.bg[j] * c[1], 0.9, w), lerp(src.bb[j] * c[2], 0.8, w), a, lerp(src.lr[j] * c[0], 1, w), lerp(src.lg[j] * c[1], 0.9, w), lerp(src.lb[j] * c[2], 0.8, w), b); if (wet > 0.6 && a > 0.5) fb.ink(n, G[WET[noise * 4 | 0]], 1, 0.94, 0.82, 0.8 * wet, 0.5 * wet); else if (src.gl[j]) fb.ink(n, src.gl[j], src.ir[j] * c[0], src.ig[j] * c[1], src.ib[j] * c[2], src.ia[j], 0); else if (a > 0.5) fb.gl[n] = 0; continue; }
+      if (h > line + noise * 0.05 || r > R - 5) continue; const L = lum(j), e1 = Math.abs(L - (i ? lum(j - 1) : -1)), e2 = Math.abs(L - (r ? lum(j - C) : -1)); if (Math.max(e1, e2) < 0.24) continue;
+      fb.ink(n, G[e1 > e2 ? '|' : '-'], 0.34, 0.14, 0.24, 0.95, 0.05);
+    }
+    // Where the brush is now: petals and drops of her colours
+    const T = hers(); if (coat > 0 && coat < 1 && T) { const band = Math.min(BANDS - 1, Math.floor(coat * (BANDS + 0.75))), v = clamp((coat * (BANDS + 0.75) - band) / 1.5, 0, 1), i = band & 1 ? 1 - v : v, X = x + i * C, Y = y + (1 - (band + 0.5) / BANDS) * R; for (let k = 0; k < 9; k++) { const a = S.t * 3 + k * 2.4, rr = 1 + (S.t * 2.2 + k * 0.37) % 1 * 5, cc = Math.round(X + Math.cos(a) * rr * 1.7), q1 = Math.round(Y + Math.sin(a) * rr * 0.7); if (!fb.inside(cc, q1)) continue; const p = [1, 3, 5].map(o => parseInt((k & 1 ? T.roof : T.door).slice(o, o + 2), 16) / 255); fb.ink(q1 * fb.cols + cc, G['*'], p[0], p[1], p[2], 1 - rr / 7, 0.5); } }
+  }
+
   V.draw = function (fb, t, S) {
     const q = S.villa; if (!q || q.sig === null) return; const A = S.aspect, g = S.gold, s = q.s, T = S.tint, sp = WOL.ItemArt.sprite(S, 'villa', s, {}); if (!sp) return;
     const base = q.y + FOOT * s, x = q.x0 + sp.dx, y = Math.round(base / A) - sp.fb.rows + 1, src = sp.fb, dim = lerp(0.86, 0.68, g) * (1 + 0.1 * q.warm), c = [dim * T[0], dim * T[1] * 0.95, dim * T[2] * lerp(0.86, 0.8, g)]; q.src = src; q.sx = x; q.sy = y;
+    if (q.up < 1) { grow(fb, S, q, src, x, y, c); return; }
     for (let r = Math.max(0, -y); r < src.rows && r + y < fb.rows; r++) for (let i = 0; i < src.cols; i++) {
       const X = x + i, j = r * src.cols + i, a = src.cov[j], b = src.lov[j]; if (X < 0 || X >= fb.cols || a < 0.02 && b < 0.02 && !src.gl[j]) continue; const n = (r + y) * fb.cols + X;
       fb.halves(n, src.br[j] * c[0], src.bg[j] * c[1], src.bb[j] * c[2], a, src.lr[j] * c[0], src.lg[j] * c[1], src.lb[j] * c[2], b); if (src.gl[j]) fb.ink(n, src.gl[j], src.ir[j] * c[0], src.ig[j] * c[1], src.ib[j] * c[2], src.ia[j], 0); else if (a > 0.5) fb.gl[n] = 0;
@@ -126,7 +164,7 @@
   };
 
   V.hit = function (S, x, y) {
-    const q = S.villa; if (!q || !q.src) return false; const i = Math.floor(x) - q.sx, r = Math.floor(y) - q.sy; if (i < 0 || r < 0 || i >= q.src.cols || r >= q.src.rows) return false;
+    const q = S.villa; if (!q || !q.src || q.up < 1) return false; const i = Math.floor(x) - q.sx, r = Math.floor(y) - q.sy; if (i < 0 || r < 0 || i >= q.src.cols || r >= q.src.rows) return false;
     const n = r * q.src.cols + i; return q.src.cov[n] + q.src.lov[n] > 0.7;
   };
 

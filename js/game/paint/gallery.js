@@ -54,6 +54,8 @@
   const day = () => { const d = new Date(), z = n => String(n).padStart(2, '0'); return d.getFullYear() + '-' + z(d.getMonth() + 1) + '-' + z(d.getDate()); };
   N.keep = function (p, px) { const d = bag(), i = d.list.findIndex(q => q.id === p.id); p.n = clear(p.n); if (px) p.p = pack(px, N.SIZES[p.s][0]); if (i < 0) { d.list.push(p); d.next = Math.max(d.next, +p.id.slice(4) + 1); } else d.list[i] = p; small.delete(p.id); things(); store(p.id); };
   N.drop = function (id) { const d = bag(); d.list = d.list.filter(p => p.id !== id); if (d.easel === id) d.easel = ''; small.delete(id); if (typeof HOUSES !== 'undefined') for (const h in HOUSES) for (const r in HOUSES[h].rooms) { const l = GameState.placed(h + '/' + r); if (l && l.some(q => q.id === id)) GameState.place(l.filter(q => q.id !== id), h + '/' + r); } things(); store(id, { gone: true }); };
+  // The picture with these lines under it that is not finished yet, or the finished one
+  N.of = b => bag().list.find(p => p.b === b && !p.ok) || bag().list.find(p => p.b === b) || null;
   N.open = p => { const [w, h] = N.SIZES[p.s]; return unpack(p.p, w, h); };
   N.title = p => p.n || 'Sin título';
 

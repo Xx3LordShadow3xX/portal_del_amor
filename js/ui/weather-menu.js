@@ -110,6 +110,20 @@ const WeatherMenu = (function () {
     }
   }
 
+  /* Something waits for her there: a little bow on the window (WOL.Story.fresh). Once a while it moves */
+  const FULL = glyph('█'), UPPER = glyph('▀'), LOWER = glyph('▄'), BOW = ['.##...##.', '####.####', '#########', '.##.#.##.', '..##.##..', '.##...##.'], SILK = [[1, 0.45, 0.62], [0.86, 0.16, 0.4]];
+  function bow(fb, c0, r0, t, alpha) {
+    const sway = Math.sin(t * 2.2) * Math.max(0, Math.sin(t * 0.7)) * 0.9;
+    for (let r = 0; r < 3; r++) for (let x = 0; x < 9; x++) {
+      const shift = r === 2 ? Math.round(sway) : 0, X = x - shift, up = (BOW[r * 2][X] === '#') ? 1 : 0, low = (BOW[r * 2 + 1][X] === '#') ? 1 : 0, i = (r0 + r) * fb.cols + c0 + x;
+      if (!up && !low || !fb.inside(c0 + x, r0 + r)) continue;
+      // Behind the glass of the menu only characters in front are seen, so it is woven out of blocks
+      const knot = Math.abs(x - 4) < 1 && r < 2, l = (0.9 + 0.16 * hash2(x, r) + (x < 4 ? 0.08 : 0)) * alpha, k = Color.mix(SILK[0], SILK[1], knot ? 1 : 0.1 + r * 0.24 + (x === 3 || x === 5 ? 0.25 : 0));
+      fb.gl[i] = 0; fb.ink(i, up && low ? FULL : up ? UPPER : LOWER, k[0] * l, k[1] * l, k[2] * l, 1, 0.15, FRONT);
+    }
+  }
+  const waits = id => !!(WOL.Story && WOL.Story.fresh(id));
+
   // clear: how much of the width the longest name needs
   function spotOf(element, keepRows) {
     const q = element.getBoundingClientRect(), R = Weather.renderer;
@@ -164,7 +178,7 @@ const WeatherMenu = (function () {
       const on = b.dataset.weather === M.current;
       b.classList.toggle('selected', on);
       b.classList.toggle('dimmed', !on);
-      b.setAttribute('aria-checked', on);
+      b.setAttribute('aria-checked', on); if (waits(b.dataset.weather)) b.title = 'Aquí te espera algo'; else b.removeAttribute('title');
       if (known(b.dataset.weather)) b.removeAttribute('aria-disabled'); else b.setAttribute('aria-disabled', 'true');
     });
   }
@@ -228,12 +242,12 @@ const WeatherMenu = (function () {
       },
       draw(fb, t, S) {
         const a = Shell.buttonOpacity(), m = Shell.menuOpacity();
-        if (viewSpot && a > 0.02 && M.current) glaze(fb, M.current, viewSpot, clock, a, 1, 0);
+        if (viewSpot && a > 0.02 && M.current) { glaze(fb, M.current, viewSpot, clock, a, 1, 0); if (a > 0.5 && !open && options.some(b => waits(b.dataset.weather))) bow(fb, viewSpot.c0 + viewSpot.cols - 10, viewSpot.r0, clock, a); }
         if (m > 0.02 && spots.length) options.forEach((b, i) => {
           const id = b.dataset.weather, lit = id === M.current || b.matches(':hover, :focus-visible');
           const want = !known(id) ? 0.16 : lit ? 1 : 0.8;
           glowing[i] = glowing[i] === undefined ? want : glowing[i] + (want - glowing[i]) * Math.min(1, S.dt * 12);
-          glaze(fb, id, spots[i], clock, m, glowing[i], spots[i].clear);
+          glaze(fb, id, spots[i], clock, m, glowing[i], spots[i].clear); if (m > 0.5 && waits(id)) bow(fb, spots[i].c0 + spots[i].cols - 11, spots[i].r0 + Math.max(0, (spots[i].rows - 3) >> 1), clock, m);
         });
       }
     });

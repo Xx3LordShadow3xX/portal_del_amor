@@ -1,0 +1,35 @@
+/* ========================================
+   STORY (js/ui/story.js)
+   The notes that open a new place, over whatever she is looking at.
+   ======================================== */
+
+.tale { position: fixed; inset: 0; z-index: 6; visibility: hidden; pointer-events: none; }
+.tale.on { visibility: visible; pointer-events: auto; }
+.tale .chess-acts { justify-content: flex-start; }
+
+/* A small bow at the house in the dock while a room waits for her */
+.dock-button[hidden] { display: none; }
+.dock-button.waits::after { content: "♥\FE0E"; position: absolute; right: 3px; top: 1px; font-size: 12px; line-height: 1; color: #ff8fb1; text-shadow: 0 0 6px rgba(20, 4, 14, .7); }
+
+/* "Nuestra historia" in "Mis corazones": a thread of hearts, and an empty one for what comes next */
+.tale-list { list-style: none; max-width: 44em; }
+.tale-list li { position: relative; display: flex; flex-wrap: wrap; align-items: center; column-gap: 14px; padding: 0 0 12px 30px; }
+.tale-list li::before { content: "♥\FE0E"; position: absolute; left: 2px; top: 1px; font-size: 14px; line-height: 1.6; color: var(--accent-light); }
+.tale-list li:not(:last-child)::after { content: ""; position: absolute; left: 8px; top: 25px; bottom: 1px; border-left: 2px dotted rgba(255, 226, 206, .42); }
+.tale-list button:not(.pill) { padding: 0; font: inherit; font-size: 15px; line-height: 1.5; text-align: left; text-decoration: underline; text-decoration-color: transparent; text-underline-offset: 4px; transition: text-decoration-color .15s; }
+.tale-list button:not(.pill):hover, .tale-list button[aria-expanded="true"] { text-decoration-color: rgba(255, 226, 206, .6); }
+.tale-list .letter-again { order: 1; flex: 0 0 100%; min-height: 0; margin-top: 4px; font-size: 14.5px; line-height: 1.6; color: rgba(255, 246, 241, .9); }
+.tale-list .letter-again[hidden] { display: none; }
+.tale-list .pill { margin: 0; }
+.tale-list li:has(.pill)::before { top: 7px; }
+.tale-list li:has(.pill):not(:last-child)::after { top: 31px; }
+.tale-list .next { padding-bottom: 0; font-size: 14.5px; line-height: 1.55; color: rgba(255, 246, 241, .86); }
+.tale-list .next::before { content: "♡\FE0E"; }
+
+/* The jar of the first times (js/ui/memory-jar.js) */
+.jar-card .chess-top h2 { font-size: 22px; }
+.jar-count { font-size: 15px; line-height: 1.5; }
+.jar-how { margin: 8px 0 14px; font-size: 14px; line-height: 1.55; color: rgba(255, 246, 241, .82); }
+.jar-how[hidden], .jar-card .pill[hidden] { display: none; }
+.frasco.can { cursor: grab; }
+.frasco.grab { cursor: grabbing; }

@@ -137,7 +137,7 @@ const Books = (function () {
   }
 
   N.open = function (id) {
-    if (Stage.on) return false; waiting = id || null; return Stage.open('libros', { build, open() { ChessTable.reset(); ChessTable.decor = null; ChessTable.bare = true; ChessTable.seat('him', first); first = false; size(innerWidth, innerHeight); const b = waiting && L.get(waiting); if (b) write(b); else menu(); }, close() { store(); G = null; leafs = {}; ChessTable.bare = false; say(''); jobs = []; book.close(); view = ''; }, draw(fb, S, dt) { ChessTable.draw(fb, S, dt); if (view === 'write') book.draw(fb, S); }, update, size, key });
+    if (Stage.on) return false; waiting = id || null; return Stage.open('libros', { build, open() { ChessTable.reset(); ChessTable.decor = null; ChessTable.bare = true; ChessTable.seat('him', first); first = false; size(innerWidth, innerHeight); const b = waiting && L.get(waiting); if (b) write(b); else menu(); }, close() { if (view === 'write' && WOL.Clues) WOL.Clues.count('libro'); store(); G = null; leafs = {}; ChessTable.bare = false; say(''); jobs = []; book.close(); view = ''; }, draw(fb, S, dt) { ChessTable.draw(fb, S, dt); if (view === 'write') book.draw(fb, S); }, update, size, key });
   };
   N.seated = () => !(Panels.current || Stage.on || !Cabin.mine || Cabin.decorating || Weather.cover) && N.open(); N.close = () => Stage.close(); Object.defineProperty(N, 'fresh', { get: () => !L.list.length }); Object.defineProperty(N, 'now', { get: () => ({ view, G, el, book, leafs, spreads, fits }) });
   GameState.on('games', q => { if (q.all && Stage.name === 'libros') { if (G) G.dirty = false; Stage.close(); } });

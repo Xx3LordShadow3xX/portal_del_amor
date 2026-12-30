@@ -6,6 +6,7 @@
 
      Dock.add({ id: 'shop', label: 'Tiendita', icon: '<path d="..."/>', order: 2, click() {} })
         icon: inside of a 24 x 24 svg, lines like the other buttons (class="solid" fills)
+        story: 'casa'   it is only there once this chapter is open (js/data/story.js)
      Dock.say('Encontraste a Gato', 8)     a line with hearts that rises and fades. GameState.reward()
                                            and earn({ say }) do this by themselves
      Dock.button(id)                       the element, for example to give it an aria-pressed
@@ -27,6 +28,7 @@ const Dock = (function () {
         b.innerHTML = it.html || '<svg viewBox="0 0 24 24" aria-hidden="true">' + it.icon + '</svg>';
         b.addEventListener('click', e => it.click(e));
       }
+      it.el.hidden = !!it.story && !!WOL.Story && !WOL.Story.has(it.story);
       el.box.append(it.el);
     });
   }
@@ -66,7 +68,7 @@ const Dock = (function () {
     if (window.ResizeObserver) new ResizeObserver(() => document.documentElement.style.setProperty('--dock-w', el.box.offsetWidth + 'px')).observe(el.box);
     D.add({ id: 'hearts', order: 0, label: 'Mis corazones y mi progreso', html: '<i aria-hidden="true">♥\uFE0E</i><b id="heartCount">0</b>', click: () => Panels.open('progress') });
     el.count = document.getElementById('heartCount');
-    GameState.on('hearts', hearts); hearts();
+    if (WOL.Story) WOL.Story.on(draw); GameState.on('hearts', hearts); hearts();
     Shell.pane({ el: el.box, name: 'dock', radius: 25, alpha: Shell.dockOpacity }, [-0.05, -0.06, -0.02], 0.26);
     Weather.overlays.push({
       update(S) {

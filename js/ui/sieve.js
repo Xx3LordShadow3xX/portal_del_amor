@@ -23,7 +23,7 @@
 const Sieve = (function () {
   const plain = t => String(t || '').toLowerCase().normalize('NFD').replace(/[\u0300-\u036f]/g, '');
   const known = new Map(), wordsOf = it => { let w = known.get(it.id); if (!w) known.set(it.id, w = plain([it.name, it.about, it.set && SETS[it.set], it.style && STYLES[it.style], (it.rooms || []).map(r => SHOP_ROOMS[r] && SHOP_ROOMS[r].name.replace(/^Para (el|la) /, '')).join(' ')].join(' '))); return w; };
-  const rooms = () => Object.keys(SHOP_ROOMS).filter(r => !SHOP_ROOMS[r].need || SHOP_ROOMS[r].need.some(n => GameState.lock(n).open));
+  const SUN = ['jardin', 'terraza', 'piscina', 'taller', 'invernadero', 'arbol'], rooms = () => Object.keys(SHOP_ROOMS).filter(r => (!SUN.includes(r) || WOL.Story.has('sol')) && (!SHOP_ROOMS[r].need || SHOP_ROOMS[r].need.some(n => GameState.lock(n).open)));
   const option = (v, text) => { const o = document.createElement('option'); o.value = v; o.textContent = text; return o; };
   const group = (name, opts) => { const g = document.createElement('optgroup'); g.label = name; g.append(...opts); return g; };
 

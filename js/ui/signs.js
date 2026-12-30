@@ -50,10 +50,10 @@ const Signs = (function () {
   const room = () => typeof Cabin !== 'undefined' && Cabin.inside && Weather.scene && Weather.scene.S.cabin || null;
   // The things that want a sign now, in pixels: x is the middle, y the upper edge
   function wanted(px, py) {
-    if (Panels.current || Weather.cover || Stage.on || LoveNotes.open) return [];
+    if (Panels.current || Weather.cover || typeof Stage !== 'undefined' && Stage.on || LoveNotes.open) return [];
     const R = room();
     // Only in the houses: the weathers stay clean. The rod says its own word under the mouse (js/game/fishing/fishing.js)
-    return !R ? [] : Cabin.mine && !Cabin.decorating && !Cabin.busy && !R.map && !R.playing && R.view === 'room' && !R.chosen && !Family.open ? R.signs().filter(q => KIND[q.use]).map(q => ({ key: q.key, use: q.use, id: q.id, on: q.on, x: q.x * px, y: q.y * py, w: q.w * px })) : [];
+    return !R ? [] : Cabin.mine && !Cabin.decorating && !Cabin.busy && !R.map && !R.playing && R.view === 'room' && !R.chosen && !Family.open ? R.signs().filter(q => KIND[q.use] && (q.use !== 'garden' || WOL.Story.has('jardin'))).map(q => ({ key: q.key, use: q.use, id: q.id, on: q.on, x: q.x * px, y: q.y * py, w: q.w * px })) : [];
   }
 
   function make(q) {
