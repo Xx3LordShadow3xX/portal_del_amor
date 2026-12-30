@@ -81,7 +81,7 @@
     for (let r = y0; r < y1; r++) for (let c = x0; c < x1; c++) { const i = r * fb.cols + c, a = T.cov[i], b = T.lov[i]; if (a + b < 0.1 || !K.outside(S, c, r)) continue; fb.halves(i, 0.035, 0.03, 0.07, a * 0.86, 0.035, 0.03, 0.07, b * 0.86); if (a + b > 1.2) fb.gl[i] = 0; }
     if (q.k === 'luna' && q.t > 1 && q.t < 6.2 && (q.t % 2.3) > 0.16) { const h = p.anchor('head'); eyes(fb, h.x, h.y, 1, (c, r) => K.outside(S, c, r)); }
   }
-  function eyes(fb, x, y, k, see, wide) { const w = (wide || 2) * zoom; for (const s of [-1, 1]) { const c = Math.round(x + s * w), r = Math.floor(y); if (!fb.inside(c, r) || see && !see(c, r)) continue; const i = r * fb.cols + c; fb.halves(i, 1, 0.82, 0.3, k, 0.96, 0.7, 0.2, k); fb.gl[i] = 0; fb.glow[i] = Math.max(fb.glow[i], 1.1 * k); if (wide > 2) { const j = i + s; fb.halves(j, 0.9, 0.62, 0.16, 0.7 * k, 0.9, 0.62, 0.16, 0.5 * k); fb.gl[j] = 0; } } }
+  function eyes(fb, x, y, k, see, wide) { const w = (wide || 2) * zoom * (Weather.renderer.fine || 1); for (const s of [-1, 1]) { const c = Math.round(x + s * w), r = Math.floor(y); if (!fb.inside(c, r) || see && !see(c, r)) continue; const i = r * fb.cols + c; fb.halves(i, 1, 0.82, 0.3, k, 0.96, 0.7, 0.2, k); fb.gl[i] = 0; fb.glow[i] = Math.max(fb.glow[i], 1.1 * k); if (wide > 2) { const j = i + s; fb.halves(j, 0.9, 0.62, 0.16, 0.7 * k, 0.9, 0.62, 0.16, 0.5 * k); fb.gl[j] = 0; } } }
 
   // Hearts out of her hand into the bowl
   V.pour = function (S, n) {
@@ -221,7 +221,7 @@
   function move(q, dt) {
     const S = q.S, e = q.eye, c = q.cam; if (e && S.P.slim) follow(q, e, q.cut ? 1 : damp(e.slow, dt)); if (e) { const p = at(q, e.x, e.h, e.z), k = q.cut ? 1 : damp(e.slow, dt); q.cut = false; c.x += (p.x - c.x) * k; c.y += (p.y * S.aspect - e.low * S.H / e.zoom - c.y) * k; c.z += (e.zoom - c.z) * k; }
     if (q.dim !== undefined) q.dark += (q.dim - q.dark) * damp(1.6, dt); if (q.flash) { q.flash.k -= dt * 1.5; if (q.flash.k <= 0) q.flash = null; } if (q.shock > 0) q.shock -= dt; if (q.key) q.key += (1 - q.key) * damp(1.4, dt);
-    q.bits = q.bits.filter(b => { if ((b.wait -= dt) > 0) return true; b.t += dt; const d = Math.exp(-dt * b.drag); b.vx *= d; b.vy = b.vy * d + b.down * dt; b.x += (b.vx + (b.sway ? b.sway * noise2(S.t * 0.8, b.s) : 0)) * dt; b.y += b.vy * dt; return b.t < b.life && b.y < S.rows + 3; });
+    q.bits = q.bits.filter(b => { if ((b.wait -= dt) > 0) return true; b.t += dt; const d = Math.exp(-dt * b.drag); b.vx *= d; b.vy = b.vy * d + b.down * dt; b.x += (b.vx + (b.sway ? b.sway * noise2(S.t * 0.8, b.s) : 0)) * S.fine * dt; b.y += b.vy * S.fine * dt; return b.t < b.life && b.y < S.rows + 3; });
   }
   // On a narrow screen the room is wider than the picture: the picture goes along, and what flies about goes with it
   function follow(q, e, k) { const S = q.S, was = S.cam; S.pan.hold = 1; S.pan.v = 0; q.K.panTo(S, S.pan.x + (S.P.X(e.x, e.z) - S.cols / 2 - S.pan.x) * k); const d = S.cam - was; for (const A of [couple(q), q.A && q.A.A, ...(q.rest || []).map(o => o.A)]) if (A && A.at && A.Z !== undefined) A.at.x = S.P.X(A.X, A.Z) - S.cam; if (!d) return; q.cam.x -= d; for (const b of q.bits) b.x -= d; if (q.sign) q.sign.x -= d; }

@@ -67,7 +67,8 @@
          step(p, S) {},    // add forces to p.vx, p.vy. Return false to remove.
          draw(fb, p, S) {}
        })
-     Every particle has: x y (cells) vx vy (cells/s) layer ('far'...) depth (0,1,2)
+     Every particle has: x y (cells) vx vy (cells/s, as large as those of the
+     weathers: S.fine cells stand in one of those) layer ('far'...) depth (0,1,2)
      size alpha wind age life rot spin phase seed and a, b, c, d for your own use. */
   class Particles {
     constructor(o, S) {
@@ -105,7 +106,7 @@
       return this;
     }
     update(dt) {
-      const S = this.S, o = this.o;
+      const S = this.S, o = this.o, F = S.fine || 1;
       this.debt = Math.min(this.debt + this.rate * dt, 40);
       while (this.debt >= 1) { this.debt--; this.spawn(); }
       this.live = 0;
@@ -113,7 +114,7 @@
         if (!p.on) continue;
         p.age += dt;
         if (o.step && o.step(p, S, dt) === false) { p.on = false; continue; }
-        p.x += p.vx * dt; p.y += p.vy * dt; p.rot += p.spin * dt;
+        p.x += p.vx * dt * F; p.y += p.vy * dt * F; p.rot += p.spin * dt;
         if (p.age > p.life || p.y > S.rows + 6 || p.y < -30 || p.x < -S.cols * 0.3 || p.x > S.cols * 1.3) { p.on = false; continue; }
         this.live++;
       }

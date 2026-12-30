@@ -50,10 +50,12 @@ const Weather = (function () {
 
   function makeState(theme) {
     const R = W.renderer, rand = Noise.rng((W.seed || Date.now()) >>> 0);
+    W.pointer.fine = R.fine;
     const S = {
       id: theme.id,
       cols: R.cols, rows: R.rows, aspect: R.ch / R.cw, atlas: R.atlas,
       W: R.cols, H: R.rows * (R.ch / R.cw),       // size in square units
+      fine: R.fine, plain: !theme.fine,            // finer letters than the weathers have: so many stand where one would. plain: the letters of the weathers
       t: 0, dt: 0, rand, noise: Noise, pointer: W.pointer, music: W.music,
       wind: new Wind(theme.wind || 'petal', rand),
       shake: R.shake, layout: { card: null, focus: { x: 0, y: 0 }, wide: true },
@@ -93,6 +95,10 @@ const Weather = (function () {
       before.copyFrom(bare && bare.n === R.fb.n ? bare : R.fb);
       mix = 0;
     } else { mix = 1; }
+    if (R.detail(theme.fine)) {
+      if (before) before = regrid(before, new FrameBuffer(R.cols, R.rows, R.atlas));
+      W.pointer.rescale(R.fine / (W.pointer.fine || 1)); bare = null;
+    }
     W.stopAll();
     W.current = id;
     accent = WOL.Color.hex(theme.accent || '#ff80b3');
@@ -105,6 +111,19 @@ const Weather = (function () {
     listeners.forEach(fn => fn(id, theme));
     last = 0; retry = 6; fullSpeed();
   };
+
+  // The old picture on the grid of the new one, so that it can still burn away
+  function regrid(from, to) {
+    const kx = from.cols / to.cols, ky = from.rows / to.rows;
+    for (let r = 0, i = 0; r < to.rows; r++) for (let c = 0; c < to.cols; c++, i++) {
+      const x = Math.min(from.cols - 1, (c + 0.5) * kx | 0), u = (r + 0.25) * ky, v = (r + 0.75) * ky, j = Math.min(from.rows - 1, (r + 0.5) * ky | 0) * from.cols + x;
+      to.copyCell(i, from, j);
+      const a = Math.min(from.rows - 1, u | 0) * from.cols + x, b = Math.min(from.rows - 1, v | 0) * from.cols + x, A = u % 1 < 0.5, B = v % 1 < 0.5;
+      to.br[i] = A ? from.br[a] : from.lr[a]; to.bg[i] = A ? from.bg[a] : from.lg[a]; to.bb[i] = A ? from.bb[a] : from.lb[a];
+      to.lr[i] = B ? from.br[b] : from.lr[b]; to.lg[i] = B ? from.bg[b] : from.lg[b]; to.lb[i] = B ? from.bb[b] : from.lb[b];
+    }
+    return to;
+  }
 
   function rebuild() {
     if (!W.renderer.resize()) return;

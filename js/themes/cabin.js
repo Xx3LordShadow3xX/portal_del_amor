@@ -563,7 +563,34 @@
     const q = WOL.Doors.state(T.door), D = WOL.Doors; if (q.busy && q.open < 0.05) letters(S, T, n, 'OCUPADO', D.SIGN);
     if (!q.covered || T.door.reveal) letters(S, T, n, T.door.name.toUpperCase(), D.PLATE);
   }
+  /* Capitals for the signs, painted in dots: where the letters of the room are fine, one of them is too small to be
+     read on a door. Always five dots high; four wide where there is room, else three, else four of half the width */
+  const CAPS = { wide: { w: 3, A: '25755', B: '65656', C: '34443', D: '65556', E: '74647', F: '74644', G: '34553', H: '55755', J: '11152', K: '55655', L: '44447', M: '57755', N: '65555', O: '25552', P: '65644', Q: '25563', R: '65655', S: '34216', T: '72222', U: '55557', V: '55552', W: '55775', X: '55255', Y: '55222', Z: '71247' },
+    slim: { w: 4, A: '699f9', B: 'e9e9e', C: '78887', D: 'e999e', E: 'f8e8f', F: 'f8e88', G: '78b97', H: '99f99', J: '11196', K: '9aca9', L: '8888f', M: '9ff99', N: '9db99', O: '69996', P: 'e9e88', Q: '699b7', R: 'e9ea9', S: '7861e', T: 'e4444', U: '99996', V: '99966', W: '99ff9', X: '99699', Y: 'aa444', Z: 'f168f' } };
+  const QUARTERS = Array.from(' ▘▝▀▖▌▞▛▗▚▐▜▄▙▟█').map(glyph), DOT = new Map();
+  function dots(S, T, n, text, L, name, half) {
+    const P = S.P, fb = S.alb, font = CAPS[name], h = WOL.Doors.H - L.y - L.h * 0.5, mid = P.at(T.x, h, T.z), high = P.a / 2, wall = T.side < 0 ? 'left' : 'right';
+    // On a side wall the line of writing runs with the board
+    const mids = X => T.show === 'bent' ? P.at(T.x, h, P.hit(wall, X / 2, 0, HALF - Math.abs(T.x))[0]).Y : mid.Y;
+    const shape = Array.from(text).map(ch => { const q = ch.normalize('NFD'); return { g: q[0] === 'I' ? '11111' : font[q[0]], w: q[0] === 'I' ? 1 : name === 'slim' && 'TY'.includes(q[0]) ? 3 : font.w, d: q[0] === 'I' ? 1 : font.w, up: q[1] }; });
+    const low = shape.some(q => q.up) ? 0.9 : 0;                          // room for an accent
+    const len = shape.reduce((s, q) => s + (q.g ? q.w + 1 : 2), -1) * half, x0 = Math.round(mid.X * 2 - len / 2); let x = half === 2 ? x0 & ~1 : x0;
+    const w2 = (L.w - 10) / 2, room = T.show === 'bent' ? P.at(T.x, h, T.z + w2).X - P.at(T.x, h, T.z - w2).X : P.at(T.x + w2, h, T.z).X - P.at(T.x - w2, h, T.z).X;
+    if (len + 2 > Math.abs(room) * 2) return false;
+    DOT.clear();
+    const dot = (X, Y, must) => { for (let k = 0; k < half; k++) { const c = X + k >> 1, r = Y >> 1, j = r * P.cols + c; if (!fb.inside(c, r) || S.own[j] !== n) { if (must) return false; continue; } DOT.set(j, DOT.get(j) | 1 << (X + k & 1) + (Y & 1) * 2); } return true; };
+    for (const q of shape) {
+      if (!q.g) { x += 2 * half; continue; }
+      const y0 = Math.round(mids(x + q.w * half / 2) / high - 2.5 + low);
+      for (let r = 0; r < 5; r++) for (let c = 0; c < q.w; c++) if (parseInt(q.g[r], 16) >> q.d - 1 - c & 1 && !dot(x + c * half, y0 + r, true)) return false;
+      if (q.up) for (const c of q.up === '\u0303' ? name === 'slim' ? [0, 1, 3] : [0, 2] : [q.w >> 1]) dot(x + c * half, y0 - 2);
+      x += (q.w + 1) * half;
+    }
+    for (const [j, m] of DOT) fb.ink(j, QUARTERS[m], 0.2, 0.09, 0.08, 1, 0);
+    return true;
+  }
   function letters(S, T, n, words, L) {
+    if (S.fine > 1.1) for (const w of words.includes(' ') ? [words, words.split(' ')[0]] : [words]) if (dots(S, T, n, w, L, 'slim', 2) || dots(S, T, n, w, L, 'wide', 2) || dots(S, T, n, w, L, 'slim', 1)) return;
     const P = S.P, fb = S.alb, h = WOL.Doors.H - L.y - L.h * 0.5, mid = P.at(T.x, h, T.z), row = Math.floor(mid.Y / P.a) * P.cols, c0 = Math.round(mid.X);
     // Seen from the side a sign is narrow: then it carries only the first word of a long name
     let wide = 0; if (row >= 0) for (let c = Math.max(0, c0 - 30); c < Math.min(P.cols, c0 + 30); c++) if (S.own[row + c] === n) wide++;
@@ -1002,9 +1029,9 @@
     const n = S.cols;
     S.sky = new FrameBuffer(S.cols, S.rows, S.atlas); S.skyNext = 0;
     S.curtain = [0, 1, 2].map(() => ({ y: new Float32Array(n), a: new Float32Array(n), len: new Float32Array(n) }));
-    S.stars = Array.from({ length: Math.round(S.cols * S.rows / 75) }, () => { const b = S.rand(); return { x: S.rand() * S.cols | 0, y: S.rand() * S.rows * 0.7 | 0, m: b > 0.94 ? 1 : b > 0.78 ? 0.6 : 0.3, g: b > 0.94 ? G['✦'] : b > 0.78 ? G['+'] : G['·'], s: S.rand() * 90, v: 0.2 + 0.4 * S.rand(), c: Color.palettes.stars[S.rand() * 6 | 0] }; });
+    S.stars = Array.from({ length: Math.round(S.cols * S.rows / 75 / S.fine) }, () => { const b = S.rand(); return { x: S.rand() * S.cols | 0, y: S.rand() * S.rows * 0.7 | 0, m: b > 0.94 ? 1 : b > 0.78 ? 0.6 : 0.3, g: b > 0.94 ? G['✦'] : b > 0.78 ? G['+'] : G['·'], s: S.rand() * 90, v: 0.2 + 0.4 * S.rand(), c: Color.palettes.stars[S.rand() * 6 | 0] }; });
     // Flakes fall in the whole picture, and are only seen where the picture is open
-    S.flakes = Array.from({ length: Math.round(S.cols * S.rows / 60) }, () => ({ x: S.rand() * S.cols, y: S.rand() * S.rows, d: S.rand(), s: S.rand() * 100 }));
+    S.flakes = Array.from({ length: Math.round(S.cols * S.rows / 60 / S.fine) }, () => ({ x: S.rand() * S.cols, y: S.rand() * S.rows, d: S.rand(), s: S.rand() * 100 }));
   }
 
   function paintSky(S, t) {
@@ -1064,7 +1091,7 @@
     const { P, M, cam } = S, dt = S.dt, wind = S.wind.x, N = S.now, l = 0.7 + 0.3 * (1 - N.dark), storm = S.storm;
     for (const f of S.flakes) {
       const v = lerp(3.5, 9, f.d) * (1 + 0.7 * storm);
-      f.y += v * dt; f.x += (wind * lerp(8, 22, f.d) * (1 + 1.6 * storm) + noise2(S.t * 0.6, f.s) * 3) * dt;
+      f.y += v * S.fine * dt; f.x += (wind * lerp(8, 22, f.d) * (1 + 1.6 * storm) + noise2(S.t * 0.6, f.s) * 3) * S.fine * dt;
       if (f.y > S.rows) { f.y = -1; f.x = S.rand() * S.cols; } if (f.x > S.cols) f.x -= S.cols; if (f.x < 0) f.x += S.cols;
       const c = f.x | 0, r = f.y | 0;
       if (r < 0) continue;
@@ -1670,7 +1697,7 @@
   }
   function floatHearts(S) {
     const q = S.two, dt = S.dt; if (!q.hearts.length) return;
-    q.hearts = q.hearts.filter(h => { h.k -= dt * 0.55; h.y -= h.v * dt; h.x += (h.vx + Math.sin(S.t * 2.4 + h.s) * 2.2) * dt; h.vx *= 1 - dt; return h.k > 0; });
+    q.hearts = q.hearts.filter(h => { h.k -= dt * 0.55; h.y -= h.v * S.fine * dt; h.x += (h.vx + Math.sin(S.t * 2.4 + h.s) * 2.2) * S.fine * dt; h.vx *= 1 - dt; return h.k > 0; });
   }
 
   const LC = [0, 0, 0];
@@ -1868,7 +1895,7 @@
     const list = S.show.clouds; if (!list) return; const A = S.P.a;
     for (const q of list) {
       if ((q.t += S.dt) < 0) continue; const u = q.t / q.life; if (u >= 1) continue;
-      q.x += q.vx * S.dt * (1 - u * 0.6); q.y += q.vy * S.dt; const r = q.r * (0.5 + 0.75 * Math.sqrt(u)), k = a * Math.min(1, u * 5) * (1 - u);
+      q.x += q.vx * S.fine * S.dt * (1 - u * 0.6); q.y += q.vy * S.fine * S.dt; const r = q.r * (0.5 + 0.75 * Math.sqrt(u)), k = a * Math.min(1, u * 5) * (1 - u);
       for (let y = Math.max(0, Math.floor(q.y - r / A)); y <= Math.min(fb.rows - 1, q.y + r / A); y++) for (let x = Math.max(0, Math.floor(q.x - r)); x <= Math.min(fb.cols - 1, q.x + r); x++) {
         const dx = (x + 0.5 - q.x) / r, dy = (y + 0.5 - q.y) * A / r, n = 1 - dx * dx - dy * dy + 0.35 * noise2(x * 0.16 + q.s, y * 0.34 - q.t * 0.8); if (n <= 0) continue;
         const i = y * fb.cols + x, m = Math.min(0.85, n * k); fb.back(i, c[0], c[1], c[2], m); fb.ia[i] *= 1 - m * 0.8;
@@ -2290,13 +2317,24 @@
     // Columns are the same in every row
     const C = enlarge.C && enlarge.C.n === cols ? enlarge.C : enlarge.C = { n: cols, x: new Int32Array(cols), f: F32(cols), c: new Int32Array(cols), X: new Int32Array(cols), F: F32(cols), N: new Int32Array(cols) };
     for (let c = 0; c < cols; c++) { const x = (c + 0.5 - S.W / 2) / z + v.x, q = clamp(x, 0.5, cols - 0.5) - 0.5; C.x[c] = Math.min(cols - 2, Math.floor(q)); C.f[c] = q - C.x[c]; C.c[c] = clamp(Math.floor(x), 0, cols - 1); if (F) { const X = clamp((x + cam - P.cx) * k + F.P.cx, 0.5, F.P.cols - 0.5), e = X - 0.5; C.X[c] = Math.min(F.P.cols - 2, Math.floor(e)); C.F[c] = e - C.X[c]; C.N[c] = Math.min(F.P.cols - 1, Math.floor(X)); } }
-    let was = -1;
+    let was = -1;  const near = sharp === 1;      // close enough: the fine picture in this light, and over it only what the coarse one has besides
     for (let r = 0, i = 0; r < rows; r++) {
       const mid = ((r + 0.5) * a - S.H / 2) / z + v.y, r0 = clamp(Math.floor(mid / a), 0, rows - 1), R0 = F ? clamp(Math.floor(((mid - P.hor) * k + F.P.hor) / a), 0, F.P.rows - 1) * F.P.cols : 0;
       const E = [0, 1].map(e => { const y = ((r + 0.25 + e * 0.5) * a - S.H / 2) / z + v.y, h = clamp(y / a * 2 - 0.5, 0, rows * 2 - 1.001), n = Math.floor(h), o = { u: n & 1, v: (n + 1) & 1, a: (n >> 1), b: (n + 1) >> 1, f: h - n }; if (F) { const g = clamp(((y - P.hor) * k + F.P.hor) / a * 2 - 0.5, 0, F.P.rows * 2 - 1.001), m = Math.floor(g); Object.assign(o, { U: m & 1, V: (m + 1) & 1, A: (m >> 1) * F.P.cols, B: ((m + 1) >> 1) * F.P.cols, F: g - m }); } return o; });
+      const yl = clamp(mid / a - 0.5, 0, rows - 1.001), l0 = Math.floor(yl), lf = yl - l0;
       for (let c = 0; c < cols; c++, i++) {
         const x0 = C.x[c], fx = C.f[c], c0 = C.c[c], b0 = r0 * W + c0 + cam, own = S.own[b0], g0 = r0 * cols + c0; let clear = sharp > 0 && M.kind[b0] >= ROOM && M.kind[b0] !== BOX && !alive[own] && !(c0 > d0 && c0 < d1 && r0 > d2 && !own);
         if (clear) { const n = R0 + C.N[c]; if (F.M.kind[n] < ROOM || D.cov[n] < 0.98 || D.lov[n] < 0.98 || F.M.kind[n] === BOX) clear = false; }
+        if (clear && near) {
+          const n0 = l0 * W + x0 + cam, n1 = n0 + W, u0 = (1 - fx) * (1 - lf), u1 = fx * (1 - lf), u2 = (1 - fx) * lf, u3 = fx * lf, lr = s0[n0] * u0 + s0[n0 + 1] * u1 + s0[n1] * u2 + s0[n1 + 1] * u3, lg = s1[n0] * u0 + s1[n0 + 1] * u1 + s1[n1] * u2 + s1[n1 + 1] * u3, lb = s2[n0] * u0 + s2[n0 + 1] * u1 + s2[n1] * u2 + s2[n1 + 1] * u3;
+          for (let e = 0; e < 2; e++) {
+            const q = E[e], p0 = q.A + C.X[c], p1 = q.B + C.X[c], F0 = C.F[c], F1 = q.F, h00 = (1 - F0) * (1 - F1), h10 = F0 * (1 - F1), h01 = (1 - F0) * F1, h11 = F0 * F1, low = q.f < 0.5 ? q.u : q.v, m = (q.f < 0.5 ? q.a : q.b) * cols + (fx < 0.5 ? x0 : x0 + 1), n = (q.f < 0.5 ? q.a : q.b) * W + (fx < 0.5 ? x0 : x0 + 1) + cam;
+            const R = Math.max(0, lr * (q.U ? D.lr[p0] * h00 + D.lr[p0 + 1] * h10 : D.br[p0] * h00 + D.br[p0 + 1] * h10) + lr * (q.V ? D.lr[p1] * h01 + D.lr[p1 + 1] * h11 : D.br[p1] * h01 + D.br[p1 + 1] * h11) + (low ? A.lr[m] - lit_.lr[n] : A.br[m] - lit_.br[n]));
+            const Gn = Math.max(0, lg * (q.U ? D.lg[p0] * h00 + D.lg[p0 + 1] * h10 : D.bg[p0] * h00 + D.bg[p0 + 1] * h10) + lg * (q.V ? D.lg[p1] * h01 + D.lg[p1 + 1] * h11 : D.bg[p1] * h01 + D.bg[p1 + 1] * h11) + (low ? A.lg[m] - lit_.lg[n] : A.bg[m] - lit_.bg[n]));
+            const Bl = Math.max(0, lb * (q.U ? D.lb[p0] * h00 + D.lb[p0 + 1] * h10 : D.bb[p0] * h00 + D.bb[p0 + 1] * h10) + lb * (q.V ? D.lb[p1] * h01 + D.lb[p1 + 1] * h11 : D.bb[p1] * h01 + D.bb[p1 + 1] * h11) + (low ? A.lb[m] - lit_.lb[n] : A.bb[m] - lit_.bb[n]));
+            if (e) { fb.lr[i] = R; fb.lg[i] = Gn; fb.lb[i] = Bl; } else { fb.br[i] = R; fb.bg[i] = Gn; fb.bb[i] = Bl; }
+          }
+        } else {
         const lx = clear ? s0[b0] * sharp : 0, ly = clear ? s1[b0] * sharp : 0, lz = clear ? s2[b0] * sharp : 0;
         for (let e = 0; e < 2; e++) {
           const q = E[e], f = q.f, k00 = (1 - fx) * (1 - f), k10 = fx * (1 - f), k01 = (1 - fx) * f, k11 = fx * f, i0 = q.a * cols + x0, i1 = q.b * cols + x0, ar = q.u ? A.lr : A.br, ag = q.u ? A.lg : A.bg, ab = q.u ? A.lb : A.bb, br = q.v ? A.lr : A.br, bg = q.v ? A.lg : A.bg, bb = q.v ? A.lb : A.bb;
@@ -2310,6 +2348,7 @@
             Bl = Math.max(0, Bl + lz * (eb[p0] * h00 + eb[p0 + 1] * h10 + gb[p1] * h01 + gb[p1 + 1] * h11 - cb[j0] * k00 - cb[j0 + 1] * k10 - db[j1] * k01 - db[j1 + 1] * k11));
           }
           if (e) { fb.lr[i] = R; fb.lg[i] = Gn; fb.lb[i] = Bl; } else { fb.br[i] = R; fb.bg[i] = Gn; fb.bb[i] = Bl; }
+        }
         }
         fb.cov[i] = fb.lov[i] = 1;
         if (clear && A.gl[g0] === lit_.gl[b0]) { const n = R0 + C.N[c]; fb.gl[i] = D.gl[n]; fb.ir[i] = D.ir[n] * s0[b0]; fb.ig[i] = D.ig[n] * s1[b0]; fb.ib[i] = D.ib[n] * s2[b0]; fb.ia[i] = D.ia[n]; fb.glow[i] = A.glow[g0]; was = -1; }
@@ -2335,9 +2374,25 @@
   function names(fb, S, F, v, cam, cols, rows) {
     const D = WOL.Doors, a = S.aspect;
     F.things.forEach((T, n) => {
+      // Where letters are small the name is painted in dots, as large as the plate allows (dots)
+      const large = text => {
+        const L = WOL.Doors.state(T.door).busy ? D.SIGN : D.PLATE, h = D.H - L.y - L.h * 0.5, w2 = (L.w - 14) / 2, end = e => T.side ? S.P.at(T.x, h, T.z + e * w2) : S.P.at(T.x + e * w2, h, T.z); let e0 = end(-1), e1 = end(1); if (e0.X > e1.X) [e0, e1] = [e1, e0];
+        const font = CAPS.slim, shape = Array.from(text).map(ch => { const q = ch.normalize('NFD'); return { g: q[0] === 'I' ? '11111' : font[q[0]], w: q[0] === 'I' ? 1 : 'TY'.includes(q[0]) ? 3 : 4, d: q[0] === 'I' ? 1 : 4, up: q[1] }; }), long = shape.reduce((s, q) => s + (q.g ? q.w + 1 : 2), -1);
+        const tall = Math.abs(S.P.at(T.x, h + L.h / 2, T.z).Y - S.P.at(T.x, h - L.h / 2, T.z).Y) / a * 2, m = Math.min(Math.floor((e1.X - e0.X) / long), Math.floor(tall / 7.5)); if (m < 1) return false;
+        const mx = (e0.X + e1.X) / 2, my = (e0.Y + e1.Y) / 2 / a * 2, slope = (e1.Y - e0.Y) / a * 2 / Math.max(1, e1.X - e0.X), dark = new Map(); let x = Math.round(mx - long * m / 2);
+        const dot = (X, Y) => { for (let j = 0; j < m; j++) for (let i = 0; i < m; i++) { const c = X + i, y = Y + j, r = y >> 1; if (fb.inside(c, r) && S.lens.own[S.lens.cell(c, r)] === n + 1) { const k = r * fb.cols + c; dark.set(k, dark.get(k) | 1 << (y & 1)); } } };
+        for (const q of shape) {
+          if (!q.g) { x += 2 * m; continue; } const y0 = Math.round(my + (x + q.w * m / 2 - mx) * slope - 2.5 * m + (shape.some(o => o.up) ? 0.9 * m : 0));
+          for (let r = 0; r < 5; r++) for (let c = 0; c < q.w; c++) if (parseInt(q.g[r], 16) >> q.d - 1 - c & 1) dot(x + c * m, y0 + r * m);
+          if (q.up) for (const c of q.up === '\u0303' ? [0, 1, 3] : [q.w >> 1]) dot(x + c * m, y0 - 2 * m); x += (q.w + 1) * m;
+        }
+        const at = clamp(Math.floor((my / 2 * a - S.H / 2) / v.z / a + v.y / a), 0, rows - 1) * cols + clamp(Math.floor((mx - S.W / 2) / v.z + v.x), 0, S.cols - 1) + cam, [s0, s1, s2] = S.shine;
+        for (const [k, b] of dark) fb.ink(k, QUARTERS[b === 3 ? 15 : b === 1 ? 3 : 12], 0.2 * s0[at], 0.09 * s1[at], 0.08 * s2[at], 1, 0); return true;
+      };
       if (!T.door || !T.door.name) return; const q = D.state(T.door), busy = q.busy && q.open < 0.05; if (!busy && q.covered && !T.door.reveal) return;
       const L = busy ? D.SIGN : D.PLATE, p = S.P.at(T.x, D.H - L.y - L.h * 0.5, T.z), r = Math.floor(p.Y / a), on = c => fb.inside(c, r) && S.lens.own[S.lens.cell(c, r)] === n + 1; let words = busy ? 'OCUPADO' : T.door.name.toUpperCase(), wide = 0;
       for (let c = Math.round(p.X) - 40; c < p.X + 40; c++) if (on(c)) wide++;
+      if (S.fine > 1.1) { if (!large(words)) if (words.includes(' ')) large(words.split(' ')[0]); return; }
       if (words.length > wide && words.includes(' ')) words = words.split(' ')[0];
       const x0 = Math.round(p.X - Array.from(words).length / 2), at = clamp(Math.floor((p.Y - S.H / 2) / v.z / a + v.y / a), 0, rows - 1) * cols + clamp(Math.floor((p.X - S.W / 2) / v.z + v.x), 0, S.cols - 1) + cam, [s0, s1, s2] = S.shine;
       Array.from(words).forEach((ch, i) => {
@@ -2387,7 +2442,7 @@
     const dt = S.dt;
     S.motes = S.motes.filter(p => {
       if ((p.wait -= dt) > 0) return true;
-      p.k -= dt / p.life; p.x += (p.vx + noise2(S.t * 0.9, p.s) * p.sway) * dt; p.y += p.vy * dt;
+      p.k -= dt / p.life; p.x += (p.vx + noise2(S.t * 0.9, p.s) * p.sway) * S.fine * dt; p.y += p.vy * S.fine * dt;
       const c = Math.round(p.x), r = Math.round(p.y);
       if (p.k > 0 && fb.inside(c, r)) fb.ink(r * fb.cols + c, p.g, p.c[0], p.c[1], p.c[2], Math.min(1, p.k * 2.2, (1 - p.k) * 9 + 0.2), p.glow * Math.min(1, p.k * 2));
       return p.k > 0;
@@ -3518,6 +3573,7 @@
   const near = S => !!WOL.Arrivals && !!WOL.Arrivals.near && WOL.Arrivals.near(S);
 
   WOL.defineTheme('cabin', {
+    fine: true,
     accent: '#ffb676',
     wind: 'snow',
     grade: { bloom: 0.9, vignette: 0.36, gain: 1.05, smooth: 0.72, grain: 0.02, glassTint: [0.075, 0.045, 0.04] },

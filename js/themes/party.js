@@ -114,7 +114,7 @@
     const R = S.rand, L = q.bits || (q.bits = []); for (let i = 0; i < n && L.length < 260; i++) { const a = -Math.PI / 2 + (R() - 0.5) * 2.4, v = 22 + R() * 34; L.push({ x: x + (R() - 0.5) * 8, y: y + (R() - 0.5) * 3, vx: Math.cos(a) * v * 1.5, vy: Math.sin(a) * v * 0.62, c: WOL.Color.hex(BRIGHT[R() * 6 | 0]), s: R() * 99, f: 5 + R() * 9, k: 5 + R() * 4, lie: 0 }); }
   }
   function drift(S, q, dt) {
-    if (q.bits) q.bits = q.bits.filter(b => { b.k -= dt; if (b.lie) return b.k > 0; b.vx *= Math.exp(-dt * 1.9); b.vy += (6 - b.vy) * damp(1.5, dt); b.x += (b.vx + 5 * noise2(S.t * 0.8, b.s)) * dt; b.y += b.vy * dt; if (b.y > S.rows * (0.66 + 0.3 * ((b.s * 7.3) % 1))) { b.lie = 1; b.k = Math.min(b.k, 3); } return b.k > 0; });
+    if (q.bits) q.bits = q.bits.filter(b => { b.k -= dt; if (b.lie) return b.k > 0; b.vx *= Math.exp(-dt * 1.9); b.vy += (6 - b.vy) * damp(1.5, dt); b.x += (b.vx + 5 * noise2(S.t * 0.8, b.s)) * S.fine * dt; b.y += b.vy * S.fine * dt; if (b.y > S.rows * (0.66 + 0.3 * ((b.s * 7.3) % 1))) { b.lie = 1; b.k = Math.min(b.k, 3); } return b.k > 0; });
   }
   // z: where in the depth of the room. js/themes/cabin.js sorts them in between the people
   P.folk = function (S) {

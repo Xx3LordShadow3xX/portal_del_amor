@@ -146,7 +146,7 @@ const ChessSets = (function () {
      outline of the shape stays sharp, so that a piece is known at a glance */
 
   const FACES = { between: 0.9, ink: 1.1, own: 0.86 }, MEN = { between: 0.68, ink: 1.32, own: 0.45 }, WOOD = { between: 0.88, ink: 1.06, own: 0.6 }, atlases = {}, cloths = {};
-  Z.cell = square => Math.max(4, Math.round(square / 13));
+  Z.cell = square => { const f = Weather.renderer ? Weather.renderer.fine : 1; return Math.max(f > 1 ? 5 : 4, Math.round(square / 13 / f)); };          // as fine as the letters of the room around it
   const atlasOf = cw => atlases[cw] || (atlases[cw] = (() => { const a = new WOL.GlyphAtlas(cw, cw * 2), w = cw * 16, px = a.canvas.getContext('2d', { willReadFrequently: true }).getImageData(0, 0, w, cw * 32).data; a.mask = new Float32Array(w * cw * 32); for (let i = 0; i < a.mask.length; i++) a.mask[i] = px[i * 4 + 3] / 255; return a; })());
   Z.typed = function (img, cw, o) {
     o = o || WOOD; const { width: W, height: H, data: D } = img, A = atlasOf(cw), ch = cw * 2, L = [0, 0, 0, 0, 0, 0], n = [0, 0, 0, 0, 0, 0], line = cw * 16;

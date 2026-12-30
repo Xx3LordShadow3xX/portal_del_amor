@@ -155,6 +155,7 @@
 
   const THIGH = 0.232, SHIN = 0.235, ANKLE = 0.03, SPINE = 0.292, UPPER = 0.162, FORE = 0.172;
   const STAND = 0.512, CAM = 0.13;                       // height of the hips; slight look from above
+  const IRIS = [0.4, 0.19, 0.11], E1 = 0.16, E2 = 0.34;       // the brown in their eyes, and how much skin shows through its two halves
   const HR = 0.074;                                      // half a head
 
   // Numbers that describe one person's pose. All of them glide.
@@ -261,6 +262,7 @@
       this.e = new Float32Array(n);          // glow
       this.own = new Uint8Array(n);          // 0 nobody, 1 he, 2 she, 3 a thing
       this.lay = new Uint8Array(n);          // painted later = larger
+      this.how = new Uint8Array(n); this.mark = 0; this.within = false;          // 1: quiet letters (the skin of a face), 2: none (eyes and mouth). within: paint only on such skin
       this.row = new Float32Array(this.w + 2);
       this.fb = new FrameBuffer(cols, rows, atlas);
       this.x0 = this.y0 = 1e9; this.x1 = this.y1 = -1; this.n = 0;
@@ -271,7 +273,7 @@
     clear() {
       for (let y = Math.max(0, this.y0); y <= this.y1; y++) {
         const s = y * this.w + this.x0, e = y * this.w + this.x1 + 1;
-        this.a.fill(0, s, e); this.own.fill(0, s, e); this.lay.fill(0, s, e); this.e.fill(0, s, e);
+        this.a.fill(0, s, e); this.own.fill(0, s, e); this.lay.fill(0, s, e); this.e.fill(0, s, e); this.how.fill(0, s, e);
       }
       this.x0 = this.y0 = 1e9; this.x1 = this.y1 = -1;
     }
@@ -305,7 +307,7 @@
         const p = lo | 0, q = Math.min(w - 1, hi | 0), half = Math.max(0.5, (hi - lo) / 2), mid = (hi + lo) / 2, wet = gloss ? gloss * clamp(0.62 + 0.75 * Noise.noise2(y * 0.17, this.wave), 0.12, 1) : 0;
         for (let x = p, i = y * w + p; x <= q; x++, i++) {
           const cov = Math.min(1, row[x]); row[x] = 0;
-          if (cov < 0.04) continue;
+          if (cov < 0.04 || this.within && !this.how[i]) continue;
           let r, g, b;
           const nx = (x + 0.5 - mid) / half;
           if (shader) { shader(x + 0.5, y + 0.5, this); r = OUTC[0]; g = OUTC[1]; b = OUTC[2]; }
@@ -329,7 +331,7 @@
           const a = this.a[i];
           if (cov > 0.96 || a <= 0) { this.r[i] = r; this.g[i] = g; this.b[i] = b; this.a[i] = Math.max(cov > 0.96 ? 1 : cov, 0); }
           else { const o = a + (1 - a) * cov, u = cov / o; this.r[i] += (r - this.r[i]) * u; this.g[i] += (g - this.g[i]) * u; this.b[i] += (b - this.b[i]) * u; this.a[i] = o; }
-          if (cov >= 0.45) { this.own[i] = who; this.lay[i] = layer; this.e[i] = glow || 0; }
+          if (cov >= 0.45) { this.own[i] = who; this.how[i] = this.mark; this.lay[i] = layer; this.e[i] = glow || 0; }
         }
         if (p < this.x0) this.x0 = p; if (q > this.x1) this.x1 = q;
         if (y < this.y0) this.y0 = y; if (y > this.y1) this.y1 = y;
@@ -382,10 +384,10 @@
        light and dark or full and empty meet inside a cell, half and eighth
        blocks cut it, so outlines keep twice the resolution of the grid. */
     resolve(glow) {
-      const { fb, w, r: R, g: G, b: B, a: A, e: E } = this, ramp = fb.ramp('standard');
+      const { fb, w, r: R, g: G, b: B, a: A, e: E, how } = this, ramp = fb.ramp('standard');
       fb.clear();
       if (this.x1 < 0) return fb;
-      const FILL = 0.92, BLOCK = 0.98, INK = 1.34;
+      const FILL = 0.92, BLOCK = 0.98;
       for (let y = this.y0 >> 2; y <= this.y1 >> 2; y++) for (let x = this.x0 >> 1; x <= this.x1 >> 1; x++) {
         const i = y * 4 * w + x * 2;
         // Four quarters: upper left, upper right, lower left, lower right
@@ -403,9 +405,11 @@
         const ur = (R4[0] * C4[0] + R4[1] * C4[1]) / (U || 1), ug = (G4[0] * C4[0] + G4[1] * C4[1]) / (U || 1), ub = (B4[0] * C4[0] + B4[1] * C4[1]) / (U || 1);
         const dr = (R4[2] * C4[2] + R4[3] * C4[3]) / (D || 1), dg = (G4[2] * C4[2] + G4[3] * C4[3]) / (D || 1), db = (B4[2] * C4[2] + B4[3] * C4[3]) / (D || 1);
         const across = Math.abs(lr - qr) + Math.abs(lg - qg) + Math.abs(lb - qb), full = sum > 7.3, g = glow + eg;
-        if (full && across < 0.16) {
+        const h = Math.max(how[i], how[i + 1], how[i + 2 * w], how[i + 2 * w + 1]);
+        if (full && (across < 0.16 || h === 2)) {
           fb.halves(d, ur * FILL, ug * FILL, ub * FILL, 1, dr * FILL, dg * FILL, db * FILL, 1);
-          const cr = (ur + dr) / 2, cg = (ug + dg) / 2, cb = (ub + db) / 2, n = Noise.hash2(x, y);
+          if (h === 2) continue;
+          const INK = h ? 1.06 : 1.34, cr = (ur + dr) / 2, cg = (ug + dg) / 2, cb = (ub + db) / 2, n = Noise.hash2(x, y);
           const l = Math.sqrt(cr * 0.35 + cg * 0.5 + cb * 0.15) * (0.88 + 0.24 * n);
           fb.ink(d, ramp[((l >= 1 ? 1 : l) * 63 | 0) * 4 + ((n * 4) & 3)], Math.min(1.2, cr * INK + 0.02), Math.min(1.2, cg * INK + 0.02), Math.min(1.2, cb * INK + 0.02), 1, g);
           continue;
@@ -1677,9 +1681,13 @@
       const J = q.J, mir = this.mirror ? -1 : 1;
       this.dot(J[HED], J[HED + 1], J[HED + 2]);
       this.hcx = this.sx; this.hcy = this.sy; this.hr = Math.max(1.5, HR * q.h * this.kx) * this.big * W.body.head;
-      const turn = clamp(-q.pitch * Math.sin(q.yaw * mir), -0.7, 0.7) + q.roll * mir + this.tilt + Math.atan2(J[NEK] - J[PEL], J[NEK + 1] - J[PEL + 1]) * 0.35 * mir;
-      this.hc = Math.cos(turn); this.hs = Math.sin(turn);
+      const nod = clamp(-q.pitch * Math.sin(q.yaw * mir), -0.7, 0.7), plain = this.S.plain, turn = nod + q.roll * mir + this.tilt + Math.atan2(J[NEK] - J[PEL], J[NEK + 1] - J[PEL + 1]) * 0.35 * mir;
+      this.hc = Math.cos(turn); this.hs = Math.sin(turn); this.nose = Math.sin(q.yaw * mir); this.nod = plain ? 0 : 0.88 * Math.sin(nod) / Math.max(0.5, this.hc);
     }
+    // Whoever looks down or up nods around the line through the ears: a face turned halfway tips forward,
+    // and its two eyes, the mouth and the brow stay level. Only from the side the whole head seems to turn.
+    // k: how much of that belongs to this point
+    level(i, u, v, k) { this.face_(i, u, v + (u - this.nose) * this.nod * k); }
 
     head(ink, q, W, who, ly) {
       const mir = this.mirror ? -1 : 1;
@@ -1708,27 +1716,29 @@
         const xl = Math.sin(l), xr = Math.sin(rr), n = FV.length, brow = B.style === 'curtain' && !hood ? 0.6 : q.she || hood ? 0.4 : 0.46;
         for (let i = 0; i < n; i++) {
           const v = Math.min(FV[i], B.fringe ? brow - 0.2 : brow), ov = Math.sqrt(Math.max(0, 1 - v * v * 0.94)) * (v < -0.35 ? 1 + (v + 0.35) * 0.28 : 1);
-          this.face_(i, m * lerp(Math.min(xr, ov * 0.97), FX_[i], side), v + up * 0.18);
+          this.level(i, m * lerp(Math.min(xr, ov * 0.97), FX_[i], side), v + up * 0.18, 1 - side);
         }
         const inner = [B.fringe ? brow - 0.2 : brow, 0.1, -0.45, -0.84];
         for (let i = 3; i >= 0; i--) {
           const v = inner[i], ov = Math.sqrt(Math.max(0, 1 - v * v * 0.94));
-          this.face_(n + 3 - i, m * Math.max(-ov * 0.97, xl + (i === 3 ? 0.12 : i === 0 ? 0.1 : 0) * side), v + up * 0.18 - (i === 3 ? 0.03 * side : 0));
+          this.level(n + 3 - i, m * Math.max(-ov * 0.97, xl + (i === 3 ? 0.12 : i === 0 ? 0.1 : 0) * side), v + up * 0.18 - (i === 3 ? 0.03 * side : 0), 1 - side);
         }
+        const fine = !this.S.plain && this.hr >= 7.5 && this.hr < 30; ink.mark = fine ? 1 : 0;       // the weathers keep the faces they were painted with
         ink.fill(n + 4, B.skin, 1.24, who, ly);
         if (B.parted && !hood && c > -0.2) {
           // The hair opens above the forehead
           this.ball(0, -0.62, 0.36, 1, yaw); this.ball(1, -0.26, 0.6, 1, yaw); this.ball(2, 0, 0.76, 1, yaw); this.ball(3, 0.26, 0.6, 1, yaw); this.ball(4, 0.62, 0.36, 1, yaw);
           ink.fill(5, B.skin, 1.2, who, ly);
         }
-        this.features(ink, q, B, yaw, up, m, side, who, ly);
+        ink.mark = 0;
+        if (fine) this.countenance(ink, q, B, yaw, up, who, ly); else this.features(ink, q, B, yaw, up, m, side, who, ly);
         // Eyes only where there is room for them
-        if (this.at.scale >= 27 && this.name !== 'kiss') {
+        if (!fine && this.at.scale >= 27 && this.name !== 'kiss') {
           const e = Math.max(0.5, this.hr * 0.11);
           for (let i = -1; i <= 1; i += 2) {
             const a = yaw + i * 0.42, u = Math.sin(a);
             if (Math.cos(a) < 0.25) continue;
-            this.face_(0, u * 0.94, 0.03 + up * 0.25); const x = QX[0], y = QY[0];
+            this.level(0, u * 0.94, 0.03 + up * 0.25, 1); const x = QX[0], y = QY[0];
             this.disc(ink, x, y, e, B.eyes, 0.7, who, ly);
           }
         }
@@ -1848,8 +1858,34 @@
     // A point on the ball of the head: lon in radians from the nose, v height, r distance. False when it is behind
     ball(i, lon, v, r, yaw) {
       const a = yaw + lon, g = Math.sqrt(Math.max(0, 1 - Math.min(1, v * v)));
-      this.face_(i, Math.sin(a) * (r || 1) * Math.max(0.35, g), v);
+      this.level(i, Math.sin(a) * (r || 1) * Math.max(0.35, g), v, 1);
       return Math.cos(a) > -0.12;
+    }
+
+    /* A face about ten characters wide: too small for round shapes, which would melt into their
+       neighbours, and large enough to be looked at. Eyes, mouth and cheeks lie exactly on the grid,
+       in steps of half a character, both eyes in one row unless the head leans far over.
+       What has found its place stays there until it is clearly somewhere else */
+    countenance(ink, q, B, yaw, up, who, ly) {
+      const lift = up * 0.18, S = q.spots || (q.spots = {}), kiss = this.name === 'kiss', big = this.hr >= 16 ? 1 : 0;       // big: at a table, close by
+      const stay = (k, v) => { const o = S[k]; return S[k] = o !== undefined && Math.abs(v - o) < 0.72 ? o : Math.round(v); };
+      const put = (x, y, w, h, c, tone) => { QX[0] = QX[3] = x * 2; QX[1] = QX[2] = (x + w) * 2; QY[0] = QY[1] = y * 2; QY[2] = QY[3] = (y + h) * 2; ink.fill(4, c, tone, who, ly); };
+      // Two of a kind: where they are, in steps, and how far apart in height
+      const pair = (name, lon, v, r) => { const P = []; for (let s = -1; s <= 1; s += 2) if (Math.cos(yaw + s * lon) > 0.22 && this.ball(0, s * lon, v, r, yaw)) P.push([s, QX[0] / 2, QY[0] / 2]); if (P.length > 1) { const d = P[1][2] - P[0][2], mid = (P[0][2] + P[1][2]) / 2, e = Math.abs(d) < 2.6 ? 0 : d; P[0][2] = mid - e / 2; P[1][2] = mid + e / 2; } return P.map(([s, x, y]) => [stay(name + s + 'x', x - 0.5), stay(name + (P.length > 1 && P[0][2] === P[1][2] ? '' : s) + 'y', y), s]); };
+      const tint = (a, b, c) => [B.skin[0] * a, B.skin[1] * b, B.skin[2] * c];
+      ink.mark = 2; ink.within = true;
+      if (B.blush > 0) for (const [x, y, s] of pair('cheek', 0.74, -0.3 + lift, 0.96)) put(x - (s > 0 ? 0 : 1 + big), y, 2 + big, 1, tint(1, 1 - 0.3 * B.blush, 1 - 0.22 * B.blush), 1.2);
+      if (!kiss) {
+        // Never one flat block: the lid above, softened by the skin, and the warm brown of the iris below
+        const eye = (k, warm) => B.eyes.map((c, i) => lerp(c + (IRIS[i] - c) * warm, B.skin[i], k));
+        for (const [x, y] of pair('eye', 0.44, 0.06 + up * 0.25, 0.94)) { put(x - big, y - 1 - big, 1 + big, 1 + big, eye(E1, 0.2), 1); put(x - big, y, 1 + big, 1, eye(E2, 0.9), 1.05); }
+        if (Math.cos(yaw) > 0.1) {
+          this.ball(0, 0, -0.52 + lift, 1, yaw); const w = (Math.cos(yaw) > 0.8 ? 2 : 1) + big, x = stay('mouth' + w, QX[0] / 2 - w / 2), y = stay('mouthy', QY[0] / 2 - 0.5);
+          if (B.lips) { put(x, y, w, 1, B.lips, 1.1); } else put(x, y, w, 1, tint(0.72, 0.5, 0.46), 1);
+        }
+        if (B.mole && this.ball(0, B.mole.lon * PI / 180 * (this.mirror ? -1 : 1), B.mole.v + lift, 0.96, yaw)) { ink.mark = 1; this.disc(ink, QX[0], QY[0], 0.5, tint(0.42, 0.3, 0.26), 1, who, ly); }
+      }
+      ink.mark = 0; ink.within = false;
     }
 
     // What is on a face: beard, cheeks, freckles

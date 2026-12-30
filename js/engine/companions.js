@@ -152,7 +152,8 @@
         let curl = 0;
         if (wool && d < 1 + wool) { curl = Noise.noise2(px * 0.38 - ox, py * 0.38 - oy); if (d > -1 - wool) curl += 0.5 * Noise.noise2(px * 0.8 - ox * 2.1, py * 0.8 - oy * 2.1); d -= curl * wool; }
         const cov = 0.5 - d;
-        if (cov < 0.04) continue;
+        // Far from everything: the next dots cannot be on it either
+        if (cov < 0.04) { if (d > 4 + 2 * wool) x += (d - 1 - 2 * wool) * 0.7 | 0; continue; }
         let nx = 0, ny = 0, u = 0, s = 0;
         for (let i = 0; i < n; i++) { const q = 1 - (DD[i] - lo) / (k + 0.8); if (q <= 0) continue; const f = q * q; nx += DX[i] * f; ny += DY[i] * f; u += DU[i] * f; s += f; }
         nx = clamp(nx / s, -1, 1); ny = clamp(ny / s, -1, 1);
@@ -881,7 +882,7 @@
       this.mind(dt);
       if (this.motes.length) this.motes = this.motes.filter(m => {
         if (m.wait > 0) { m.wait -= dt; return true; }
-        m.k -= dt / m.life; if (m.a) m.vy += m.a * dt; m.x += (m.vx + (m.a ? 0 : Math.sin(this.t * 3 + m.s) * 1.4) + (S.wind ? S.wind.x * 2 : 0)) * dt; m.y += m.vy * dt; if (!m.a) m.vy *= 1 - 0.6 * dt;
+        m.k -= dt / m.life; if (m.a) m.vy += m.a * dt; const f = m.a ? 1 : this.S.fine || 1; m.x += (m.vx + (m.a ? 0 : Math.sin(this.t * 3 + m.s) * 1.4) + (S.wind ? S.wind.x * 2 : 0)) * f * dt; m.y += m.vy * f * dt; if (!m.a) m.vy *= 1 - 0.6 * dt;
         return m.k > 0;
       });
       // How often it is painted anew: a sleeper hardly moves

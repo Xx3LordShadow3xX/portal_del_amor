@@ -86,6 +86,6 @@
     const w = big_ * 0.17, h = w * 0.2; for (let r = Math.max(0, Math.floor(y - h - 1)); r < Math.min(fb.rows, y + h + 1); r++) for (let c = Math.max(0, Math.floor(x - w)); c < Math.min(fb.cols, x + w); c++) { const e = v => { const n = Math.pow((c + 0.5 - x) / w, 2) + Math.pow((r + v - y) / h, 2); return n < 1 ? 0.45 * k * (1 - n) : 0; }; fb.halves(r * fb.cols + c, 0.07, 0.03, 0.06, e(0.75), 0.07, 0.03, 0.06, e(0.25)); }
     if ((q.shine = (q.shine || 0) - dt) <= 0) { q.shine = 0.1; A.at.x = feet.x; A.at.y = feet.y; q.K.shineOn(S, A, p.X, p.Z, 90); }
     const still = Math.abs(big_ - A.at.scale) < 0.02; A.at.x = x; A.at.y = y; A.at.scale = big_; if (!still) A.repaint(); A.update(dt); A.draw(fb); p.fade = 0;
-    q.bits = q.bits.filter(b => { b.t += dt; b.x += b.vx * dt; b.y += b.vy * dt; b.vy += 3 * dt; b.vx *= 1 - damp(1.4, dt); const a = clamp((b.life - b.t) * 3, 0, 1), c = Math.round(b.x), r = Math.round(b.y); if (a > 0 && fb.inside(c, r)) fb.ink(r * fb.cols + c, b.g, b.c[0], b.c[1], b.c[2], a, a * 0.7); return b.t < b.life; });
+    q.bits = q.bits.filter(b => { b.t += dt; b.x += b.vx * S.fine * dt; b.y += b.vy * S.fine * dt; b.vy += 3 * dt; b.vx *= 1 - damp(1.4, dt); const a = clamp((b.life - b.t) * 3, 0, 1), c = Math.round(b.x), r = Math.round(b.y); if (a > 0 && fb.inside(c, r)) fb.ink(r * fb.cols + c, b.g, b.c[0], b.c[1], b.c[2], a, a * 0.7); return b.t < b.life; });
   };
 })(typeof window === 'undefined' ? globalThis : window);

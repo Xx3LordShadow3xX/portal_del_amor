@@ -21,7 +21,7 @@
 
   const ASCII = Array.from({ length: 94 }, (_, i) => String.fromCharCode(33 + i)).join('');
   const EXTRA = '·•∙°○●◦◌◯◎' + '░▒▓█▄▀▌▐▁▂▃▅▆▇' + '─│╱╲╳┼═║╭╮╰╯' +
-                '✻✼✽❄❅❆✦✧✶✴★☆⋆' + '♥♡♦◆◇♪♫' + '≈∿≋∽' + '❀✿❁' + '◜◝◞◟▲△▼▽∘∴∵⁘⁙' + 'ÁÉÍÓÚÑÜ¡¿';
+                '✻✼✽❄❅❆✦✧✶✴★☆⋆' + '♥♡♦◆◇♪♫' + '≈∿≋∽' + '❀✿❁' + '◜◝◞◟▲△▼▽∘∴∵⁘⁙' + 'ÁÉÍÓÚÑÜ¡¿' + '▘▝▖▗▚▞▛▜▙▟';
   const CHARS = ' ' + ASCII + EXTRA;
   const INDEX = new Map(Array.from(CHARS).map((c, i) => [c, i]));
   const glyph = ch => INDEX.get(ch) || 0;
@@ -103,6 +103,8 @@
       const lower = '▁▂▃▄▅▆▇█'.indexOf(c);
       if (lower >= 0) { const k = Math.round(h * (lower + 1) / 8); ctx.fillRect(x, y + h - k, w, k); return true; }
       if (c === '▀') { ctx.fillRect(x, y, w, h / 2); return true; }
+      const parts = { '▘': 1, '▝': 2, '▖': 4, '▗': 8, '▚': 9, '▞': 6, '▛': 7, '▜': 11, '▙': 13, '▟': 14 }[c];      // quarters
+      if (parts) { const p = w >> 1, q = h >> 1; for (let i = 0; i < 4; i++) if (parts & 1 << i) ctx.fillRect(x + (i & 1) * p, y + (i >> 1) * q, i & 1 ? w - p : p, i >> 1 ? h - q : q); return true; }
       if (c === '▌') { ctx.fillRect(x, y, w / 2, h); return true; }
       if (c === '▐') { ctx.fillRect(x + w / 2, y, w / 2, h); return true; }
       const shade = '░▒▓'.indexOf(c);
@@ -474,7 +476,7 @@
   precision highp float; precision highp int;
   uniform sampler2D uInk, uBack, uAtlas, uSoft, uGlow, uWide;
   uniform vec2 uRes; uniform vec2 uCell; uniform ivec2 uGrid; uniform float uTime;
-  uniform float uSmooth, uBloom, uVignette, uGrain, uGain;
+  uniform float uSmooth, uBloom, uVignette, uGrain, uGain, uCrisp;
   uniform vec4 uGlass[6]; uniform vec4 uGlassTint[6]; uniform float uRadius[6]; uniform int uGlassN;
   uniform vec2 uShake;
   out vec4 o;
@@ -497,7 +499,7 @@
     vec3 back = mix(flat_, texture(uBack,guv).rgb, uSmooth);
     vec3 ink = a.rgb;
     vec3 glow = texture(uGlow,guv).rgb*1.15 + texture(uWide,guv).rgb*.9;
-    vec3 col = mix(back, ink, m) + glow*uBloom;
+    vec3 col = max(back + (ink-back)*(uCrisp > 1. ? min(m*uCrisp,1.15) : m) - back*(1.-m)*(uCrisp-1.)*.07, 0.) + glow*uBloom;
     float front = float(bits&1)*m;
 
     for(int i=0;i<uGlassN;i++){
@@ -548,7 +550,7 @@
   class AsciiRenderer {
     constructor(canvas, o) {
       this.canvas = canvas;
-      this.o = Object.assign({ columns: 270, ratio: 1.86 }, o);
+      this.o = Object.assign({ columns: 270, fineColumns: 384, ratio: 1.86 }, o);
       this.glass = [];
       this.grade = Object.assign({}, DEFAULT_GRADE);
       this.shake = [0, 0];
@@ -572,19 +574,30 @@
 
     get mode() { return this.gl ? 'webgl2' : '2d'; }
 
+    /* Finer letters for the houses and what is done in them. The weathers keep the large ones
+       they were painted with. Returns true when the grid changed */
+    detail(on) { on = !!on; if (on === !!this.wanted) return false; this.wanted = on; const cw = this.cw; this.resize(true); return cw !== this.cw; }
+
     // Returns true when the grid changed and scenes must be rebuilt
     resize(force) {
       const w = root.innerWidth, h = root.innerHeight;
       const dpr = Math.min(root.devicePixelRatio || 1, 2);
       if (!force && w === this.w && h === this.h && dpr === this.dpr) return false;
       this.w = w; this.h = h; this.dpr = dpr;
-      const columns = this.gl ? this.o.columns : Math.min(this.o.columns, 150);
-      const css = clamp(w / columns, w < 700 ? 4.6 : 5.2, 11);
-      const cw = Math.max(4, Math.round(css * dpr)), ch = Math.round(cw * this.o.ratio);
+      const slim = w < 700, fine = !!this.wanted && !!this.gl && !slim, columns = fine ? this.o.fineColumns : this.gl ? this.o.columns : Math.min(this.o.columns, 150);
+      const css = clamp(w / columns, slim ? 4.6 : fine ? 3 : 5.2, 11);
+      // Never under 5 dots wide when they are fine: a smaller letter is only a stripe
+      const cw = Math.max(fine ? 5 : 4, Math.round(css * dpr)), ch = Math.round(cw * this.o.ratio);
       this.canvas.width = Math.round(w * dpr);
       this.canvas.height = Math.round(h * dpr);
-      if (!this.atlas || this.atlas.cw !== cw || this.atlas.ch !== ch) this.atlas = new GlyphAtlas(cw, ch);
+      if (!this.atlas || this.atlas.cw !== cw || this.atlas.ch !== ch) {
+        const key = cw + 'x' + ch, kept = this.kept = this.kept || new Map();          // going in and out of a house needs both sizes
+        if (!kept.has(key)) { if (kept.size > 3) kept.clear(); kept.set(key, new GlyphAtlas(cw, ch)); }
+        this.atlas = kept.get(key);
+      }
       this.cw = cw; this.ch = ch;
+      this.fine = fine ? Math.max(1, Math.round(clamp(w / this.o.columns, 5.2, 11) * dpr) / cw) : 1;      // so many fine letters stand where one large one would
+      this.crisp = fine && cw < 7 ? 1.35 : 1;                 // small letters fade into their background, so they get a little more ink
       this.cols = Math.ceil(this.canvas.width / cw);
       this.rows = Math.ceil(this.canvas.height / ch);
       this.fb = new FrameBuffer(this.cols, this.rows, this.atlas);
@@ -743,7 +756,7 @@
       gl.uniform2i(u.uGrid, this.cols, this.rows);
       gl.uniform2f(u.uShake, this.shake[0] * this.dpr, this.shake[1] * this.dpr);
       gl.uniform1f(u.uTime, this.t % 97);
-      gl.uniform1f(u.uSmooth, G.smooth); gl.uniform1f(u.uBloom, G.bloom);
+      gl.uniform1f(u.uCrisp, this.crisp); gl.uniform1f(u.uSmooth, G.smooth); gl.uniform1f(u.uBloom, G.bloom);
       gl.uniform1f(u.uVignette, G.vignette); gl.uniform1f(u.uGrain, G.grain); gl.uniform1f(u.uGain, G.gain);
       const n = Math.min(6, this.glass.length);
       gl.uniform1i(u.uGlassN, n);

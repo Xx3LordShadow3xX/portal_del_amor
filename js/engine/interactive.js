@@ -9,13 +9,15 @@
   const WOL = root.WOL;
   const { Noise, glyph, clamp, damp, FRONT } = WOL;
 
-  /* ---------- Pointer (cell coordinates, cells per second) ---------- */
+  /* ---------- Pointer (cell coordinates) ----------
+     Its speed, like that of everything that flies, is in cells as large as those
+     of the weathers: fine says how many cells stand in one of those now. */
 
   class Pointer {
     constructor(toCells) {
       this.toCells = toCells;
       this.x = -999; this.y = -999; this.vx = 0; this.vy = 0; this.speed = 0;
-      this.active = false; this.idle = 99; this.clicks = [];
+      this.active = false; this.idle = 99; this.clicks = []; this.fine = 1;
       this.nx = -999; this.ny = -999;
       const move = e => {
         [this.nx, this.ny] = toCells(e.clientX, e.clientY);
@@ -31,10 +33,12 @@
       document.addEventListener('pointerleave', () => { this.active = false; });
       root.addEventListener('blur', () => { this.active = false; });
     }
+    // The letters changed their size under the hand
+    rescale(k) { this.x *= k; this.y *= k; this.nx *= k; this.ny *= k; }
     update(dt) {
       this.idle += dt;
       if (!this.active) { this.vx = this.vy = this.speed = 0; return; }
-      const vx = (this.nx - this.x) / dt, vy = (this.ny - this.y) / dt, k = damp(18, dt);
+      const vx = (this.nx - this.x) / dt / this.fine, vy = (this.ny - this.y) / dt / this.fine, k = damp(18, dt);
       this.vx += (vx - this.vx) * k; this.vy += (vy - this.vy) * k;
       this.speed = Math.hypot(this.vx, this.vy * 1.86);
       this.x = this.nx; this.y = this.ny;
@@ -43,6 +47,7 @@
        radius in cell widths; call from a particle's step(). */
     disturb(p, radius, strength, dt, aspect) {
       if (!this.active) return 0;
+      radius *= this.fine;
       const dx = p.x - this.x, dy = (p.y - this.y) * (aspect || 1.86);
       const d2 = dx * dx + dy * dy;
       if (d2 > radius * radius) return 0;
@@ -72,7 +77,7 @@
     }
     emit(x, y, vx, vy) {
       const o = this.o, R = this.S.rand, m = this.m[this.i = (this.i + 1) % this.m.length];
-      m.x = x + (R() - 0.5) * o.spread; m.y = y + (R() - 0.5) * o.spread * 0.6;
+      const F = this.S.fine; m.x = x + (R() - 0.5) * o.spread * F; m.y = y + (R() - 0.5) * o.spread * 0.6 * F;
       m.vx = vx * 0.12 + (R() - 0.5) * 5; m.vy = vy * 0.1 + (R() - 0.6) * 3;
       m.k = 1; m.life = o.life[0] + (o.life[1] - o.life[0]) * R();
       m.c = o.colors[(R() * o.colors.length) | 0]; m.seed = R();
@@ -94,7 +99,7 @@
         if (m.k <= 0) continue;
         m.k -= dt / m.life;
         m.vx += (w - m.vx) * damp(2.2, dt); m.vy += o.gravity * dt; m.vy *= 1 - 0.8 * dt;
-        m.x += m.vx * dt; m.y += m.vy * dt;
+        m.x += m.vx * dt * this.S.fine; m.y += m.vy * dt * this.S.fine;
       }
     }
     draw(fb) {
