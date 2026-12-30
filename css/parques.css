@@ -1,0 +1,71 @@
+/* ========================================
+   PARQUÉS (js/game/parques/)
+   The board lies on the painted blanket; the card stands at the left, as in the fishing. Cards and buttons
+   are those of the chess, the way in is that of the fishing (.fish-door).
+   ======================================== */
+
+.parques-board { position: absolute; outline: none; }
+.stage:not([inert]) .parques .chess-card { pointer-events: auto; }
+.parques .chess-card { max-height: calc(100vh - clamp(16px, 4vh, 40px) - 172px); }
+.parques .chess-say { z-index: 2; pointer-events: none; }
+.parques-coins .crown { color: #ffe08a; }
+.parques .chess-ways .chess-big[aria-pressed="true"] { box-shadow: inset 0 0 0 2px #ffe08a; }
+.parques-board { pointer-events: none; touch-action: none; }
+.stage:not([inert]) .parques .parques-board { pointer-events: auto; }
+.parques .chess-say { border-radius: 20px 20px 5px 20px; }
+.parques .chess-say.from-left { border-radius: 20px 20px 20px 5px; }
+
+/* Whose turn it is, and how far everybody is */
+.parques-seats { display: grid; gap: 3px; margin: 10px 0 0; padding: 0; list-style: none; }
+.parques-seats li { display: flex; align-items: center; gap: 9px; padding: 5px 11px 6px 7px; border-radius: 13px; }
+.parques-seats li.now { background: rgba(255, 246, 241, .16); }
+.parques-seats i { flex: none; width: 1.45em; height: 1.45em; display: grid; place-items: center; border-radius: 50%; font-style: normal; font-size: 15px; background: #fff3ea; text-shadow: none; }
+.parques-seats b { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; font-weight: 600; font-size: 14.5px; }
+.parques-seats span { flex: none; margin-left: auto; display: flex; gap: 3px; font-size: 14px; }
+.parques-seats em { font-style: normal; color: rgba(255, 246, 241, .22); transition: color .3s; }
+.parques-seats em.out { color: rgba(255, 246, 241, .8); }
+.parques-seats em.sky { color: #ffd76a; }
+.parques-main.waits { background: rgba(255, 246, 241, .11); color: inherit; }
+.parques-main.waits:hover, .parques-main.waits:focus-visible { background: rgba(255, 246, 241, .11); cursor: default; }
+.parques .game .chess-acts { margin-top: 10px; }
+.parques-hint { width: 100%; justify-content: center; }
+.parques-hint:disabled { opacity: .45; }
+.parques-speed { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.parques-speed .chip { justify-content: center; text-align: center; }
+
+/* Another game: who, and how */
+.parques .table .chess-foe canvas.own { width: auto !important; max-width: 100%; aspect-ratio: auto; margin: 0 auto; height: 46px !important; }
+.parques-rules { display: grid; gap: 5px; }
+.parques-rule { display: flex; align-items: center; gap: 10px; padding: 7px 12px 8px; border-radius: 14px; text-align: left; background: rgba(255, 246, 241, .08); }
+.parques-rule:hover, .parques-rule:focus-visible { background: rgba(255, 246, 241, .16); }
+.parques-rule b { display: block; font-size: 14px; }
+.parques-rule span { display: block; font-size: 12.5px; line-height: 1.35; opacity: .85; }
+.parques-rule i { flex: none; margin-left: auto; font-style: normal; font-size: 22px; line-height: 1; color: rgba(255, 246, 241, .22); }
+.parques-rule[aria-checked="true"] i { color: #ff7a9c; }
+.parques .chess-body.table { padding-bottom: 0; margin-bottom: 0; }
+.parques-go { position: sticky; bottom: 0; z-index: 1; margin: 10px -3px 0; padding: 12px 3px 3px; background: linear-gradient(rgba(10, 5, 28, 0), rgba(10, 5, 28, .9) 12px); border-radius: 0 0 20px 20px; pointer-events: none; }
+.parques-go > * { pointer-events: auto; }
+
+/* The basket */
+.parques .parques-tabs { flex-wrap: wrap; gap: 5px; }
+.parques .parques-tabs .chip { padding: .36em .7em .44em; font-size: 13.5px; }
+.parques .chess-tile .costs { font-weight: 700; }
+.parques .chess-tile .crown { fill: currentColor; }
+
+/* The notebook */
+.parques .book-leaf .parques-scene, .parques .book-leaf .parques-first { margin-top: auto; }
+.parques .book-leaf .parques-scene, .parques .book-leaf .parques-last { margin-bottom: auto; }
+.parques .book-leaf .parques-first ~ p { text-align: center; }
+.parques-toasts { position: absolute; right: max(14px, 1.6vw); top: 66px; display: grid; justify-items: end; gap: 6px; pointer-events: none; }
+.parques-toasts .fish-toast { position: static; margin: 0; }
+
+/* It is over */
+.parques-pay { margin: 2px 4px 10px; font-weight: 700; font-size: 17px; }
+.parques-pay span { margin-left: 12px; }
+.parques-sums { margin: 0 4px 14px; }
+.parques-sums dt { font-size: 13px; opacity: .85; }
+.parques-sums dd { margin: 0 0 8px; font: 400 16px/1.4 var(--hand); }
+
+.parques.reading .parques-board { visibility: hidden; pointer-events: none; }
+.parques.narrow .chess-card { top: auto; bottom: 10px; max-height: 34vh; padding: 10px 12px 12px; }
+.parques-door span { top: -26px; }

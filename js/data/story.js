@@ -65,6 +65,11 @@ En la terraza te puse una mesita con macetas.` },
       text: `{cat} tumbó la matera. Dice que fue el viento.
 Encontré barro debajo de los rosales. Ve a Pétalos de Rosa y hacemos otra.` },
 
+    { id: 'parques', world: 'starry-romance', name: 'Ya somos cuatro', go: 'Vamos',
+      hint: 'Falta alguien en la casa. Peluda, tranquila y experta en dormir.',
+      text: `Ya somos cuatro. Trae los dados.
+Ve a Noche Estrellada. Tendí la manta junto al lago y puse algo de comer.` },
+
     { id: 'cine', opens: 'nieve/cine', world: 'cabin', room: 'nieve/sotano', name: 'Una boleta', go: 'Vamos', secret: true,
       hint: 'A veces, entre las páginas de un libro, se queda guardada una sorpresa.',
       text: `Se cayó una boleta de entre las páginas. Función única, dos puestos.

@@ -106,6 +106,17 @@ const ECONOMY = {
     // Perlitas, for what is in her box: a card filled in, a kind for the first time, a record, a request, a steady hand
     pearls: { card: 2, first: 2, record: 1, ask: 5, find: 2, clean: 1 } },
 
+  /* Parqués by the lake (js/game/parques/), in hearts: a game that is won, and one that is played to its end, four with
+     four pieces or six with two (half an hour). `short`: four with two. `long`: six with four, an hour and a half. `page`: a new moment of her notebook.
+     Daditos, its own money: for winning, for playing, for every piece she sends to its cage or up to the sky, for a page, and for the
+     lesson. What they buy: js/data/parques.js. A text instead of a price: it comes with her notebook */
+  parques: { win: 25, end: 7, short: 0.5, long: 2.4, page: 3, coins: { win: 12, end: 5, eat: 1, sky: 1, page: 4, lesson: 15 },
+    shop: {
+      boards: { mochila: 45, cielo: 40, cerezo: 35, nieve: 30, girasol: 35, barro: 25, azulejo: 40, huellas: 40, oro: 'momentos' },
+      pieces: { barro: 20, setas: 25, tulipanes: 30, corazones: 30, helados: 35, lana: 35, estrellas: 40, gatitos: 50, vidrio: 55, nosotros: 'cuaderno' },
+      dice: { madera: 10, cereza: 12, menta: 12, girasol: 15, chocolate: 15, noche: 18, hielo: 22, oro: 40 }, cups: { cuero: 12, barro: 15, lana: 18, cielo: 25, oro: 40 },
+      cloths: { azul: 15, menta: 15, girasol: 18, lunares: 20, petalos: 25, corazones: 25, nieve: 25, cielo: 30, mochila: 35 }, lamps: { papel: 15, frasco: 20, flor: 22, estrella: 28, luna: 35 }, baskets: { azul: 10, miel: 15, flores: 18, gatito: 25 }
+    } },
   /* The pottery workshop (js/game/barro/), in hearts: the first piece of each kind, any other one (at the most `most` a day,
      and after that one each), a request. `sparks`: chispitas, its own money, for what is in js/data/barro.js: a piece, a
      technique for the first time, the outline followed closely, luck in the kiln, a request */

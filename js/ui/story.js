@@ -94,6 +94,7 @@ const Tale = (function () {
   N.rule('dibujo', { opens: () => T.has('casa') && !!room() && room().room === EASEL, go: () => { if (!room() || room().room !== EASEL) return Cabin.visit(EASEL); sheet(); const p = his(); return !!p && Paint.open(p.id); } });
   T.on(d => { if (d.id === 'dibujo' && d.opened) sheet(); });
   N.rule('ceramica', { been: () => Stage.name === 'barro' });
+  N.rule('parques', { been: () => Stage.name === 'parques' });
   N.rule('sol', { been: () => !!room() && room().room.split('/')[0] === 'sol' });
   N.rule('jardin', { who: () => CHARACTERS[['dog', 'pup', 'saga', 'luna', 'cat'].find(k => WOL.Pack.has(k)) || 'cat'].name });
   for (const id of T.ids) rules[id] = rules[id] || {};

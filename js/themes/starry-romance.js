@@ -303,7 +303,7 @@
   }
 
   function updateCouple(S) {
-    const D = S.dance = choreography(S.t + S.danceFrom), dt = S.dt, R = S.R, f = S.layout.focus;
+    const D = S.dance = choreography(S.t + S.danceFrom), dt = S.dt, R = S.R, f = S.pov || S.layout.focus;
     S.fx += (f.x - S.fx) * damp(2, dt);
     const FX = S.fx, FY = S.coupleY - S.lift * R * 0.34, half = R * lerp(2.02, 1.66, D.close);
     const [A, B] = S.pair;
@@ -806,7 +806,7 @@
   const WAVE = [G(' .·.'), G('.-·_'), G('-~_-'), G('~-=~'), G('≈=~∽'), G('≈≋=≈')];
 
   function water(fb, t, S) {
-    const { cols, rows } = fb, hz = S.hz, n = rows - hz, cover = fb.atlas.coverage, reach = Math.min(4.4, (hz - 2) / n), F = S.ripple;
+    const { cols } = fb, rows = S.pov ? S.pov.foot : fb.rows, hz = S.hz, n = rows - hz, cover = fb.atlas.coverage, reach = Math.min(4.4, (hz - 2) / n), F = S.ripple;
     if (t >= S.nextRipple) { S.nextRipple = t + 1 / 20; F.update((c, r) => { const d = 1.3 - r / n; return Noise.noise3(c * 0.030 * d, r * 0.42 * d + t * 0.10, t * 0.34) + 0.5 * Noise.noise3(c * 0.10 * d, r * 0.9, t * 0.6 + 9); }); }
     for (let r = hz; r < rows; r++) {
       const d = (r - hz + 0.5) / n;
@@ -1111,11 +1111,12 @@
       const wide = S.layout.wide, card = S.layout.card;
       // On a phone the lake begins just above the card, so that the boat has water to lie on. Too little room: no boat, the lake stays low
       S.bay = !wide && !!card && card.y0 > 42 && S.cols > 64;
-      S.hz = S.bay ? card.y0 - 8 : Math.round(S.rows * (wide ? 0.835 : 0.86)); S.hzY = S.hz * S.aspect;
+      S.hz = S.pov ? S.pov.hz : S.bay ? card.y0 - 8 : Math.round(S.rows * (wide ? 0.835 : 0.86)); S.hzY = S.hz * S.aspect;
       // Size of the couple follows the open area
       const open = wide && card ? S.W - card.x1 : S.W, tall = wide || !card ? S.hzY : card.y0 * S.aspect;
       S.R = Math.min(open / (wide ? 7.6 : 6.7), tall / 5.1);
       S.fx = S.layout.focus.x; S.coupleY = tall * (wide ? 0.36 : 0.35);
+      if (S.pov) { S.R = S.pov.R; S.fx = S.pov.x; S.coupleY = S.pov.y; }       // seen from the blanket on the shore: js/game/parques/lake.js
       S.poleX = S.W * 0.55; S.poleY = S.H * 1.3; S.parX = S.parY = 0; S.turnC = 1; S.turnS = 0;
       S.mood.night = 1;
       S.figures = []; S.open = null; S.still = 0; S.drawing = 0; S.hint = 0;
@@ -1132,8 +1133,8 @@
       S.meteors = Array.from({ length: 4 }, () => ({ on: false })); S.nextMeteor = 3.2;
       S.embers = Array.from({ length: 240 }, () => ({ k: 0 })); S.ei = 0;
       S.show = null; S.lift = 0; S.headY = 1e9; S.sparks = Array.from({ length: 48 }, () => ({ k: 0 })); S.si = 0;
-      S.ripple = new Field(S.cols, S.rows - S.hz, 4, 1); S.nextRipple = 0;
-      if (wide || S.bay) { makeBoat(S); S.pets = WOL.cameos(S, pets); }
+      S.ripple = new Field(S.cols, (S.pov ? S.pov.foot : S.rows) - S.hz, 4, 1); S.nextRipple = 0;
+      if (!S.pov && (wide || S.bay)) { makeBoat(S); S.pets = WOL.cameos(S, pets); }
       S.dance = choreography(0);
     },
 

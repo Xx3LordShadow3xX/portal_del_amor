@@ -37,6 +37,7 @@
   N.when('cosecha', () => { const d = GameState.bag('garden'); if (!some(d.n) || typeof GARDEN === 'undefined') return false; const id = oldest(d.d, d.n), p = GARDEN.plants.find(q => q.id === id); return p ? { cosa: p.name, d: d.d && d.d[id] } : false; });
   const made = name => () => { const l = GameState.bag(name).list; return Array.isArray(l) && l.length ? { d: l[0].d } : false; }; N.when('libro', made('books')); N.when('cuadro', () => { const l = GameState.bag('art').list, q = Array.isArray(l) && l.find(p => p && p.p); return q ? { d: q.d } : false; });
   N.when('barro', () => { const l = GameState.bag('barro').list, p = Array.isArray(l) && l.find(q => q && q.ok && q.k), q = p && typeof BARRO !== 'undefined' && BARRO.things.find(t => t.id === p.k); return q ? { cosa: q.name, d: p.d } : false; });
+  N.when('parques', () => { const b = GameState.bag('parques').firsts, d = some(b) && Object.values(b).filter(v => typeof v === 'string').sort()[0]; return d ? { d } : false; });
   N.when('carrera', () => GameState.runner.runs > 0 && {}); N.when('foto', () => GameState.total('photos') > 0 && {}); N.when('diez', () => GameState.total('days') >= 10 && {});
   for (const id of ['sol', 'cine', 'spa', 'sauna', 'arbol', 'verano']) N.when(id, story(id));
 
