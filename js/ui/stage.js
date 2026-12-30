@@ -31,7 +31,7 @@ const Stage = (function () {
   };
   N.close = function () {
     if (!N.on) return; const p = now; N.on = false; N.name = null; el.inert = true; Shell.fade('stage', 0, 300); if (p.o.close) try { p.o.close(); } catch (e) { console.error(e); }
-    document.body.classList.remove('on-stage'); Shell.giveBack('stage'); if (from && from.isConnected && from.focus && from !== document.body) from.focus({ preventScroll: true }); else if (document.activeElement) document.activeElement.blur();
+    document.body.classList.remove('on-stage'); Shell.scene('carta', false); Shell.giveBack('stage'); if (from && from.isConnected && from.focus && from !== document.body) from.focus({ preventScroll: true }); else if (document.activeElement) document.activeElement.blur();
   };
   function fit() { const s = innerWidth + 'x' + innerHeight; if (s === size) return; size = s; if (now.o.size) now.o.size(innerWidth, innerHeight); }
 

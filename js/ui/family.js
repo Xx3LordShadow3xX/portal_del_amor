@@ -176,7 +176,8 @@ const Family = (function () {
     if (menu) put(el.menu, menu.m.x * px, menu.m.y * py, el.menu.offsetWidth, el.menu.offsetHeight, menu.m.y * py < el.menu.offsetHeight + 60 ? -el.menu.offsetHeight - 10 : 26);
     if (F.open) { if (queue.length) { const k = queue.shift(), q = portraits.get(k); portrait(k); q.version = WOL.Looks.version; q.atlas = r.atlas; } if (saidFor > 0) { saidFor -= dt; if (saidFor <= 0) line(); } el.t = (el.t || 0) - dt; if (el.t <= 0) { el.t = 0.5; line(); roll(); for (const [k, q] of portraits) { if (away(k)) continue; const w = whereIs(k, true); if (q.where.textContent !== w) q.where.textContent = w; } } }
     if (hint && hint.left > 0) { hint.left -= dt; hint.style.opacity = Math.min(1, hint.left * 3); } else if (hint) hint.style.opacity = 0;
-    speak(mine ? R : null, px, py); telephone(mine ? R : null, px, py, dt);
+    // In a scene there is nothing to press, but they talk all the same
+    speak(mine || R && Cabin.scene && !LoveNotes.open && !Cabin.decorating && !R.map ? R : null, px, py); telephone(mine ? R : null, px, py, dt);
   }
   // What they say. A bubble stays with whoever speaks, or at the door they come through
   function speak(R, px, py) {

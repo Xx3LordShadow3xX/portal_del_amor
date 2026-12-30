@@ -10,7 +10,7 @@
    ======================================== */
 
 const TOURS = (function () {
-  const N = { go: 'Empezar el tutorial', go2: 'Seguir el tutorial', again: 'Ver el tutorial otra vez', next: 'Sigue', back: 'Vamos justo donde lo dejamos.', hello: 'Aquí te cuidé el puesto. Seguimos.', ask: 'Hay un tutorial nuevo que explica todo esto. ¿Te lo muestro?', yes: 'Sí, muéstrame', no: 'Ahora no', later: 'Listo. Cuando quieras verlo, está abajo en la tarjeta.' };
+  const N = { go: 'Empezar el tutorial', go2: 'Seguir el tutorial', again: 'Ver el tutorial otra vez', next: 'Sigue', back: 'Vamos justo donde lo dejamos.', hello: 'Aquí te cuidé el puesto. Seguimos.', know: 'Ya sé cómo es, gracias', later: 'Listo. Cuando quieras verlo, está abajo en la tarjeta.' };
   const help = '.chess-acts .pill[title="Hago esta parte contigo"]', main = '.chess-body .pill.main', back = '.chess-back';
 
   /* ---------- Cooking ---------- */

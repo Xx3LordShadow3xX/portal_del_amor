@@ -17,11 +17,11 @@ WOL.makeLetter = function (root) {
   let note = null, acts = null, o = null, r0 = null, t = 0;
 
   N.show = function (what) {
-    o = what; t = calm.matches ? DOWN + 1 : 0; N.on = true; N.ready = false; if (!note) { note = document.createElement('article'); note.className = 'chess-note-page letter'; root.append(note); } note.hidden = false; note.replaceChildren(); note.style.opacity = 0;
+    Shell.scene('carta', true); o = what; t = calm.matches ? DOWN + 1 : 0; N.on = true; N.ready = false; if (!note) { note = document.createElement('article'); note.className = 'chess-note-page letter'; root.append(note); } note.hidden = false; note.replaceChildren(); note.style.opacity = 0;
     for (const line of o.lines) { const p = document.createElement('p'); p.textContent = line; note.append(p); } acts = document.createElement('div'); acts.className = 'chess-acts'; note.append(acts);
     for (const [text, fn, main] of o.asks) { const b = document.createElement('button'); b.type = 'button'; b.className = 'book-ink' + (main ? ' main' : ''); b.textContent = text; b.addEventListener('click', () => { if (N.ready) fn(); }); acts.append(b); } acts.classList.add('soon'); acts.inert = true; N.size();
   };
-  N.hide = function () { N.on = N.ready = false; o = r0 = null; if (note) note.hidden = true; };
+  N.hide = function () { if (N.on) Shell.scene('carta', false); N.on = N.ready = false; o = r0 = null; if (note) note.hidden = true; };
   // As tall as its words need, never more than there is; long letters are written smaller
   N.size = function () {
     if (!N.on) return; const q = o.place(); if (!q) return; const w = q.w; Object.assign(note.style, { width: w - 72 + 'px', height: 'auto' }); let k = 1, h = 0; for (; k > 0.62; k -= 0.04) { note.style.setProperty('--k', k); h = note.offsetHeight + 62; if (h <= q.h) break; } h = Math.min(q.h, Math.max(h, 220));

@@ -1,8 +1,8 @@
 /* ========================================
    KITCHEN / HER OWN FOOD, DRAWN
-   The pictures of js/data/kitchen-own.js: small things for on top, and a pizza, cupcakes and a burger
-   that are built up from whatever she chose, so that every mixture looks like itself. The brushes: food.js.
-     own-pizza own-cupcakes own-burger    { part: [ids] }, exactly as it is kept
+   The pictures of js/data/kitchen-own.js: small things for on top, and a pizza, cupcakes, a burger and tacos
+   (the sushi: food-sushi.js) that are built up from whatever she chose, so that every mixture looks like itself. The brushes: food.js.
+     own-pizza own-cupcakes own-burger own-tacos    { part: [ids] }, exactly as it is kept
    ======================================== */
 
 (function () {
@@ -12,7 +12,7 @@
 
   D('ham-bit', 70, 50, (c, o, B) => { B.path([[8, 14], [40, 6], [64, 20], [56, 44], [18, 44]], '#b8566a'); B.path([[8, 10], [40, 2], [64, 16], [56, 40], [18, 40]], B.linear(8, 4, 60, 40, '#ffd4d8', '#f79aa6', '#d86a80')); B.line([[20, 14], [44, 14, 50, 30]], 4, '#ffe9ea'); });
   D('bacon-bit', 90, 50, (c, o, B) => { for (const [y, k] of [[30, '#6a1c18'], [25, '#c8443a'], [19, '#ffd2c0'], [14, '#d8584a']]) B.line([[8, y], [24, y - 14, 42, y], [60, y + 14, 80, y - 2]], 9, k); });
-  D('mushroom-bit', 70, 60, (c, o, B) => { B.path([[26, 28], [44, 28], [42, 56], [28, 56]], '#d8c4ac'); B.path([[4, 32], [6, 4, 35, 4], [64, 4, 66, 32], [35, 40, 4, 32]], B.linear(6, 4, 60, 40, '#fff6ea', '#dcc4a4', '#a07c5a')); B.path([[16, 30], [35, 20, 54, 30], [35, 36, 16, 30]], '#8a6446'); });
+  D('mushroom-bit', 70, 60, (c, o, B) => { const g = (o.done || 0) * 0.6, k = q => mix(q, '#8a4e1c', g); B.path([[26, 28], [44, 28], [42, 56], [28, 56]], k('#d8c4ac')); B.path([[4, 32], [6, 4, 35, 4], [64, 4, 66, 32], [35, 40, 4, 32]], B.linear(6, 4, 60, 40, k('#fff6ea'), k('#dcc4a4'), k('#a07c5a'))); B.path([[16, 30], [35, 20, 54, 30], [35, 36, 16, 30]], '#8a6446'); });
   D('pineapple-bit', 70, 56, (c, o, B) => { B.path([[10, 16], [60, 10], [54, 46], [22, 50]], '#c88a14'); B.path([[10, 11], [60, 5], [54, 41], [22, 45]], B.linear(10, 6, 56, 44, '#fff2a0', '#ffd23c', '#eaa61c')); for (let i = 0; i < 4; i++) B.line([[20 + i * 10, 14], [26 + i * 7, 38]], 2.6, '#e2a01c'); });
   D('kernels', 60, 40, (c, o, B) => { for (const [x, y] of [[14, 14], [32, 10], [48, 18], [20, 28], [38, 30]]) B.ball(x, y, 9, 7, ['#c98a10', '#ffd23c', '#fff6b0']); });
   D('olive-bit', 50, 36, (c, o, B) => { B.oval(25, 20, 21, 13, '#1c1422').oval(25, 17, 21, 13, '#4a3a58').oval(25, 17, 9, 5.4, '#d8a868').oval(18, 12, 6, 3, '#9a88ac'); });
@@ -52,6 +52,10 @@
     if (rain) { const q = rain[2]; if (rain[0] === 'sirope') B.line([[x - 40, y - 38], [x - 26, y - 14, x - 14, y - 40], [x, y - 64, x + 12, y - 38], [x + 24, y - 14, x + 40, y - 40]], 6, q).line([[x - 22, y - 62], [x - 8, y - 46, x + 4, y - 64], [x + 14, y - 74, x + 22, y - 58]], 5, q); else B.dots(rain[0] === 'cacao' ? 34 : 20, x | 0, (i, a, b, e) => { const h = b * 48, w = 46 - h * 0.55, X = x - w + a * 2 * w, Y = y - 24 - h; if (rain[0] === 'cacao') B.oval(X, Y, 2.4, 1.8, q); else if (rain[0] === 'mani') B.oval(X, Y, 5, 3.4, i & 1 ? q : mix(q, '#ffffff', 0.4), e * 3); else if (rain[0] === 'estrellitas') B.path([[X, Y - 6], [X + 2, Y - 2], [X + 6, Y], [X + 2, Y + 2], [X, Y + 6], [X - 2, Y + 2], [X - 6, Y], [X - 2, Y - 2]], q); else B.line([[X, Y], [X + 3 + e * 3, Y + (e - 0.5) * 9]], rain[0] === 'coco' ? 3 : 4, rain[0] === 'coco' ? i & 1 ? '#ffffff' : '#e8e0d8' : ['#d8486f', '#5f9ad8', '#ffe07a', '#ffffff'][i & 3]); }); }
     if (top) B.dish(top[2][0], x + 1, y - 90, top[2][1] * 0.86, 0, top[2][2]);
   };
+  D('own-tacos', 400, 270, (c, o, B) => {
+    const P = id => pick('tacos', o, id), end = P('final'), look = { shut: 1, tone: (P('tortilla')[0] || ['', '', '#f7dca0'])[2], in: [...P('relleno'), ...P('fresco'), ...P('queso')].map(q => q[2]), sauce: P('salsa').map(q => q[2]), green: end.some(q => q[0] === 'cilantro') ? 1 : 0 };
+    B.dish('platter', 200, 160, 396); for (const [x, y, w] of [[104, 118, 172], [296, 118, 172], [200, 154, 186]]) B.dish('taco', x, y, w, 0, look); if (end.some(q => q[0] === 'limon')) B.dish('lemon-half', 338, 192, 58).dish('lemon-half', 300, 212, 58, 0.2); if (look.green) B.dish('cilantro', 66, 200, 52);
+  });
   D('own-cupcakes', 400, 270, (c, o, B) => { B.dish('plate', 200, 170, 380); for (const [x, y] of [[96, 160], [304, 160], [200, 184]]) cupcake(B, x, y, o); });
 
   D('own-burger', 400, 270, (c, o, B) => {

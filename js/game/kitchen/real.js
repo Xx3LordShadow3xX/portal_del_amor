@@ -6,15 +6,20 @@
 
      Kitchen.pages.real.open(recipe)
 
-   The recipes: js/data/real-recipes.js. It is large, so it is only fetched when she opens one.
+   The recipes: js/data/real-recipes.js, and the moving figure of every step: js/data/real-figures.js, drawn by
+   figures.js. They are large, so they are only fetched when she opens one.
    Where she was, her marks and her clocks are kept in the bag of the kitchen, so she can come back with
    the spoon in her hand: home: { id: { at: page, tick: [what she has], clock: { step: when it rings } } }
    ======================================== */
 
 (function () {
   const E = Kitchen.kit, K = E.parts, { W, make, button } = K, T = W.real; void E;
-  let book = null, r = null, q = null, pages = [], rows = [], clocks = null, bells = {}, second = 0, awake = null, loading = null, wanted = null;
-  const load = () => typeof REAL !== 'undefined' ? Promise.resolve() : loading || (loading = new Promise((ok, no) => { const s = document.createElement('script'); s.src = 'js/data/real-recipes.js'; s.onload = () => typeof REAL !== 'undefined' ? ok() : no(); s.onerror = () => { s.remove(); no(); }; document.head.append(s); }).catch(x => { loading = null; throw x || Error('real'); }));
+  let book = null, r = null, q = null, pages = [], rows = [], clocks = null, bells = {}, second = 0, awake = null, loading = null, wanted = null, fig = null, since = 0;
+  // One file after the other. Without the figures the recipes still open
+  const fetch1 = (src, there) => there() ? Promise.resolve() : new Promise((ok, no) => { const s = document.createElement('script'); s.src = src; s.onload = () => there() ? ok() : no(Error(src)); s.onerror = () => { s.remove(); no(Error(src)); }; document.head.append(s); });
+  const load = () => loading || (loading = fetch1('js/data/real-recipes.js', () => typeof REAL !== 'undefined').then(() => fetch1('js/game/kitchen/figures.js', () => typeof KitchenFigures !== 'undefined').then(() => fetch1('js/data/real-figures.js', () => typeof REAL_FIGURES !== 'undefined')).catch(() => { loading = null; })).catch(x => { loading = null; throw x; }));
+  // The figure of a step, as wide as the leaf lets it be, but never more than a good third of its height
+  function figure(F, i, high, leaf) { fig = null; const l = typeof REAL_FIGURES !== 'undefined' && typeof KitchenFigures !== 'undefined' && REAL_FIGURES.of(r.id, i); if (!l) return; const c = make('canvas', 'real-figure', F); c.setAttribute('role', 'img'); c.setAttribute('aria-label', T.figure); fig = KitchenFigures.make(c, l); fig.wide = Math.round(Math.min(leaf - 12, high * 0.4 / 0.6, 560)); fig.size(fig.wide); fig.canvas = c; since = 0; fig.draw(0); }
   const mine = id => { const d = K.bag(); if (!d.home || typeof d.home !== 'object') d.home = {}; const h = d.home[id] || (d.home[id] = {}); if (!Array.isArray(h.tick)) h.tick = []; if (!h.clock || typeof h.clock !== 'object') h.clock = {}; h.at = Math.max(0, h.at | 0); return h; };
   const one = (n, a, b) => n + ' ' + (n === 1 ? a : b), long = m => { const h = m / 60 | 0, k = Math.round(m % 60); return [h && one(h, 'hora', 'horas'), (k || !h) && one(k, 'minuto', 'minutos')].filter(Boolean).join(' y '); }, up = s => s[0].toUpperCase() + s.slice(1);
   const amount = i => i.unit === 'unidad' || !i.n ? i.home || String(i.n) : String(i.n).replace('.', ',') + ' ' + i.unit + (i.home ? ' (' + i.home + ')' : ''), times = () => Object.keys(T.times).filter(k => q.time[k]).map(k => up(long(q.time[k])) + ' ' + T.times[k]);
@@ -35,14 +40,14 @@
 
   /* ---------- The two leaves ---------- */
 
-  function fill(p, left, right, { tall }) {
+  function fill(p, left, right, { tall, leaf }) {
     // The buttons of the music lie over the lower corner of the book: what is long ends above them
-    const h = mine(r.id), L = make('div', 'real-scroll', left), F = make('div', 'real-scroll', right); L.style.maxHeight = tall - 96 + 'px'; F.style.maxHeight = tall - 40 + 'px'; make('h4', '', L, T.list); make('p', 'real-for', L, 'Para ' + one(q.portions, 'persona', 'personas') + ': ' + q.yield + '.'); let n = 0;
+    fig = null; const h = mine(r.id), L = make('div', 'real-scroll', left), F = make('div', 'real-scroll', right); L.style.maxHeight = tall - 96 + 'px'; F.style.maxHeight = tall - 40 + 'px'; make('h4', '', L, T.list); make('p', 'real-for', L, 'Para ' + one(q.portions, 'persona', 'personas') + ': ' + q.yield + '.'); let n = 0;
     for (const part of q.parts) { if (part.name) make('h5', '', L, part.name); const ul = make('ul', 'real-list', L); for (const x of part.items) { const i = n++, b = button('', make('li', '', ul), '', () => { const j = h.tick.indexOf(i); if (j < 0) h.tick.push(i); else h.tick.splice(j, 1); b.setAttribute('aria-checked', j < 0); K.sound('tap'); K.keep(); }); b.setAttribute('role', 'checkbox'); b.setAttribute('aria-checked', h.tick.includes(i)); const a = amount(x), same = a.toLowerCase().includes(x.what.toLowerCase()); make('b', '', b, up(same ? a : x.what)); if (!same) b.append(' ' + a); if (x.note) make('i', '', b, x.note); } }
     const lines = (title, l) => { if (!l || !l.length) return; make('h5', '', F, title); const ul = make('ul', 'real-notes', F); for (const x of l) make('li', '', ul, x); };
     if (p.i < 0) { make('h4', '', F, T.before); make('p', 'real-for', F, T.level[q.level] + '. ' + T.sum); lines(T.tools, q.tools); lines(T.safe, q.safe); if (q.alerg && q.alerg.length) { make('h5', '', F, T.alerg); make('p', 'real-for', F, up(q.alerg.join(', ')) + '.'); } make('p', 'book-tip', F, T.note); return; }
     if (p.i === q.steps.length) { make('h4', '', F, T.end); lines(T.tips, q.tips); if (q.keep) { make('h5', '', F, T.keep); make('p', 'real-for', F, q.keep); } make('p', 'book-tip', F, r.end); return; }
-    const s = q.steps[p.i]; make('h4', '', F, T.step.replace('{n}', p.i + 1).replace('{m}', q.steps.length)); make('p', 'real-do', F, s.t); if (s.sign) { const e = make('p', 'real-sign', F); make('b', '', e, T.sign); e.append(' ' + s.sign); } make('p', 'real-for', F, up(long(s.min)) + (s.kind === 'prep' ? '.' : ' ' + T.times[s.kind] + '.'));
+    const s = q.steps[p.i]; make('h4', '', F, T.step.replace('{n}', p.i + 1).replace('{m}', q.steps.length)); figure(F, p.i, tall - 40, leaf); make('p', 'real-do', F, s.t); if (s.sign) { const e = make('p', 'real-sign', F); make('b', '', e, T.sign); e.append(' ' + s.sign); } make('p', 'real-for', F, up(long(s.min)) + (s.kind === 'prep' ? '.' : ' ' + T.times[s.kind] + '.'));
     if (s.kind !== 'prep') button('book-ink', F, T.clock.replace('{n}', long(s.min)), () => { const end = Date.now() + s.min * 60000; mine(r.id).clock[p.i] = end; K.keep(); wind(r, p.i, end); show(); K.sound('switch'); });
   }
 
@@ -67,7 +72,7 @@
   }
   // The screen stays on while she cooks with it beside her, where the browser can do that
   function stay() { if (awake || !navigator.wakeLock) return; const w = awake = {}; navigator.wakeLock.request('screen').then(l => { if (awake === w) awake = l; else l.release(); }, () => { if (awake === w) awake = null; }); }
-  function leave() { wanted = null; if (book) book.close(); clocks = null; q = null; if (awake && awake.release) awake.release().catch(() => {}); awake = null; }
+  function leave() { wanted = fig = null; if (book) book.close(); clocks = null; q = null; if (awake && awake.release) awake.release().catch(() => {}); awake = null; }
 
-  Kitchen.pages.real = { open, leave, shut: leave, tick(dt) { if (!q || !book) return; book.tick(dt); if ((second -= dt) <= 0) { second = 0.25; count(); if (awake && awake.released && !document.hidden) { awake = null; stay(); } } }, draw(fb, S) { if (q && book) book.draw(fb, S); }, size() { if (q && book) book.size(); }, key: e => !!(q && book) && book.key(e) };
+  Kitchen.pages.real = { open, leave, shut: leave, tick(dt) { if (!q || !book) return; book.tick(dt); if (fig && fig.canvas.isConnected) fig.draw(since += Math.min(dt, 0.1)); if ((second -= dt) <= 0) { second = 0.25; count(); if (awake && awake.released && !document.hidden) { awake = null; stay(); } } }, draw(fb, S) { if (q && book) book.draw(fb, S); }, size() { if (q && book) book.size(); }, key: e => !!(q && book) && book.key(e) };
 })();

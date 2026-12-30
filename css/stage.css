@@ -14,4 +14,7 @@
 @media (max-width: 1280px) { .on-stage .music-button { width: 50px; padding: 0 13px; } .on-stage .music-water { display: none; } }
 .on-stage .music-panel { right: auto; left: max(14px, 1.6vw); bottom: calc(var(--low) + 122px); z-index: 2; }
 .on-stage .sound { right: auto; left: max(14px, 1.6vw); top: auto; bottom: calc(clamp(14px, 4.4vh, 40px) + env(safe-area-inset-bottom, 0px)); }
+.on-stage .sound-level { right: auto; left: 100%; margin: 0 0 0 -6px; padding: 0 14px 0 4px; }   /* the corner is the left one here: its line opens towards the game */
+/* A letter lies on the table: its own button is the only one */
+.in-scene .chess-top .round { visibility: hidden; }
 .on-stage .dock-toast { right: auto; left: max(14px, 1.6vw); top: 16px; bottom: auto; max-width: min(300px, 24vw); text-align: left; z-index: 2; }

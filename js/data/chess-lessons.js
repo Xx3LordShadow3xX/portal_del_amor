@@ -123,7 +123,7 @@ const CHESS_LESSONS = [
       { say: 'Captura mi reina.', fen: '8/8/3q4/2P1P3/3PN3/8/8/8 w - - 0 1', go: ['e4d6'], back: 3 },
       { say: 'Uno en cada salto.', fen: '8/8/8/8/8/2N5/8/8 w - - 0 1', hearts: ['d5', 'f6'], back: 2 }] },
 
-  { id: 'peon', name: 'El peón', group: 'Las piezas', piece: 1, keep: ['Camina de frente, un paso. El primero puede ser doble.', 'Captura en diagonal.', 'Si llega al fondo, se convierte en reina.'],
+  { id: 'peon', name: 'El peón', group: 'Las piezas', piece: 1, keep: ['Camina de frente, un paso. El primero puede ser doble.', 'Captura en diagonal.', 'Si llega al fondo, se convierte en la pieza que quieras. Casi siempre conviene la reina.'],
     talk: [
       { talk: true, say: 'Los peones son los chiquitos de adelante. Tienes ocho, y son más importantes de lo que parecen.', fen: 'rnbqkbnr/pppppppp/8/8/8/8/PPPPPPPP/RNBQKBNR w KQkq - 0 1', glow: ['a2', 'b2', 'c2', 'd2', 'e2', 'f2', 'g2', 'h2'] },
       { talk: true, say: 'Son los únicos que caminan de una forma y capturan de otra: caminan de frente, capturan en diagonal.', fen: '8/8/8/8/3n4/8/4P3/8 w - - 0 1', demo: ['e2e3', '-', 'e3d4'] }],
@@ -132,11 +132,11 @@ const CHESS_LESSONS = [
     { say: 'En su primer paso puede dar dos. Dalos.', fen: '8/8/8/8/8/8/4P3/8 w - - 0 1', go: ['e2e4'], bad: { e2e3: 'Ese fue uno. Esta vez da los dos juntos.' } },
     { say: 'Pero captura de ladito, en diagonal.', fen: '8/8/8/3np3/4P3/8/8/8 w - - 0 1', go: ['e4d5'] },
     { say: 'Con alguien enfrente se queda quieto. ¿Cuál de tus peones sí puede caminar?', fen: '8/8/8/p1p5/P1P2P2/8/8/8 w - - 0 1', tap: ['f4'] },
-    { say: 'Si llega hasta el final, se convierte en reina.', fen: '8/1P6/8/8/8/8/8/8 w - - 0 1', go: ['b7b8q'], yes: 'De chiquito a reina, así de fácil.' },
+    { say: 'Si llega al fondo, escoges en qué se convierte. Lo normal es la reina, la más fuerte.', fen: '8/1P6/8/8/8/8/8/8 w - - 0 1', go: ['b7b8q'], yes: 'De chiquito a reina, así de fácil.' },
     { say: 'Los peones se cuidan entre ellos. Mi alfil mira a uno: cuídalo con otro.', fen: '4k3/8/1b6/8/3P4/8/2P1P3/4K3 w - - 0 1', go: ['c2c3', 'e2e3'], hint: 'Un peón cuida las dos casillas de adelante, en diagonal.' }],
     quick: [
       { say: 'Captura con tu peón.', fen: '8/8/8/8/2np4/3P4/8/8 w - - 0 1', go: ['d3c4'], back: 2 },
-      { say: 'Conviértelo en reina.', fen: '6n1/5P2/8/8/8/8/8/8 w - - 0 1', go: ['f7f8q', 'f7g8q'], back: 4 },
+      { say: 'Llévalo al fondo y escoge su nueva pieza.', fen: '6n1/5P2/8/8/8/8/8/8 w - - 0 1', go: ['f7f8q', 'f7g8q'], back: 4 },
       { say: '¿Cuál peón puede dar dos pasos?', fen: '8/8/8/8/6n1/1P4P1/3P4/8 w - - 0 1', tap: ['d2'], back: 1 }] },
 
   { id: 'jaque', name: 'Jaque', group: 'El rey en peligro', keep: ['En jaque hay que salvar al rey ya.', 'Tres salidas: quitarse, tapar o capturar.'],
@@ -282,18 +282,23 @@ const CHESS_LESSONS = [
 
   { id: 'escalera', name: 'Mate con dos torres', group: 'Empezar y terminar', keep: ['Una cierra, la otra empuja.', 'Si mi rey se acerca, vete lejos por la misma fila.'],
     talk: [
-      { talk: true, say: 'Tener más piezas no basta: hay que saber terminar. Con dos torres se hace una escalera.', fen: '8/8/8/2k5/7R/8/8/K5R1 w - - 0 1', glow: ['g1', 'h4'] },
-      { talk: true, say: 'Una torre cierra una fila y la otra empuja al rey a la siguiente, hasta que se le acaba el tablero.', fen: '8/8/2k5/7R/8/8/8/K5R1 w - - 0 1', demo: ['g1g6', 'c6c7', 'h5h7', 'c7d8', 'g6g8'] }],
+      { talk: true, say: 'Tener más piezas no basta: hay que saber terminar. Con dos torres se hace una escalera.', fen: '8/8/8/8/2k5/7R/8/K5R1 w - - 0 1', glow: ['g1', 'h3'] },
+      { talk: true, say: 'Una torre cierra una fila y la otra empuja al rey a la siguiente, hasta que se le acaba el tablero.', fen: '8/8/8/8/2k5/7R/8/K5R1 w - - 0 1', demo: ['g1g4', 'c4c5', 'h3h5', 'c5c6', 'g4g6', 'c6c7', 'h5h7', 'c7d8', 'g6g8'] }],
+    // One whole ladder, move by move, with everything he answers
     steps: [
-    { say: 'Dos torres suben como escalera. Primero, ciérrale la fila a mi rey.', fen: '8/8/8/8/4k3/8/R7/1R4K1 w - - 0 1', go: ['a2a3', 'b1b3'], hint: 'La fila justo debajo de mi rey.' },
-    { say: 'Ahora jaque con la otra. Tiene que subir.', fen: '8/8/8/8/4k3/R7/8/1R4K1 w - - 0 1', go: ['b1b4'] },
-    { say: 'Y otra vez: la de atrás sube más.', fen: '8/8/8/4k3/1R6/R7/8/6K1 w - - 0 1', go: ['a3a5'] },
-    { say: 'Si mi rey se acerca a una torre, llévala lejos en la misma fila.', fen: '8/8/2k5/R7/7R/8/8/6K1 b - - 0 1', pre: ['c6b6'], go: ['a5h5', 'a5g5', 'a5f5', 'a5e5'], hint: 'Al otro lado del tablero está a salvo.' },
-    { say: 'Súbela tú hasta el mate.', fen: '8/8/8/3k4/8/8/7R/6RK w - - 0 1', play: 'mate', hint: 'Una cierra, la otra da jaque.' }],
+    { say: 'Hagamos la escalera completa. Primero cierra la fila 3: la torre de a2 sube a a3.', fen: '8/8/8/8/4k3/8/R7/1R4K1 w - - 0 1', go: ['a2a3'], bad: { b1b3: 'Con esa también se cierra. Esta vez hazlo con la de a2.' }, hint: 'La fila justo debajo de mi rey.' },
+    { say: 'Ahora jaque con la otra: de b1 a b4. Mi rey tiene que subir.', fen: '8/8/8/8/4k3/R7/8/1R4K1 b - - 0 1', pre: ['e4d4'], go: ['b1b4'], hint: 'La misma fila donde está mi rey.' },
+    { say: 'Mi rey se arrimó a esa torre. Llévala lejos por la misma fila, hasta h4.', fen: '8/8/8/8/1R1k4/R7/8/6K1 b - - 0 1', pre: ['d4c5'], go: ['b4h4', 'b4g4'], hint: 'Al otro lado del tablero está a salvo.' },
+    { say: 'Sigue la escalera: la de atrás, de a3 a a5. Jaque.', fen: '8/8/8/2k5/7R/R7/8/6K1 b - - 0 1', pre: ['c5d5'], go: ['a3a5'], hint: 'Una cierra, la otra da jaque.' },
+    { say: 'Y ahora la otra: de h4 a h6. Jaque, y sube otra vez.', fen: '8/8/8/R2k4/7R/8/8/6K1 b - - 0 1', pre: ['d5c6'], go: ['h4h6'], hint: 'Siempre sube la que quedó atrás.' },
+    { say: 'La de a5 ya no puede subir: ahí la captura mi rey. Pásala primero a g5.', fen: '8/8/2k4R/R7/8/8/8/6K1 b - - 0 1', pre: ['c6b7'], go: ['a5g5', 'a5f5'], hint: 'Lejos de mi rey, por la misma fila.' },
+    { say: 'Ahora sí, súbela: de g5 a g7. Jaque.', fen: '8/1k6/7R/6R1/8/8/8/6K1 b - - 0 1', pre: ['b7c7'], go: ['g5g7'], hint: 'La misma fila donde está mi rey.' },
+    { say: 'Ya no le quedan filas. El último escalón: de h6 a h8.', fen: '8/2k3R1/7R/8/8/8/8/6K1 b - - 0 1', pre: ['c7d8'], go: ['h6h8'], hint: 'La última fila.', yes: '¡Jaque mate! Esa es la escalera.' },
+    { say: 'Ahora tú solita, de principio a fin.', fen: '8/8/8/3k4/8/8/7R/6RK w - - 0 1', play: 'mate', hint: 'Una cierra, la otra da jaque.' }],
     quick: [
       { say: 'Jaque, y que suba.', fen: '8/8/8/8/3k4/7R/8/K5R1 w - - 0 1', go: ['g1g4'], back: 1 },
-      { say: 'Sigue la escalera.', fen: '8/8/3k4/6R1/7R/8/8/K7 w - - 0 1', go: ['h4h6'], back: 2 },
-      { say: 'El último escalón.', fen: '3k4/7R/6R1/8/8/8/8/K7 w - - 0 1', want: 'mate', back: 2 }] },
+      { say: 'Sigue la escalera.', fen: '8/8/3k4/6R1/7R/8/8/K7 w - - 0 1', go: ['h4h6'], back: 4 },
+      { say: 'El último escalón.', fen: '3k4/7R/6R1/8/8/8/8/K7 w - - 0 1', want: 'mate', back: 7 }] },
 
   { id: 'dama', name: 'Mate con la reina', group: 'Empezar y terminar', keep: ['La reina encierra, el rey se acerca.', 'Al final, la reina pegadita y cuidada.', 'Que no quede ahogado.'],
     talk: [

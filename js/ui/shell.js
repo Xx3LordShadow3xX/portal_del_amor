@@ -145,9 +145,30 @@ const Shell = (function () {
     if (!quiet) settle();
   };
   Sh.holder = () => holders.length ? holders[holders.length - 1].name : null;
+
+  /* A scene is only for looking: somebody arrives, a door opens for the first time, a letter
+     comes down. No button stays on the screen, not even music and sound, and the song waits.
+     It goes on where it was a moment after the last of them, unless it was not playing.
+       Shell.scene('cabin', true)     and false when it is over */
+  const scenes = new Set();
+  let rests = false, again = 0;
+  Sh.scene = function (name, on) {
+    if (scenes.has(name) === !!on) return;
+    if (on) scenes.add(name); else scenes.delete(name);
+    document.body.classList.toggle('in-scene', scenes.size > 0); settle(); clearTimeout(again);
+    if (typeof MusicPlayer === 'undefined') return;
+    if (scenes.size) { if (MusicPlayer.musicPlaying) { rests = true; MusicPlayer.pauseSong(); } }
+    else if (rests) again = setTimeout(() => {
+      rests = false; if (MusicPlayer.musicPlaying) return;
+      MusicPlayer.playSong(); let v = 0; const song = MusicPlayer.bgMusic; song.volume = 0;
+      MusicPlayer.fadeInterval = setInterval(() => { v += 0.04; if (v >= 1) MusicPlayer.cancelFade(); else song.volume = v; }, 40);
+    }, 900);
+  };
+  Object.defineProperty(Sh, 'watching', { get: () => scenes.size > 0 });
+
   function settle() {
-    const top = holders[holders.length - 1], keep = top ? top.keep : { all: true }, ms = top ? 420 : 700;
-    if (top) Sh.busy.add('stage'); else Sh.busy.delete('stage');
+    const top = holders[holders.length - 1], keep = scenes.size ? {} : top ? top.keep : { all: true }, ms = top || scenes.size ? 420 : 700;
+    if (top || scenes.size) Sh.busy.add('stage'); else Sh.busy.delete('stage');
     Sh.fade('solo', keep.all ? 1 : 0, ms);
     Sh.fade('soloDock', keep.all || keep.dock ? 1 : 0, ms);
     Sh.fade('soloSound', keep.all || keep.sound ? 1 : 0, ms);

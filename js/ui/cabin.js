@@ -211,16 +211,17 @@ const Cabin = (function () {
      Which notes she has: the setting `notas-casa`, { 'nieve/cocina': 1, ... } */
 
   const tour = { step: '', door: null, note: '', at: '', told: false, wait: 0, lead: 0, gift: false }, BED = 'nieve/dormitorio';
-  const SCENE = { letter: 1, read: 1, lock: 1, open: 1, gift: 1, arrival: 1 }; let hushed = false;
+  const SCENE = { letter: 1, read: 1, lock: 1, open: 1, gift: 1, arrival: 1 }; let hushed = false, between = false;
   const noteText = id => typeof LETTERS !== 'undefined' && typeof LETTERS[id] === 'string' && !!LETTERS[id].trim();
   // Who read the letter of the bedroom when it still came with the living room has that one already
   const kept = () => { const q = GameState.setting('notas-casa', {}); return q && typeof q === 'object' && !Array.isArray(q) ? q : {}; }, found = id => !!kept()[id] || id === BED && GameState.letter('dormitorio') === 'read';
   C.notes = () => typeof LETTERS === 'undefined' ? [] : Object.keys(LETTERS).filter(id => noteText(id) && found(id));
   function due(R) { const h = R.room.split('/')[0]; return [h, R.room].find(id => noteText(id) && !found(id)) || ''; }
   function guide(dt) {
-    // While a scene lasts there is nothing else to open: the buttons step aside
-    if (hushed !== !!SCENE[tour.step] && C.inside && !film && Shell.holder() === 'cabin') { hushed = !hushed; hold({ dock: !hushed && !C.decorating, sound: hushed || !C.decorating, music: true }); }
-    const R = room(); if (R && tour.step === 'read' && !LoveNotes.open) noted();
+    // While a scene lasts there is nothing to press, and the song waits: Shell.scene(). Between a door that opens and the note of that room nothing comes back
+    const R = room(), more = hushed && !tour.step && R && !film && !tour.told && !LoveNotes.open && !Panels.current && !!due(R), scene = C.inside && !film && (!!tour.step || more); between = !!more;
+    if (hushed !== scene) { hushed = scene; Shell.scene('cabin', scene); }
+    if (R && tour.step === 'read' && !LoveNotes.open) noted();
     if (!R || film || C.decorating || Panels.current) return;
     const free = !mapOn && !asks.door && !asks.later && !sending && Shell.holder() === 'cabin';
     if (!tour.step && free && typeof Party !== 'undefined' && Party.due(R, dt)) { tour.step = 'party'; hers.on = false; return; }
@@ -269,7 +270,7 @@ const Cabin = (function () {
     const O = still.matches ? null : WOL.Openings.of[WOL.Openings.keyOf(to)]; if (O && O.guest && !(O.guest === 'two' ? WOL.Household.apart : !WOL.Pack.has(O.guest))) { WOL.Household.move(O.guest, to); WOL.Household.land(O.guest); } if (C.go(to, false, O ? null : WOL.Household.inside(to).find(u => u !== 'he' && u !== 'she') || null) && O && room().play('open')) { tour.step = 'open'; tour.door = null; GameState.keep('cabin-opening', to); }
   }
   C.partyOver = () => { if (tour.step === 'party') tour.step = ''; }; C.arrivalOver = () => { if (tour.step === 'arrival') tour.step = ''; };
-  Object.defineProperty(C, 'busy', { get: () => !!(tour.step || asks.door || film) });
+  Object.defineProperty(C, 'busy', { get: () => !!(tour.step || asks.door || film) }); Object.defineProperty(C, 'scene', { get: () => !!SCENE[tour.step] });      // something is going on that she only watches
   // It stands beside its door, on the side where there is room
   function placeCard() {
     const R = room(), S = Weather.scene.S, r = Weather.renderer, q = R && R.doorBox(asks.door.key); if (!q) return;
@@ -290,7 +291,7 @@ const Cabin = (function () {
   function gone() {
     if (!C.inside) return;
     if (C.decorating) C.decorate(false);
-    if (tour.step === 'night') GoodNight.stop(); if (typeof Party !== 'undefined') Party.gone(); if (typeof Arrival !== 'undefined') Arrival.stop(); C.inside = hushed = false; carry = press = null; shut(); tour.step = tour.note = tour.at = ''; tour.lead = 0; mapOn = mapSoon = false; HouseMap.close(); keys(); hers.on = false; hers.left = 0;
+    if (tour.step === 'night') GoodNight.stop(); if (typeof Party !== 'undefined') Party.gone(); if (typeof Arrival !== 'undefined') Arrival.stop(); C.inside = hushed = between = false; Shell.scene('cabin', false); carry = press = null; shut(); tour.step = tour.note = tour.at = ''; tour.lead = 0; mapOn = mapSoon = false; HouseMap.close(); keys(); hers.on = false; hers.left = 0;
     document.body.classList.remove('in-cabin');
     listen(false);
   }
@@ -465,7 +466,7 @@ const Cabin = (function () {
   }
 
   function show(dt) {
-    const mine = C.mine = C.inside && !film && Shell.holder() === 'cabin' && Weather.current === 'cabin' && !SCENE[tour.step], panel = 1 - Shell.value('panel');
+    const mine = C.mine = C.inside && !film && Shell.holder() === 'cabin' && Weather.current === 'cabin' && !SCENE[tour.step] && !between, panel = 1 - Shell.value('panel');
     want.bar = mine && !C.decorating && !tour.step ? 1 : 0; want.tray = want.views = mine && C.decorating ? 1 : 0; want.shelf = want.tray && open && !carry && !asking && !(aside && chosen) ? 1 : 0;
     want.lock = mine && asks.door && !C.decorating ? 1 : 0; want.map = mine && mapOn ? 1 : 0; if (!mine) want.follow = 0;
     for (const k in seen) {
@@ -856,7 +857,7 @@ const Cabin = (function () {
   Weather.overlays.push({
     start(S) { if (film && film.kind === 'in' && S.id === 'love-snow') film.t = film.long; },          // the window was resized on the way: go straight in
     update(S) {
-      if (!C.inside && !film && !held && !seen.bar && !seen.tray) return;
+      if (!C.inside && !film && !held && !Object.values(seen).some(Boolean)) return;       // the map takes longest to fade
       steps(S.dt);
       if (held && !film && !C.inside && Shell.holder() === 'cabin') letGo();
       if (mapSoon && C.inside) toMap(room()); guide(S.dt); watch(S.dt); show(S.dt); if (C.inside && !film) HouseMap.tick(S.dt); if (aimAt && !el.map.inert) { HouseMap.focus(aimAt); aimAt = ''; }

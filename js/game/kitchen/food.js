@@ -19,7 +19,7 @@
 
 const KitchenArt = (function () {
   let held = 0; const N = {}, arts = {}, store = new Map(), MOST = 4e7,  TAU = Math.PI * 2, rnd = (a, b) => { let h = Math.imul(a | 0, 374761393) ^ Math.imul(b | 0, 668265263); h = Math.imul(h ^ h >>> 13, 1274126177); return ((h ^ h >>> 16) >>> 0) / 4294967296; };
-  const mixHex = (a, b, t) => { const p = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); }; N.mix = mixHex;
+  const mixHex = (a, b, t) => { const p = s => [1, 3, 5].map(i => parseInt(s.slice(i, i + 2), 16)), x = p(a), y = p(b); return '#' + x.map((v, i) => Math.round(v + (y[i] - v) * t).toString(16).padStart(2, '0')).join(''); }; N.mix = mixHex; N.rnd = rnd;
   function brushes(c) {
     const B = { c, mix: mixHex, rnd };
     B.oval = (x, y, rx, ry, col, turn) => { c.fillStyle = col; c.beginPath(); c.ellipse(x, y, Math.max(0, rx), Math.max(0, ry), turn || 0, 0, TAU); c.fill(); return B; };

@@ -39,7 +39,7 @@ const Dock = (function () {
 
   function next(S) {
     free -= S.dt;
-    if (free > 0 || !waiting.length || document.body.classList.contains('booting') || Shell.holder() === 'photo' || Shell.value('panel') > 0 && innerWidth < 760) return;   // in photo mode, and under a panel that fills a phone, they wait
+    if (free > 0 || !waiting.length || document.body.classList.contains('booting') || Shell.holder() === 'photo' || Shell.watching || Shell.value('panel') > 0 && innerWidth < 760) return;   // in photo mode, and under a panel that fills a phone, they wait
     const w = waiting.shift();
     // Several small ones at once become one line
     while (waiting.length && !waiting[0].text && !w.text) w.hearts += waiting.shift().hearts;

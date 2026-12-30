@@ -733,10 +733,10 @@ const AmbientSound = (function () {
   A.mute = want => { muted = want; if (!muted && level === 0) level = NORMAL; change(); };
   A.volume = v => { level = clamp(v, 0, 1); muted = false; change(); };
 
-  // The pane covers the button and as much of the slider as is out
+  // The pane covers the button and as much of the slider as is out. In a game it opens to the right
   const reach = () => {
-    const q = el.pill.getBoundingClientRect(), w = slide * smooth(0, 1, Shell.value('sound'));
-    return { left: q.left - w, right: q.right, top: q.top, bottom: q.bottom, width: q.width ? q.width + w : 0, height: q.height };
+    const q = el.pill.getBoundingClientRect(), w = slide * smooth(0, 1, Shell.value('sound')), right = document.body.classList.contains('on-stage');
+    return { left: q.left - (right ? 0 : w), right: q.right + (right ? w : 0), top: q.top, bottom: q.bottom, width: q.width ? q.width + w : 0, height: q.height };
   };
 
   function unfold(S) {

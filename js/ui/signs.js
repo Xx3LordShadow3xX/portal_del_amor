@@ -1,7 +1,7 @@
 /* ========================================
    UI / SIGNS
    A small round button floats over everything one can do something with: the
-   stove, the chess set, the easel, the desk, the piano, the rod at the pond.
+   stove, the chess set, the easel, the desk, the piano. Only in the houses.
    Under the mouse, or with Tab, it says what: "Cocinar", "Jugar ajedrez"...
    A touch on it is a touch on the thing itself (`touch` in js/themes/cabin.js):
    whoever is there walks over first, and a second touch opens it right away.
@@ -38,7 +38,6 @@ const Signs = (function () {
     paint: { word: () => 'Pintar', fresh: () => Paint.fresh },
     write: { word: () => 'Escribir un libro', fresh: () => Books.fresh },
     garden: { word: () => garden() ? 'Cosechar' : 'Sembrar', fresh: () => Garden.fresh },
-    fish: { word: () => el.pond && el.pond.textContent || 'Pescar', fresh: () => false },
     library: { word: () => 'Leer mis libros', small: true },
     piano: { word: () => 'Tocar el piano', small: true },
     music: { word: q => q.on ? 'Apagar la música' : q.id === 'guitar' ? 'Tocar la guitarra' : 'Poner música', small: true },
@@ -46,24 +45,22 @@ const Signs = (function () {
     'closet-her': { picture: 'closet', word: () => 'Abrir tu armario', small: true },
     'closet-him': { picture: 'closet', word: () => 'Abrir el armario de él', small: true }
   };
-  const el = { pond: null }, shown = new Map(); let box = null, since = 9, t = 0;
+  const shown = new Map(); let box = null, since = 9, t = 0;
 
   const room = () => typeof Cabin !== 'undefined' && Cabin.inside && Weather.scene && Weather.scene.S.cabin || null;
   // The things that want a sign now, in pixels: x is the middle, y the upper edge
   function wanted(px, py) {
     if (Panels.current || Weather.cover || Stage.on || LoveNotes.open) return [];
     const R = room();
-    if (R) return Cabin.mine && !Cabin.decorating && !Cabin.busy && !R.map && !R.playing && R.view === 'room' && !R.chosen && !Family.open ? R.signs().filter(q => KIND[q.use]).map(q => ({ key: q.key, use: q.use, id: q.id, on: q.on, x: q.x * px, y: q.y * py, w: q.w * px })) : [];
-    // The rod at the pond is painted into the weather and has a door of its own (js/game/fishing/fishing.js)
-    const d = el.pond && el.pond.isConnected ? el.pond : el.pond = document.querySelector('.fish-door'); if (!d || d.hidden || Shell.holder()) return [];
-    const b = d.getBoundingClientRect(); return b.width ? [{ key: 'rod', use: 'fish', x: b.left + b.width / 2, y: b.top + 6, w: b.width, door: d }] : [];
+    // Only in the houses: the weathers stay clean. The rod says its own word under the mouse (js/game/fishing/fishing.js)
+    return !R ? [] : Cabin.mine && !Cabin.decorating && !Cabin.busy && !R.map && !R.playing && R.view === 'room' && !R.chosen && !Family.open ? R.signs().filter(q => KIND[q.use]).map(q => ({ key: q.key, use: q.use, id: q.id, on: q.on, x: q.x * px, y: q.y * py, w: q.w * px })) : [];
   }
 
   function make(q) {
     const k = KIND[q.use], b = document.createElement('button'), s = document.createElement('span'); b.type = 'button'; b.className = 'sign' + (k.small ? ' small' : ''); b.dataset.ui = ''; b.dataset.use = q.use;
     b.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true">' + PICTURE[k.picture || q.use] + '</svg>'; b.append(s); box.append(b);
     const n = { b, s, q, a: 0, x: null, y: null, size: k.small ? 32 : 40, phase: Math.random() * 6 };
-    b.addEventListener('click', () => { if (n.q.door) { n.q.door.click(); return; } const R = room(); if (R) R.touch(n.q.key); });
+    b.addEventListener('click', () => { const R = room(); if (R) R.touch(n.q.key); });
     b.addEventListener('pointerenter', () => { n.over = true; }); b.addEventListener('pointerleave', () => { n.over = false; });
     return n;
   }

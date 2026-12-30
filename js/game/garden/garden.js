@@ -66,7 +66,7 @@ const Garden = (function () {
   const PARTS = [['looks', 'Macetas'], ['foods', 'Tierra'], ['cans', 'Regaderas'], ['things', 'Adornos']]; let part = 'looks';
   function shed(keep, which) {
     const old = el.body.querySelector('.shop-list'), top = keep ? (old || el.body).scrollTop : 0; if (which) part = which; page('shed', 'Materiales', () => home()); const bar = make('div', 'tabs chess-tabs', el.body); bar.setAttribute('role', 'tablist'); for (const [k, n] of PARTS) { const b = button('chip', bar, n, () => { sound('tap', { power: 0.4 }); look = null; shed(false, k); el.body.querySelector('[aria-selected="true"]').focus({ preventScroll: true }); }); b.setAttribute('role', 'tab'); b.setAttribute('aria-selected', part === k); }
-    const C = WOL.counter(el.body, { coin: LEAF, have: () => P.leaves, lack: 'Se juntan cosechando y con los encargos.', poor() { say(W.poor, null, 'shy'); } }), L = C.list;
+    const C = WOL.counter(el.body, { coin: LEAF, have: () => P.leaves, lack: 'Se juntan cosechando y con los encargos.', poor() { say(W.poor, null, 'shy'); }, fine() { say(''); } }), L = C.list;
     // Not hers yet: a touch shows it, the button takes it
     const take = (x, then, fem) => { const b = el.body.querySelector('[data-id="' + x.id + '"]'); if (P.owns(x.id)) { C.show(null); then(); return; } sound('tap', { power: 0.5 }); look = null; shed.mark(); C.show(b, { name: x.name, price: x.leaves, fem, take() { if (P.buy(x.id) === 'poor') return; sound('twinkle'); say(one(W.bought), null, 'cheer'); then(); } }); }, back = id => { shed(true); const b = el.body.querySelector('[data-id="' + id + '"]'); if (b) b.focus({ preventScroll: true }); };
     shed.mark = () => {};
@@ -175,9 +175,10 @@ const Garden = (function () {
     // While she listens it does not grow; then it does, all at once
     still: (K, dt) => { const i = mine(); if (i >= 0 && P.step(P.pots[i]) < 4) P.hurry(i, -dt / 60); }, hurry: (K, dt) => { const i = mine(), q = P.pots[i]; if (q && P.step(q) < 4) { P.hurry(i, P.plant(q.k).min * dt / 6.5); if (P.step(q) === 4) P.hurry(i, 0, true); } }
   };
-  function front() { page('front', TOURS.garden.name); tour.front(el.body, n => picture(n, 'g-crop', 170, { id: LESSON }), n => { T.now = -1; tour.start(n); }); say(tour.begun ? TOURS.hello : TOURS.garden.hi, null, 'cheer'); }
+  function front() { page('front', TOURS.garden.name); tour.front(el.body, n => picture(n, 'g-crop', 170, { id: LESSON }), n => { T.now = -1; tour.start(n); }, played() && (() => { home(); say(TOURS.later); })); say(tour.begun ? TOURS.hello : TOURS.garden.hi, null, 'cheer'); }
   function last() { page('front', TOURS.garden.end.title); tour.last(el.body, n => picture(n, 'g-crop', 170, { id: LESSON }), () => home()); sound('win'); say(TOURS.garden.end.say, null, 'clap'); }
-  function offer() { say(TOURS.ask, [[TOURS.yes, () => { if (P.pots.slice(0, P.room).every(Boolean)) say(W.fullTour, null, 'shy'); else { T.now = -1; tour.start(0, true); } }, true], [TOURS.no, () => { tour.known(); say(TOURS.later); }]]); }
+  // It needs a free pot. With every one of them growing it waits for another day
+  const played = () => P.all > 0 || P.pots.some(Boolean), full = () => P.pots.slice(0, P.room).every(Boolean);
 
   /* ---------- Her hand ---------- */
 
@@ -238,7 +239,7 @@ const Garden = (function () {
   }
 
   N.open = function () {
-    if (Stage.on) return false; return Stage.open('jardin', { build, open() { ChessTable.reset(); ChessTable.decor = null; ChessTable.bare = true; ChessTable.seat('him', first); first = false; hand = pour = null; got = null; flies = []; puffs = []; was = []; pop = []; tick = 0; T.now = -1; size(innerWidth, innerHeight); if (tour.due(P.all > 0 || P.pots.some(Boolean))) { front(); tags(); return; } home(); tags(); say(P.ready ? one(W.ready) : P.all || P.pots.some(Boolean) ? one(W.open) : W.first); const b = el.body.querySelector('.grow-seeds button'); if (b) b.focus({ preventScroll: true }); if (tour.offer()) offer(); }, close() { tour.stop(); if (view === 'book') book.close(); view = ''; hand = pour = null; ChessTable.bare = false; say(''); jobs = []; }, draw(fb, S, dt) { ChessTable.draw(fb, S, dt); if (view === 'book') book.draw(fb, S); }, update, size, key });
+    if (Stage.on) return false; return Stage.open('jardin', { build, open() { ChessTable.reset(); ChessTable.decor = null; ChessTable.bare = true; ChessTable.seat('him', first); first = false; hand = pour = null; got = null; flies = []; puffs = []; was = []; pop = []; tick = 0; T.now = -1; size(innerWidth, innerHeight); if (tour.due() && (tour.begun || !full())) { front(); tags(); return; } home(); tags(); say(P.ready ? one(W.ready) : P.all || P.pots.some(Boolean) ? one(W.open) : W.first); const b = el.body.querySelector('.grow-seeds button'); if (b) b.focus({ preventScroll: true }); }, close() { tour.stop(); if (view === 'book') book.close(); view = ''; hand = pour = null; ChessTable.bare = false; say(''); jobs = []; }, draw(fb, S, dt) { ChessTable.draw(fb, S, dt); if (view === 'book') book.draw(fb, S); }, update, size, key });
   };
   N.seated = () => !(Panels.current || Stage.on || !Cabin.mine || Cabin.decorating || Weather.cover) && N.open(); N.close = () => Stage.close(); Object.defineProperty(N, 'fresh', { get: () => P.ready > 0 || !P.all && !P.pots.some(Boolean) }); Object.defineProperty(N, 'now', { get: () => ({ tour, view, el, hand, place, sel, SPOT, book, picks, notebook, pour, flies, G, E, work: { sow, care, harvest, plant, shed, home } }) });
   GameState.on('games', q => { if (q.all && Stage.name === 'jardin') Stage.close(); });

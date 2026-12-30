@@ -53,13 +53,15 @@
 
   /* ---------- Rods and floats ---------- */
 
-  Object.defineProperty(N, 'rod', { get: () => rodOf(N.lake ? bag().irod : bag().rod) }); Object.defineProperty(N, 'icerod', { get: () => bag().irod || 'pino' }); const wieldRod = r => { bag()[r.ice ? 'irod' : 'rod'] = r.id; }; N.has = id => bag().rods.includes(id); N.use = id => { if (N.has(id)) { wieldRod(rodOf(id)); keep(); } };
+  // What she is looking at in the box and is not hers yet: it is seen like her own, and nothing of it is kept
+  let trying = {}; N.tryOn = (part, id) => { trying = part ? { [part]: id } : {}; };
+  Object.defineProperty(N, 'rod', { get: () => rodOf(trying.rods || (N.lake ? bag().irod : bag().rod)) }); Object.defineProperty(N, 'icerod', { get: () => trying.rods && rodOf(trying.rods).ice ? trying.rods : bag().irod || 'pino' }); const wieldRod = r => { bag()[r.ice ? 'irod' : 'rod'] = r.id; }; N.has = id => bag().rods.includes(id); N.use = id => { if (N.has(id)) { wieldRod(rodOf(id)); keep(); } };
   const pay = n => { const d = bag(); if (d.pearl < n) return false; d.pearl -= n; return true; }; N.buy = function (id) { const r = rodOf(id), d = bag(); if (!r || N.has(id)) return 'ok'; if (!pay(r.pearls)) return 'poor'; d.rods.push(id); wieldRod(r); keep(); return 'ok'; };
   // Nets, lines, cloths and toys; also the floats that are bought. part: nets lines cloths toys floats
   const thing = (part, id) => (FISH[part] || []).find(q => q.id === id); N.owns = (part, id) => { const q = thing(part, id); return !!q && (q.pearls === 0 || !!bag().got[part + ':' + id]); };
   N.get = function (part, id) { const q = thing(part, id), d = bag(); if (!q || !q.pearls || N.owns(part, id)) return 'ok'; if (!pay(q.pearls)) return 'poor'; d.got[part + ':' + id] = 1; if (part === 'toys' || part === 'camp') d.toys[id] = 1; else if (part === 'floats') d.float = id; else d.with[part] = id; keep(); return 'ok'; };
-  N.with = part => thing(part, bag().with[part]) || FISH[part][0]; N.wield = (part, id) => { if (N.owns(part, id)) { bag().with[part] = id; keep(); } }; N.toy = (id, on) => { const d = bag(); if (on !== undefined && (N.owns('toys', id) || N.owns('camp', id))) { d.toys[id] = on ? 1 : 0; keep(); } return !!d.toys[id]; };
-  Object.defineProperty(N, 'float', { get: () => floatOf(bag().float) }); N.open = f => f.pearls ? N.owns('floats', f.id) : known(bag()) >= f.at; N.wear = id => { const f = floatOf(id); if (f && N.open(f)) { bag().float = id; keep(); } };
+  N.with = part => thing(part, trying[part] || bag().with[part]) || FISH[part][0]; N.wield = (part, id) => { if (N.owns(part, id)) { bag().with[part] = id; keep(); } }; N.toy = (id, on) => { const d = bag(); if (on !== undefined && (N.owns('toys', id) || N.owns('camp', id))) { d.toys[id] = on ? 1 : 0; keep(); } return !!d.toys[id] || trying.toys === id || trying.camp === id; };
+  Object.defineProperty(N, 'float', { get: () => floatOf(trying.floats || bag().float) }); N.open = f => f.pearls ? N.owns('floats', f.id) : known(bag()) >= f.at; N.wear = id => { const f = floatOf(id); if (f && N.open(f)) { bag().float = id; keep(); } };
 
   /* ---------- What is on the hook ---------- */
 

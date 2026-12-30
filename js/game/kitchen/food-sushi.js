@@ -3,13 +3,14 @@
    Everything of that chapter: what goes in, how it looks half done, and the dishes. The brushes: food.js.
    Looks that a recipe may ask for:
      tempura  { kind: 'shrimp' 'camote' 'broccoli' 'ahuyama' 'onion' 'icecream', coat, done }
-     maki, roll  { out: rice outside, crisp: fried, skin: 'sesame' 'masago', fill: [colours], top: 'salmon' 'avocado' 'tuna' 'shrimp' 'mix', sauce }
+     maki, roll  { out: rice outside, crisp: fried, skin: 'sesame' 'masago', fill: [colours], top: 'salmon' 'avocado' 'tuna' 'shrimp' 'eel' 'mango' 'mix',
+                sauce: a colour or two, rain }
      nigiri   { form: 0..1, top }     onigiri { form, nori }     temaki { shut }     bar { color }
    ======================================== */
 
 (function () {
   const D = KitchenArt.define, mix = KitchenArt.mix, TAU = Math.PI * 2, NORI = ['#0e1c18', '#23402f', '#4c6e56'], PINK = '#ff9a7c', GREEN = '#a8dc62', CRAB = '#ff6f5c', CHEESE = '#fff6dc';
-  const FISH = { salmon: ['#d9582c', '#ff9462', '#ffc9a8', '#ffe4d2'], tuna: ['#8f1a30', '#cf3a50', '#f0808c', '#f4a8b0'], avocado: ['#5f9a34', '#a8dc62', '#e4f7b0', '#dff2b4'], shrimp: ['#e07a5c', '#ffd8c8', '#fff4ee', '#ff8f70'], eel: ['#4a2010', '#8a4a22', '#c98244', '#6a3014'] };
+  const FISH = { salmon: ['#d9582c', '#ff9462', '#ffc9a8', '#ffe4d2'], tuna: ['#8f1a30', '#cf3a50', '#f0808c', '#f4a8b0'], avocado: ['#5f9a34', '#a8dc62', '#e4f7b0', '#dff2b4'], shrimp: ['#e07a5c', '#ffd8c8', '#fff4ee', '#ff8f70'], eel: ['#4a2010', '#8a4a22', '#c98244', '#6a3014'], mango: ['#e08a1c', '#ffb934', '#ffe48c', '#ffd668'] };
   const drum = (B, x, y, rx, ry, h, side, top) => { B.path([[x - rx, y], [x - rx, y + h], [x - rx, y + h + ry * 1.3, x, y + h + ry * 1.3], [x + rx, y + h + ry * 1.3, x + rx, y + h], [x + rx, y]], Array.isArray(side) ? B.linear(x - rx, y, x + rx, y + h, ...side) : side); B.oval(x, y, rx, ry, top); };
 
   /* ---------- The crust ---------- */
@@ -36,7 +37,7 @@
   D('crab', 170, 44, (c, o, B) => { B.box(8, 10, 154, 26, 9, ['#d8c4ba', '#fff4ee', '#ffffff']); B.box(8, 8, 154, 13, 6, ['#d8402c', '#ff7a5c', '#ffb09a']); for (let i = 0; i < 6; i++) B.line([[24 + i * 24, 24], [36 + i * 24, 33]], 2.4, '#e8cfc4'); });
   D('bar', 170, 44, (c, o, B) => { const k = o.color || CHEESE; B.box(8, 10, 154, 26, 7, [mix(k, '#5a2a18', 0.35), k, mix(k, '#ffffff', 0.6)]); B.line([[18, 15], [148, 15]], 4, mix(k, '#ffffff', 0.7)); });
   D('ebi', 180, 60, (c, o, B) => { tail(B, 134, 30); for (const x of [24, 48, 74, 100, 124]) crust(B, x, 30, 21, 17, 0.75, x); });
-  D('tuna', 140, 80, (c, o, B) => { B.shade(70, 72, 58, 8, 0.4); B.path([[8, 30], [30, 8, 128, 12], [136, 44], [110, 68, 20, 66]], B.linear(10, 10, 130, 70, '#f0808c', '#c83048', '#7e1428')); for (let i = 0; i < 5; i++) B.line([[24 + i * 22, 18], [34 + i * 22, 58]], 3, '#f7a4ac'); });
+  D('tuna', 140, 80, (c, o, B) => { B.shade(70, 70, 60, 7, 0.4); B.path([[8, 30], [100, 10], [134, 28], [134, 52], [40, 72], [8, 54]], '#7e1428'); B.path([[8, 30], [100, 10], [134, 28], [40, 50]], '#dc5468'); for (let i = 0; i < 5; i++) B.line([[26 + i * 20, 27 - i * 4], [42 + i * 19, 47 - i * 4]], 2.4, '#f0909c'); B.path([[8, 30], [40, 50], [40, 72], [8, 54]], '#b22a42'); });
   D('sesame', 100, 90, (c, o, B) => { B.shade(50, 80, 40, 8, 0.4); B.path([[8, 40], [92, 40], [76, 80], [24, 80]], B.linear(8, 40, 92, 80, '#a9d2ee', '#5f97c4', '#2f5f8c')); B.oval(50, 40, 42, 15, '#e8d8b4'); B.dots(34, 4, (i, a, b, d) => { const f = a * TAU, r = Math.sqrt(b) * 0.9; B.oval(50 + Math.cos(f) * 38 * r, 38 + Math.sin(f) * 12 * r, 3, 2, i % 3 ? '#fff6dc' : '#3a2a24', d * 3); }); });
 
   /* ---------- Rolls ---------- */
@@ -48,7 +49,9 @@
     else drum(B, x, y, rx, ry, h, ['#4c6e56', '#1c332a', '#0e1c18'], '#1c332a');
     if (!o.out) B.oval(x, y, rx * 0.88, ry * 0.86, o.crisp ? '#20382e' : '#ffffff'); if (o.crisp) B.oval(x, y, rx * 0.78, ry * 0.75, '#ffffff'); if (o.out) B.oval(x, y, rx * 0.66, ry * 0.64, '#1c332a').oval(x, y, rx * 0.56, ry * 0.53, '#fff8ee');
     const r = o.out ? 0.3 : 0.32; fill.forEach((f, i) => { const a = i / fill.length * TAU + 0.6, u = fill.length > 1 ? 0.27 : 0; B.oval(x + Math.cos(a) * rx * u, y + Math.sin(a) * ry * u, rx * r, ry * r, mix(f, '#401018', 0.25)).oval(x + Math.cos(a) * rx * u - k, y + Math.sin(a) * ry * u - k, rx * r * 0.84, ry * r * 0.8, f); });
-    if (o.top && o.top !== 'mix') cover(B, x, y - 3 * k, rx * 1.02, ry * 0.94, o.top, h * 0.34); if (o.sauce) B.line([[x - rx * 0.8, y - 5 * k], [x - rx * 0.3, y + 9 * k], [x + rx * 0.1, y - 7 * k], [x + rx * 0.5, y + 8 * k], [x + rx * 0.86, y - 4 * k]], 4.4 * k, o.sauce);
+    if (o.top && o.top !== 'mix') cover(B, x, y - 3 * k, rx * 1.02, ry * 0.94, o.top, h * 0.34); [].concat(o.sauce || []).forEach((q, i) => { const v = i ? -1 : 1, u = y + i * 2 * k; B.line([[x - rx * 0.8, u - 5 * k * v], [x - rx * 0.3, u + 9 * k * v], [x + rx * 0.1, u - 7 * k * v], [x + rx * 0.5, u + 8 * k * v], [x + rx * 0.86, u - 4 * k * v]], 4.4 * k, q); });
+    // What was strewn over it: { rain: [colour, colour, long] }
+    if (o.rain) B.dots(16, x | 0, (i, a, b, d) => { const f = a * TAU, r = Math.sqrt(b) * 0.88, X = x + Math.cos(f) * rx * r, Y = y - 3 * k + Math.sin(f) * ry * r; if (o.rain[2]) B.line([[X, Y], [X + (3 + d * 3) * k, Y - (d - 0.3) * 6 * k]], 3 * k, o.rain[i & 1]); else B.oval(X, Y, 2.8 * k, 1.9 * k, o.rain[i & 1], d * 3); });
     if (o.top === 'salmon' || o.crown) B.dots(7, 3, (i, a, b) => B.oval(x - 8 * k + a * 16 * k, y - 7 * k + b * 7 * k, 2.8 * k, 2.4 * k, '#ff8a2c'));
   }
   D('maki', 90, 90, (c, o, B) => { B.shade(45, 80, 36, 8, 0.45); slice(B, 45, 34, 1, o); });
@@ -58,7 +61,7 @@
     else if (o.out) { B.box(14, 14, 382, 88, 40, ['#c9baa8', '#f6eee4', '#ffffff']); B.dots(o.skin ? 120 : 40, 5, (i, a, b, d) => B.oval(30 + a * 340, 20 + b * 76, o.skin === 'masago' ? 4 : 5, 2.6, o.skin === 'masago' ? i & 1 ? '#ff8a2c' : '#ffb45c' : o.skin ? i % 3 ? '#e2c48c' : '#33241e' : '#ddd0c2', d * 3)); }
     else { B.box(14, 14, 382, 88, 40, NORI); B.line([[46, 30], [356, 30]], 6, 'rgba(190,226,196,.35)'); }
     if (o.top) { const l = o.top === 'mix' ? ['salmon', 'avocado', 'tuna', 'salmon', 'avocado', 'tuna'] : Array(6).fill(o.top); l.forEach((t, i) => { const f = FISH[t], x = 40 + i * 54; B.path([[x, 72], [x + 2, 6, x + 34, 8], [x + 62, 10, x + 58, 74], [x + 30, 84, x, 72]], B.linear(x, 8, x + 58, 76, f[2], f[1], f[0])); B.line([[x + 14, 16], [x + 20, 44, x + 14, 70]], 4, f[3]).line([[x + 36, 14], [x + 42, 44, x + 36, 72]], 4, f[3]); }); }
-    B.oval(384, 58, 26, 42, end).oval(384, 58, 21, 36, o.out || o.crisp ? '#1c332a' : '#ffffff'); if (o.out || o.crisp) B.oval(384, 58, 17, 30, '#ffffff'); fill.forEach((f, i) => { const y = 58 + (i - (fill.length - 1) / 2) * 17; B.oval(384 + (i & 1 ? 4 : -4), y, 8, 10, f); });
+    if (o.shut) return; B.oval(384, 58, 26, 42, end).oval(384, 58, 21, 36, o.out || o.crisp ? '#1c332a' : '#ffffff'); if (o.out || o.crisp) B.oval(384, 58, 17, 30, '#ffffff'); fill.forEach((f, i) => { const y = 58 + (i - (fill.length - 1) / 2) * 17; B.oval(384 + (i & 1 ? 4 : -4), y, 8, 10, f); });
   });
   // Rice pressed in the hand, and what lies on it
   D('nigiri', 160, 100, (c, o, B) => { const f = o.form === undefined ? 1 : o.form, t = o.top; B.shade(80, 88, 62, 9, 0.45); const rx = 44 + 18 * f, ry = 32 - 6 * f, y = 56 + 4 * f; B.ball(80, y, rx, ry, ['#c9baa8', '#f6eee4', '#ffffff']); B.dots(34, 4, (i, a, b, d) => { const g = a * TAU, r = Math.sqrt(b) * 0.92; B.oval(80 + Math.cos(g) * rx * r, y + Math.sin(g) * ry * r, 5, 2.6, i & 1 ? '#ffffff' : '#ddd0c2', d * 3); }); if (!t) return; const q = FISH[t]; if (t === 'shrimp') tail(B, 128, 42); B.path([[10, 58], [16, 16, 80, 14], [146, 16, 150, 54], [118, 52, 80, 48], [40, 52, 10, 58]], B.linear(14, 16, 146, 60, q[2], q[1], q[0])); for (let i = 0; i < 6; i++) B.line([[30 + i * 20, 24 + Math.abs(i - 2.5) * 3], [24 + i * 20, 48]], 4.4, q[3]); if (t === 'eel' || o.band) B.path([[70, 14], [90, 14], [92, 82], [68, 82]], '#1c332a'); });
@@ -76,6 +79,11 @@
   const sticks = B => B.line([[250, 220], [394, 100]], 7, '#e6b377').line([[272, 224], [399, 116]], 7, '#c98d52'), wasabi = (B, x, y) => { B.ball(x, y, 15, 10, ['#5a8a34', '#9cc85c', '#e4f7b0']); for (let i = 0; i < 3; i++) B.oval(x + 26 + i * 9, y + 5 + (i & 1) * 4, 9, 5, i & 1 ? '#ffd0cc' : '#f7a8a4', 0.4); };
   const rolls = (B, o, n1, n2) => { slate(B); for (let i = 0; i < 4; i++) slice(B, 72 + i * 76, 116, 1.08, o); for (let i = 0; i < 3; i++) slice(B, 60 + i * 80, 170, 1.14, o); B.dish('soy', 338, 166, 80); sticks(B); wasabi(B, 292, 198); void n1; void n2; };
   const steam = (B, x, y) => { for (const [a, b] of [[-26, 0], [4, -12], [32, 2]]) B.line([[x + a, y + b], [x + a - 12, y + b - 16, x + a, y + b - 30], [x + a + 11, y + b - 44, x + a, y + b - 58]], 5, 'rgba(255,248,240,.34)'); };
+  // Hers, as she chose it: js/data/kitchen-own.js
+  D('own-sushi', 400, 270, (c, o, B) => {
+    const P = (id, k) => (o[id] || []).map(q => OWN_FOOD.sushi.parts.find(p => p.id === id).of.find(y => y[0] === q)).filter(Boolean).map(k), form = P('forma', q => q[2][2])[0] || {}, tops = P('encima', q => q[2][2].of), sauce = P('salsa', q => q[2]), rain = P('lluvia', q => [q[2], q[0] === 'ajonjoli' ? '#4a3428' : mix(q[2], '#ffffff', 0.45), q[0] === 'cebollin' || q[0] === 'crocantico' ? 1 : 0])[0], one = i => Object.assign({}, form, { fill: P('dentro', q => q[3]), sauce, rain }, tops.length ? { top: tops[i % tops.length] } : null);
+    slate(B); for (let i = 0; i < 4; i++) slice(B, 66 + i * 80, 112, 1.16, one(i)); for (let i = 0; i < 3; i++) slice(B, 58 + i * 86, 170, 1.26, one(i + 1)); B.dish('soy', 344, 166, 78); sticks(B); wasabi(B, 296, 200);
+  });
   D('d-ebi', 400, 270, (c, o, B) => { B.dish('plate', 200, 170, 396, 0, { tone: 'night' }); for (const [x, y, t] of [[122, 128, -0.5], [176, 118, -0.42], [232, 116, -0.34], [140, 168, -0.3], [206, 164, -0.22]]) B.dish('ebi', x, y, 152, t); B.dish('soy', 320, 190, 86); B.dish('lemon', 82, 206, 48); B.ball(268, 206, 17, 11, ['#d8ccc0', '#fff8ee', '#ffffff']); steam(B, 180, 78); });
   D('d-verduras', 400, 270, (c, o, B) => { slate(B); [['camote', 110, 160, 0.1], ['ahuyama', 196, 176, -0.1], ['broccoli', 144, 112, 0], ['onion', 252, 146, 0.1], ['camote', 212, 116, -0.2], ['broccoli', 278, 108, 0.1], ['ahuyama', 116, 200, 0]].forEach(([k, x, y, t]) => B.dish('tempura', x, y, 106, t, { kind: k, coat: 1, done: 0.8 })); B.dish('soy', 322, 192, 86); steam(B, 200, 72); });
   D('d-ebiroll', 400, 270, (c, o, B) => rolls(B, { out: 1, skin: 'sesame', fill: ['#efae42', GREEN, '#ffc4b0'] }));

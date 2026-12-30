@@ -13,7 +13,7 @@
      tour.front(body, picture, go)  the first page: what is coming, and one button. picture(parent) or null     tour.last(body, picture, go)
      tour.start(chapter)   tour.to(chapter)   tour.stop()   tour.tick(dt)   tour.aside(text)   something said in the middle of a step
      tour.on   tour.mine   it is the tour that speaks   tour.hold   the game stands still while she reads
-     tour.due(played)      does it have to be shown? played: she knows this already     tour.begun  the chapter to go on with
+     tour.due()            does it have to be shown? Always, until it is done     tour.begun  the chapter to go on with
      tour.plan(body)       the chapters as a list, in place of what she has not been shown yet
 
    A step: { say, look, until | next, hand, hold, go, tick, tap, rest, need, or, id, when }
@@ -30,7 +30,8 @@ WOL.makeTour = function (o) {
   const D = TOURS[o.name], K = o.K, N = { on: false, mine: false }, make = (tag, cls, parent, text) => { const n = document.createElement(tag); if (cls) n.className = cls; if (text !== undefined) n.textContent = text; if (parent) parent.append(n); return n; };
   let all = [], ch = 0, at = -1, step = null, t = 0, met = 0, shown = null, aside = 0, tapped = false, focus = 0, slow = 0, again = false, ring = null, line = null;
   const val = v => typeof v === 'function' ? v(K) : v, bag = () => { const b = o.bag(); if (!b.tour || typeof b.tour !== 'object') b.tour = {}; return b.tour; };
-  N.due = played => { const s = o.bag().tour; return s && typeof s === 'object' ? !s.done : !played; }; N.offer = () => !o.bag().tour; Object.defineProperty(N, 'begun', { get: () => { const s = o.bag().tour; return s && !s.done && s.at > 0 && s.at < D.names.length ? Math.floor(s.at) : 0; } });
+  // Nobody goes without it. Whoever has played before it was there may say on the first page that she knows it already
+  N.due = () => { const s = o.bag().tour; return !(s && s.done); }; Object.defineProperty(N, 'begun', { get: () => { const s = o.bag().tour; return s && !s.done && s.at > 0 && s.at < D.names.length ? Math.floor(s.at) : 0; } });
   N.finished = () => !!(o.bag().tour && o.bag().tour.done); N.known = () => { bag().done = 1; o.keep(); };
 
   /* ---------- What he means ---------- */
@@ -87,7 +88,7 @@ WOL.makeTour = function (o) {
 
   function list(body, done, now) { const l = make('ol', 'cook-todo tour-plan', body); D.names.forEach((x, i) => { const li = make('li', i < done ? 'done' : i === now ? 'now' : '', l); make('span', '', li, x); }); return l; }
   N.plan = body => { body.replaceChildren(); list(body, ch, ch); };
-  N.front = function (body, picture, go) { const from = N.begun; body.classList.add('tour-page'); if (picture) picture(make('div', 'tour-art', body)); make('p', '', body, from ? TOURS.back : D.about); list(body, from, from); const b = make('button', 'chess-big main', body); b.type = 'button'; make('b', '', b, from ? TOURS.go2 : TOURS.go); make('span', '', b, from ? D.names[from] : D.sub); b.addEventListener('click', () => go(from)); b.focus({ preventScroll: true }); };
+  N.front = function (body, picture, go, played) { const from = N.begun; body.classList.add('tour-page'); if (picture) picture(make('div', 'tour-art', body)); make('p', '', body, from ? TOURS.back : D.about); list(body, from, from); const b = make('button', 'chess-big main', body); b.type = 'button'; make('b', '', b, from ? TOURS.go2 : TOURS.go); make('span', '', b, from ? D.names[from] : D.sub); b.addEventListener('click', () => go(from)); if (played) { const k = make('button', 'tour-again', body, TOURS.know); k.type = 'button'; k.addEventListener('click', () => { N.known(); played(); }); } b.focus({ preventScroll: true }); };
   N.last = function (body, picture, go) { body.classList.add('tour-page'); if (picture) picture(make('div', 'tour-art', body)); make('p', '', body, D.end.about); list(body, D.names.length, -1); const b = make('button', 'chess-big main', body); b.type = 'button'; make('b', '', b, D.end.go); make('span', '', b, D.end.sub); b.addEventListener('click', go); b.focus({ preventScroll: true }); };
   // Down in the card, for whoever wants to see it once more
   N.link = (body, go) => { const b = make('button', 'tour-again', body, TOURS.again); b.type = 'button'; b.addEventListener('click', go); return b; };

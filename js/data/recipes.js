@@ -37,6 +37,9 @@
      serve                             always the last one, it is added by itself
    ======================================== */
 
+// What is in the tacos, for when they are folded
+const TACO = { tone: '#f7dca0', green: 1, in: [['ground', 72, { done: 1 }], ['cube-onion', 42], ['avocado-slice', 58], ['shred', 48]] };
+
 const RECIPES = [
   { id: 'huevos', name: 'Huevos fritos', art: 'eggs', about: 'El primero que aprende uno. Si te sale este, te salen todos.', note: 'No te preocupes: ya sé que la yema no te gusta. Yo me la como por ti.', end: 'La clara para ti y la yema para mí. Por eso somos tan buen equipo.', list: ['2 huevos', 'Un poquito de aceite', 'Sal'], steps: [
     { v: 'pour', at: 'pan', from: 'bottle', look: { color: '#e8b830' }, color: '#f0c850', oil: 1, t: 'Echa el aceite', say: 'Un chorrito de aceite. Mantén presionado.' },
@@ -92,7 +95,7 @@ const RECIPES = [
     { v: 'fry', at: 'comal', n: 3, art: 'tortilla', w: 142, flip: true, t: 'Calienta las tortillas', say: 'Calienta las tortillas, unos segundos por lado.' },
     { v: 'place', at: 'tortillas', n: 12, what: [['ground', 70, { done: 1 }], ['ground', 70, { done: 1 }], ['ground', 70, { done: 1 }], ['cube-onion', 40], ['cube-onion', 40], ['cube-onion', 40], ['avocado-slice', 58], ['avocado-slice', 58], ['avocado-slice', 58], ['shred', 46], ['shred', 46], ['shred', 46]], t: 'Rellénalos', say: 'Carne, cebolla, aguacate y queso: de todo en cada uno.' },
     { v: 'sprinkle', at: 'tortillas', keep: true, color: '#5fa83c', color2: '#9fd268', glyph: '*', tool: 'cilantro', much: 0.7, t: 'Cilantro', say: 'Una lluvia de cilantro.' },
-    { v: 'dress', at: 'board', n: 3, art: 'taco', w: 200, from: { shut: 0 }, to: { shut: 1 }, sound: 'pat', secs: 0.5, t: 'Dóblalos', say: 'Y se doblan. Con cariño.' }] },
+    { v: 'dress', at: 'board', n: 3, art: 'taco', w: 218, from: Object.assign({ shut: 0 }, TACO), to: Object.assign({ shut: 1 }, TACO), sound: 'pat', secs: 0.5, t: 'Dóblalos', say: 'Y se doblan. Con cariño.' }] },
 
   { id: 'hamburguesa', name: 'Hamburguesa', art: 'burger', after: 3, about: 'Más alta que la boca. Esa es la idea.', end: 'No hay forma elegante de comerse esto.', list: ['Carne molida', 'Pan', 'Queso', 'Tomate', 'Lechuga', '2 papas, para las papitas', 'Sal y pimienta'], steps: [
     { v: 'chop', what: [['potato', 'stick', 5], ['tomato', 'tomato-slice', 4]], t: 'Corta papas y tomate', say: 'Las papas en palitos y el tomate en ruedas.' },
@@ -162,7 +165,7 @@ const RECIPES = [
     { v: 'place', at: 'platter', n: 9, each: true, what: [['rice', 186], ['beans', 186], ['ground', 158, { done: 1 }], ['chicharron', 180], ['chorizo', 168], ['yolk', 134], ['tajada', 128], ['avocado-row', 118], ['disc', 122, { color: '#f6d99a', edge: '#c98a3c', spots: 1, done: 1 }]], t: 'Sirve la bandeja', say: 'A ver si cabe todo. Siempre cabe.' }] },
 
   { id: 'picada', name: 'Picada para dos', art: 'picada', after: 9, about: 'Una tabla, dos tenedores y ningún afán.', end: 'La última papita criolla la peleamos.', list: ['Pollo y carne', 'Chorizo y morcilla', 'Nachos', 'Mazorca salada', 'Papa criolla', 'Guacamole y ají'], steps: [
-    { v: 'chop', what: [['chorizo', 'coin', 4], ['corn', 'corn-bit', 3], ['avocado', 'avocado-slice', 3]], t: 'Corta', say: 'En bocados, para picar.' },
+    { v: 'chop', what: [['chorizo', 'coin', 4, null, { of: 'chorizo' }], ['corn', 'corn-bit', 3], ['avocado', 'avocado-slice', 3]], t: 'Corta', say: 'En bocados, para picar.' },
     { v: 'fry', at: 'comal', n: 4, art: 'beef', w: 118, flip: true, t: 'La carne', say: 'La carne a la parrilla.' },
     { v: 'fry', at: 'comal', n: 4, art: 'chicken', w: 118, flip: true, t: 'El pollo', say: 'El pollo, con su marquita de parrilla.' },
     { v: 'fry', at: 'comal', n: 4, art: 'morcilla', w: 124, flip: true, t: 'La morcilla', say: 'La morcilla. Los valientes primero.' },

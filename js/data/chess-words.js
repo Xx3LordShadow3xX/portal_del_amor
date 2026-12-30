@@ -52,7 +52,9 @@ const CHESS_WORDS = {
 
   // At the lessons
   yes: ['Eso.', 'Exacto.', 'Así es.', 'Muy bien.', 'Perfecto, mi vida.', 'Eso es.'],
-  almost: ['Esa también se puede. Ahora busca la otra.', 'No está mal, pero hay algo mejor.'],
+  almost: ['Esa se puede jugar, pero ahora practicamos otra. Lee otra vez, con calma.', 'Esa no es la que buscamos. Te la devuelvo.'],
+  // She chose another piece for her pawn: it is allowed, and this is what it is good for
+  crown: { 2: 'Un caballo, qué original. Se puede, y a veces hasta conviene, porque salta. Pero casi siempre es mejor la reina.', 3: 'Un alfil. Se puede. Eso sí, la reina camina igual que él y mucho más: casi siempre conviene ella.', 4: 'Una torre. Se puede, y es muy fuerte. La reina hace lo mismo y además va en diagonal: casi siempre conviene ella.' },
   punish: ['Mira lo que puede hacer {mine}.', 'Ojo con {mine}.'],
   stale: 'Así mi rey queda ahogado y es empate. Busca otra.',
   notMate: 'Es jaque, pero todavía me escapo.', nudge: 'Con calma. Mira otra vez.', together: 'Vamos juntos: sigue la flecha.',
@@ -132,7 +134,7 @@ const CHESS_WORDS = {
     mates: ['Jaque mate. Mi rey no tenía a dónde ir.', 'Jaque mate, y qué bonito quedó.', 'Mate. Así me ganas cualquier día.'], full: 'Terminaste todos los de {x}. Todos. Estoy muy orgulloso de ti.',
     why: {
       fork: 'Era un tenedor: {yours} atacaba al tiempo a {a} y a {b}, y yo solo podía salvar una.', pin: 'Era una clavada: {mine} no se podía quitar, porque detrás estaba {behind}.', stuck: '{mine} parecía cuidar ahí, pero no se podía quitar: detrás estaba {behind}.', open: 'Al moverse {front}, {yours} quedó mirando a {mine}. Dos jugadas en una.',
-      pieza: 'Me quedé con una pieza menos, y ya no la recupero.', salvar: 'Era la única que te sacaba del problema.', promo: 'Desde aquí tu peón llega hasta el fondo y nadie lo para. Mira.', crowned: 'Tu peón llegó, y con una reina así ya está ganada.', gain: 'Con esa ventaja, el final ya es tuyo.', mate: 'Y de aquí ya sale el mate. Mira.'
+      pieza: 'Me quedé con una pieza menos, y ya no la recupero.', salvar: 'Era la única que te sacaba del problema.', promo: 'Desde aquí tu peón llega hasta el fondo y nadie lo para. Mira.', crowned: 'Tu peón llegó, y con una pieza así ya está ganada.', gain: 'Con esa ventaja, el final ya es tuyo.', mate: 'Y de aquí ya sale el mate. Mira.'
     }
   },
 
