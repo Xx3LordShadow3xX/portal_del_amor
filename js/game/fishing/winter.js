@@ -92,8 +92,15 @@
     else if (o.id === 'cascada') { for (const [x, y, rx, ry] of [[58, 124, 56, 32], [176, 128, 60, 28], [116, 104, 50, 44]]) { b.oval(x, y, rx, ry, '#2c3850'); b.oval(x - 5, y - 6, rx * 0.86, ry * 0.76, '#4c5c78'); b.oval(x - 12, y - 14, rx * 0.5, ry * 0.34, '#7c90ac'); } b.dots(14, 3, (i, p, q) => b.oval(20 + p * 200, 80 + q * 64, 7, 4, '#4c8c78')); }
     else { b.oval(120, 140, 104, 22, '#28344c'); for (const [x, y, s, q] of [[52, 128, 0.8, '#8ce8ff'], [104, 122, 1.2, '#b8a4ff'], [150, 126, 1, '#8cffd8'], [194, 130, 0.76, '#8ce8ff']]) { b.oval(x, y - 24 * s, 28 * s, 38 * s, mix(q, '#1c2c4c', 0.7)); b.path([[x - 13 * s, y + 10 * s], [x - 10 * s, y - 28 * s], [x, y - 56 * s], [x + 11 * s, y - 26 * s], [x + 13 * s, y + 10 * s]], mix(q, '#2c4c8c', 0.35)); b.path([[x - 9 * s, y + 8 * s], [x - 7 * s, y - 26 * s], [x, y - 52 * s], [x + 1 * s, y + 8 * s]], q); b.line([[x - 2 * s, y - 40 * s], [x - 3 * s, y]], 2.6 * s, '#ffffff'); } }
   });
-  // As the fish see them: his short hair, her long one, and two woollen hats
-  A.define('i-heads', 200, 90, (c, o, b) => { const D = '#141c40', E = '#5c7cc0'; for (const [x, s] of [[62, 1], [138, -1]]) { b.oval(x, 54, 30, 33, E); b.oval(x + s * 2, 56, 29, 32, D); if (s < 0) { b.path([[x + 22, 40], [x + 40, 62, x + 34, 94], [x + 12, 94]], D); b.path([[x - 24, 44], [x - 34, 66, x - 30, 94], [x - 12, 94]], D); } b.path([[x - 33, 44], [x - 30, 12, x, 10], [x + 30, 12, x + 33, 44], [x, 34, x - 33, 44]], s > 0 ? '#c89a3c' : '#c83c5c'); b.oval(x, 9, 9, 8, '#e8eeff'); b.oval(x - 9, 60, 3.4, 4.4, '#a8c8f8'); b.oval(x + 11, 60, 3.4, 4.4, '#a8c8f8'); b.line([[x - 7, 72], [x, 77, x + 8, 72]], 3, '#a8c8f8'); } });
+  // As the fish see them: his curls, her long hair hanging down, two woollen hats, and the blue of the water over it all
+  A.define('i-heads', 200, 90, (c, o, b) => { for (const [x, s] of [[62, 1], [138, -1]]) {
+    const H = s > 0 ? '#34293c' : '#1c1a30', R = s > 0 ? '#6a587c' : '#4c5488', skin = b.linear(x, 34, x, 90, '#8c86a8', '#c4a6ae', '#e4c4bc');
+    if (s < 0) { b.path([[x - 24, 34], [x - 40, 60, x - 32, 95], [x + 32, 95], [x + 40, 60, x + 24, 34]], H); b.line([[x - 30, 50], [x - 34, 70, x - 28, 92]], 2.6, R); b.line([[x + 30, 50], [x + 34, 70, x + 28, 92]], 2.6, R); }
+    else for (const [u, v, r] of [[-29, 42, 8], [-32, 53, 8], [-31, 64, 7], [29, 42, 8], [32, 53, 8], [31, 64, 7]]) { b.oval(x + u, v, r, r, H); b.oval(x + u * 1.04, v - 2, r * 0.5, r * 0.34, R); }
+    b.oval(x, 59, 26, 28, skin); b.oval(x - 14, 68, 5, 3.2, 'rgba(226,120,140,.5)'); b.oval(x + 14, 68, 5, 3.2, 'rgba(226,120,140,.5)');
+    if (s > 0) for (const [u, v, r] of [[-18, 38, 9], [-7, 36, 8], [8, 36, 8], [19, 38, 9]]) b.oval(x + u, v, r, r * 0.8, H); else { b.path([[x - 26, 34], [x - 25, 58, x - 23, 72], [x - 20, 46, x - 1, 34]], H); b.path([[x + 26, 34], [x + 25, 58, x + 23, 72], [x + 20, 46, x + 1, 34]], H); }
+    b.path([[x - 33, 40], [x - 30, 10, x, 8], [x + 30, 10, x + 33, 40], [x, 29, x - 33, 40]], s > 0 ? '#c89a3c' : '#c83c5c'); b.line([[x - 32, 38], [x, 27, x + 32, 38]], 6, s > 0 ? '#e8c068' : '#e86484'); b.oval(x, 8, 9, 8, '#e8eeff');
+    b.oval(x - 10, 57, 4.2, 5.6, '#1c1830'); b.oval(x + 10, 57, 4.2, 5.6, '#1c1830'); b.line([[x - 7, 73], [x, 79, x + 7, 73]], 3.4, '#8c3c54'); } });
 
   /* ---------- The hole: tools and ice ---------- */
 

@@ -64,7 +64,7 @@ const ChessBoard = (function () {
     play(m, cells, o) {
       o = o || {}; const a = m & 127, b = m >> 7 & 127, promo = m >> 14 & 7, take = m & 1 << 17, pass = m & 1 << 19, castle = m & 1 << 20, man = this.man(a), long = calm.matches ? 0.01 : o.carried ? 0.09 : o.slow ? 0.62 : 0.3; if (!man) { this.place(cells); return 0; }
       const vs = take ? (pass ? (a & 0x70) | (b & 7) : b) : -1, victim = take ? this.men.find(x => x.sq === vs && x !== man) : null; if (victim) { this.men.splice(this.men.indexOf(victim), 1); victim.away = -long * 0.62; victim.dir = (victim.p >> 3 ? 1 : -1) * (this.flip ? -1 : 1); this.gone.push(victim); }
-      const start = man.hold || null; man.sq = b; man.go = { a, b, t: 0, long, hop: (man.p & 7) === 2 || o.slow ? 0.42 : 0.1, start }; man.hold = null; if (promo) man.go.then = promo | man.p & 8;
+      const start = man.hold || null; man.sq = b; man.go = { a, b, t: 0, long, hop: o.carried ? 0 : (man.p & 7) === 2 || o.slow ? 0.42 : 0.1, start }; man.hold = null; if (promo) man.go.then = promo | man.p & 8;
       if (castle) { const low = b < a, r = this.man(low ? a - 4 : a + 3); if (r) { const x = r.sq; r.sq = low ? a - 1 : a + 1; r.go = { a: x, b: r.sq, t: calm.matches ? 0 : -long * 0.5, long, hop: 0.5 }; } }
       this.after = cells.slice ? cells.slice() : cells; this.sel = -1; this.moves = []; this.touch(); return long;
     }
@@ -141,8 +141,9 @@ const ChessBoard = (function () {
 
     tick(dt) {
       if (!this.w) return false; this.t += dt; let live = false;
-      for (const m of this.men) { if (m.show < 1) { m.show = Math.min(1, m.show + dt / 0.22); live = true; } if (m.hold && m.off && m.off.k > 0) { m.off.k = Math.max(0, m.off.k - dt / 0.11); live = true; } if (m.go) { live = true; m.go.t += dt; if (m.go.t >= m.go.long) { if (m.go.then) m.p = m.go.then; const mine = m.go.a !== m.go.b; m.go = null; if (mine && this.ask.landed) this.ask.landed(m.sq, !this.busy); if (!this.busy && this.after) { const c = this.after; this.after = null; if (this.men.some(x => c[x.sq] !== x.p)) this.place(c); } } } const want = m.sq === this.sel || m.hold ? 1 : 0; if (Math.abs(m.up - want) > 0.004) { m.up += (want - m.up) * Math.min(1, dt * 16); live = true; } else m.up = want; }
-      if (this.gone.length) { live = true; this.gone = this.gone.filter(m => (m.away += dt) < 0.36); }
+      for (const m of this.men) { if (m.show < 1) { m.show = Math.min(1, m.show + dt / 0.22); live = true; } if (m.hold && m.off && m.off.k > 0) { m.off.k = Math.max(0, m.off.k - dt / 0.11); live = true; } if (m.go) { live = true; m.go.t += dt; if (m.go.t >= m.go.long) { if (m.go.then) m.p = m.go.then; const mine = m.go.a !== m.go.b; m.go = null; if (mine && !calm.matches) m.land = 1; if (mine && this.ask.landed) this.ask.landed(m.sq, !this.busy); if (!this.busy && this.after) { const c = this.after; this.after = null; if (this.men.some(x => c[x.sq] !== x.p)) this.place(c); } } } const want = m.sq === this.sel || m.hold ? 1 : 0; if (Math.abs(m.up - want) > 0.004) { m.up += (want - m.up) * Math.min(1, dt * 16); live = true; } else m.up = want; }
+      if (this.gone.length) { live = true; this.gone = this.gone.filter(m => (m.away += dt) < 0.42); }
+      for (const m of this.men) if (m.land > 0) { m.land = Math.max(0, m.land - dt / 0.2); live = true; }
       const mk = this.marks; if (mk.arrows && mk.arrows.length || mk.hearts && mk.hearts.length || mk.glow && mk.glow.length || mk.check !== undefined && mk.check >= 0) if ((this.pulse = (this.pulse || 0) + dt) > 0.045) { this.pulse = 0; live = true; }
       if (this.waiting && Z.work(9)) { this.waiting = false; live = true; } if (!live && !this.dirty) return false; this.dirty = false; this.paint(); return true;
     }
@@ -160,18 +161,22 @@ const ChessBoard = (function () {
       if (K.hearts) for (const s of K.hearts) if (!this.man(s)) { const p = this.spot(s), z = p.s * (0.62 + 0.05 * Math.sin(t * 3 + s)); g.save(); g.translate(p.x, p.y - p.s * 0.03); g.scale(z, z * 0.95); g.shadowColor = 'rgba(70,6,30,.6)'; g.shadowBlur = p.s * 0.1; g.shadowOffsetY = p.s * 0.04; g.fillStyle = '#ff5c8a'; g.fill(HEART); g.shadowColor = 'transparent'; g.fillStyle = 'rgba(255,222,232,.75)'; g.beginPath(); g.ellipse(-0.17, -0.17, 0.075, 0.045, -0.6, 0, 7); g.fill(); g.restore(); }
       if (on(this.cursor)) { field(this.cursor, 0.05); g.lineWidth = Math.max(2, S * 0.05); g.strokeStyle = '#fff6f1'; g.stroke(); }
       // From the far side to the near one; whoever is lifted comes last
-      const list = this.men.map(m => this.pose(m)).sort((a, b) => a.top - b.top || a.y - b.y); let ready = true; for (const q of list) this.shadow(g, q); for (const q of list) if (!this.stand(g, q)) ready = false;
-      for (const m of this.gone) { const p = this.spot(m.sq), k = clamp(m.away / 0.36, 0, 1); this.stand(g, { m, x: p.x + m.dir * k * S * 0.3, y: p.y - k * S * 0.5, s: p.s * (1 - 0.25 * k), a: 1 - k }); }
+      const list = this.men.map(m => this.pose(m)).sort((a, b) => a.top - b.top || a.y - b.y); let ready = true; for (const q of list) this.shadow(g, q);
+      // Whoever is taken tips over to the side, behind the one who took the field
+      for (const m of this.gone) { const p = this.spot(m.sq), k = clamp(m.away / 0.42, 0, 1), e = 1 - (1 - k) * (1 - k); this.stand(g, { m, x: p.x + m.dir * e * S * 0.62, y: p.y - Math.sin(k * Math.PI) * S * 0.12, s: p.s, turn: m.dir * e * 1.25, a: 1 - k * k * k }); }
+      for (const q of list) if (!this.stand(g, q)) ready = false;
       this.waiting = this.waiting || !ready; if (K.arrows) for (const a of K.arrows) this.arrow(g, a);
     }
     pose(m) {
       if (m.hold) { const o = m.off || { x: 0, y: 0, k: 0 }; return { m, x: m.hold.x + o.x * o.k, y: m.hold.y + o.y * o.k, s: S0(this) * 1.06, up: 0.1, top: 2, a: 1 }; } const e = this.spot(m.sq); let { x, y, s } = e, up = m.up * 0.12, top = m.up > 0.3 ? 1 : 0;
       if (m.go) { const q = m.go, k = ease(clamp(q.t / q.long, 0, 1)), a = q.start ? { x: q.start.x, y: q.start.y, s: this.S * 1.06 } : this.spot(q.a); x = mix(a.x, e.x, k); y = mix(a.y, e.y, k); s = mix(a.s, e.s, k); up = Math.sin(k * Math.PI) * q.hop; top = q.hop > 0.3 || q.start ? 1 : 0; }
-      return { m, x, y, s, up, top, a: m.show };
+      return { m, x, y, s, up, top, a: m.show, press: m.land ? Math.sin(m.land * Math.PI) * 0.06 : 0 };
     }
     shadow(g, q) { const { x, y, s, up, a } = q, f = 1 - Math.min(0.55, up), dx = s * (0.12 + up * 0.5), put = (cx, cy, rx, ry, k) => { const r = g.createRadialGradient(0, 0, 0, 0, 0, 1); r.addColorStop(0, 'rgba(24,5,10,' + k + ')'); r.addColorStop(0.55, 'rgba(24,5,10,' + k * 0.7 + ')'); r.addColorStop(1, 'rgba(24,5,10,0)'); g.save(); g.translate(cx, cy); g.rotate(0.12); g.scale(rx, ry); g.fillStyle = r; g.fillRect(-1, -1, 2, 2); g.restore(); }; put(x + dx, y + s * (0.2 + up * 0.2), s * 0.52, s * 0.25, 0.5 * f * a); put(x + s * 0.02, y + s * 0.2, s * 0.37 * f, s * 0.19 * f, 0.62 * f * a); return true; }
     stand(g, q) {
-      const { m, x, y, s, a } = q, up = q.up || 0, c = Z.sprite(this.pieces, m.p >> 3, m.p & 7, this.S); if (!c) return false; const w = Z.WIDE * s * (1 + up * 0.12), h = Z.TALL * s * (1 + up * 0.12); g.globalAlpha = clamp(a, 0, 1); g.imageSmoothingQuality = 'high'; g.drawImage(c, x - w / 2, y + s * 0.27 - up * s - h * Z.FOOT / Z.TALL, w, h); g.globalAlpha = 1; return true;
+      const { m, x, y, s, a } = q, up = q.up || 0, c = Z.sprite(this.pieces, m.p >> 3, m.p & 7, this.S); if (!c) return false; const w = Z.WIDE * s * (1 + up * 0.12), h = Z.TALL * s * (1 + up * 0.12); g.globalAlpha = clamp(a, 0, 1); g.imageSmoothingQuality = 'high'; const foot = y + s * 0.27 - up * s;
+      if (q.turn || q.press) { g.save(); g.translate(x, foot); if (q.turn) g.rotate(q.turn); if (q.press) g.scale(1 + q.press * 0.6, 1 - q.press); g.drawImage(c, -w / 2, -h * Z.FOOT / Z.TALL, w, h); g.restore(); } else g.drawImage(c, x - w / 2, foot - h * Z.FOOT / Z.TALL, w, h);
+      g.globalAlpha = 1; return true;
     }
     arrow(g, o) {
       const a = this.spot(o.from), b = this.spot(o.to), s = this.S, pts = o.bent ? [a, Math.abs((o.to & 7) - (o.from & 7)) > 1 ? this.spot((o.from & 0x70) | (o.to & 7)) : this.spot((o.to & 0x70) | (o.from & 7)), b] : [a, b], n = pts.length, p = pts[n - 2], l = Math.hypot(b.x - p.x, b.y - p.y), dx = (b.x - p.x) / l, dy = (b.y - p.y) / l, tip = 0.5 + 0.03 * Math.sin(this.t * 4), ex = b.x - dx * s * 0.42, ey = b.y - dy * s * 0.42, h = pts[1], l0 = Math.hypot(h.x - a.x, h.y - a.y), sx = a.x + (h.x - a.x) / l0 * s * 0.2, sy = a.y + (h.y - a.y) / l0 * s * 0.2;
