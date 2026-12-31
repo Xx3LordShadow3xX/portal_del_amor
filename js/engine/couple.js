@@ -68,6 +68,7 @@
      'sit-spin'          low on one leg, the other ahead. Spin it with twirl() (alone)
      'jumping'           in the air, knees up, arms wide. Lift at.y yourself   } alone, for the
      'ducking'           runs on, bent low                                      } runner game
+     S.couple.hurry = 0..1    while running: longer steps, leaning into it
      'tumbled'           sat down on the ground, surprised. No harm done        }
      'cheering'          both arms up, on tiptoes (alone)
      sit: true  does any of them (not walking, running or skating) without getting up:
@@ -592,7 +593,7 @@
       this.prop = null; this.hand = new Float32Array([0, 0.62, 0]); this.handFrom = new Float32Array(3); this.handTo = new Float32Array(3); this.lean = 0;
       this.name = 'standing'; this.p = 1; this.seconds = 1; this.queue = []; this.wait = 0; this.running = false;
       this.phase = 0; this.pace = 0; this.stride = 0; this.gait = 0; this.t = (S.rand ? S.rand() : 0.5) * 50; this.next = 0;
-      this.lastX = this.at.x; this.lastY = this.at.y; this.speed = 0;
+      this.lastX = this.at.x; this.lastY = this.at.y; this.speed = 0; this.hurry = 0;
       // Little things that happen now and then
       this.glance = [0, 0]; this.glanceTo = [0, 0]; this.nextGlance = 3 + S.rand() * 5; this.endGlance = 0;
       this.turned = this.turnFrom = 0; this.press = this.pressFrom = 0; this.calm = 1; this.nestle = 0; this.nestleTo = 0; this.nextNestle = 6 + S.rand() * 8; this.gust = 0;
@@ -847,6 +848,7 @@
           // Lands under the body, pushes off behind; the heel comes up high on the way back
           if (u < 0.36) { const e = u / 0.36; fw = 0.13 - 0.36 * e; toe = e > 0.55 ? (e - 0.55) * 2 : 0; up = ANKLE + (e > 0.55 ? (e - 0.55) * 0.12 : 0); }
           else { const e = (u - 0.36) / 0.64; fw = -0.23 + 0.36 * smooth(0.05, 0.92, e); up = ANKLE + 0.054 * (1 - e) + 0.17 * Math.sin(Math.min(1, e * 1.25) * PI) * (k ? 0.85 : 1); toe = 1.15 * (1 - smooth(0.2, 0.85, e)); }
+          fw *= 1 + 0.24 * this.hurry;
         } else if (u < 0.6) { const e = u / 0.6; fw = 0.15 - 0.3 * e; toe = e > 0.75 ? (e - 0.75) * 2.6 : e < 0.12 ? -0.25 : 0; up = ANKLE + (e > 0.75 ? (e - 0.75) * 0.1 : 0); }
         else { const e = (u - 0.6) / 0.4; fw = -0.15 + 0.3 * smooth(0, 1, e); up = ANKLE + 0.06 * Math.sin(e * PI); toe = 0.65 * (1 - e) - 0.25 * e; }
         if (waltz) { const e = Math.sin((phi + a * 0.5) * TAU); fw = 0.035 * e * (k ? -1 : 1); out = 0.042; up = ANKLE + 0.022 * Math.max(0, e); toe = 0.35 * Math.max(0, e); }
@@ -878,7 +880,7 @@
       this.gust += (smooth(0.55, 1.15, Math.abs(wind)) - this.gust) * damp(1.8, dt);
 
       if (this.gait) {
-        const along = Math.abs(go), per = STRIDE[this.gait], own = PACE[this.gait];
+        const along = Math.abs(go), per = STRIDE[this.gait] * (this.gait === 3 ? 1 + 0.22 * this.hurry : 1), own = PACE[this.gait];
         this.phase += along > 1e-5 ? along / per : own * dt;
         for (const q of this.two) this.stepping(q);
       }
@@ -973,7 +975,7 @@
       // Alive at rest: weight goes from one leg to the other, the chest breathes
       const seated = q.seat = smooth(0.42, 0.28, c[HIP] / h), side = 1 - this.turned, sway = Noise.noise2(t * 0.16, q.seed) * (0.011 - 0.007 * seated) * this.calm, breath = Math.sin(t * (k ? 1.9 : 1.65) + q.seed);
       const close = this.only >= 0 ? 0 : (this.nestle * 0.4 + this.gust * 0.9) * side * this.calm, inw = -q.side;
-      const cx = c[X] + sway + inw * close * 0.012, lf = c[LF] + 0.012 * Noise.noise2(t * 0.21, q.seed + 5), ls = c[LS] + inw * close * 0.05 + sway * 0.9 - clamp(this.breeze || 0, -1.4, 1.4) * 0.022;
+      const cx = c[X] + sway + inw * close * 0.012, lf = c[LF] + 0.012 * Noise.noise2(t * 0.21, q.seed + 5) + (this.hurry && !this.P.low ? 0.15 * this.hurry * (this.gait === 3 ? 1 : 0.6) : 0), ls = c[LS] + inw * close * 0.05 + sway * 0.9 - clamp(this.breeze || 0, -1.4, 1.4) * 0.022;
       // What walking adds to it comes and goes softly
       q.stride += ((this.gait === 1 ? 1 : 0) - q.stride) * damp(5, this.dt || 0); const st = q.stride, tw = q.twist * st, hx = q.hipX * st;
       const spun = q.spin || 0, cy = c[CY] + spun + tw, fx = Math.sin(cy), fz = Math.cos(cy);

@@ -237,5 +237,33 @@ const TOURS = (function () {
       { say: 'Con las chispitas compras barros, esmaltes, sellos y formas nuevas en la tienda. Y tus piezas se ponen en la casa, como cualquier cosa.', look: '.clay-pay', rest: 0 }
     ]]
   };
+  /* ---------- Running ----------
+     [W] is written as a key. wants: the key it is about, which lights up on the card: up, low, fast. lit: others that light up: all, both */
+
+  const t = (keys, touch) => K => K.touch ? touch : keys, met = (kind, text, o) => Object.assign({ go: K => K.put(kind), say: text, wants: kind === 'jump' ? 'up' : 'low', hand: true, tick: K => K.oops('No pasa nada, aquí los tropiezos no cuentan. Ahí viene otro.'), until: K => K.over, rest: 0.7 }, o);
+  N.runner = {
+    name: 'Tu primera carrera', about: 'Es cortico: un minuto y ya sabes todo. Aquí nadie pierde, así que prueba tranquila.', sub: 'Yo te voy diciendo qué hacer', names: ['Saltar', 'Agacharse', 'Acelerar', 'Antes de salir'],
+    end: { title: 'Ya estás lista', about: 'Ahora sí, a ver hasta dónde llegas. El camino pasa por todos los climas.', go: 'Escoger quién corre', sub: 'Y salimos' }, got: n => 'De paso te ganaste ' + (n === 1 ? 'un corazón' : n + ' corazones'),
+    not: { up: 'Esa es para saltar.', low: 'Esa es para agacharte.', fast: 'Esa es para acelerar.', back: 'Esa aquí no hace nada, siempre vamos hacia adelante.' }, is: { up: 'Prueba con [W] o [↑].', low: 'Prueba con [S] o [↓].', fast: 'Prueba con [D] o [→].' },
+    chapters: K => [[
+      { go: () => K.begin(), when: () => !K.touch, say: 'Puedes jugar con [W] [A] [S] [D] o con las flechas. Usa las que te queden más cómodas.', look: K => K.keys(), hand: true, lit: 'all' },
+      { go: () => K.begin(), say: t('Para saltar, toca [W] o [↑]. Pruébalo.', 'Para saltar, toca la pantalla. Pruébalo.'), wants: 'up', hand: true, until: () => K.jumps > 0 && !K.air, rest: 0.3 },
+      { go: () => K.begin(), say: t('¡Eso! Si la dejas apretada, saltas más alto. Prueba otra vez.', '¡Eso! Si dejas el dedo, saltas más alto. Prueba otra vez.'), wants: 'up', hand: true, until: () => K.jumps > 0 && !K.air, rest: 0.3 },
+      met('jump', 'Ahora sí, algo en el camino. Cuando lo tengas cerquita, salta.')
+    ], [
+      { go: () => K.begin(), say: t('Para agacharte, deja apretada [S] o [↓].', 'Para agacharte, deja apretada la flecha de abajo.'), wants: 'low', hand: true, until: () => K.low, rest: 0.8 },
+      met('duck', 'Esto cuelga bajito. Agáchate y quédate así hasta que pase.')
+    ], [
+      { go: () => K.begin(), say: t('Para correr más rápido, deja apretada [D] o [→].', 'Para correr más rápido, deja apretada la doble flecha.'), wants: 'fast', hand: true, until: () => K.dashed > 1.5 },
+      { say: '¡Mírate! Cuando la sueltas, vuelves a tu paso. Suéltala.', wants: 'fast', hand: true, until: () => !K.fast, rest: 1.4 },
+      met('jump', 'También puedes saltar mientras aceleras. Inténtalo con este.', { wants: '', lit: 'both' }),
+      { go: () => K.begin(), say: 'Acelerar no gasta nada. Úsalo cuando quieras, todo lo que quieras.', hand: true }
+    ], [
+      { go: () => K.put('hearts'), say: 'Los corazones del camino se cogen al pasar, y son tuyos: sirven en la tiendita.', look: () => K.purse(), hand: true },
+      { say: 'Si te tropiezas, la carrera termina. Pero lo que recogiste se queda contigo.', hand: true },
+      { say: 'Y si prefieres ir con calma, prende Más tranqui antes de salir: vas más despacio y con tres vidas.', hand: true },
+      { say: t('Para hacer una pausa, toca [P] o este botón.', 'Para hacer una pausa, toca este botón.'), look: () => K.stop(), hand: true }
+    ]]
+  };
   return N;
 })();

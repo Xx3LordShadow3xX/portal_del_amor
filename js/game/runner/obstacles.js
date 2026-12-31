@@ -221,7 +221,7 @@
 
   class Course {
     // body: how tall the runner is, in heights
-    constructor(rand, body) { this.R = rand; this.body = body; this.list = []; this.at = 0; this.last = null; this.count = 0; this.left = 3; this.hold = false; this.sinceBig = 0; this.bag = []; this.lesson = null; }
+    constructor(rand, body) { this.R = rand; this.body = body; this.list = []; this.at = 0; this.last = null; this.count = 0; this.left = 3; this.hold = false; this.sinceBig = 0; this.bag = []; this.quiet = false; }
     between(a, b) { return a + (b - a) * this.R(); }
     heart(x, lift, big) { this.list.push({ heart: true, x, y: 0.62 * this.body + lift, big: !!big, seed: this.R(), taken: 0 }); }
 
@@ -257,8 +257,8 @@
        things: what this weather has. slack: 1, more in the calm setting */
     fill(dist, far, v, things, slack) {
       if (this.at < dist + 1) this.at = dist + 1;
+      if (this.quiet) return;                              // the tutorial lays its own things: put()
       while (this.at < dist + far + 0.6) {
-        if (this.lesson) { if (!this.teach(dist, far, v, things)) return; continue; }
         if (this.hold || this.left <= 0) {
           this.at += v * this.between(0.9, 1.5) * slack; this.at += this.rest(this.at, v); this.at += v * this.between(0.7, 1.4);
           if (!this.hold) { this.left = 3 + this.R() * 3 | 0; this.last = null; this.at += v * 0.7; }
@@ -271,12 +271,11 @@
       }
     }
 
-    // The very first time: one to jump over, one to duck under, with room around them
-    teach(dist, far, v, things) {
-      const L = this.lesson;
-      if (L.step === 0) { for (let i = 0; i < 4; i++) this.heart(this.at + v * (1 + 0.17 * i), 0); this.at += v * 3.4; L.jump = this.block(this.at, this.pick(things, 'jump'), v); L.step = 1; this.at += v * 3.6; return true; }
-      if (L.step === 1) { L.duck = this.block(this.at, this.pick(things, 'duck'), v); L.step = 2; this.at += v * 2.4; this.lesson = null; this.last = null; this.left = 0; return true; }
-      return true;
+    // One single thing out where she cannot see it yet: 'jump', 'duck', or 'hearts' in a row
+    put(kind, dist, far, v, things) {
+      const x = dist + Math.max(far + 0.6, v * 2.4);
+      if (kind === 'hearts') { for (let i = 0; i < 6; i++) this.heart(x + v * 0.17 * i, 0.1 * Math.sin(i * 0.9)); return null; }
+      return this.block(x, this.pick(things, kind), v);
     }
 
     // Forget what lies behind

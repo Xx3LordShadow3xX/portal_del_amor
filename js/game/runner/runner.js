@@ -3,6 +3,7 @@
    A run through the seven weathers. Jump, duck, collect hearts. One stumble
    and the run is over; with "Más tranqui" everything is slower and there are
    three lives: whoever stumbles sits down for a second, gets up and goes on.
+   As long as D or → is held she runs faster; that costs nothing.
    Everything she collected stays hers either way.
 
    HOW IT LIVES ON THE PAGE
@@ -26,6 +27,7 @@
     metre: 1 / 1.75,                    // in heights: he is 1.75 m
     speed: [3.5, 5], calm: [2.7, 3.4],  // metres a second, at the start and at most
     warm: 100,                          // seconds until it is as fast as it gets
+    dash: 1.5,                          // so many times faster while she holds the key. Jumps shorten with it, so what can be done slowly can be done fast
     see: 1.75, seeCalm: 2.3,            // seconds that everything is in sight before it arrives, at least. Slows small screens down
     jump: 3.6,                          // heights a second at take-off
     rise: 7.2, cut: 15, fall: 9.2,      // gravity: going up with the key held, let go, coming down
@@ -66,7 +68,7 @@
   let G = null;                         // everything that exists only while it is open
   let run = null;                       // the run itself
   let ui = null;
-  const learned = () => GameState.setting('runner-learned', false);
+  const played = () => GameState.setting('runner-learned', false) || GameState.runner.metres > 0;
   const calm = () => !!GameState.setting('runner-calm', false);
   const open = id => { const R = RUNNERS[id]; return !!R && !!CHARACTERS[R.who] && (!R.pet || !!WOL.placePet && WOL.Pack.has(R.who)) && !(R.needs > GameState.runner.metres); };
   const chosen = () => { const id = GameState.setting('runner-who', 'she'); return open(id) ? id : 'she'; };
@@ -128,6 +130,7 @@
     b.at.x = v.x; b.at.y = v.ground - run.y * v.scale / v.aspect;
     b.lastX = b.at.x - moved * v.scale;          // the road moves, not the runner: tell the feet
     if (b.scaleOf > 1) b.fly = run.air && run.down <= 0 ? clamp(run.vy / (FEEL.jump * 0.9), -1, 1) : null;       // an animal leaps in a bow
+    b.hurry = clamp((run.boost - 1) / (FEEL.dash - 1), 0, 1);
     b.update(dt);
     // Night falls on the runner as on everything else
     const n = Math.round(world.night * 8);
@@ -156,18 +159,18 @@
       dist: from, from, clock: 0, y: 0, vy: 0, air: false, pace: 0, flow: 1, v: 0,
       asked: 0, held: false, low: false, lowUntil: 0, ducking: false,
       down: 0, safe: 0, lives: calm() ? FEEL.livesCalm : FEEL.lives, over: 0, calm: calm(), hearts: 0, big: 0, streak: 0, best: 0, chain: 0, chainAge: 9, marks: 0, paid: 0, banked: false,
-      stage: 0, stageLength: lerp(...FEEL.stage, Math.random()), metresIn: {}, steps: 0, lesson: null, going: true
+      stage: 0, stageLength: lerp(...FEEL.stage, Math.random()), metresIn: {}, steps: 0, tour: false, going: true,
+      fast: false, boost: 1, dashed: 0
     };
     G.course = new Course(Math.random, R.body);
     G.course.at = from + 2.2;
-    if (!learned()) { G.course.lesson = run.lesson = { step: 0, jumped: false, ducked: false }; }
   }
 
   const metres = () => Math.max(0, (run.dist - run.from) / FEEL.metre);
   const found = () => { const P = PAY(); return run.hearts * P.heart + run.big * P.bigHeart + run.marks * P.milestone; };       // what she collected
   const worth = () => Math.min(PAY().mostPerRun, found());                                                                    // what fits in her pockets
   // In small lumps, so that nothing is lost if the page is closed in the middle
-  function pay(extra) { const P = PAY(), due = Math.min(P.mostPerRun, worth() + (extra || 0)) - run.paid; if (due > 0) { run.paid += due; GameState.earn(due, { why: 'runner', quiet: true }); } }
+  function pay(extra) { if (run.tour) return; const P = PAY(), due = Math.min(P.mostPerRun, worth() + (extra || 0)) - run.paid; if (due > 0) { run.paid += due; GameState.earn(due, { why: 'runner', quiet: true }); } }
 
   function bank() {
     if (!run || run.banked || metres() < 5) return null;
@@ -191,7 +194,7 @@
     run.vy = FEEL.jump; run.air = true; run.asked = 0; run.ducking = false; run.low = false; run.lowUntil = 0;
     for (const t of G.course.list) if (t.touch > 0 && !t.hit) t.excused = true;
     act('jumping'); say('jump'); dust(4, 4);
-    if (run.lesson) run.lesson.jumped = true;
+    if (run.tour) K.jumps++;
   }
 
   // Where a thing is now, in heights from the runner
@@ -204,7 +207,10 @@
     else if (run.down > 0) { run.down -= dt; if (run.down <= 0) { run.safe = FEEL.safe; act('running', { seconds: 0.35 }); } }
     run.pace += ((run.down > 0 ? 0 : 1) - run.pace) * damp(run.down > 0 ? 7 : 3.2, dt);
     run.v = speed();
-    const moved = run.v * run.pace * dt;
+    const want = run.fast && run.down <= 0 && run.over <= 0 ? FEEL.dash : 1;
+    run.boost += (want - run.boost) * damp(want > run.boost ? 5 : 3.6, dt);
+    if (want > 1) { run.dashed += dt; if (run.dashed > 0.8 && !run.tour && !GameState.setting('runner-dash', false)) { GameState.set('runner-dash', true); ui.hint(null); } }
+    const moved = run.v * run.boost * run.pace * dt;
     run.dist += moved;
     const id = G.world.id; run.metresIn[id] = (run.metresIn[id] || 0) + moved / FEEL.metre; run.stage += moved / FEEL.metre;
 
@@ -214,14 +220,14 @@
     run.asked = Math.max(0, run.asked - dt);
     if (run.asked > 0 && !run.air && run.down <= 0 && !(run.ducking && under)) hop();
     if (run.air) {
-      const g = run.low ? FEEL.fall * 2.6 : run.vy > 0 ? run.held ? FEEL.rise : FEEL.cut : FEEL.fall, d = dt * clamp(run.v / FEEL.float, 0.6, 1);
+      const g = run.low ? FEEL.fall * 2.6 : run.vy > 0 ? run.held ? FEEL.rise : FEEL.cut : FEEL.fall, d = dt * clamp(run.v / FEEL.float, 0.6, 1) * run.boost;
       run.y += run.vy * d - g * d * d / 2; run.vy -= g * d;
       if (run.y <= 0) { run.y = 0; run.vy = 0; run.air = false; dust(5, 6); if (run.down <= 0) act(run.low ? 'ducking' : 'running', { seconds: 0.16 }); }
     }
     const low = !run.air && run.down <= 0 && (run.low || run.clock < run.lowUntil || run.ducking && under);
-    if (low !== run.ducking) { run.ducking = low; if (!run.air && run.down <= 0) act(low ? 'ducking' : 'running', { seconds: low ? 0.13 : 0.22 }); if (low && run.lesson) run.lesson.ducked = true; }
+    if (low !== run.ducking) { run.ducking = low; if (!run.air && run.down <= 0) act(low ? 'ducking' : 'running', { seconds: low ? 0.13 : 0.22 }); }
     // A little dust under the feet now and then
-    run.steps -= moved; if (run.steps < 0 && !run.air && run.pace > 0.6) { run.steps = 0.35 + Math.random() * 0.8; dust(1, 5); }
+    run.steps -= moved; if (run.steps < 0 && !run.air && run.pace > 0.6) { run.steps = 0.35 + Math.random() * 0.8; dust(run.boost > 1.2 ? 3 : 1, 5); }
 
     // What she meets
     const y0 = run.y + 0.05, y1 = run.y + (run.ducking ? R.duck : R.top);
@@ -238,13 +244,13 @@
       if (t.jump && run.air && y0 > top && q < (t.box[0] + t.box[1]) / 2 + 0.04 && q > t.box[0] - R.half) t.excused = true;
       const meets = q > t.box[0] - R.half && q < t.box[1] + R.half && y1 > foot && y0 < top;
       if (meets && !t.excused && run.safe <= 0 && run.down <= 0) { t.touch = (t.touch || 0) + dt; if (t.touch > FEEL.late) stumble(t); }
-      if (!t.passed && q < t.box[0] - R.half - 0.1) { t.passed = true; if (run.down <= 0) { run.streak++; run.best = Math.max(run.best, run.streak); } if (run.lesson) lessonDone(t); }
+      if (!t.passed && q < t.box[0] - R.half - 0.1) { t.passed = true; if (run.down <= 0) { run.streak++; run.best = Math.max(run.best, run.streak); } }
     }
-    if (metres() >= (run.marks + 1) * FEEL.milestone) { run.marks++; floatHearts(9); say('mark'); ui.cheer((run.marks * FEEL.milestone) + ' m'); pay(); }
-    course.fill(run.dist, v.ahead + 0.8, run.v, G.world.things, run.calm ? 1.25 : 1); course.tidy(run.dist, v.x / v.scale + 2);
+    if (!run.tour && metres() >= (run.marks + 1) * FEEL.milestone) { run.marks++; floatHearts(9); say('mark'); ui.cheer((run.marks * FEEL.milestone) + ' m'); pay(); }
+    course.fill(run.dist, v.ahead + 0.8, run.v, G.world.things, (run.calm ? 1.25 : 1) * (1 + 0.4 * (run.boost - 1))); course.tidy(run.dist, v.x / v.scale + 2);
 
     // Time for another weather: first the road empties, then everything changes
-    if (run.stage > run.stageLength && G.next && G.next.ready) {
+    if (!run.tour && run.stage > run.stageLength && G.next && G.next.ready) {
       course.hold = true;
       if (course.clear && run.down <= 0 && G.mix >= 1) { pay(); travel(G.next.id); }
     }
@@ -267,32 +273,55 @@
     if (run.vy > 0) run.vy = 0;
     act('tumbled', { seconds: 0.26 }); say('oops'); dust(12, 12);
     const v = G.view; shine(v.x + 4, v.ground - v.scale / v.aspect * 0.8, 5, [1, 0.9, 0.6]);
-    if (run.lesson) return;                              // while she learns, nothing counts
+    if (run.tour) return;                                // while she learns, nothing counts
     run.lives--;
     if (run.lives <= 0) { run.over = FEEL.last; run.held = run.low = false; run.asked = 0; ui.hint(null); }
     else ui.cheer(run.lives === 1 ? '¡Arriba! Queda una vida' : '¡Arriba! Quedan ' + run.lives + ' vidas');
   }
 
-  // Both tried once: she knows how it goes
-  function lessonDone(t) {
-    const L = run.lesson;
-    if (t === L.duck || t.jump === false) { run.lesson = null; GameState.set('runner-learned', true); ui.hint(null); }
-  }
-  function skipLesson() { if (!run || !run.lesson) return; run.lesson = null; G.course.lesson = null; run.flow = 1; GameState.set('runner-learned', true); ui.hint(null); }
+  /* ---------- The first time ----------
+     js/ui/tour.js leads through it, js/data/tours.js has the words. She runs in an empty
+     world, and what she needs is laid in her way one thing at a time. The road waits for
+     her: it slows down until she has found the key. Nothing counts here, except the hearts. */
 
-  /* The two hints stand in the world, over the thing they are about. The road
-     waits for her: it slows down until she has found the key. */
-  function teach() {
-    const L = run.lesson;
-    let want = 1;
-    if (!L) return want;
-    const t = L.jump && !L.jump.passed ? L.jump : L.duck && !L.duck.passed ? L.duck : null;
-    if (!t) { ui.hint(null); return want; }
-    const q = placeOf(t), near = q / Math.max(0.5, run.v), done = t.jump ? run.air : run.ducking;
-    if (near < 2.3 && q > -0.2) ui.hint(t.jump ? 'jump' : 'duck', q); else ui.hint(null);
-    if (!done && !t.hit && q > 0.2) want = near < 0.42 ? 0.05 : near < 1 ? 0.45 : 1;
-    return want;
+  let tour = null, about = {};
+  const saved = { tour: null }, keepTour = () => GameState.keep('runner-tour', saved.tour), loadTour = () => { const s = GameState.setting('runner-tour', null); saved.tour = s && typeof s === 'object' ? s : null; };
+  const K = {
+    jumps: 0, high: false, thing: null, tries: 0,
+    get touch() { return ui.box.classList.contains('touch'); }, get low() { return !!run && run.ducking; }, get fast() { return !!run && run.fast; }, get boost() { return run ? run.boost : 1; }, get dashed() { return run ? run.dashed : 0; }, get air() { return !!run && run.air; }, get hearts() { return run ? run.hearts + run.big : 0; },
+    keys: () => K.touch ? null : ui.pads, purse: () => ui.hearts.parentNode, stop: () => ui.stop,
+    begin() { K.jumps = 0; K.high = false; K.tries = 0; K.thing = null; if (run) run.dashed = 0; about = {}; },
+    put(kind) { K.begin(); K.kind = kind; K.thing = G.course.put(kind, run.dist, G.view.ahead, run.v * run.boost, G.world.things); },
+    // Past it without touching it. After a stumble the same comes again
+    get over() { const t = K.thing; return !!t && t.passed && !t.hit; },
+    again() { const t = K.thing; if (t && t.hit && run.down <= 0 && placeOf(t) < -0.5) { K.tries++; K.thing = G.course.put(K.kind, run.dist, G.view.ahead, run.v * run.boost, G.world.things); } },
+    oops: text => { const t = K.thing; if (t && t.hit && !t.told) { t.told = true; tour.aside(text); } }
+  };
+  function waits() {
+    const t = run.tour && K.thing; if (!t || t.hit || t.passed) return 1;
+    const q = placeOf(t), near = q / Math.max(0.5, run.v * run.boost), done = t.jump ? run.air : run.ducking;
+    return !done && q > 0.2 ? near < 0.42 ? 0.05 : near < 1 ? 0.45 : 1 : 1;
   }
+  // The key that is not its turn: he says so once, kindly
+  function wrong(kind) {
+    const s = tour.on && tour.step.step; if (!s || !s.wants || s.wants === kind || about[kind] || K.touch) return;
+    about[kind] = 1; tour.aside(TOURS.runner.not[kind] + ' ' + TOURS.runner.is[s.wants]);
+  }
+  function learn(at, again) {
+    if (phase !== 'choose' && phase !== 'end') return;
+    begin(); run.tour = true; run.banked = true; run.stageLength = 1e9; G.course.quiet = true; K.begin(); ui.lesson(true); tour.start(at, again);
+  }
+  // The last page. What she picked up on the way is hers
+  function learned() {
+    const got = worth(); run.tour = false; pay(); const n = run.paid || got; GameState.set('runner-learned', true); GameState.set('runner-dash', true);
+    halt(); say('record'); Panels.open('runner-tour', { last: true, hearts: n });
+  }
+  // The run stops, and she stands there
+  function halt() {
+    quietly(() => Panels.close()); ui.lesson(false); phase = 'choose'; run.banked = true; run.held = run.low = run.fast = false; run.boost = 1; run.y = 0; run.air = false; run.safe = run.down = 0; run.ducking = false; keysDown.clear(); G.course.list = [];
+    if (G.body.face) G.body.face('front', 0.5); act('standing', { seconds: 0.6 });
+  }
+  function quit() { if (!tour.on) return; tour.stop(); halt(); Panels.open(tour.due() ? 'runner-tour' : 'runner'); }
 
   /* ---------- From weather to weather ---------- */
 
@@ -357,9 +386,22 @@
     const blink = run.safe > 0 && run.down <= 0 ? 0.68 + 0.26 * Math.sin(run.safe * 8.5) * Math.min(1, run.safe) + 0.3 * smooth(0.5, 0, run.safe) : 1;
     body.draw(fb, blink < 0.99 ? { alpha: Math.min(1, blink) } : undefined);
     world.before(fb, run.dist, dt, flow);
+    if (world === G.world) gusts(fb, dt);
     for (const p of G.bits) if (p.age < p.life) {
       const c = Math.floor(p.x), r = Math.floor(p.y), k = 1 - p.age / p.life;
       if (fb.inside(c, r)) fb.ink(r * fb.cols + c, p.g, p.c[0], p.c[1], p.c[2], Math.min(1, k * 1.8), p.glow * k);
+    }
+  }
+
+  /* The air that rushes past while she holds the key: thin lines, most of them behind her and over
+     her head, so the road ahead stays clear */
+  const LINE = ['~', '-', '-', '·'].map(glyph), quietEyes = window.matchMedia('(prefers-reduced-motion: reduce)');
+  function gusts(fb, dt) {
+    const k = clamp((run.boost - 1) / (FEEL.dash - 1), 0, 1), v = G.view, L = G.lines, row = v.scale / v.aspect; if (phase !== 'run' && phase !== 'pause' || quietEyes.matches || k < 0.05 && !L.some(q => q.k > 0)) return;
+    for (const q of L) {
+      if (q.k <= 0) { if (k < 0.4 || Math.random() > dt * 5) continue; q.k = 1; q.x = v.x + (Math.random() * 1.5 - 0.3) * v.scale; q.y = Math.round(v.ground - (0.12 + Math.random() * 1.45) * row); q.n = 5 + Math.random() * 10 | 0; q.v = (3 + Math.random() * 1.6) * v.scale; }
+      q.x -= q.v * dt; q.k -= dt * 1.9; const a = Math.min(1, q.k * 2.4) * k * 0.62;
+      for (let i = 0; i < q.n; i++) { const c = Math.round(q.x) + i, e = 1 - i / q.n; if (a > 0.02 && fb.inside(c, q.y)) fb.ink(q.y * fb.cols + c, LINE[i / q.n * 4 | 0], 1, 0.95, 0.92, a * e, 0.25 * a * e); }
     }
   }
 
@@ -399,12 +441,13 @@
       }
       let moved = 0;
       if (phase === 'run') {
-        run.flow += (teach() - run.flow) * damp(9, dt);
+        if (tour.on) { K.again(); tour.tick(dt); } if (phase !== 'run') { ui.tick(); return; }
+        run.flow += (waits() - run.flow) * damp(9, dt);
         run.warm = Math.min(1, run.warm + dt / 0.7);         // after a pause everything starts gently
         let left = dt * run.flow * run.warm;
         while (left > 1e-5) { const d = Math.min(1 / 60, left); left -= d; moved += live(d); if (phase !== 'run') break; }
         // The next weather is painted long before it is needed, a little at a time
-        if (!G.next && run.stage > 25 && G.mix >= 1) prepare(after(G.world.id));
+        if (!run.tour && !G.next && run.stage > 25 && G.mix >= 1) prepare(after(G.world.id));
         if (G.next && !G.next.ready) G.next.work(run.stage > run.stageLength ? 5 : 1);
       }
       if (phase === 'run' || phase === 'end' || phase === 'choose' || phase === 'leaving') for (const [b, w] of [[G.body, G.world], [G.oldBody, G.old]]) if (b && w) moveBody(b, w, dt * (phase === 'run' ? Math.max(0.25, run.flow) : 1), moved);
@@ -436,18 +479,21 @@
     const home = Weather.current, first = WAY.includes(home) ? home : WOL.themes['love-snow'] ? 'love-snow' : 'clear-sky';
     if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
     phase = 'choose';
-    G = { home, view: null, atlas: Weather.scene.S.atlas, world: null, next: null, old: null, body: null, oldBody: null, mix: 1, tmp: null, t: 0, dt: 0, began: 0, flow: 0, moved: false, who: chosen(), bits: Array.from({ length: 110 }, () => ({ age: 1, life: 0 })), nextBit: 0, course: null, hearts: null, incoming: null };
+    G = { home, view: null, atlas: Weather.scene.S.atlas, world: null, next: null, old: null, body: null, oldBody: null, mix: 1, tmp: null, t: 0, dt: 0, began: 0, flow: 0, moved: false, who: chosen(), bits: Array.from({ length: 110 }, () => ({ age: 1, life: 0 })), nextBit: 0, lines: Array.from({ length: 13 }, () => ({ k: 0, x: 0, y: 0, n: 0, v: 0 })), course: null, hearts: null, incoming: null };
     Shell.takeOver('runner', { sound: true, music: true });
     if (first !== home) { G.moved = true; Weather.start(first); }
     const S = Weather.scene.S;
     G.view = measure(S); run = null; fresh();
     G.incoming = new World(S, first, G.view);
-    ui.show(); listen(true);
-    Panels.open('runner');
+    loadTour(); ui.show(); listen(true);
+    Panels.open(tour.due() ? 'runner-tour' : 'runner');
   }
 
   function go() {
     if (phase !== 'choose' && phase !== 'end') return;
+    begin(); if (!GameState.setting('runner-dash', false)) ui.hint('fast');
+  }
+  function begin() {
     quietly(() => Panels.close());
     if (!G.world) { G.incoming.work(1e9); overlay.update(Object.assign(Object.create(Weather.scene.S), { dt: 0 })); }
     recast();
@@ -463,12 +509,13 @@
     if (who !== G.who || !G.body) { G.who = who; if (G.world) { G.body = embody(S, G.world, who); act('standing', { seconds: 0 }); } }
   }
 
-  function pause() { if (phase !== 'run') return; phase = 'pause'; run.held = run.low = false; run.asked = 0; ui.hint(null); Panels.open('runner-pause'); }
+  function pause() { if (phase !== 'run') return; phase = 'pause'; run.held = run.low = run.fast = false; keysDown.clear(); run.asked = 0; ui.hint(null); Panels.open('runner-pause'); }
   function resume() { if (phase !== 'pause') return; quietly(() => Panels.close()); run.warm = 0; phase = 'run'; }
   function finish() {
     if (phase !== 'pause' && phase !== 'run') return;
+    if (tour.on) { quit(); return; }
     quietly(() => Panels.close());
-    phase = 'end'; run.held = run.low = false; run.y = 0; run.air = false; run.safe = 0; run.down = 0; run.ducking = false;
+    phase = 'end'; run.held = run.low = run.fast = false; keysDown.clear(); run.boost = 1; run.y = 0; run.air = false; run.safe = 0; run.down = 0; run.ducking = false;
     for (const t of G.course.list) if (!t.heart) { t.hit = true; } else t.taken = 1;
     G.course.list = [];
     const r = bank() || { score: Math.floor(metres()), record: false, hearts: run.paid, places: {}, before: GameState.runner.byTheme, best: run.best };
@@ -480,7 +527,7 @@
 
   function leave() {
     if (phase === 'off' || phase === 'leaving') return;
-    bank(); if (run) pay();
+    tour.stop(); ui.lesson(false); bank(); if (run) pay();
     quietly(() => { if (Panels.current && Panels.current.startsWith('runner')) Panels.close(); });
     listen(false); ui.hide();
     phase = 'leaving'; G.wait = 0; G.sent = false;
@@ -505,22 +552,31 @@
 
   /* ---------- Keys and fingers. They only listen while it is open ---------- */
 
-  const UP = ['Space', 'ArrowUp', 'KeyW'], LOW = ['ArrowDown', 'KeyS'];
-  let finger = null;
+  const UP = ['Space', 'ArrowUp', 'KeyW'], LOW = ['ArrowDown', 'KeyS'], FAST = ['ArrowRight', 'KeyD'], BACK = ['ArrowLeft', 'KeyA'], keysDown = new Set();
+  let finger = null, thumb = null;
   const ask = () => { if (phase !== 'run') return; run.asked = FEEL.early; run.held = true; };
   const release = () => { if (run) run.held = false; };
   const crouch = on => { if (!run) return; if (on && phase === 'run') { run.low = true; run.lowUntil = run.clock + FEEL.crouch; run.asked = 0; } else run.low = false; };
+
+  const dash = on => { if (!run || phase !== 'run' && on || run.fast === on) return; run.fast = on; if (on && run.down <= 0) { say('dash'); if (!run.air) dust(7, 7); } };
 
   const EARS = {
     keydown(e) {
       if (phase === 'leaving' || e.ctrlKey || e.metaKey || e.altKey) return;
       if (phase === 'pause' && e.code === 'KeyP') { e.preventDefault(); resume(); return; }
       if (phase !== 'run') return;
-      const up = UP.includes(e.code), low = LOW.includes(e.code);
-      if (up || low) { e.preventDefault(); e.stopPropagation(); if (e.repeat) return; if (up) ask(); else crouch(true); }
+      const up = UP.includes(e.code), low = LOW.includes(e.code), fast = FAST.includes(e.code), back = BACK.includes(e.code);
+      if (up || low || fast || back) {
+        e.preventDefault(); e.stopPropagation(); ui.key(e.code, true);
+        if (fast) { keysDown.add(e.code); dash(true); }           // also when it was already held before the pause
+        if (e.repeat) return; if (up) ask(); else if (low) crouch(true); if (tour.on) wrong(up ? 'up' : low ? 'low' : fast ? 'fast' : 'back');
+      }
+      else if (e.key === 'Enter' && tour.on) { const b = ui.asks.querySelector('.main'); if (b && !e.repeat) { e.preventDefault(); e.stopPropagation(); b.click(); } }
       else if (e.key === 'Escape' || e.code === 'KeyP') { e.preventDefault(); e.stopPropagation(); pause(); }
     },
     keyup(e) {
+      ui.key(e.code, false);
+      if (FAST.includes(e.code)) { keysDown.delete(e.code); if (!keysDown.size) dash(false); }
       if (UP.includes(e.code)) { if (phase === 'run') { e.preventDefault(); e.stopPropagation(); } release(); }
       if (LOW.includes(e.code)) crouch(false);
     },
@@ -529,6 +585,7 @@
       if (phase !== 'run' || e.button > 0) return;
       const on = e.target.closest && e.target.closest('button, input, [data-ui]');
       if (on && on.classList.contains('runner-low')) { crouch(true); finger = { id: e.pointerId, low: true }; return; }
+      if (on && on.classList.contains('runner-fast')) { thumb = e.pointerId; dash(true); return; }
       if (on) return;
       finger = { id: e.pointerId, y: e.clientY, x: e.clientX, low: false }; ask();
     },
@@ -537,7 +594,7 @@
       // A swipe down: the hop that began under the finger turns into a duck
       if (e.clientY - finger.y > 26 && e.clientY - finger.y > Math.abs(e.clientX - finger.x)) { finger.low = true; release(); crouch(true); }
     },
-    pointerup(e) { if (!finger || finger.id !== e.pointerId) return; if (finger.low) crouch(false); release(); finger = null; },
+    pointerup(e) { if (thumb !== null && thumb === e.pointerId) { thumb = null; dash(false); return; } if (!finger || finger.id !== e.pointerId) return; if (finger.low) crouch(false); release(); finger = null; },
     pointercancel(e) { EARS.pointerup(e); },
     blur() { pause(); },
     pagehide() { if (phase === 'run' || phase === 'pause') { bank(); pay(); } }
@@ -546,7 +603,7 @@
   let listening = false;
   function listen(on) {
     if (on === listening) return;
-    listening = on; finger = null;
+    listening = on; finger = thumb = null; keysDown.clear();
     for (const k in EARS) window[on ? 'addEventListener' : 'removeEventListener'](k, EARS[k], k === 'blur' || k === 'pagehide' ? false : { capture: true });
     document[on ? 'addEventListener' : 'removeEventListener']('visibilitychange', hidden);
   }
@@ -564,15 +621,49 @@
       const b = this.box = el('div', 'run-hud');
       b.innerHTML = '<p class="runner-count"><b class="runner-metres">0</b><i>m</i></p><p class="runner-hearts"><i aria-hidden="true">♥\uFE0E</i><b>0</b></p><p class="runner-lives" role="img"></p><p class="runner-streak"></p>' +
         '<p class="runner-place" role="status"></p><p class="runner-cheer" aria-hidden="true"></p><div class="runner-hint" hidden><p></p></div>';
+      this.school(b);
       const q = s => b.querySelector(s);
       this.metres = q('.runner-metres'); this.hearts = q('.runner-hearts b'); this.lives = q('.runner-lives'); this.streak = q('.runner-streak'); this.where = q('.runner-place'); this.up = q('.runner-cheer'); this.tip = q('.runner-hint');
       this.stop = button('round run-stop', undefined, pause); this.stop.setAttribute('aria-label', 'Pausa'); this.stop.title = 'Pausa';
       this.stop.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="M8.5 5.5v13M15.5 5.5v13"/></svg>';
       this.low = button('runner-low', undefined, () => {}); this.low.setAttribute('aria-label', 'Agacharse');
       this.low.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m5.5 8.5 6.5 7 6.5-7"/></svg>';
-      this.skip = button('runner-skip', 'Ya sé cómo', skipLesson); this.tip.append(this.skip);
-      b.append(this.stop, this.low);
+      this.fast = button('runner-low runner-fast', undefined, () => {}); this.fast.setAttribute('aria-label', 'Acelerar'); this.fast.classList.remove('runner-low');
+      this.fast.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6 6 6 6-6 6M12.5 6l6 6-6 6"/></svg>';
+      b.append(this.stop, this.low, this.fast);
       document.body.append(b);
+    },
+    // The tutorial: a card with the keys on it, and what he says on paper, over the runner's head
+    school(b) {
+      const r = this.root = el('div', 'run-tour'), c = this.card = el('aside', 'chess-card run-card'), top = el('div', 'chess-top'), shut = button('round', undefined, quit);
+      c.dataset.ui = ''; c.setAttribute('aria-label', 'Tutorial'); shut.setAttribute('aria-label', 'Cerrar el tutorial'); shut.title = 'Cerrar el tutorial'; shut.innerHTML = '<svg viewBox="0 0 24 24" aria-hidden="true"><path d="m6.5 6.5 11 11M17.5 6.5l-11 11"/></svg>';
+      top.append(el('h2', '', TOURS.runner.name), shut); this.pads = el('div', 'run-pads'); this.caps = {};
+      const pad = l => { const p = el('div', 'run-pad'); for (const [code, face, kind] of l) { const k = el('kbd', kind, face); this.caps[code] = k; p.append(k); } return p; };
+      this.pads.append(pad([['KeyW', 'W', 'up'], ['KeyA', 'A', 'back'], ['KeyS', 'S', 'low'], ['KeyD', 'D', 'fast']]), el('span', '', 'o'), pad([['ArrowUp', '↑', 'up'], ['ArrowLeft', '←', 'back'], ['ArrowDown', '↓', 'low'], ['ArrowRight', '→', 'fast']]));
+      this.plan = el('div', 'run-plan'); c.append(top, this.pads, this.plan);
+      this.say = el('div', 'chess-say'); this.say.setAttribute('role', 'status'); this.words = el('p'); this.asks = el('div', 'chess-asks'); this.asks.hidden = true; this.say.append(this.words, this.asks);
+      r.append(c, this.say); b.append(r); this.shade = 0;
+      Shell.pane({ el: c, name: 'corre', radius: 26, alpha: () => this.shade }, [-0.07, -0.09, -0.04], 0.2);
+      tour = WOL.makeTour({ name: 'runner', root: r, card: c, K, keys: true, say: (t, a) => this.speak(t, a), surface: n => !n.closest('button, a, input, [data-ui]'), bag: () => saved, keep: keepTour, done: learned });
+    },
+    // [W] in a sentence is a key
+    speak(text, asks) {
+      this.words.textContent = ''; for (const [i, s] of text.split(/\[(.+?)\]/).entries()) if (s) this.words.append(i % 2 ? el('kbd', '', s) : s);
+      this.asks.replaceChildren(); this.asks.hidden = !asks; if (asks) for (const [name, fn, main] of asks) this.asks.append(button('chess-ask' + (main ? ' main' : ''), name, fn));
+      this.say.classList.toggle('on', !!text); this.say.classList.remove('fresh'); void this.say.offsetWidth; this.say.classList.add('fresh'); this.beside();
+    },
+    // Over her head and out of the way of a jump, between the numbers and the card
+    beside() {
+      const R = Weather.renderer, v = G && G.view; if (!v) return; const kx = R.cw / R.dpr, ky = R.ch / R.dpr, narrow = innerWidth <= 760, left = narrow ? 14 : Math.max(this.stop.offsetHeight ? 150 : 14, v.x * kx - 40), right = narrow ? innerWidth - 14 : this.card.offsetLeft - 24;
+      this.say.style.maxWidth = Math.max(220, Math.min(520, right - left)) + 'px'; this.say.style.left = Math.round(left) + 'px';
+      this.say.style.top = Math.round(Math.max(narrow ? this.card.offsetTop + this.card.offsetHeight + 12 : 20, (v.ground - v.scale / v.aspect * 2.02) * ky - this.say.offsetHeight)) + 'px';
+    },
+    lesson(on) { if (!this.box) return; this.box.classList.toggle('lesson', on); if (!on) { this.say.classList.remove('on'); this.asks.hidden = true; for (const c in this.caps) this.caps[c].classList.remove('down', 'turn'); this.turn = null; } this.stage_ = -1; },
+    key(code, down) { const k = this.caps && this.caps[code]; if (k) k.classList.toggle('down', down); },
+    teach(dt) {
+      const on = tour.on && phase === 'run'; this.shade = clamp(this.shade + (on ? dt : -dt) * 3.4, 0, 1); if (this.card.style.opacity !== String(this.shade)) this.card.style.opacity = this.shade; if (!on) return;
+      const q = tour.step, turn = q.step && (q.step.lit || q.step.wants) || ''; if (turn !== this.turn) { this.turn = turn; for (const c in this.caps) { const k = this.caps[c]; k.classList.toggle('turn', turn === 'all' ? !k.classList.contains('back') : turn === 'both' ? k.classList.contains('up') || k.classList.contains('fast') : !!turn && k.classList.contains(turn)); } }
+      if (q.ch !== this.stage_) { this.stage_ = q.ch; tour.plan(this.plan); } this.beside();
     },
     show() { if (!this.box) this.build(); this.box.classList.add('on'); document.body.classList.add('is-running'); this.reset(); this.touch(window.matchMedia('(pointer: coarse)').matches); },
     hide() { if (!this.box) return; this.box.classList.remove('on', 'live'); document.body.classList.remove('is-running'); this.hint(null); },
@@ -581,7 +672,7 @@
     // Only what changed is written
     set(name, node, text) { if (this.shown[name] === text) return false; this.shown[name] = text; node.textContent = text; return true; },
     tick() {
-      const live = phase === 'run';
+      const live = phase === 'run'; this.teach(G.dt); if (this.hinted) this.hint(this.hinted);
       if (this.shown.live !== live) { this.shown.live = live; this.box.classList.toggle('live', live); }
       if (!live) return;
       this.set('m', this.metres, number(metres()));
@@ -593,18 +684,19 @@
     },
     place(id) { this.where.textContent = placeName(id); again(this.where, 'go'); },
     cheer(text) { this.up.textContent = text; again(this.up, 'go'); },
-    hint(kind, q) {
-      if (!this.box) return;
+    // One line over her head, for a while
+    hint(kind) {
+      if (!this.box) return; if (kind && run.clock > 9) kind = null;
       if (kind !== this.hinted) {
         this.hinted = kind; this.tip.hidden = !kind;
         if (kind) {
           const touch = this.box.classList.contains('touch'), p = this.tip.firstChild; p.textContent = '';
-          const parts = kind === 'jump' ? touch ? ['Toca la pantalla para saltar'] : ['Salta con ', ['Espacio'], ' o un clic'] : touch ? ['Mantén ', ['⌄'], ' o desliza hacia abajo para agacharte'] : ['Agáchate con ', ['↓']];
+          const parts = touch ? ['Deja apretado ', ['»'], ' y corres más rápido'] : ['Deja apretada ', ['D'], ' o ', ['→'], ' y corres más rápido'];
           for (const s of parts) p.append(Array.isArray(s) ? el('kbd', '', s[0]) : s);
         }
       }
       if (kind) {
-        const R = Weather.renderer, v = G.view, w = this.tip.offsetWidth, x = clamp((v.x + Math.max(0.6, q) * v.scale) * R.cw / R.dpr - w / 2, 14, innerWidth - w - 14), y = (v.ground - v.scale / v.aspect * (kind === 'jump' ? 1.75 : 2.5)) * R.ch / R.dpr;
+        const R = Weather.renderer, v = G.view, w = this.tip.offsetWidth, x = clamp(v.x * R.cw / R.dpr - w / 3, 14, innerWidth - w - 14), y = (v.ground - v.scale / v.aspect * 2.3) * R.ch / R.dpr;
         this.tip.style.transform = 'translate(' + x.toFixed(1) + 'px,' + Math.max(90, y - this.tip.offsetHeight / 2).toFixed(1) + 'px)';
       }
     }
@@ -667,7 +759,7 @@
       panel.note = el('p', 'hint runner-note'); panel.note.setAttribute('role', 'status');
       panel.calm = calmSwitch(); panel.best = el('p', 'runner-best');
       const foot = el('div', 'runner-foot'); foot.append(button('pill main', '¡A correr!', go), panel.best);
-      body.append(panel.who, panel.note, panel.calm, foot);
+      body.append(panel.who, panel.note, panel.calm, foot); tour.link(body, () => learn(0, true));
       this.panel = panel;
     },
     open() {
@@ -679,20 +771,41 @@
     close() { cast.list = []; this.panel.who.textContent = ''; if (!quiet) leave(); }
   });
 
+  // The first page of the tutorial, and the last one
+  function poster(box) {
+    const c = document.createElement('canvas'), S = Weather.scene.S, R = RUNNERS[G.who], fine = 0.8, R0 = Weather.renderer; c.setAttribute('aria-hidden', 'true'); box.append(c);
+    const m = new WOL.Mini(c, { cols: Math.round(210 / (R0.cw / R0.dpr * fine)), rows: Math.round(150 / (R0.ch / R0.dpr * fine)), size: fine, seed: 5 }), u = m.S;
+    const who = figure(u, G.who, { x: u.W * 0.5, y: u.rows - 1, scale: R.pet ? Math.min(u.W * 0.62, u.H * 1.5) : u.H * 0.88, facing: 'right', pose: 'running', context: WOL.Looks.context(WAY.includes(Weather.current) ? Weather.current : 'love-snow', S.hour()), lighting: { body: '#8a6a90', shade: '#5a4470', rim: '#fff0e4', rimPower: 0.7, show: 0.86 } });
+    cast.list = [{ m, who }]; cast.age = 9;
+  }
+  Panels.define('runner-tour', {
+    title: TOURS.runner.name, size: 'small',
+    build() {},
+    open(body, o) {
+      body.replaceChildren(); const page = el('div', ''), D = TOURS.runner, cast_ = () => quietly(() => Panels.open('runner')); body.append(page);
+      if (o && o.last) { Panels.name(D.end.title); tour.last(page, poster, cast_); if (o.hearts > 0) { const p = el('p', 'runner-got'); p.append(el('i', '', '♥\uFE0E'), ' ' + D.got(o.hearts)); page.querySelector('p').after(p); } }
+      else tour.front(page, poster, at => learn(at), played() && cast_);
+      const main = page.querySelector('.main'); setTimeout(() => { if (Panels.current === 'runner-tour' && main.isConnected) main.focus({ preventScroll: true }); }, 60);
+    },
+    update(dt) { animate(dt); },
+    close() { cast.list = []; if (!quiet) leave(); }
+  });
+
   Panels.define('runner-pause', {
     title: 'Una pausita', size: 'small',
     build(body, panel) {
       panel.now = el('p', 'hint');
       const keys = panel.keys = el('ul', 'runner-keys');
-      const foot = el('div', 'runner-foot'); foot.append(button('pill main', 'Seguir corriendo', resume), button('pill', 'Terminar', finish));
+      const foot = el('div', 'runner-foot'); foot.append(button('pill main', 'Seguir corriendo', resume), panel.end = button('pill', 'Terminar', finish));
       body.append(panel.now, keys, foot);
       this.panel = panel;
     },
     open() {
       const touch = ui.box.classList.contains('touch'), K = this.panel.keys;
       K.textContent = '';
-      for (const [what, how] of touch ? [['Saltar', 'Toca la pantalla. Más largo, más alto'], ['Agacharse', 'Mantén la flecha o desliza hacia abajo']] : [['Saltar', 'Espacio, ↑ o un clic. Más largo, más alto'], ['Agacharse', '↓ o S'], ['Pausa', 'Esc o P']]) { const li = el('li'); li.append(el('b', '', what), el('span', '', how)); K.append(li); }
-      this.panel.now.textContent = 'Vas ' + number(metres()) + ' metros' + (run.calm ? run.lives > 1 ? ' y te quedan ' + run.lives + ' vidas' : ' y te queda una vida' : '') + '. Tómate tu tiempo.';
+      for (const [what, how] of touch ? [['Saltar', 'Toca la pantalla. Más largo, más alto'], ['Agacharse', 'Mantén la flecha o desliza hacia abajo'], ['Acelerar', 'Deja apretada la doble flecha']] : [['Saltar', 'W, ↑, espacio o un clic. Más largo, más alto'], ['Agacharse', 'S o ↓'], ['Acelerar', 'Deja apretada D o →'], ['Pausa', 'P o Esc']]) { const li = el('li'); li.append(el('b', '', what), el('span', '', how)); K.append(li); }
+      this.panel.end.textContent = run.tour ? 'Salir del tutorial' : 'Terminar';
+      this.panel.now.textContent = run.tour ? 'Aquí te espero. Tómate tu tiempo.' : 'Vas ' + number(metres()) + ' metros' + (run.calm ? run.lives > 1 ? ' y te quedan ' + run.lives + ' vidas' : ' y te queda una vida' : '') + '. Tómate tu tiempo.';
     },
     close() { if (!quiet) resume(); }
   });
@@ -741,11 +854,17 @@
     };
     E.jump = (bed, at, x) => { slide(bed, at, x, 0.035, 210, 390, 0.15); };
     E.heart = (bed, at, x, o) => { const n = o.n || 8; note(bed, at, tone(n), x, 0.04, 0.9); if (o.big) { note(bed, at + 0.09, tone(n + 2), x, 0.035, 1.1); note(bed, at + 0.18, tone(n + 5), x, 0.03, 1.4); } };
+    // Off she goes: a breath of air that rises
+    E.dash = (bed, at, x) => {
+      const P = bed.voice({ x, g: 0.09, wet: 0.35 }), v = P.gain(0, P.out), f = P.filter('bandpass', 420, 0.8, v);
+      f.frequency.setValueAtTime(420, at); f.frequency.exponentialRampToValueAtTime(1900, at + 0.34); v.gain.setValueAtTime(0, at); v.gain.linearRampToValueAtTime(1, at + 0.12); v.gain.setTargetAtTime(0, at + 0.2, 0.13);
+      P.noise(f, at); return P.until(at + 0.95);
+    };
     E.oops = (bed, at, x) => { slide(bed, at, x, 0.06, 330, 165, 0.26); slide(bed, at + 0.2, x, 0.035, 200, 130, 0.2); };
     E.mark = (bed, at, x) => { [5, 7, 10].forEach((n, i) => note(bed, at + i * 0.1, tone(n), x, 0.026, 1.3)); };
     E.record = (bed, at, x) => { [5, 7, 8, 10, 12, 15].forEach((n, i) => note(bed, at + i * 0.13, tone(n), clamp(x + (i % 2 ? 0.1 : -0.1), 0, 1), 0.034, 1.8)); [10, 12, 15].forEach(n => note(bed, at + 0.95, tone(n), x, 0.024, 3)); };
-    Object.assign(AmbientSound.LOUD, { jump: 1.5, heart: 2, oops: 1.6, mark: 2, record: 2 });
-    Object.assign(AmbientSound.APART, { jump: 0.1, heart: 0.05, oops: 0.5, mark: 1, record: 3 });
+    Object.assign(AmbientSound.LOUD, { jump: 1.5, dash: 1.4, heart: 2, oops: 1.6, mark: 2, record: 2 });
+    Object.assign(AmbientSound.APART, { jump: 0.1, dash: 0.35, heart: 0.05, oops: 0.5, mark: 1, record: 3 });
   }
 
   /* ---------- The door ---------- */
@@ -754,5 +873,5 @@
   Dock.add({ id: 'runner', order: 1, label: 'Corre conmigo', click: enter, icon: '<circle cx="14.6" cy="4.6" r="2"/><path d="m8.2 9.4 3.2-2 3 1.6 1.3 2.8 3 .9M12.4 8.6l-1.7 4.6 3.3 2.6-.6 4.7M10.6 13.4l-1.5 3.3-4 .5"/>' });
 
   // For tests: look inside, and play by script
-  WOL.Runner = { FEEL, RUNNERS, WAY, enter, go, pause, resume, finish, leave, ask, release, crouch, skipLesson, placeOf, get phase() { return phase; }, get run() { return run; }, get game() { return G; }, get listening() { return listening; } };
+  WOL.Runner = { FEEL, RUNNERS, WAY, enter, go, pause, resume, finish, leave, ask, release, crouch, dash, learn, quit, placeOf, get tour() { return tour; }, K, get phase() { return phase; }, get run() { return run; }, get game() { return G; }, get listening() { return listening; } };
 })();

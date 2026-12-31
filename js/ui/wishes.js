@@ -54,7 +54,7 @@ const Wishes = (function () {
       const g = granted(w), li = make('li', g ? 'wish here' : 'wish'), p = make('p', 'wish-text', w.text), foot = make('div', 'wish-foot');
       if (g) li.append(make('h4', '', 'Tú lo pediste, aquí está'));
       foot.append(make('span', '', [w.kind, day(w.day)].filter(Boolean).join(', ')));
-      if (g) { if (g.where) li.append(p, make('p', 'hint', g.where)); else li.append(p); if (g.open) { const b = make('button', 'pill main', 'Verlo'); b.addEventListener('click', () => { Panels.open(g.open[0], g.open[1]); }); foot.append(b); } }
+      if (g) { if (g.where) li.append(p, make('p', 'hint', g.where)); else li.append(p); if (g.open) { const b = make('button', 'pill main', g.go || 'Verlo'); b.addEventListener('click', () => { if (Array.isArray(g.open)) { Panels.open(g.open[0], g.open[1]); return; } const door = Dock.button(g.open); Panels.close(); if (door) door.click(); }); foot.append(b); } }
       else {
         li.append(p); if (sending === w) foot.append(make('b', '', 'Enviando…')); else if (w.sent) foot.append(make('b', 'gone', 'Enviado')); else { const b = make('button', 'pill', 'Enviar'); b.addEventListener('click', async () => { post = { t: 0 }; const ok = await send(w); say(ok ? 'Ahora sí, ya va en camino. ' + HEART : 'Todavía no hay conexión. Aquí sigue guardado.'); }); foot.append(make('b', '', 'Guardado, sin enviar'), b); }
       }
@@ -122,8 +122,18 @@ const Wishes = (function () {
 
   Dock.add({ id: 'wishes', order: 5, label: 'Buzón de deseos', icon: '<path d="M4 6.5h16v11.5H4z"/><path d="m4.4 7 7.6 6.2L19.6 7"/>', click: () => Panels.open('wishes') });
   function badge() { const b = Dock.button('wishes'); if (b) b.classList.toggle('news', news().length > 0); }
-  // Something she asked for is here: the letter in the dock shines
-  W.look = () => { badge(); if (news().length) Dock.say('Llegó algo que pediste'); };
-  GameState.on('games', badge); let looked = false; Weather.overlays.push({ update() { if (!looked && Dock.button('wishes')) { looked = true; W.look(); } } });
+  /* Something she asked for is here: the letter in the dock shines, and above it lies a line she can press.
+     It comes when the page is there and nothing else is going on, and it stays until she has opened the box. */
+  let line = null, shown = null, there = 0, calm = 0;
+  const free = S => S.t > 2 && !document.body.classList.contains('booting') && !Panels.current && !LoveNotes.open && !Stage.on && !Weather.cover && !Shell.watching && !(typeof Tale !== 'undefined' && Tale.on) && !(typeof Cabin !== 'undefined' && Cabin.decorating) && Shell.dockOpacity() > 0.02;
+  W.look = () => { badge(); calm = 1; };
+  GameState.on('games', badge);
+  Weather.overlays.push({ update(S) {
+    if (there === 0) { if (!Dock.button('wishes')) return; there = 1; badge(); }
+    const n = news().length, on = n > 0 && free(S); calm = on ? calm + S.dt : 0; const up = calm > 0.9;
+    if (!line) { if (!up) return; line = make('button', 'wish-line'); line.dataset.ui = ''; line.addEventListener('click', () => Panels.open('wishes')); document.body.append(line); }
+    if (up !== shown) { shown = up; if (up) { line.textContent = n > 1 ? 'Llegaron ' + n + ' cosas que pediste' : 'Llegó algo que pediste'; line.append(make('b', '', 'Ver')); if (Weather.sound) Weather.sound('twinkle', { x: 0.85 }); } line.classList.toggle('on', up); line.tabIndex = up ? 0 : -1; document.body.classList.toggle('wish-came', up); }
+    if (up) { const a = Shell.dockOpacity().toFixed(2); if (line.style.opacity !== a) line.style.opacity = a; } else if (line.style.opacity) line.style.opacity = '';
+  } });
   return W;
 })();

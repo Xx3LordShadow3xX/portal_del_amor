@@ -68,7 +68,7 @@ WOL.makeTour = function (o) {
     if (!N.on || !step) return; t += dt; if (step.tick) step.tick(K, dt); if (!N.on || !step) return; if (step.need && !val(step.need)) { const j = all[ch].findIndex(q => q.id === step.or); begin(Math.max(0, j)); return; }
     if (step.tap ? tapped : step.until && val(step.until)) { met += dt; if (met >= (step.rest || 0)) { next(); return; } }
     if (aside > 0) { if ((aside -= dt) <= 0) speak(shown); } if (aside <= 0) { const text = val(step.say); if (text !== shown) speak(text); }
-    if (focus > 0 && (focus -= dt) <= 0) { const b = o.root.querySelector('.chess-asks:not([hidden]) .main'), e = [...(step.until || step.tap ? things(step.look) : []), ...(step.free ? things(step.free) : [])].find(n => n instanceof Element && n.matches('button')); if (b) b.focus({ preventScroll: true }); else if (e) e.focus({ preventScroll: true }); else if (step.hand && o.table && !o.table().hidden) o.table().focus({ preventScroll: true }); }
+    if (!o.keys && focus > 0 && (focus -= dt) <= 0) { const b = o.root.querySelector('.chess-asks:not([hidden]) .main'), e = [...(step.until || step.tap ? things(step.look) : []), ...(step.free ? things(step.free) : [])].find(n => n instanceof Element && n.matches('button')); if (b) b.focus({ preventScroll: true }); else if (e) e.focus({ preventScroll: true }); else if (step.hand && o.table && !o.table().hidden) o.table().focus({ preventScroll: true }); }
     place(); if ((slow -= dt) <= 0) { slow = 0.15; dim(); }
   };
 
@@ -79,7 +79,8 @@ WOL.makeTour = function (o) {
   function waits(e) { const n = e.target; if (!N.on || !(n instanceof Element)) return false; const mine = o.root.contains(n), ground = o.surface(n); if (!mine && !ground || free(n)) return false; return !(ground && step && step.hand && (step.hand === true || step.hand(e, K))); }
   addEventListener('pointerdown', e => { if (e.button || !waits(e)) return; e.preventDefault(); e.stopImmediatePropagation(); nudge(); }, true);
   addEventListener('click', e => { if (!N.on) return; if (waits(e) && e.target.closest('button, input')) { e.preventDefault(); e.stopImmediatePropagation(); return; } if (step && step.tap && e.target instanceof Element && has(things(step.look), e.target)) tapped = true; }, true);
-  addEventListener('keydown', e => {
+  // keys: the game has the keyboard for itself (the runner), then it also presses Enter
+  if (!o.keys) addEventListener('keydown', e => {
     if (!N.on || e.key === 'Tab' || e.key === 'Escape' || e.ctrlKey || e.metaKey || e.altKey || /^(INPUT|TEXTAREA)$/.test(e.target.tagName)) return; const n = document.activeElement, inside = o.root.contains(n) || n === document.body; if (!inside) return; const press = e.key === 'Enter' || e.key === ' '; if (press && !e.repeat && step && step.key) { e.preventDefault(); e.stopImmediatePropagation(); step.key(K); return; } if (n.matches('button') ? press && free(n) : step && step.hand) return;
     if (!press && !/^Arrow|^Page|^Home|^End/.test(e.key)) return; e.preventDefault(); e.stopImmediatePropagation(); if (press && !e.repeat) { const b = o.root.querySelector('.chess-asks:not([hidden]) .main'); if (b) b.click(); else nudge(); }
   }, true);
